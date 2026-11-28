@@ -577,3 +577,53 @@ export interface PointsRaceData {
   phase_split: number | null;
   note: string;
 }
+
+/* --- catálogo de partidos ---------------------------------------------------------------------------------------------- */
+
+export interface Pair<T> {
+  home: T | null;
+  away: T | null;
+}
+
+export interface MatchCatalogRow {
+  match_id: number;
+  season: number;
+  tournament: string;
+  round_number: number | null;
+  date: string | null;
+  status: string | null;
+  home: PlayerTeamRef;
+  away: PlayerTeamRef;
+  home_score: number | null;
+  away_score: number | null;
+  estadio: string | null;
+  ciudad: string | null;
+  arbitro: string | null;
+  xg: Pair<number>;
+  possession: Pair<number>;
+  shots: Pair<number>;
+  shots_on_target: Pair<number>;
+  /** Resultado desde el lado del equipo elegido: G, E o P; `null` sin equipo o sin marcador. */
+  result: "G" | "E" | "P" | null;
+}
+
+export interface MatchSummary {
+  matches: number;
+  goals_per_match?: number;
+  home_wins?: number;
+  draws?: number;
+  away_wins?: number;
+  xg_per_match?: number | null;
+  xg_matches?: number;
+  team?: { wins: number; draws: number; losses: number; goals_for: number; goals_against: number; points: number };
+}
+
+export interface MatchCatalog {
+  release_id: string;
+  season: number;
+  total: number;
+  limit: number;
+  offset: number;
+  summary: MatchSummary;
+  rows: MatchCatalogRow[];
+}

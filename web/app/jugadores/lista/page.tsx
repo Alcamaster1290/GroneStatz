@@ -38,6 +38,14 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
         <p className="mt-1 max-w-3xl text-sm text-muted">
           Los jugadores que marcaste con ★. La lista se guarda en este navegador; la dirección de esta página lleva los jugadores, así que puedes copiarla y compartirla.
         </p>
+        <nav aria-label="Pantallas relacionadas" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
+            Todos los jugadores de {view.season}
+          </Link>
+          <Link href={`/comparador/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
+            Comparador de jugadores
+          </Link>
+        </nav>
       </header>
 
       {data === null ? (

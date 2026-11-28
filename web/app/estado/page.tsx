@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import Link from "next/link";
+import Breadcrumb from "@/components/Breadcrumb";
 import { getJson } from "@/lib/api";
 import { formatDate, number } from "@/lib/format";
-import type { CoverageRow, ModelRun, Status } from "@/lib/types";
+import type { CoverageRow, ModelRun, SeasonInfo, Status } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Estado de los datos" };
 
@@ -29,7 +31,8 @@ function metricsOf(model: ModelRun): Record<string, unknown>[] {
 }
 
 export default async function StatusPage() {
-  const status = await getJson<Status>("/v1/status");
+  const [status, { seasons: available }] = await Promise.all([getJson<Status>("/v1/status"), getJson<{ seasons: SeasonInfo[] }>("/v1/seasons")]);
+  const latest = available[0];
   const seasons = Array.from(new Set(status.coverage.map((row) => row.season))).sort((a, b) => b - a);
   const cell = (season: number, kind: string): CoverageRow | undefined => status.coverage.find((row) => row.season === season && row.kind === kind);
   const xg = status.models.find((model) => model.model === "xg");
@@ -37,8 +40,17 @@ export default async function StatusPage() {
 
   return (
     <div>
+      <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}` }, { label: "Estado de los datos" }]} />
       <h1 className="text-2xl font-bold tracking-tight">Estado de los datos</h1>
       <p className="mt-1 max-w-3xl text-sm text-muted">Qué hay, qué falta y por qué. Un hueco explicado no es una alarma: se registra con su motivo y su fuente.</p>
+      <nav aria-label="Pantallas relacionadas" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <Link href={`/partidos?season=${latest.season}`} className="text-muted underline hover:text-ink">
+          Partidos de {latest.season}
+        </Link>
+        <Link href={`/jugadores?season=${latest.season}`} className="text-muted underline hover:text-ink">
+          Jugadores de {latest.season}
+        </Link>
+      </nav>
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Release">
         {[

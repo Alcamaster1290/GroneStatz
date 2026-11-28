@@ -8,6 +8,7 @@ import Pills from "@/components/Pills";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { clubParams, parseClubView } from "@/lib/compare";
 import { slug } from "@/lib/format";
+import { catalogHref } from "@/lib/matches";
 import type { RawSearch } from "@/lib/players";
 import { href } from "@/lib/query";
 import type { CompareClubsData, SeasonInfo, Standings, Team } from "@/lib/types";
@@ -45,6 +46,20 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
           Dos clubes frente a frente con las estadísticas de equipo de la temporada: el promedio por partido de cada uno, su puesto entre los clubes de la liga (#1 es el mejor) y el promedio de la liga.
         </p>
       </header>
+
+      <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <Link href={`/liga/${view.season}/${view.tournament}`} className="text-muted underline hover:text-ink">
+          Tabla de {view.tournament === "Acumulada" ? "la temporada" : view.tournament} {view.season}
+        </Link>
+        {view.a !== null && view.b !== null ? (
+          <Link href={catalogHref({ season: view.season, equipo: view.a, rival: view.b })} className="text-muted underline hover:text-ink">
+            Los partidos entre ambos en {view.season}
+          </Link>
+        ) : null}
+        <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
+          Jugadores de {view.season}
+        </Link>
+      </nav>
 
       <div className="mb-6 space-y-3">
         <CompareTabs active="clubes" season={view.season} />

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
 import MatchStrip from "@/components/MatchStrip";
 import Pills from "@/components/Pills";
@@ -10,6 +11,7 @@ import TitleChart from "@/components/TitleChart";
 import { getJson } from "@/lib/api";
 import { idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
+import { catalogHref } from "@/lib/matches";
 import type { SeasonInfo, TeamMatches, TeamPlayers, TitleRace } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: { season?: string; torneo?: string } };
@@ -56,6 +58,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
 
   return (
     <div>
+      <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${season}/${tournament ?? "Acumulada"}` }, { label: `${tournament ?? "Acumulada"} ${season}`, href: `/liga/${season}/${tournament ?? "Acumulada"}` }, { label: team.name }]} />
       <header className="mb-5 flex flex-wrap items-center gap-4">
         <Crest team={team} size={64} />
         <div className="min-w-0">
@@ -67,11 +70,17 @@ export default async function TeamPage({ params, searchParams }: Props) {
             {team.stadium ?? "sin estadio"}
             {strip.base_altitude_m !== null && strip.base_altitude_m !== undefined ? ` · local a ${meters(strip.base_altitude_m)}` : ""}
           </p>
-          <p className="mt-2 text-sm">
+          <nav aria-label={`Más sobre ${team.name}`} className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+            <Link href={catalogHref({ season, equipo: team.team_id, torneo: tournament })} className="text-muted underline hover:text-ink">
+              Todos los partidos de {team.name}
+            </Link>
+            <Link href={`/jugadores?season=${season}&equipo=${team.team_id}`} className="text-muted underline hover:text-ink">
+              Jugadores de {team.name}
+            </Link>
             <Link href={`/comparador/clubes?season=${season}&a=${team.team_id}`} className="text-muted underline hover:text-ink">
               Comparar con otro club
             </Link>
-          </p>
+          </nav>
         </div>
       </header>
 
@@ -119,7 +128,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
                 </li>
               ))}
             </ul>
-            <MatchStrip matches={matches} tournament={tournament} />
+            <MatchStrip matches={matches} tournament={tournament} season={season} />
           </section>
 
           <section className="mt-10">

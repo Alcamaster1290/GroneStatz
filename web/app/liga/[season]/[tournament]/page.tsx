@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { notFound } from "next/navigation";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
 import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
 import TitleChart from "@/components/TitleChart";
 import { getJson } from "@/lib/api";
+import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
 import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleRace } from "@/lib/types";
 
@@ -62,6 +64,17 @@ export default async function LigaPage({ params, searchParams }: Props) {
             ? "Suma de Apertura y Clausura con las sanciones oficiales."
             : `Tabla tras la fecha ${standings.round_number} de ${rounds}. Los partidos aplazados cuentan en la fecha a la que pertenecen.`}
         </p>
+        <nav aria-label="Más sobre la temporada" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <Link href={catalogHref({ season, torneo: tournament === "Acumulada" ? undefined : tournament, fecha: tournament === "Acumulada" || round === undefined ? undefined : round })} className="text-muted underline hover:text-ink">
+            {tournament !== "Acumulada" && round !== undefined ? `Partidos de la fecha ${round}` : `Todos los partidos${tournament === "Acumulada" ? "" : ` del ${tournament}`}`}
+          </Link>
+          <Link href={`/jugadores?season=${season}`} className="text-muted underline hover:text-ink">
+            Jugadores de {season}
+          </Link>
+          <Link href={`/comparador/clubes?season=${season}&a=${leader.team_id}&b=${standings.rows[1]?.team_id ?? ""}${tournament === "Acumulada" ? "" : `&torneo=${tournament}`}`} className="text-muted underline hover:text-ink">
+            Comparar a los dos primeros
+          </Link>
+        </nav>
       </header>
 
       <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">

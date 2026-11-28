@@ -1,0 +1,159 @@
+"""Recorre la web con datos reales y comprueba la navegación entre pantallas.
+
+Sigue los enlaces internos desde las pantallas principales (hasta unas pocas páginas de cada tipo) y comprueba tres cosas:
+
+1. Ningún enlace interno está roto (todos responden 200).
+2. Toda pantalla lleva en el encabezado a las secciones principales (liga, partidos, jugadores, comparador y estado de los datos).
+3. Cada tipo de pantalla enlaza, en su contenido, a las que le corresponden (por ejemplo, un partido lleva a sus dos equipos, a la tabla del
+   torneo, a sus jugadores y a los demás partidos de ambos).
+
+Requiere la API (127.0.0.1:8000) y la web (127.0.0.1:3000) en marcha:
+    py -3.11 scripts/check_links.py
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import sys
+from collections import defaultdict, deque
+
+import httpx
+
+WEB = "http://127.0.0.1:3000"
+API = "http://127.0.0.1:8000"
+PER_TYPE = 5  # páginas que se visitan de cada tipo
+MAX_PAGES = 200
+
+# Secciones que el encabezado tiene que ofrecer en toda pantalla.
+SECTIONS = {"liga", "partidos", "jugadores", "comparador-clubes", "estado"}
+
+# Tipo de pantalla -> tipos a los que tiene que enlazar su contenido (sin contar el encabezado).
+EXPECTED = {
+    "liga": {"equipo", "jugadores", "comparador-clubes", "partidos"},
+    "equipo": {"liga", "jugador", "partido", "comparador-clubes", "partidos", "jugadores"},
+    "jugador": {"equipo", "jugadores", "comparador-jugadores", "liga", "partidos"},
+    "jugadores": {"jugador", "equipo", "comparador-jugadores", "liga", "partidos", "lista"},
+    "lista": {"jugador", "equipo", "jugadores", "comparador-jugadores"},
+    "comparador-clubes": {"equipo", "liga", "comparador-jugadores", "partidos", "jugadores"},
+    "comparador-jugadores": {"jugador", "equipo", "jugadores", "comparador-clubes", "liga"},
+    "partido": {"equipo", "liga", "jugador", "partidos", "comparador-clubes", "partido"},
+    "partidos": {"partido", "equipo", "liga", "jugadores", "comparador-clubes"},
+    "estado": {"liga", "partidos", "jugadores"},
+}
+
+KINDS = (
+    (r"^/liga/\d+/[^/?]+", "liga"),
+    (r"^/equipos/[^/?]+", "equipo"),
+    (r"^/jugadores/lista", "lista"),
+    (r"^/jugadores/[^/?]+", "jugador"),
+    (r"^/jugadores(\?|$)", "jugadores"),
+    (r"^/comparador/clubes", "comparador-clubes"),
+    (r"^/comparador/jugadores", "comparador-jugadores"),
+    (r"^/comparador/?$", "comparador-clubes"),
+    (r"^/partidos/\d+", "partido"),
+    (r"^/partidos(\?|$)", "partidos"),
+    (r"^/estado", "estado"),
+    (r"^/$", "inicio"),
+)
+
+
+def kind_of(path: str) -> str:
+    for pattern, kind in KINDS:
+        if re.search(pattern, path):
+            return kind
+    return "otro"
+
+
+def links(body: str) -> set[str]:
+    found = set()
+    for match in re.finditer(r'href="(/[^"#]*)"', body):
+        target = html.unescape(match.group(1))
+        if target.startswith("/_next") or target.startswith("/assets") or "." in target.split("?")[0].rsplit("/", 1)[-1]:
+            continue
+        found.add(target)
+    return found
+
+
+def main_of(page: str) -> str:
+    found = re.search(r"<main\b.*?</main>", page, re.S)
+    return found.group(0) if found else page
+
+
+def header_of(page: str) -> str:
+    found = re.search(r"<header\b.*?</header>", page, re.S)
+    return found.group(0) if found else ""
+
+
+def main() -> int:
+    api = httpx.Client(base_url=API, timeout=30)
+    web = httpx.Client(base_url=WEB, timeout=60, follow_redirects=True)
+    season = api.get("/v1/release").json()["seasons"][0]
+    top = api.get(f"/v1/seasons/{season}/player-leaders", params={"limit": 3}).json()["categories"][0]["rows"]
+    queue = deque(
+        [
+            "/", f"/liga/{season}/Clausura", f"/liga/{season}/Acumulada", "/jugadores", f"/jugadores/lista?ids={top[0]['player_id']},{top[1]['player_id']}&season={season}",
+            "/comparador/clubes", "/comparador/jugadores", "/partidos", "/estado",
+        ]
+    )
+    seen: set[str] = set()
+    visited: dict[str, int] = defaultdict(int)
+    reached: dict[str, set[str]] = defaultdict(set)
+    no_header: list[str] = []
+    broken: list[tuple[str, str, int]] = []
+    pages = 0
+    while queue and pages < MAX_PAGES:
+        path = queue.popleft()
+        if path in seen:
+            continue
+        kind = kind_of(path)
+        if visited[kind] >= PER_TYPE:
+            continue
+        seen.add(path)
+        visited[kind] += 1
+        response = web.get(path)
+        pages += 1
+        if response.status_code != 200:
+            broken.append(("semilla o enlace", path, response.status_code))
+            continue
+        head = {kind_of(target) for target in links(header_of(response.text))}
+        if SECTIONS - head:
+            no_header.append(f"{path} (falta {', '.join(sorted(SECTIONS - head))})")
+        for target in sorted(links(main_of(response.text))):
+            reached[kind].add(kind_of(target))
+            if target not in seen:
+                queue.append(target)
+    # lo que no se visitó por el límite por tipo también debe responder: se comprueba una muestra de cada tipo
+    sample: dict[str, str] = {}
+    for path in list(queue):
+        sample.setdefault(kind_of(path), path)
+    for path in sample.values():
+        status = web.get(path).status_code
+        if status != 200:
+            broken.append(("muestra", path, status))
+
+    print(f"{pages} páginas visitadas: " + ", ".join(f"{kind} {count}" for kind, count in sorted(visited.items())))
+    failures = 0
+    for kind, needed in EXPECTED.items():
+        if kind not in visited:
+            print(f"FALLA  no se llegó a ninguna pantalla de tipo «{kind}»")
+            failures += 1
+            continue
+        missing = sorted(needed - reached[kind])
+        if missing:
+            failures += 1
+            print(f"FALLA  {kind:22s} no enlaza a: {', '.join(missing)}")
+        else:
+            print(f"OK     {kind:22s} enlaza a: {', '.join(sorted(needed))}")
+    for item in no_header:
+        failures += 1
+        print(f"FALLA  encabezado sin todas las secciones: {item}")
+    for origin, path, status in broken:
+        failures += 1
+        print(f"ROTO   {status} {path}  ({origin})")
+    print(f"\n{'sin problemas de navegación' if not failures else f'{failures} problemas de navegación'}")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

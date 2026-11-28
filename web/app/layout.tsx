@@ -4,7 +4,7 @@ import "./globals.css";
 import Header from "@/components/Header";
 import { getJson } from "@/lib/api";
 import { formatDate } from "@/lib/format";
-import type { ReleaseInfo } from "@/lib/types";
+import type { ReleaseInfo, SeasonInfo } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
 
@@ -14,11 +14,13 @@ export const metadata: Metadata = {
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const release = await getJson<ReleaseInfo>("/v1/release");
+  const [release, { seasons }] = await Promise.all([getJson<ReleaseInfo>("/v1/release"), getJson<{ seasons: SeasonInfo[] }>("/v1/seasons")]);
+  const latest = seasons[0];
+  const ligaHref = `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}`; // la portada es esta misma tabla
   return (
     <html lang="es">
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">
-        <Header latestSeason={release.seasons[0]} />
+        <Header latestSeason={release.seasons[0]} ligaHref={ligaHref} />
         <main className="mx-auto w-full max-w-7xl px-4 py-6">{children}</main>
         <footer className="mx-auto w-full max-w-7xl px-4 pb-10 pt-4 text-xs text-muted">
           <p>

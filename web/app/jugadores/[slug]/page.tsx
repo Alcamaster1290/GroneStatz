@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
 import Heatmap from "@/components/Heatmap";
 import PercentileBars from "@/components/PercentileBars";
@@ -14,6 +15,7 @@ import { getJson } from "@/lib/api";
 import { playerCompareHref } from "@/lib/compare";
 import { formatDate, idFromSlug, number, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
+import { catalogHref } from "@/lib/matches";
 import type { Heatmap as HeatmapData, PlayerProfile, PlayerScouting, PlayerShots } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: { season?: string } };
@@ -46,9 +48,17 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const dim = stats !== null && stats.matches < SMALL_SAMPLE;
   const per90 = (value: number | null | undefined) => (stats && stats.minutes && value !== null && value !== undefined ? number((value / stats.minutes) * 90, 2) : "—");
   const playerHref = `/jugadores/${params.slug}`;
+  const club = stats?.team ?? player.team; // el equipo de la temporada que se mira, no el último en el que jugó
 
   return (
     <div>
+      <Breadcrumb
+        items={[
+          { label: "Jugadores", href: `/jugadores${selected ? `?season=${selected}` : ""}` },
+          ...(club ? [{ label: club.name, href: `/equipos/${slug(club.team_id, club.name)}${selected ? `?season=${selected}` : ""}` }] : []),
+          { label: player.name },
+        ]}
+      />
       <header className="mb-5 flex flex-wrap items-center gap-5">
         <PlayerPhoto name={player.name} photo={player.photo} color={color} size={96} />
         <div className="min-w-0">
@@ -58,22 +68,37 @@ export default async function PlayerPage({ params, searchParams }: Props) {
           </h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
             <span>{scouting?.role_label ?? (player.position ? (POSITION_LABEL[player.position] ?? player.position) : "Posición sin dato")}</span>
-            {player.team ? (
+            {club ? (
               <>
                 <span aria-hidden>·</span>
-                <Link href={`/equipos/${slug(player.team.team_id, player.team.name)}${selected ? `?season=${selected}` : ""}`} className="flex items-center gap-1.5 hover:underline">
-                  <Crest team={player.team} size={18} />
-                  {player.team.name}
+                <Link href={`/equipos/${slug(club.team_id, club.name)}${selected ? `?season=${selected}` : ""}`} className="flex items-center gap-1.5 hover:underline">
+                  <Crest team={club} size={18} />
+                  {club.name}
                 </Link>
               </>
             ) : null}
           </p>
-          {selected !== null && scouting?.available ? (
-            <p className="mt-2 text-sm">
-              <Link href={playerCompareHref([id], selected)} className="text-muted underline hover:text-ink">
-                Comparar con otro jugador
+          {selected !== null ? (
+            <nav aria-label={`Más sobre ${player.name}`} className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+              {scouting?.available ? (
+                <Link href={playerCompareHref([id], selected)} className="text-muted underline hover:text-ink">
+                  Comparar con otro jugador
+                </Link>
+              ) : null}
+              {club ? (
+                <Link href={catalogHref({ season: selected, equipo: club.team_id })} className="text-muted underline hover:text-ink">
+                  Partidos de {club.name}
+                </Link>
+              ) : null}
+              {club ? (
+                <Link href={`/jugadores?season=${selected}&equipo=${club.team_id}`} className="text-muted underline hover:text-ink">
+                  Compañeros de {club.name}
+                </Link>
+              ) : null}
+              <Link href={`/liga/${selected}/Acumulada`} className="text-muted underline hover:text-ink">
+                Tabla de {selected}
               </Link>
-            </p>
+            </nav>
           ) : null}
         </div>
       </header>

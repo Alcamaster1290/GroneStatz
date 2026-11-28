@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
 import { ImportanceChip } from "@/components/MatchStrip";
 import PlayerPhoto from "@/components/PlayerPhoto";
@@ -8,7 +9,8 @@ import ShotMap from "@/components/ShotMap";
 import { getJson } from "@/lib/api";
 import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
-import type { MatchDetail, MatchSide } from "@/lib/types";
+import { catalogHref } from "@/lib/matches";
+import type { MatchCatalog, MatchDetail, MatchSide } from "@/lib/types";
 
 type Props = { params: { id: string } };
 
@@ -56,9 +58,24 @@ export default async function MatchPage({ params }: Props) {
   const { match, shots, players } = await getJson<MatchDetail>(`/v1/matches/${id}`);
   const { home, away } = match;
   const teamLink = (team: MatchSide["team"]) => (team ? `/equipos/${slug(team.team_id, team.name)}?season=${match.season}&torneo=${match.tournament}` : "#");
+  // los demás partidos de la misma fecha, para pasar de uno a otro sin volver al catálogo
+  const round =
+    match.round_number !== null
+      ? await getJson<MatchCatalog>(`/v1/seasons/${match.season}/matches?tournament=${match.tournament}&round=${match.round_number}&sort=date&order=asc&limit=30`)
+      : null;
+  const homeId = home.team?.team_id;
+  const awayId = away.team?.team_id;
 
   return (
     <div>
+      <Breadcrumb
+        items={[
+          { label: "Liga 1", href: `/liga/${match.season}/${match.tournament}` },
+          { label: `${match.tournament} ${match.season}`, href: `/liga/${match.season}/${match.tournament}` },
+          { label: match.round_number !== null ? `Fecha ${match.round_number}` : "Partidos", href: catalogHref({ season: match.season, torneo: match.tournament, fecha: match.round_number ?? undefined }) },
+          { label: `${home.team?.name} contra ${away.team?.name}` },
+        ]}
+      />
       <p className="text-sm text-muted">
         Liga 1 · {match.tournament} {match.season} · fecha {match.round_number ?? "—"} · {formatDate(match.date)}
       </p>
@@ -85,10 +102,56 @@ export default async function MatchPage({ params }: Props) {
         {match.status === "awarded" ? " · resultado fijado por la federación" : ""}
       </p>
 
+      {homeId !== undefined && awayId !== undefined ? (
+        <nav aria-label="Más partidos de estos equipos" className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <Link href={catalogHref({ season: match.season, equipo: homeId, rival: awayId })} className="text-muted underline hover:text-ink">
+            Los partidos entre ambos en {match.season}
+          </Link>
+          <Link href={catalogHref({ season: match.season, equipo: homeId })} className="text-muted underline hover:text-ink">
+            Todos los de {home.team?.name}
+          </Link>
+          <Link href={catalogHref({ season: match.season, equipo: awayId })} className="text-muted underline hover:text-ink">
+            Todos los de {away.team?.name}
+          </Link>
+          <Link href={`/comparador/clubes?season=${match.season}&a=${homeId}&b=${awayId}&torneo=${match.tournament}`} className="text-muted underline hover:text-ink">
+            Comparar a los dos clubes
+          </Link>
+        </nav>
+      ) : null}
+
       <section className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
         <SideSummary side={home} label="Local" />
         <SideSummary side={away} label="Visita" />
       </section>
+
+      {round && round.rows.length > 1 ? (
+        <section className="mt-10" aria-labelledby="fecha">
+          <h2 id="fecha" className="mb-3 text-lg font-semibold">
+            Fecha {match.round_number} del {match.tournament}
+          </h2>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {round.rows.map((other) => (
+              <li key={other.match_id}>
+                <Link
+                  href={`/partidos/${other.match_id}`}
+                  aria-current={other.match_id === id ? "page" : undefined}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm hover:border-accent ${other.match_id === id ? "border-accent bg-accent/10 font-semibold" : "border-line bg-surface"}`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Crest team={other.home} size={18} />
+                    <span className="truncate">{other.home.name}</span>
+                  </span>
+                  <span className="num shrink-0 font-bold">{other.home_score !== null && other.away_score !== null ? `${other.home_score} – ${other.away_score}` : "vs"}</span>
+                  <span className="flex min-w-0 items-center justify-end gap-1.5">
+                    <span className="truncate">{other.away.name}</span>
+                    <Crest team={other.away} size={18} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
 
       <section className="mt-10">
         <h2 className="mb-3 text-lg font-semibold">Tiros y xG</h2>

@@ -6,7 +6,7 @@ import Pills from "@/components/Pills";
 import PlayerFilters from "@/components/PlayerFilters";
 import PlayersTable from "@/components/PlayersTable";
 import { getJson } from "@/lib/api";
-import { number } from "@/lib/format";
+import { number, slug } from "@/lib/format";
 import { PAGE_SIZE, parsePlayerView, playerParams, type RawSearch } from "@/lib/players";
 import { href } from "@/lib/query";
 import type { PlayerLeaders, PlayersData, SeasonInfo, Team } from "@/lib/types";
@@ -39,6 +39,7 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
     getJson<PlayerLeaders>(`/v1/seasons/${view.season}/player-leaders?limit=5`),
     getJson<{ teams: Team[] }>(`/v1/teams?season=${view.season}`),
   ]);
+  const selectedTeam = teams.find((team) => team.team_id === view.team);
   const pages = Math.max(1, Math.ceil(players.total / PAGE_SIZE));
   const from = players.total === 0 ? 0 : players.offset + 1;
   const to = Math.min(players.offset + players.rows.length, players.total);
@@ -52,6 +53,26 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
           Los líderes de la temporada y, debajo, todos los jugadores con filtros y estadísticas de scouting. Entra a la ficha de cualquier jugador para ver su perfil por posición y a quién se parece.
         </p>
       </header>
+
+      <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <Link href={`/comparador/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
+          Comparar jugadores
+        </Link>
+        <Link href={`/liga/${view.season}/Acumulada`} className="text-muted underline hover:text-ink">
+          Tabla de {view.season}
+        </Link>
+        <Link href={`/partidos?season=${view.season}`} className="text-muted underline hover:text-ink">
+          Partidos de {view.season}
+        </Link>
+        <Link href={`/jugadores/lista?season=${view.season}`} className="text-muted underline hover:text-ink">
+          Lista corta
+        </Link>
+        {selectedTeam ? (
+          <Link href={`/equipos/${slug(selectedTeam.team_id, selectedTeam.name)}?season=${view.season}`} className="text-muted underline hover:text-ink">
+            Ir a {selectedTeam.name}
+          </Link>
+        ) : null}
+      </nav>
 
       <div className="mb-6">
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: href(BASE, playerParams({ ...view, season: item.season, team: null, page: 1 })), active: item.season === view.season }))} />

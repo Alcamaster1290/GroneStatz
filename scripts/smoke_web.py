@@ -55,6 +55,16 @@ def main() -> int:
         (f"/jugadores?season=inventada&orden=magia&rol=X", ["Explorar jugadores"]),  # parámetros inválidos caen al valor por defecto
         (f"/jugadores/lista?ids={scorer['player_id']},{runner_up['player_id']}&season={season}", ["Lista corta", scorer["name"], runner_up["name"]]),
         ("/jugadores/lista", ["Todavía no marcaste a nadie"]),
+        (f"/partidos?season={season}", ["Partidos · ", "Local · empate · visita", "Marcador", "Sede", "Siguiente →"]),
+        (f"/partidos?season={season}&torneo=Clausura&fecha=3", ["Clausura", "fecha 3", "Goles por partido"]),
+        (f"/partidos?season={season}&equipo={leader['team_id']}&cond=local&res=ganado", ["Resultado", "Ganó", "Ganó · empató · perdió", "Ir a "]),
+        (f"/partidos?season={season}&equipo={leader['team_id']}&rival={second['team_id']}", ["Comparar " + leader["name"] + " con " + second["name"], "Resultado"]),
+        (f"/partidos?season={season}&q=zzzzzz", ["No hay partidos con esos filtros"]),
+        (f"/partidos?season={season}&estado=pendientes&orden=xg&dir=asc", ["Partidos · "]),
+        (f"/partidos?season={season}&pag=2", ["← Anterior"]),
+        (f"/partidos?season=inventada&torneo=Verano&equipo=x&res=mal&orden=magia", ["Partidos · ", "Marcador"]),  # parámetros inválidos caen al valor por defecto
+        (f"/liga/{season}/Clausura", ["Todos los partidos del Clausura", "Jugadores de", "Comparar a los dos primeros"]),
+        (f"/partidos/{first_match['match_id']}", ["Los partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
         ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}", ["Comparador · Clubes", leader["name"], second["name"], "Posesión", "Liga:", "Precisión de pases", "Portería"]),
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&torneo=Clausura&cond=local&lado=contra", ["Lo que le hacen", "Lo que hacen los rivales", "menos es mejor"]),
@@ -76,7 +86,7 @@ def main() -> int:
         ok = response.status_code == 200 and not missing
         failures += not ok
         print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
-    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999")
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/partidos/1")
     for path in not_found:
         status = web.get(path).status_code
         failures += status != 404

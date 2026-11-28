@@ -50,6 +50,18 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
         </p>
       </header>
 
+      <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+        <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
+          Todos los jugadores de {view.season}
+        </Link>
+        <Link href={`/jugadores/lista?season=${view.season}${view.ids.length ? `&ids=${view.ids.join(",")}` : ""}`} className="text-muted underline hover:text-ink">
+          Lista corta
+        </Link>
+        <Link href={`/liga/${view.season}/Acumulada`} className="text-muted underline hover:text-ink">
+          Tabla de {view.season}
+        </Link>
+      </nav>
+
       <div className="mb-6 space-y-3">
         <CompareTabs active="jugadores" season={view.season} />
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: href(BASE, playerCompareParams({ season: item.season, ids: [], q: "" })), active: item.season === view.season }))} />
@@ -62,10 +74,19 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
               <li key={player.player_id} className="flex items-center gap-2 rounded-lg border border-line bg-surface py-2 pl-3 pr-2" style={{ borderLeft: `4px solid ${COLORS[index]}` }}>
                 <PlayerPhoto name={player.name} photo={player.photo} color={player.team?.color} size={32} />
                 <span className="min-w-0">
-                  <span className="block text-sm font-medium">{player.name}</span>
+                  <Link href={`/jugadores/${slug(player.player_id, player.name)}?season=${view.season}`} className="block text-sm font-medium hover:underline">
+                    {player.name}
+                  </Link>
                   <span className="flex items-center gap-1 text-xs text-muted">
-                    {player.team ? <Crest team={player.team} size={12} /> : null}
-                    {player.team?.name} · {player.role ? ROLE_SHORT[player.role] : "—"} · {number(player.minutes)} min
+                    {player.team ? (
+                      <Link href={`/equipos/${slug(player.team.team_id, player.team.name)}?season=${view.season}`} className="flex items-center gap-1 hover:underline">
+                        <Crest team={player.team} size={12} />
+                        {player.team.name}
+                      </Link>
+                    ) : null}
+                    <span>
+                      · {player.role ? ROLE_SHORT[player.role] : "—"} · {number(player.minutes)} min
+                    </span>
                   </span>
                 </span>
                 <Link href={without(player.player_id)} aria-label={`Quitar a ${player.name}`} className="ml-1 rounded px-2 py-1 text-lg leading-none text-muted hover:text-ink">

@@ -85,7 +85,7 @@ function Probability({ match }: { match: StripMatch }) {
 }
 
 /** Partido a partido de un equipo en un torneo: resultado, rival y su nivel, sede y altitud, xG, formación declarada, importancia y probabilidad. */
-export default function MatchStrip({ matches, tournament }: { matches: StripMatch[]; tournament: string }) {
+export default function MatchStrip({ matches, tournament, season }: { matches: StripMatch[]; tournament: string; season: number }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
       <table className="w-full min-w-[940px] border-collapse text-sm">
@@ -138,7 +138,7 @@ export default function MatchStrip({ matches, tournament }: { matches: StripMatc
                 <span className="flex items-center gap-2">
                   <Crest team={match.rival} size={22} />
                   {match.rival ? (
-                    <Link href={`/equipos/${slug(match.rival.team_id, match.rival.name)}`} className="hover:underline">
+                    <Link href={`/equipos/${slug(match.rival.team_id, match.rival.name)}?season=${season}&torneo=${tournament}`} className="hover:underline">
                       {match.rival.name}
                     </Link>
                   ) : (

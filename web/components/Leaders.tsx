@@ -21,13 +21,19 @@ function Card({ category, season }: { category: LeaderCategory; season: number }
             <li key={row.player_id} className="flex items-center gap-2 border-t border-line py-1.5 first:border-0">
               <span className="num w-4 shrink-0 text-xs text-muted">{index + 1}</span>
               <PlayerPhoto name={row.name} photo={row.photo} color={row.team?.color} size={index === 0 ? 36 : 28} />
-              <Link href={`/jugadores/${slug(row.player_id, row.name)}?season=${season}`} className="min-w-0 flex-1 hover:underline">
-                <span className={`block truncate text-sm ${index === 0 ? "font-semibold" : ""}`}>{row.name}</span>
-                <span className="flex items-center gap-1 truncate text-xs text-muted">
-                  {row.team ? <Crest team={row.team} size={12} /> : null}
-                  {row.team?.name ?? "—"}
-                </span>
-              </Link>
+              <div className="min-w-0 flex-1">
+                <Link href={`/jugadores/${slug(row.player_id, row.name)}?season=${season}`} className={`block truncate text-sm hover:underline ${index === 0 ? "font-semibold" : ""}`}>
+                  {row.name}
+                </Link>
+                {row.team ? (
+                  <Link href={`/equipos/${slug(row.team.team_id, row.team.name)}?season=${season}`} className="flex items-center gap-1 truncate text-xs text-muted hover:underline">
+                    <Crest team={row.team} size={12} />
+                    {row.team.name}
+                  </Link>
+                ) : (
+                  <span className="text-xs text-muted">—</span>
+                )}
+              </div>
               <span className={`num shrink-0 ${index === 0 ? "text-lg font-bold" : "text-sm font-semibold"}`}>{number(row.value, digits)}</span>
             </li>
           ))}

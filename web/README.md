@@ -26,21 +26,22 @@ Para desarrollar la web con recarga en caliente: `npm run dev` en lugar de `buil
 | Ruta | Contenido |
 |---|---|
 | `/` | redirige a la liga de la última temporada |
-| `/liga/[temporada]/[torneo]` | tabla de liga (Apertura, Clausura o Acumulada, tras cada fecha) con estadísticas de equipo (xG, posesión, tiros, tiros al arco, córners, atajadas, faltas, tarjetas), filtros **Condición** (general, local, visitante) y **Valores** (promedio por partido o totales acumulados), orden por cualquier columna (`?cond=&valores=&orden=&dir=`) y probabilidad de campeonar |
+| `/liga/[temporada]/[torneo]` | **animación de la evolución de los puntos por jornada** (barras que suben y bajan de puesto; ▶, pausa, velocidad, barra deslizante y seguir a un equipo) junto a los filtros; tabla de liga (Apertura, Clausura o Acumulada, tras cada fecha) con estadísticas de equipo (xG, posesión, tiros, tiros al arco, córners, atajadas, faltas, tarjetas), filtros **Condición** (general, local, visitante) y **Valores** (promedio por partido o totales acumulados), orden por cualquier columna (`?cond=&valores=&orden=&dir=`) y probabilidad de campeonar |
 | `/comparador/clubes?season=&a=&b=` | dos clubes frente a frente con 51 estadísticas de equipo en 7 grupos (barras de dos lados, puesto en la liga y promedio de la liga); filtros torneo, condición y «lo que hace» o «lo que le hacen» (`&torneo=&cond=&lado=`) |
 | `/comparador/jugadores?season=&ids=` | de 2 a 4 jugadores de la misma posición lado a lado: cifras por 90 y percentil de cada uno; buscador para agregar (`&q=`) |
 | `/equipos/[slug]?season=&torneo=` | resumen, probabilidad, partido a partido (rival, altitud, xG, formación declarada, importancia), plantel |
 | `/jugadores?season=` | líderes de la temporada (goles, asistencias, G+A, xG, tiros al arco, pases clave, atajadas, valoración) y tabla de todos los jugadores con búsqueda, equipo, posición, minutos mínimos, edad, valores (totales o por 90) y orden por columna (`?q=&equipo=&rol=&min=&edad_min=&edad_max=&valores=&orden=&dir=&pag=`) |
 | `/jugadores/lista?ids=` | lista corta: los jugadores marcados con ★ (se guardan en el navegador y viajan en la URL, así que se comparten) |
 | `/jugadores/[slug]?season=` | ficha: totales, perfil de scouting (percentiles por posición y jugadores parecidos), mapa de tiros con xG, heatmap, historial por temporada |
-| `/partidos/[id]` | marcador, formaciones, tiros de ambos equipos, jugadores |
+| `/partidos?season=` | buscador de partidos: marcador, xG, posesión y tiros de cada partido, con filtros de torneo, fecha, equipo (y su rival, condición y resultado), jugados o pendientes, texto y fechas, y un resumen del conjunto (`?torneo=&fecha=&equipo=&rival=&cond=&res=&estado=&q=&desde=&hasta=&orden=&dir=&pag=`) |
+| `/partidos/[id]` | ruta, marcador, formaciones, tiros de ambos equipos, jugadores, los demás partidos de la fecha y enlaces a los partidos entre ambos y al comparador |
 | `/estado` | cobertura de datos, huecos conocidos, modelos y releases |
 
 Definiciones del scouting (rol, percentiles, similitud, qué métricas existen en cada temporada): `docs/recursos-dashboard/scouting-jugadores.md`.
 
-Comparador (reglas de cálculo y qué hay en cada temporada): `docs/recursos-dashboard/comparador.md`.
+Comparador (reglas de cálculo y qué hay en cada temporada): `docs/recursos-dashboard/comparador.md`. Carrera de puntos, buscador de partidos y mapa de navegación entre pantallas: `docs/recursos-dashboard/partidos-carrera-y-navegacion.md`.
 
-Todavía «próximamente»: estilo de juego, contextos, compañeros, buscador de partidos, simulador y tarjetas para compartir.
+Todavía «próximamente»: estilo de juego, contextos, compañeros, el detalle completo del partido (estadísticas por grupo, momentum, posiciones promedio), simulador y tarjetas para compartir.
 
 ## Variables de entorno (servidor)
 
@@ -52,7 +53,7 @@ Todavía «próximamente»: estilo de juego, contextos, compañeros, buscador de
 
 ## Pruebas
 
-`npm test` (Jest: formato, fechas, slugs, geometría de la cancha, filtros de jugadores y lista corta), `npm run typecheck` y `scripts/smoke_web.py` con la API y la web en marcha.
+`npm test` (Jest: formato, fechas, slugs, geometría de la cancha, filtros de jugadores, partidos y comparador, lista corta y la animación), `npm run typecheck`, y con la API y la web en marcha `scripts/smoke_web.py` (cada página responde con su contenido) y `scripts/check_links.py` (ningún enlace roto, encabezado completo y enlaces entre pantallas).
 
 ## Convenciones del diseño
 

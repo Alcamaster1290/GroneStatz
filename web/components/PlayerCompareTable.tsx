@@ -30,10 +30,12 @@ export default function PlayerCompareTable({ data }: { data: ComparePlayersData 
                     <Link href={`/jugadores/${slug(player.player_id, player.name)}?season=${data.season}`} className="block font-semibold hover:underline">
                       {player.name}
                     </Link>
-                    <span className="flex items-center gap-1 text-xs text-muted">
-                      {player.team ? <Crest team={player.team} size={12} /> : null}
-                      {player.team?.name}
-                    </span>
+                    {player.team ? (
+                      <Link href={`/equipos/${slug(player.team.team_id, player.team.name)}?season=${data.season}`} className="flex items-center gap-1 text-xs text-muted hover:underline">
+                        <Crest team={player.team} size={12} />
+                        {player.team.name}
+                      </Link>
+                    ) : null}
                     <span className="block text-xs text-muted">
                       {player.age !== null ? `${number(player.age, 0)} años · ` : ""}
                       {number(player.minutes)} min
