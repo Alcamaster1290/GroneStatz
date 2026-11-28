@@ -35,13 +35,14 @@ Para desarrollar la web con recarga en caliente: `npm run dev` en lugar de `buil
 | `/jugadores/[slug]?season=` | ficha: totales, perfil de scouting (percentiles por posición y jugadores parecidos), mapa de tiros con xG, heatmap, historial por temporada |
 | `/partidos?season=` | buscador de partidos: marcador, xG, posesión y tiros de cada partido, con filtros de torneo, fecha, equipo (y su rival, condición y resultado), jugados o pendientes, texto y fechas, y un resumen del conjunto (`?torneo=&fecha=&equipo=&rival=&cond=&res=&estado=&q=&desde=&hasta=&orden=&dir=&pag=`) |
 | `/partidos/[id]` | ruta, marcador, formaciones, **estadísticas de la transmisión y por grupo (51 de equipo, barras de dos lados), curva de impulso, posiciones promedio de ambos equipos, arqueros con sus atajadas**, tiros de ambos equipos, jugadores, los demás partidos de la fecha y enlaces a los partidos entre ambos y al comparador |
+| `/simulador?season=&torneo=&fecha=&real=&m<partido>=` | **simulador del torneo**: desde cualquier fecha de un Apertura o Clausura, fija el resultado de partidos que faltan (1, X o 2; o parte de los resultados reales) y ve cuánto cambia la probabilidad de campeonar, el podio y los puntos finales de cada equipo frente a simular todo con el Elo; recalcula en el momento y el escenario viaja en la URL |
 | `/estado` | cobertura de datos, huecos conocidos, modelos y releases |
 
 Definiciones del scouting (rol, percentiles, similitud, qué métricas existen en cada temporada): `docs/recursos-dashboard/scouting-jugadores.md`.
 
-Comparador (reglas de cálculo y qué hay en cada temporada): `docs/recursos-dashboard/comparador.md`. Carrera de puntos, buscador de partidos y mapa de navegación entre pantallas: `docs/recursos-dashboard/partidos-carrera-y-navegacion.md`.
+Simulador (reglas, verificación contra las tablas oficiales y límites): `docs/recursos-dashboard/simulador.md`. Comparador (reglas de cálculo y qué hay en cada temporada): `docs/recursos-dashboard/comparador.md`. Carrera de puntos, buscador de partidos y mapa de navegación entre pantallas: `docs/recursos-dashboard/partidos-carrera-y-navegacion.md`.
 
-Todavía «próximamente»: estilo de juego, contextos, compañeros, simulador y tarjetas para compartir.
+Todavía «próximamente»: estilo de juego, contextos, compañeros y tarjetas para compartir.
 
 ## Variables de entorno (servidor)
 

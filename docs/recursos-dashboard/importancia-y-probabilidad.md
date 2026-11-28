@@ -56,7 +56,7 @@ Las bandas Baja, Media y Alta casi no cambian con el piso; el efecto está en «
 Ejemplo (Alianza Lima, Apertura 2026, umbral 40, partido a partido): Baja ×7, Media ×2, Alta ×5 y Crítica ×3 en las últimas tres jornadas; terminó con 40.
 
 ## Probabilidad de campeonar
-Elo partido a partido en orden de fecha y simulación Monte Carlo (3.000 simulaciones) del resto del torneo desde cada estado, con incertidumbre de rating σ = 120. El desempate es diferencia de gol.
+Elo partido a partido en orden de fecha y simulación Monte Carlo (3.000 simulaciones) del resto del torneo desde cada estado, con incertidumbre de rating σ = 120. El desempate es diferencia de gol. El mismo modelo, vuelto interactivo (resultados hipotéticos desde cualquier fecha), es el [simulador](simulador.md).
 
 Parámetros ajustados con 2023-2025 (2022 solo calienta los ratings): **K = 20, ventaja de local = 70, altitud = 60 puntos Elo por cada 1.000 m, regresión a la media = 0, empate máximo = 0,32**. Un partido con 3.300 m de diferencia (Cusco contra un equipo de costa) suma unos 200 puntos Elo a los 70 de local.
 

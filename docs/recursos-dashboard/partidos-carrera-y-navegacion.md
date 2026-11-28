@@ -29,19 +29,20 @@ Catálogo de los partidos de una temporada (`GET /v1/seasons/{temporada}/matches
 
 ## Navegación entre pantallas
 
-Toda pantalla lleva el encabezado con **Liga, Partidos, Jugadores, Comparador, Lista corta y Estado de los datos**; «Liga» va directo a la tabla del torneo más reciente. Además, cada pantalla enlaza en su contenido a las que le corresponden:
+Toda pantalla lleva el encabezado con **Liga, Partidos, Jugadores, Comparador, Simulador, Lista corta y Estado de los datos**; «Liga» va directo a la tabla del torneo más reciente. Además, cada pantalla enlaza en su contenido a las que le corresponden:
 
 | Desde | Lleva a |
 |---|---|
-| Liga | cada equipo, los partidos del torneo (o de la fecha elegida), los jugadores de la temporada, el comparador (los dos primeros); la animación enlaza al partido y al equipo seguido |
-| Equipo | ruta (liga › torneo › equipo), todos sus partidos, sus jugadores, comparar con otro club, cada rival, cada partido y cada jugador del plantel |
+| Liga | cada equipo, los partidos del torneo (o de la fecha elegida), los jugadores de la temporada, el comparador (los dos primeros); la animación enlaza al partido y al equipo seguido, y el simulador de lo que queda del torneo |
+| Equipo | ruta (liga › torneo › equipo), todos sus partidos, sus jugadores, comparar con otro club, simular el torneo, cada rival, cada partido y cada jugador del plantel |
 | Jugador | ruta (jugadores › equipo › jugador), el equipo de **esa** temporada, comparar, los partidos y compañeros del equipo, la tabla, los jugadores parecidos |
 | Jugadores | cada jugador y equipo, comparar, tabla, partidos, lista corta |
 | Lista corta | cada jugador y equipo, todos los jugadores, comparar |
 | Comparador de clubes | cada equipo, la tabla, **los partidos entre ambos**, jugadores, comparador de jugadores |
 | Comparador de jugadores | cada jugador y equipo, todos los jugadores, lista corta, tabla, comparador de clubes |
 | Partidos | cada partido y equipo, la tabla, jugadores del equipo, comparar clubes |
-| Partido | ruta (liga › torneo › fecha), los partidos entre ambos, todos los de cada equipo, comparar los dos clubes, **los demás partidos de la fecha**, cada jugador |
+| Partido | ruta (liga › torneo › fecha), los partidos entre ambos, todos los de cada equipo, comparar los dos clubes, **los demás partidos de la fecha**, **simular el torneo desde antes de ese partido**, cada jugador |
+| Simulador | ruta (liga › simulador), la tabla del torneo, cada equipo, los partidos de la fecha siguiente |
 | Estado | liga, partidos, jugadores |
 
 `py -3.11 scripts/check_links.py` lo comprueba con datos reales: recorre la web desde las pantallas principales y verifica que ningún enlace interno esté roto, que todas las pantallas tengan el encabezado completo y que cada tipo de pantalla enlace a las que le corresponden en su contenido.

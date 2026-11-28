@@ -95,7 +95,7 @@ Alvaro aclaró que el Streamlit es sobre todo **una referencia del tipo de infor
 | Comparador de jugadores | percentiles por rol | **hecho (2026-11-28)** |
 | Buscador de partidos | catálogo con filtros | **hecho (2026-11-28)**, ver `partidos-carrera-y-navegacion.md` |
 | Jugadores y Scouting | `Player Stats` (staging), xG propio, edad, posición, fotos (89,3 %) | **hecho (2026-11-28)**: per-90, percentiles por rol, jugadores parecidos, filtros por edad, posición y minutos, y lista corta |
-| Simulador predictivo | Elo con altitud y Monte Carlo (ya calcula la probabilidad de título) | falta exponerlo de forma interactiva (resultados hipotéticos) |
+| Simulador predictivo | Elo con altitud y Monte Carlo (ya calcula la probabilidad de título) | **hecho (2026-11-28)**: resultados hipotéticos y partir de los resultados reales, ver [`simulador.md`](simulador.md) |
 
 **Orden propuesto con este criterio:** (1) tablas de liga con estadísticas y los filtros Condición y Valores; (2) Jugadores y Scouting; (3) Comparador; (4) Buscador de partidos; (5) Simulador.
 
