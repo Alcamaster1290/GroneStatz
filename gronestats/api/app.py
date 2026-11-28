@@ -211,6 +211,17 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     ) -> dict[str, Any]:
         return run(queries.compare_clubs, season, a, b, tournament.value, condition.value, side.value)
 
+    @app.get("/v1/seasons/{season}/simulator")
+    def simulator(
+        season: int,
+        tournament: Tournament = Tournament.clausura,
+        round: int | None = Query(default=None, ge=0, description="fecha desde la que se simula; por omisión la actual (en un torneo terminado, cuatro fechas antes del final)"),
+        h: str | None = Query(default=None, max_length=4000, description="hipótesis: partido:goles-goles separadas por coma, por ejemplo 15362077:2-1,15362080:0-0"),
+        real: bool = False,
+        n: int = queries.DEFAULT_SIMULATIONS,
+    ) -> dict[str, Any]:
+        return run(queries.simulator, season, tournament.value, round, h, real, n)
+
     @app.get("/v1/seasons/{season}/compare/players")
     def compare_players(season: int, ids: str = Query(max_length=120, description="de 2 a 4 ids de jugador separados por coma")) -> dict[str, Any]:
         try:

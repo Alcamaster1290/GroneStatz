@@ -8,17 +8,22 @@ formaciones, tablas oficiales) vienen ya calculadas en el release. Un dato que f
 from __future__ import annotations
 
 import json
+import re
 import unicodedata
+import weakref
 from datetime import datetime, timedelta
 from typing import Any
 
 import pandas as pd
 
+from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
 from gronestats.analysis.player_scouting import metric_values
 from gronestats.analysis.team_metrics import GROUPS as TEAM_GROUPS
 from gronestats.analysis.team_metrics import METRICS as TEAM_METRICS
 from gronestats.analysis.team_metrics import OWN_XG_KEY, TeamMetric
+from gronestats.analysis.scenario import simulate_scenario, tournament_state
+from gronestats.analysis.title_race import EloParams
 from gronestats.api.store import Release, records
 
 STALE_AFTER_HOURS = 48
@@ -1004,4 +1009,142 @@ def status(release: Release) -> dict[str, Any]:
         "ledger": release.manifest.get("ledger", {}),
         "models": models,
         "release_log": records(release.q("SELECT * FROM release_log ORDER BY built_at DESC")),
+    }
+
+
+# --- simulador de escenarios --------------------------------------------------------------------------------------------
+
+SIMULATION_RANGE = (500, 20000)
+DEFAULT_SIMULATIONS = 3000
+MAX_GOALS = 15
+RESERVED_ROUNDS = 4  # en un torneo terminado, el simulador arranca cuando faltaban estas fechas
+SIMULATION_TOURNAMENTS = ("Apertura", "Clausura")  # el campeón del año sale de una final que no está en el bundle: aquí solo los torneos cortos
+DEFAULT_SIGMA = 120.0
+_SCENARIO_FRAMES: "weakref.WeakKeyDictionary[Release, pd.DataFrame]" = weakref.WeakKeyDictionary()
+
+
+def _scenario_matches(release: Release) -> pd.DataFrame:
+    """Los partidos de todas las temporadas con lo que pide ``analysis.scenario``: sin anulados, con la ventaja de altitud y el marcador adjudicado marcado.
+    La ventaja es la de ``title_race.altitude_edge``: metros que el estadio supera a la sede habitual del visitante (la mediana de sus partidos de local)."""
+    cached = _SCENARIO_FRAMES.get(release)
+    if cached is not None:
+        return cached
+    frame = release.q(
+        "SELECT m.season, m.tournament AS tour, m.round_number, m.match_id, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.date, v.altitud_msnm AS altitude "
+        "FROM matches m LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad"
+    )
+    frame = frame[~is_annulled(frame["status"])].copy()
+    frame["awarded"] = is_official_award(frame["status"])
+    frame["date"] = pd.to_datetime(frame["date"])
+    venue = frame["altitude"].astype(float)
+    base = venue.groupby(frame["home_id"]).median()
+    frame["altitude_edge"] = (venue - frame["away_id"].map(base)).clip(lower=0)
+    frame = frame.drop(columns=["altitude"]).reset_index(drop=True)
+    _SCENARIO_FRAMES[release] = frame
+    return frame
+
+
+def _elo_settings(release: Release) -> tuple[EloParams, float]:
+    """Parámetros del Elo y σ del rating con los que se ajustó el release (``model_runs``); si faltan, los de ``EloParams`` y σ = 120."""
+    rows = release.q("SELECT params FROM model_runs WHERE model = 'elo' ORDER BY version DESC LIMIT 1")
+    saved = json.loads(rows["params"].iloc[0]) if not rows.empty else {}
+    fields = {name: float(saved[name]) for name in ("k", "home", "altitude", "regression", "draw_max", "initial") if saved.get(name) is not None}
+    return EloParams(**fields), float(saved.get("sigma") or DEFAULT_SIGMA)
+
+
+def parse_hypotheses(text: str | None) -> dict[int, tuple[int, int]]:
+    """``"15362077:2-1,15362080:0-0"`` -> {partido: (goles local, goles visita)}. Un marcador mal escrito o un partido repetido es un error."""
+    result: dict[int, tuple[int, int]] = {}
+    for token in (text or "").split(","):
+        token = token.strip()
+        if not token:
+            continue
+        match = re.fullmatch(r"(\d{1,12}):(\d{1,2})-(\d{1,2})", token)
+        if match is None:
+            raise Invalid(f"hipótesis mal escrita: «{token}» (se espera partido:goles-goles, por ejemplo 15362077:2-1)")
+        match_id, home, away = int(match.group(1)), int(match.group(2)), int(match.group(3))
+        if max(home, away) > MAX_GOALS:
+            raise Invalid(f"un marcador de más de {MAX_GOALS} goles no es una hipótesis razonable: «{token}»")
+        if match_id in result:
+            raise Invalid(f"el partido {match_id} tiene dos hipótesis")
+        result[match_id] = (home, away)
+    return result
+
+
+def simulator(release: Release, season: int, tournament: str, round_number: int | None, hypotheses_text: str | None, real: bool, n_sim: int) -> dict[str, Any]:
+    """Simula lo que queda de un torneo corto desde el estado tras la fecha ``round_number`` (por omisión, la actual; en un torneo terminado, cuando faltaban cuatro fechas).
+
+    ``hypotheses_text`` (``partido:goles-goles`` separados por coma) fija el marcador de partidos que faltan; con ``real`` se fijan todos al marcador que de verdad tuvieron (si se miró el torneo desde una fecha anterior) y las
+    hipótesis los modifican: así se pregunta «¿y si ese partido hubiera terminado distinto?». Una hipótesis sobre un partido que ya estaba jugado en esa fecha se ignora y se informa.
+    La respuesta compara el escenario con la base (sin hipótesis) usando los mismos números aleatorios."""
+    hypotheses = parse_hypotheses(hypotheses_text)
+    if tournament not in SIMULATION_TOURNAMENTS:
+        raise Invalid("el simulador es de los torneos cortos: Apertura o Clausura")
+    if not SIMULATION_RANGE[0] <= n_sim <= SIMULATION_RANGE[1]:
+        raise Invalid(f"n debe estar entre {SIMULATION_RANGE[0]} y {SIMULATION_RANGE[1]} simulaciones")
+    frame = _scenario_matches(release)
+    mine = frame[(frame["season"] == season) & (frame["tour"] == tournament)]
+    if mine.empty:
+        raise NotFound(f"no hay partidos del {tournament} {season}")
+    scored = mine["home_score"].notna() & mine["away_score"].notna()
+    last_round = int(mine["round_number"].max())
+    complete = bool(scored.all())
+    default_round = max(0, last_round - RESERVED_ROUNDS) if complete else int(mine.loc[scored, "round_number"].max()) if scored.any() else 0
+    cut = default_round if round_number is None else round_number
+    if not 0 <= cut <= last_round:
+        raise Invalid(f"la fecha debe estar entre 0 y {last_round}")
+
+    params, sigma = _elo_settings(release)
+    state = tournament_state(frame, params, season, tournament, cut)
+    by_id = {fixture.match_id: fixture for fixture in state.fixtures}
+    ignored = sorted(match_id for match_id in hypotheses if match_id not in by_id)
+    applied = {match_id: score for match_id, score in hypotheses.items() if match_id in by_id}
+    fixed = {match_id: fixture.real for match_id, fixture in by_id.items() if real and fixture.real is not None}
+    fixed.update(applied)
+    finals: dict[int, dict[str, int]] = {}
+    sanctions: dict[int, int] = {}
+    if complete:
+        table = release.q(
+            "SELECT team_id, pos, pts FROM standings WHERE season = ? AND tournament = ? AND round_number = (SELECT max(round_number) FROM standings WHERE season = ? AND tournament = ?)",
+            [season, tournament, season, tournament],
+        )
+        finals = {int(row.team_id): {"pos": int(row.pos), "pts": int(row.pts)} for row in table.itertuples()}
+        earned: dict[int, int] = {}
+        for item in mine.itertuples():  # puntos de los partidos: lo que falta (o sobra) frente a la tabla oficial es una sanción
+            home_points, away_points = (3, 0) if item.home_score > item.away_score else (1, 1) if item.home_score == item.away_score else (0, 3)
+            earned[int(item.home_id)] = earned.get(int(item.home_id), 0) + home_points
+            earned[int(item.away_id)] = earned.get(int(item.away_id), 0) + away_points
+        sanctions = {team: finals[team]["pts"] - earned.get(team, 0) for team in finals if finals[team]["pts"] != earned.get(team, 0)}
+    result = simulate_scenario(state, params, fixed, n_sim=n_sim, sigma=sigma, sanctions=sanctions)
+    order = sorted(range(len(state.teams)), key=lambda i: (-state.points[i], -state.goal_diff[i], state.teams[i]))
+    now_position = {state.teams[i]: place + 1 for place, i in enumerate(order)}
+    teams = []
+    for i, team_id in enumerate(state.teams):
+        teams.append(
+            {
+                "team": _ref(release, team_id), "played": int(state.played[i]), "points": int(state.points[i]), "goal_diff": int(state.goal_diff[i]), "position_now": now_position[team_id],
+                "rating": round(float(state.ratings[i]), 1), "p_title": round(float(result.p_title[i]), 4), "p_title_base": round(float(result.p_title_base[i]), 4), "p_podium": round(float(result.p_podium[i]), 4),
+                "points_expected": round(float(result.points_mean[i]), 2), "points_low": round(float(result.points_low[i]), 1), "points_high": round(float(result.points_high[i]), 1),
+                "position_expected": round(float(result.expected_position[i]), 2), "final": finals.get(team_id), "sanction": sanctions.get(team_id),
+            }
+        )
+    teams.sort(key=lambda row: (-row["p_title"], -row["points_expected"], row["team"]["name"] if row["team"] else ""))
+    dates = {int(item.match_id): item.date for item in mine.itertuples()}
+    status = {int(item.match_id): item.status for item in mine.itertuples()}
+    remaining = []
+    for fixture, (win, draw, lose) in zip(state.fixtures, result.fixture_probabilities):
+        score = fixed.get(fixture.match_id)
+        remaining.append(
+            {
+                "match_id": fixture.match_id, "round": fixture.round_number, "date": _iso(dates.get(fixture.match_id)), "status": _py(status.get(fixture.match_id)),
+                "home": _ref(release, fixture.home_id), "away": _ref(release, fixture.away_id), "p_home": round(win, 4), "p_draw": round(draw, 4), "p_away": round(lose, 4),
+                "real": {"home": fixture.real[0], "away": fixture.real[1]} if fixture.real else None,
+                "fixed": {"home": score[0], "away": score[1], "source": "hipotesis" if fixture.match_id in applied else "real"} if score else None,
+            }
+        )
+    return {
+        "release_id": release.release_id, "season": season, "tournament": tournament, "round": cut,
+        "rounds": {"last": last_round, "default": default_round}, "complete": complete, "real": real,
+        "model": {"k": params.k, "home": params.home, "altitude": params.altitude, "draw_max": params.draw_max, "sigma": sigma, "n_sim": n_sim},
+        "teams": teams, "remaining": remaining, "hypotheses": len(applied), "fixed": len(fixed), "ignored": ignored,
     }
