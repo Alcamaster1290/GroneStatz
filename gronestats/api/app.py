@@ -47,7 +47,21 @@ class Order(str, Enum):
     asc = "asc"
 
 
+class PlayerValues(str, Enum):
+    totales = "totales"
+    por90 = "por90"
+
+
+class Role(str, Enum):
+    G = "G"
+    D = "D"
+    M = "M"
+    F = "F"
+
+
 SortKey = Enum("SortKey", {key: key for key in queries.LEAGUE_SORTS}, type=str)
+PlayerSort = Enum("PlayerSort", {key: key for key in queries.PLAYER_SORTS}, type=str)
+MAX_IDS = 50
 
 
 def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -> FastAPI:
@@ -109,6 +123,34 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     ) -> dict[str, Any]:
         return run(queries.league_table, season, tournament.value if tournament else None, round, condition.value, values.value, sort.value, order.value)
 
+    @app.get("/v1/seasons/{season}/players")
+    def players(
+        season: int,
+        q: str | None = Query(default=None, max_length=80),
+        team_id: int | None = None,
+        role: Role | None = None,
+        min_minutes: int = Query(default=queries.DEFAULT_MIN_MINUTES, ge=0, le=5000),
+        age_min: float | None = Query(default=None, ge=14, le=60),
+        age_max: float | None = Query(default=None, ge=14, le=60),
+        ids: str | None = Query(default=None, max_length=400, description="ids de jugador separados por coma (lista corta)"),
+        values: PlayerValues = PlayerValues.totales,
+        sort: PlayerSort = PlayerSort.goals,  # type: ignore[assignment]
+        order: Order = Order.desc,
+        limit: int = Query(default=50, ge=1, le=queries.MAX_PAGE),
+        offset: int = Query(default=0, ge=0),
+    ) -> dict[str, Any]:
+        try:
+            wanted = [int(token) for token in ids.split(",") if token.strip()] if ids else None
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="ids debe ser una lista de números separados por coma") from exc
+        if wanted is not None and len(wanted) > MAX_IDS:
+            raise HTTPException(status_code=422, detail=f"ids admite como máximo {MAX_IDS} jugadores")
+        return run(queries.players_index, season, q, team_id, role.value if role else None, min_minutes, age_min, age_max, wanted, values.value, sort.value, order.value, limit, offset)
+
+    @app.get("/v1/seasons/{season}/player-leaders")
+    def player_leaders(season: int, limit: int = Query(default=5, ge=1, le=20)) -> dict[str, Any]:
+        return run(queries.player_leaders, season, limit)
+
     @app.get("/v1/teams/{team_id}/seasons/{season}/matches")
     def team_matches(team_id: int, season: int) -> dict[str, Any]:
         return run(queries.team_matches, team_id, season)
@@ -128,6 +170,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     @app.get("/v1/players/{player_id}")
     def player(player_id: int, season: int | None = None) -> dict[str, Any]:
         return run(queries.player_profile, player_id, season)
+
+    @app.get("/v1/players/{player_id}/scouting")
+    def player_scouting(player_id: int, season: int | None = None) -> dict[str, Any]:
+        return run(queries.player_scouting, player_id, season)
 
     @app.get("/v1/players/{player_id}/shots")
     def player_shots(player_id: int, season: int | None = None) -> dict[str, Any]:

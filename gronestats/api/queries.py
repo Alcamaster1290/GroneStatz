@@ -8,11 +8,14 @@ formaciones, tablas oficiales) vienen ya calculadas en el release. Un dato que f
 from __future__ import annotations
 
 import json
+import unicodedata
 from datetime import datetime, timedelta
 from typing import Any
 
 import pandas as pd
 
+from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
+from gronestats.analysis.player_scouting import metric_values
 from gronestats.api.store import Release, records
 
 STALE_AFTER_HOURS = 48
@@ -380,6 +383,144 @@ def player_heatmap(release: Release, player_id: int, season: int | None) -> dict
     return {
         "release_id": release.release_id, "player_id": player_id, "season": season, "cols": HEATMAP_BINS, "rows": HEATMAP_BINS, "total": total, "matches": int(matches),
         "cells": [{"ix": int(row.ix), "iy": int(row.iy), "n": int(row.n)} for row in cells.itertuples()], "missing_reason": None if total else "no_data",
+    }
+
+
+INDEX_COUNTS = ("goals", "assists", "xg", "shots", "shots_on_target", "key_passes", "dribbles_won", "passes", "tackles", "interceptions", "aerials_won", "saves")
+INDEX_RATES = ("pass_pct", "duel_pct")
+PLAYER_SORTS = ("name", "age", "matches", "minutes", "rating", *INDEX_COUNTS, *INDEX_RATES)
+DEFAULT_MIN_MINUTES = 450  # el mismo mínimo que usan los percentiles
+MAX_PAGE = 200
+LEADER_MIN_MINUTES = 900  # para la valoración media: con menos minutos un par de partidos buenos la dispara
+LEADERS = (  # (clave, etiqueta, columna, solo un rol, mínimo de minutos)
+    ("goals", "Goles", "goals", None, 0), ("assists", "Asistencias", "assists", None, 0), ("goal_actions", "Goles + asistencias", "goal_actions", None, 0), ("xg", "xG", "xg", None, 0),
+    ("shots_on_target", "Tiros al arco", "shots_on_target", None, 0), ("key_passes", "Pases clave", "key_passes", None, 0), ("saves", "Atajadas", "saves", "G", 0),
+    ("rating", "Valoración media", "rating", None, LEADER_MIN_MINUTES),
+)
+PLAYER_COLUMNS = ("player_id", "name", "short_name", "photo", "team_id", "role", "age", "height", "matches", "minutes", "rating")
+
+
+def _fold(text: Any) -> str:
+    """Minúsculas y sin tildes, para buscar «Alvaro» y encontrar «Álvaro»."""
+    return "".join(char for char in unicodedata.normalize("NFKD", str(text)) if not unicodedata.combining(char)).casefold()
+
+
+def _season_players(release: Release, season: int) -> pd.DataFrame:
+    return release.q("SELECT ps.*, p.name, p.short_name, p.photo FROM player_season ps JOIN players p ON p.player_id = ps.player_id WHERE ps.season = ?", [season])
+
+
+def _player_ref(release: Release, row: dict[str, Any]) -> dict[str, Any]:
+    team = release.team(_int(row.get("team_id"))) or {}
+    return {
+        "player_id": int(row["player_id"]), "name": row.get("name"), "short_name": row.get("short_name"), "photo": Release.photo_url(row.get("photo")),
+        "team": {key: team.get(key) for key in ("team_id", "name", "color", "crest")} if team else None,
+    }
+
+
+def players_index(
+    release: Release, season: int, q: str | None, team_id: int | None, role: str | None, min_minutes: int, age_min: float | None, age_max: float | None,
+    ids: list[int] | None, values: str, sort: str, order: str, limit: int, offset: int,
+) -> dict[str, Any]:
+    """Jugadores de una temporada con filtros (búsqueda, equipo, rol, minutos, edad) y estadísticas por 90 o en total.
+
+    Una estadística que la temporada no registró viene como ``None`` (y su nombre en ``unavailable``): nunca como 0."""
+    frame = _season_players(release, season)
+    if frame.empty:
+        raise NotFound(f"no hay estadísticas de jugadores de {season}")
+    stats = pd.DataFrame(index=frame.index)
+    for column in INDEX_COUNTS:
+        numerator, basis = per90_parts(column)
+        stats[column] = frame[column] if values == "totales" else frame[numerator] / frame[basis].where(frame[basis] > 0) * 90
+    for column in INDEX_RATES:
+        stats[column] = metric_values(frame, METRICS[column])
+    table = pd.concat([frame[list(PLAYER_COLUMNS)], stats], axis=1)
+    mask = table["minutes"] >= min_minutes
+    if ids:
+        mask &= table["player_id"].isin(ids)
+    if team_id is not None:
+        mask &= table["team_id"] == team_id
+    if role:
+        mask &= table["role"] == role
+    if age_min is not None:
+        mask &= table["age"] >= age_min
+    if age_max is not None:
+        mask &= table["age"] <= age_max
+    if q and q.strip():
+        needle = _fold(q.strip())
+        mask &= (table["name"].fillna("") + " " + table["short_name"].fillna("")).map(_fold).str.contains(needle, regex=False)
+    table = table[mask].assign(_name=lambda f: f["name"].fillna("").map(_fold))
+    ascending = order == "asc"
+    table = table.sort_values(["_name"] if sort == "name" else [sort, "_name"], ascending=[ascending] if sort == "name" else [ascending, True], na_position="last", kind="stable")
+    page = table.iloc[offset : offset + limit].drop(columns="_name")
+    for column in ("matches", "minutes"):
+        page[column] = page[column].round().astype("Int64")
+    rows = [{**_player_ref(release, row), **{key: row[key] for key in row if key not in ("name", "short_name", "photo", "team_id")}} for row in records(page.round(3))]
+    shots = release.q("SELECT expected, missing FROM data_coverage WHERE season = ? AND kind = 'shots'", [season])
+    missing = int(shots["missing"].iloc[0]) if not shots.empty else 0
+    return {
+        "release_id": release.release_id, "season": season, "total": int(len(table)), "limit": limit, "offset": offset,
+        "filters": {"q": q, "team_id": team_id, "role": role, "min_minutes": min_minutes, "age_min": age_min, "age_max": age_max, "values": values, "sort": sort, "order": order},
+        "unavailable": [column for column in (*INDEX_COUNTS, *INDEX_RATES) if stats[column].isna().all()],
+        "note": f"Faltan los tiros de {missing} de {int(shots['expected'].iloc[0])} partidos de {season}: los tiros y el xG de esa temporada están incompletos." if missing else None,
+        "rows": rows,
+    }
+
+
+def player_leaders(release: Release, season: int, limit: int) -> dict[str, Any]:
+    """Los primeros de cada lista de televisión: goles, asistencias, xG, tiros al arco, pases clave, atajadas y valoración."""
+    frame = _season_players(release, season)
+    if frame.empty:
+        raise NotFound(f"no hay estadísticas de jugadores de {season}")
+    frame = frame.assign(goal_actions=frame["goals"] + frame["assists"])
+    categories = []
+    for key, label, column, only_role, minimum in LEADERS:
+        pool = frame[frame["minutes"] >= minimum] if minimum else frame
+        if only_role:
+            pool = pool[pool["role"] == only_role]
+        pool = pool[pool[column].notna() & (pool[column] > 0)].sort_values([column, "minutes", "name"], ascending=[False, True, True]).head(limit)
+        rows = [{**_player_ref(release, row), "value": round(float(row[column]), 2) if column in ("xg", "rating") else int(row[column]), "matches": _int(row["matches"]), "minutes": _int(row["minutes"])} for row in records(pool)]
+        categories.append({"key": key, "label": label, "kind": "media" if column == "rating" else "total", "min_minutes": minimum or None, "role": only_role, "rows": rows})
+    return {"release_id": release.release_id, "season": season, "categories": categories}
+
+
+def player_scouting(release: Release, player_id: int, season: int | None) -> dict[str, Any]:
+    """Perfil de scouting de un jugador en una temporada: cifras por 90 de su rol con el percentil frente a su grupo y los cinco más parecidos."""
+    _player_row(release, player_id)
+    available = [int(value) for value in release.q("SELECT season FROM player_season WHERE player_id = ? ORDER BY season DESC", [player_id])["season"]]
+    base = {"release_id": release.release_id, "player_id": player_id, "seasons": available, "min_minutes": MIN_POOL_MINUTES}
+    if not available:
+        return {**base, "season": None, "available": False, "missing_reason": "no_data", "groups": [], "similar": []}
+    if season is not None and season not in available:
+        return {**base, "season": season, "available": False, "missing_reason": "no_data_for_season", "groups": [], "similar": []}
+    selected = season if season is not None else available[0]
+    row = release.q("SELECT * FROM player_season WHERE season = ? AND player_id = ?", [selected, player_id])
+    player = row.iloc[0]
+    role = _py(player["role"])
+    summary = {"role": role, "role_label": ROLES.get(role), "age": _py(player["age"]), "height": _py(player["height"]), "matches": _int(player["matches"]), "minutes": _int(player["minutes"]), "rating": _py(player["rating"]), "team": _ref(release, player["team_id"])}
+    if role not in PROFILES:
+        return {**base, "season": selected, "available": False, "missing_reason": "no_role", **summary, "groups": [], "similar": []}
+    eligible = float(player["minutes"]) >= MIN_POOL_MINUTES
+    percentiles = {item["metric"]: item for item in records(release.q("SELECT metric, value, percentile, pool FROM player_percentiles WHERE season = ? AND player_id = ?", [selected, player_id]))}
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for key in PROFILES[role]:
+        metric = METRICS[key]
+        value = _py(metric_values(row, metric).iloc[0])
+        if value is None:
+            continue
+        percentile = percentiles.get(key)
+        groups.setdefault(metric.group, []).append(
+            {"key": key, "label": metric.label, "unit": metric.unit, "value": round(float(value), 3), "percentile": percentile["percentile"] if percentile else None, "pool": percentile["pool"] if percentile else None, "lower_is_better": metric.lower_is_better}
+        )
+    similar = release.q(
+        "SELECT s.rank, s.similarity, s.neighbor_id AS player_id, p.name, p.short_name, p.photo, ps.team_id, ps.role, ps.age, ps.minutes "
+        "FROM player_similarity s JOIN players p ON p.player_id = s.neighbor_id JOIN player_season ps ON ps.player_id = s.neighbor_id AND ps.season = s.season "
+        "WHERE s.season = ? AND s.player_id = ? ORDER BY s.rank",
+        [selected, player_id],
+    )
+    return {
+        **base, "season": selected, "available": True, "missing_reason": None, **summary, "eligible": eligible,
+        "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items()],
+        "similar": [{**_player_ref(release, item), "rank": int(item["rank"]), "similarity": item["similarity"], "age": item["age"], "minutes": _int(item["minutes"])} for item in records(similar)],
     }
 
 
