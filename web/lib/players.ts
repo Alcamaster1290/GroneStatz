@@ -24,9 +24,9 @@ export interface PlayerView {
 
 export type RawSearch = Record<string, string | string[] | undefined>;
 
-const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
+export const first = (value: string | string[] | undefined): string | undefined => (Array.isArray(value) ? value[0] : value);
 
-function numberOf(value: string | undefined): number | null {
+export function numberOf(value: string | undefined): number | null {
   if (value === undefined || value.trim() === "") return null;
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;

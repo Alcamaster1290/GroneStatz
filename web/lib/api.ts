@@ -19,3 +19,14 @@ export async function getJson<T>(path: string): Promise<T> {
 export function asset(path: string | null | undefined): string | null {
   return path ? `${PUBLIC_URL}${path}` : null;
 }
+
+export type ApiResult<T> = { ok: true; data: T } | { ok: false; status: number; detail: string };
+
+/** GET que no lanza ni da 404 de página: devuelve el error de la API (por ejemplo «compara jugadores de la misma posición») para mostrarlo en la pantalla. */
+export async function getJsonSafe<T>(path: string): Promise<ApiResult<T>> {
+  const response = await fetch(`${INTERNAL_URL}${path}`, { cache: "no-store", next: { tags: ["release"] } });
+  if (response.ok) return { ok: true, data: (await response.json()) as T };
+  if (response.status >= 500) throw new Error(`La API respondió ${response.status} en ${path}`);
+  const body = (await response.json().catch(() => null)) as { detail?: unknown } | null;
+  return { ok: false, status: response.status, detail: typeof body?.detail === "string" ? body.detail : "La solicitud no es válida." };
+}

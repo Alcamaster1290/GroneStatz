@@ -30,6 +30,10 @@ def main() -> int:
     without_photo = next((player for player in squad if not player["photo"]), squad[-1])
     top = api.get(f"/v1/seasons/{season}/player-leaders", params={"limit": 3}).json()["categories"][0]["rows"]
     scorer, runner_up = top[0], top[1]
+    forwards = api.get(f"/v1/seasons/{season}/players", params={"role": "F", "limit": 3}).json()["rows"]
+    keeper = api.get(f"/v1/seasons/{season}/players", params={"role": "G", "limit": 1}).json()["rows"][0]
+    second = standings["rows"][1]
+    forward_ids = ",".join(str(player["player_id"]) for player in forwards)
 
     checks = [
         ("/", ["Tabla tras la fecha", leader["name"]]),
@@ -51,6 +55,17 @@ def main() -> int:
         (f"/jugadores?season=inventada&orden=magia&rol=X", ["Explorar jugadores"]),  # parámetros inválidos caen al valor por defecto
         (f"/jugadores/lista?ids={scorer['player_id']},{runner_up['player_id']}&season={season}", ["Lista corta", scorer["name"], runner_up["name"]]),
         ("/jugadores/lista", ["Todavía no marcaste a nadie"]),
+        ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}", ["Comparador · Clubes", leader["name"], second["name"], "Posesión", "Liga:", "Precisión de pases", "Portería"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&torneo=Clausura&cond=local&lado=contra", ["Lo que le hacen", "Lo que hacen los rivales", "menos es mejor"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}", ["Elige dos clubes para compararlos"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={leader['team_id']}", ["elige dos clubes distintos"]),
+        (f"/comparador/jugadores?season={season}&ids={forward_ids}", ["Comparador · Jugadores", forwards[0]["name"], forwards[2]["name"], "Resalta al mejor de cada fila", "Quitar"]),
+        (f"/comparador/jugadores?season={season}&ids={forwards[0]['player_id']}&q={forwards[1]['name'].split()[0]}", ["Resultados de la búsqueda", "Agregar a"]),
+        (f"/comparador/jugadores?season={season}&ids={forwards[0]['player_id']},{keeper['player_id']}", ["misma posición"]),
+        (f"/comparador/jugadores?season={season}", ["Busca al primer jugador"]),
+        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Comparar con otro club"]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Comparar con otro jugador"]),
         (f"/partidos/{first_match['match_id']}", ["Tiros y xG", "Formación declarada", "Jugadores"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
@@ -61,7 +76,7 @@ def main() -> int:
         ok = response.status_code == 200 and not missing
         failures += not ok
         print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
-    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999")
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999")
     for path in not_found:
         status = web.get(path).status_code
         failures += status != 404

@@ -27,6 +27,8 @@ Para desarrollar la web con recarga en caliente: `npm run dev` en lugar de `buil
 |---|---|
 | `/` | redirige a la liga de la última temporada |
 | `/liga/[temporada]/[torneo]` | tabla de liga (Apertura, Clausura o Acumulada, tras cada fecha) con estadísticas de equipo (xG, posesión, tiros, tiros al arco, córners, atajadas, faltas, tarjetas), filtros **Condición** (general, local, visitante) y **Valores** (promedio por partido o totales acumulados), orden por cualquier columna (`?cond=&valores=&orden=&dir=`) y probabilidad de campeonar |
+| `/comparador/clubes?season=&a=&b=` | dos clubes frente a frente con 51 estadísticas de equipo en 7 grupos (barras de dos lados, puesto en la liga y promedio de la liga); filtros torneo, condición y «lo que hace» o «lo que le hacen» (`&torneo=&cond=&lado=`) |
+| `/comparador/jugadores?season=&ids=` | de 2 a 4 jugadores de la misma posición lado a lado: cifras por 90 y percentil de cada uno; buscador para agregar (`&q=`) |
 | `/equipos/[slug]?season=&torneo=` | resumen, probabilidad, partido a partido (rival, altitud, xG, formación declarada, importancia), plantel |
 | `/jugadores?season=` | líderes de la temporada (goles, asistencias, G+A, xG, tiros al arco, pases clave, atajadas, valoración) y tabla de todos los jugadores con búsqueda, equipo, posición, minutos mínimos, edad, valores (totales o por 90) y orden por columna (`?q=&equipo=&rol=&min=&edad_min=&edad_max=&valores=&orden=&dir=&pag=`) |
 | `/jugadores/lista?ids=` | lista corta: los jugadores marcados con ★ (se guardan en el navegador y viajan en la URL, así que se comparten) |
@@ -36,7 +38,9 @@ Para desarrollar la web con recarga en caliente: `npm run dev` en lugar de `buil
 
 Definiciones del scouting (rol, percentiles, similitud, qué métricas existen en cada temporada): `docs/recursos-dashboard/scouting-jugadores.md`.
 
-Todavía «próximamente»: estilo de juego, contextos, compañeros, comparador, buscador de partidos, simulador y tarjetas para compartir.
+Comparador (reglas de cálculo y qué hay en cada temporada): `docs/recursos-dashboard/comparador.md`.
+
+Todavía «próximamente»: estilo de juego, contextos, compañeros, buscador de partidos, simulador y tarjetas para compartir.
 
 ## Variables de entorno (servidor)
 

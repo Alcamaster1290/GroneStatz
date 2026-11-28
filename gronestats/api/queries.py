@@ -615,7 +615,7 @@ def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tourn
         "matches": {"a": int(matches_with_stats.get(team_a, 0)), "b": int(matches_with_stats.get(team_b, 0))},
         "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items() if metrics],
         "unavailable": unavailable,
-        "note": "Lo que hacen los rivales contra cada club: en las estadísticas donde menos es mejor para el club, aquí es al revés." if side == "contra" else None,
+        "note": "Lo que hacen los rivales contra cada club (los tiros que recibe, la posesión que cede…): para el club, menos suele ser mejor; en lo negativo (faltas o tarjetas del rival) es al revés." if side == "contra" else None,
     }
 
 

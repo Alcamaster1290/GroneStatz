@@ -67,6 +67,11 @@ export default async function TeamPage({ params, searchParams }: Props) {
             {team.stadium ?? "sin estadio"}
             {strip.base_altitude_m !== null && strip.base_altitude_m !== undefined ? ` · local a ${meters(strip.base_altitude_m)}` : ""}
           </p>
+          <p className="mt-2 text-sm">
+            <Link href={`/comparador/clubes?season=${season}&a=${team.team_id}`} className="text-muted underline hover:text-ink">
+              Comparar con otro club
+            </Link>
+          </p>
         </div>
       </header>
 

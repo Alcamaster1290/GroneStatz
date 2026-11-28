@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useMemo, useSyncExternalStore } from "react";
+import { MAX_COMPARED, playerCompareHref } from "@/lib/compare";
 import { MAX_SHORTLIST, shortlistHref } from "@/lib/players";
 import { parseIds, toggleId } from "@/lib/shortlist";
 
@@ -67,6 +68,18 @@ export function ShortlistLink({ season }: { season: number }) {
   return (
     <Link href={shortlistHref(ids, season)} className="hover:text-ink">
       Lista corta{ids.length > 0 ? ` (${ids.length})` : ""}
+    </Link>
+  );
+}
+
+/** Enlace para comparar los primeros jugadores de la lista corta de este navegador (hacen falta al menos dos). */
+export function CompareShortlistLink({ season }: { season: number }) {
+  const { ids } = useShortlist();
+  if (ids.length < 2) return null;
+  const chosen = ids.slice(0, MAX_COMPARED);
+  return (
+    <Link href={playerCompareHref(chosen, season)} className="rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:text-ink">
+      Comparar mi lista corta ({chosen.length})
     </Link>
   );
 }

@@ -15,6 +15,9 @@ export default function Header({ latestSeason }: { latestSeason: number }) {
           <Link href="/jugadores" className="hover:text-ink">
             Jugadores
           </Link>
+          <Link href="/comparador/clubes" className="hover:text-ink">
+            Comparador
+          </Link>
           <ShortlistLink season={latestSeason} />
           <Link href="/estado" className="hover:text-ink">
             Estado de los datos

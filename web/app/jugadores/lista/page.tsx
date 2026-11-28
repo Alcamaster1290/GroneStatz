@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Pills from "@/components/Pills";
 import PlayersTable from "@/components/PlayersTable";
 import { getJson } from "@/lib/api";
+import { MAX_COMPARED, playerCompareHref } from "@/lib/compare";
 import { MAX_SHORTLIST, parsePlayerView, playerParams, type RawSearch } from "@/lib/players";
 import { href } from "@/lib/query";
 import { parseIds } from "@/lib/shortlist";
@@ -68,6 +69,14 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
               />
             </div>
           </div>
+          {data.rows.length >= 2 ? (
+            <p className="mb-3 text-sm">
+              <Link href={playerCompareHref(data.rows.slice(0, MAX_COMPARED).map((row) => row.player_id), view.season)} className="rounded-md border border-line bg-surface px-3 py-1.5 hover:text-ink">
+                Comparar {Math.min(data.rows.length, MAX_COMPARED)} jugadores
+              </Link>
+              <span className="ml-2 text-xs text-muted">Hay que elegir jugadores de la misma posición.</span>
+            </p>
+          ) : null}
           {data.rows.length > 0 ? <PlayersTable data={data} view={view} baseHref={BASE} extra={extra} /> : <p className="rounded-lg border border-dashed border-line p-6 text-muted">Ninguno de los jugadores marcados tiene estadísticas en {view.season}.</p>}
           {missing > 0 && data.rows.length > 0 ? (
             <p className="mt-3 text-sm text-muted">

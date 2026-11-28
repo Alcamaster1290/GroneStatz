@@ -473,3 +473,74 @@ export interface PlayerScouting {
   groups: { group: string; metrics: ScoutingMetric[] }[];
   similar: SimilarPlayer[];
 }
+
+/* --- comparador ------------------------------------------------------------------------------------------------------- */
+
+export type ClubSide = "favor" | "contra";
+
+export interface ClubCell {
+  value: number | null;
+  n: number;
+  rank: number | null;
+}
+
+export interface ClubMetric {
+  key: string;
+  label: string;
+  unit: "%" | "por partido";
+  digits: number;
+  lower_is_better: boolean;
+  league: number;
+  n_clubs: number;
+  a: ClubCell;
+  b: ClubCell;
+}
+
+export interface CompareClubsData {
+  release_id: string;
+  season: number;
+  tournament: string;
+  condition: LeagueCondition;
+  side: ClubSide;
+  teams: { a: PlayerTeamRef; b: PlayerTeamRef };
+  matches: { a: number; b: number };
+  groups: { group: string; metrics: ClubMetric[] }[];
+  unavailable: string[];
+  note: string | null;
+}
+
+export interface CompareCell {
+  player_id: number;
+  value: number | null;
+  percentile: number | null;
+  pool: number | null;
+}
+
+export interface CompareMetric {
+  key: string;
+  label: string;
+  unit: "por 90" | "%";
+  lower_is_better: boolean;
+  values: CompareCell[];
+  leader_id: number | null;
+}
+
+export interface ComparedPlayer extends PlayerRef {
+  role: string;
+  age: number | null;
+  height: number | null;
+  matches: number | null;
+  minutes: number | null;
+  rating: number | null;
+  eligible: boolean;
+}
+
+export interface ComparePlayersData {
+  release_id: string;
+  season: number;
+  role: string;
+  role_label: string;
+  min_minutes: number;
+  players: ComparedPlayer[];
+  groups: { group: string; metrics: CompareMetric[] }[];
+}

@@ -11,6 +11,7 @@ import SimilarPlayers from "@/components/SimilarPlayers";
 import { ShortlistToggle } from "@/components/Shortlist";
 import StatCard from "@/components/StatCard";
 import { getJson } from "@/lib/api";
+import { playerCompareHref } from "@/lib/compare";
 import { formatDate, idFromSlug, number, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import type { Heatmap as HeatmapData, PlayerProfile, PlayerScouting, PlayerShots } from "@/lib/types";
@@ -67,6 +68,13 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               </>
             ) : null}
           </p>
+          {selected !== null && scouting?.available ? (
+            <p className="mt-2 text-sm">
+              <Link href={playerCompareHref([id], selected)} className="text-muted underline hover:text-ink">
+                Comparar con otro jugador
+              </Link>
+            </p>
+          ) : null}
         </div>
       </header>
 
