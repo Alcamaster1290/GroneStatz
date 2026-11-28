@@ -118,6 +118,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     def standings(season: int, tournament: Tournament | None = None, round: int | None = Query(default=None, ge=0)) -> dict[str, Any]:
         return run(queries.standings, season, tournament.value if tournament else None, round)
 
+    @app.get("/v1/seasons/{season}/points-race")
+    def points_race(season: int, tournament: Tournament = Tournament.acumulada) -> dict[str, Any]:
+        return run(queries.points_race, season, tournament.value)
+
     @app.get("/v1/seasons/{season}/league-table")
     def league_table(
         season: int,

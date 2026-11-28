@@ -105,6 +105,98 @@ def standings(release: Release, season: int, tournament: str | None, round_numbe
     return {"release_id": release.release_id, "season": season, "tournament": tournament, "round_number": selected, "rounds": 0 if tournament == "Acumulada" else rounds, "rows": rows}
 
 
+TOURNAMENT_PHASES = ("Apertura", "Clausura")
+
+
+def _final_standings(release: Release, season: int, tournament: str) -> pd.DataFrame:
+    """Última tabla del torneo (o la acumulada) con sanciones: posición y puntos oficiales de cada equipo."""
+    final = 0 if tournament == "Acumulada" else release.q("SELECT MAX(round_number) AS r FROM standings WHERE season = ? AND tournament = ?", [season, tournament])["r"].iloc[0]
+    if pd.isna(final):
+        return pd.DataFrame(columns=["team_id", "pos", "pts"])
+    return release.q("SELECT team_id, pos, pts FROM standings WHERE season = ? AND tournament = ? AND round_number = ?", [season, tournament, int(final)])
+
+
+def points_race(release: Release, season: int, tournament: str) -> dict[str, Any]:
+    """Evolución de los puntos jornada a jornada, para animar la carrera de barras.
+
+    La jornada k es el k-ésimo partido de cada equipo, en el orden del fixture (torneo, fecha); un partido aplazado cuenta en su fecha, como en las
+    tablas. Así todos los equipos llevan los mismos partidos en cada cuadro, también en los años de 19 equipos con fecha libre. «Acumulada» sigue de
+    Apertura a Clausura. Las sanciones de puntos se aplican en el último partido de cada torneo (y lo que falte para la acumulada oficial, en el último
+    del año), de modo que el último cuadro coincide con la tabla oficial. En un torneo en curso, quien aún no jugó su partido k conserva sus puntos."""
+    official = _final_standings(release, season, tournament)
+    if official.empty:
+        raise NotFound(f"no hay tabla de {tournament} {season}")
+    played = release.q(
+        "SELECT tournament, round_number, match_id, date, home_id, away_id, home_score, away_score FROM matches "
+        "WHERE season = ? AND home_score IS NOT NULL AND away_score IS NOT NULL AND lower(coalesce(status, '')) <> 'annulled'",
+        [season],
+    )
+    sides = []
+    for mine, other, scored, conceded, home in (("home_id", "away_id", "home_score", "away_score", True), ("away_id", "home_id", "away_score", "home_score", False)):
+        sides.append(
+            pd.DataFrame(
+                {"team_id": played[mine], "opp_id": played[other], "gf": played[scored], "gc": played[conceded], "home": home, "tournament": played["tournament"],
+                 "round_number": played["round_number"], "date": played["date"], "match_id": played["match_id"]}
+            )
+        )
+    games = pd.concat(sides, ignore_index=True)
+    games = games[games["tournament"].isin(TOURNAMENT_PHASES if tournament == "Acumulada" else (tournament,))]
+    games = games.assign(pts=((games["gf"] > games["gc"]) * 3 + (games["gf"] == games["gc"]) * 1).astype(int), phase=games["tournament"].map(TOURNAMENT_PHASES.index))
+    games = games.sort_values(["team_id", "phase", "round_number", "date", "match_id"]).reset_index(drop=True)
+    games["k"] = games.groupby("team_id").cumcount() + 1
+    games["adj"] = 0
+    # sanciones: lo que falta entre los puntos de los partidos y la tabla oficial, en el último partido de cada torneo
+    phases = TOURNAMENT_PHASES if tournament == "Acumulada" else (tournament,)
+    for phase in phases:
+        final = _final_standings(release, season, phase).set_index("team_id")["pts"]
+        in_phase = games[games["tournament"] == phase]
+        gap = final.sub(in_phase.groupby("team_id")["pts"].sum(), fill_value=0).astype(int)
+        for team_id, diff in gap.items():
+            if diff != 0 and team_id in set(in_phase["team_id"]):
+                games.loc[in_phase[in_phase["team_id"] == team_id].index[-1], "adj"] += diff
+    if tournament == "Acumulada":  # sanciones propias de la acumulada
+        total = games.groupby("team_id")["pts"].sum() + games.groupby("team_id")["adj"].sum()
+        for team_id, diff in official.set_index("team_id")["pts"].sub(total, fill_value=0).astype(int).items():
+            if diff != 0 and team_id in set(games["team_id"]):
+                games.loc[games[games["team_id"] == team_id].index[-1], "adj"] += diff
+    games["cum"] = (games["pts"] + games["adj"]).groupby(games["team_id"]).cumsum()
+    games["cum_gf"] = games.groupby("team_id")["gf"].cumsum()
+    games["cum_gc"] = games.groupby("team_id")["gc"].cumsum()
+    frames = int(games["k"].max())
+    team_ids = [int(value) for value in official.sort_values("pos")["team_id"]]
+    points = games.pivot(index="team_id", columns="k", values="cum").reindex(index=team_ids, columns=range(1, frames + 1)).ffill(axis=1).fillna(0).astype(int)
+    goal_diff = (games.pivot(index="team_id", columns="k", values="cum_gf") - games.pivot(index="team_id", columns="k", values="cum_gc")).reindex(index=team_ids, columns=range(1, frames + 1)).ffill(axis=1).fillna(0)
+    goals_for = games.pivot(index="team_id", columns="k", values="cum_gf").reindex(index=team_ids, columns=range(1, frames + 1)).ffill(axis=1).fillna(0)
+    names = {team_id: (release.team(team_id) or {}).get("name", str(team_id)) for team_id in team_ids}
+    positions = pd.DataFrame(0, index=team_ids, columns=range(1, frames + 1))
+    for k in range(1, frames + 1):
+        order = sorted(team_ids, key=lambda team_id: (-points.at[team_id, k], -goal_diff.at[team_id, k], -goals_for.at[team_id, k], names[team_id]))
+        for position, team_id in enumerate(order, start=1):
+            positions.at[team_id, k] = position
+    official_position = official.set_index("team_id")["pos"]
+    for team_id in team_ids:
+        positions.at[team_id, frames] = int(official_position[team_id])  # el último cuadro es la tabla oficial, con sus desempates
+    by_team = {team_id: group.set_index("k") for team_id, group in games.groupby("team_id")}
+    series = []
+    for team_id in team_ids:
+        own = by_team.get(team_id)
+        row = []
+        for k in range(1, frames + 1):
+            if own is None or k not in own.index:
+                row.append(None)
+                continue
+            game = own.loc[k]
+            row.append({"m": int(game["match_id"]), "o": int(game["opp_id"]), "h": bool(game["home"]), "gf": int(game["gf"]), "gc": int(game["gc"]), "pts": int(game["pts"]), "adj": int(game["adj"])})
+        team = release.team(team_id) or {}
+        series.append({**{key: team.get(key) for key in ("team_id", "name", "color", "crest")}, "points": [int(value) for value in points.loc[team_id]], "pos": [int(value) for value in positions.loc[team_id]], "games": row})
+    first_phase = games[games["phase"] == 0].groupby("team_id").size().max() if tournament == "Acumulada" else None
+    return {
+        "release_id": release.release_id, "season": season, "tournament": tournament, "frames": frames, "teams": series,
+        "phase_split": None if first_phase is None or pd.isna(first_phase) else int(first_phase),
+        "note": "La jornada k es el k-ésimo partido de cada equipo en el orden del fixture; las sanciones de puntos se aplican en el último partido del torneo.",
+    }
+
+
 LEAGUE_SORTS = ("pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", "shots", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
 STAT_COLUMNS = ("xg", "xga", "possession", "shots", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
 DECIMAL_STATS = {"xg", "xga", "possession"}  # el resto son conteos: enteros cuando se piden los totales
