@@ -31,6 +31,7 @@ Borrador de apoyo, **no es el spec**. El spec formal (`docs/superpowers/specs/`)
 - **xG propio** (regresión logística con coordenadas del tiro), calibrado contra el xG de equipo del proveedor.
 - **Sinergia** con contracción estadística y umbral de 8 partidos juntos como titulares.
 - **Scouting de jugadores (2026-11-28, ver `scouting-jugadores.md`)**: rol de cuatro grupos (G, D, M, F) según la posición con más minutos en la temporada; percentiles dentro de la misma temporada y rol con un mínimo de 450 minutos; una estadística que SofaScore no registró en una temporada no aparece (no se rellena con ceros); jugadores parecidos por distancia entre métricas estandarizadas. Los umbrales (450 minutos, 15 % de registro, grupo mínimo de 4) son constantes de `player_metrics.py` y se pueden cambiar.
+- **Comparador (2026-11-28, ver `comparador.md`)**: clubes con promedio por partido y porcentajes sumados (aciertos sobre intentos), puesto y promedio de la liga, y la vista «lo que le hacen» que invierte qué es mejor; los ceros omitidos por SofaScore se completan solo en partidos con detalle y solo en claves que la temporada registra (evento raro: basta una vez). Jugadores: de 2 a 4 de la misma posición, porque el percentil se calcula contra ella. Dos colores fijos (azul y naranja) en vez de los colores de los clubes.
 
 ## Hallazgos que condicionan el diseño
 - El bundle publicado de `player_match` tiene **16 columnas**; `staging/player_stats_raw.parquet` tiene **157** (pases clave, duelos, intercepciones…).
