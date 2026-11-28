@@ -55,3 +55,8 @@ export function signedMeters(n: number | null | undefined): string {
 export function number(n: number | null | undefined, digits = 0): string {
   return n === null || n === undefined || Number.isNaN(n) ? DASH : n.toFixed(digits).replace(".", ",");
 }
+
+/** Percentil entero entre 1 y 99: con n jugadores el percentil por rango medio nunca llega a 0 ni a 100. */
+export function shownPercentile(percentile: number): number {
+  return Math.min(99, Math.max(1, Math.round(percentile)));
+}

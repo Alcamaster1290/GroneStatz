@@ -28,6 +28,8 @@ def main() -> int:
     squad = api.get(f"/v1/teams/{leader['team_id']}/seasons/{season}/players").json()["players"]
     with_photo = next(player for player in squad if player["photo"])
     without_photo = next((player for player in squad if not player["photo"]), squad[-1])
+    top = api.get(f"/v1/seasons/{season}/player-leaders", params={"limit": 3}).json()["categories"][0]["rows"]
+    scorer, runner_up = top[0], top[1]
 
     checks = [
         ("/", ["Tabla tras la fecha", leader["name"]]),
@@ -39,6 +41,16 @@ def main() -> int:
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", leader["name"]]),
         (f"/jugadores/{with_photo['player_id']}-x?season={season}", ["Mapa de tiros", "Por temporada", with_photo["name"]]),
         (f"/jugadores/{without_photo['player_id']}-x?season={season}", [without_photo["name"]]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Perfil de scouting", "Jugadores parecidos", "similitud", scorer["name"]]),
+        (f"/jugadores?season={season}", ["Líderes de", "Explorar jugadores", "En la transmisión", "Scouting", scorer["name"]]),
+        (f"/jugadores?season={season}&valores=por90&orden=xg&min=900", ["Por 90 minutos", "xG"]),
+        (f"/jugadores?season={season}&rol=G&orden=saves", ["Atajadas", "ARQ"]),
+        (f"/jugadores?season={season}&q={scorer['name'].split()[0]}&min=0", [scorer["name"]]),
+        (f"/jugadores?season={season}&q=zzzzzz", ["No hay jugadores con esos filtros"]),
+        (f"/jugadores?season={season}&pag=2", ["← Anterior", "Siguiente →"]),
+        (f"/jugadores?season=inventada&orden=magia&rol=X", ["Explorar jugadores"]),  # parámetros inválidos caen al valor por defecto
+        (f"/jugadores/lista?ids={scorer['player_id']},{runner_up['player_id']}&season={season}", ["Lista corta", scorer["name"], runner_up["name"]]),
+        ("/jugadores/lista", ["Todavía no marcaste a nadie"]),
         (f"/partidos/{first_match['match_id']}", ["Tiros y xG", "Formación declarada", "Jugadores"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
@@ -49,11 +61,12 @@ def main() -> int:
         ok = response.status_code == 200 and not missing
         failures += not ok
         print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
-    for path in ("/equipos/abc", "/liga/2026/Verano", "/partidos/1"):
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999")
+    for path in not_found:
         status = web.get(path).status_code
         failures += status != 404
         print(f"{'OK ' if status == 404 else 'FALLA'} {status} {path} (debe ser 404)")
-    print(f"\n{len(checks) + 3 - failures} de {len(checks) + 3} comprobaciones correctas")
+    print(f"\n{len(checks) + len(not_found) - failures} de {len(checks) + len(not_found)} comprobaciones correctas")
     return 1 if failures else 0
 
 

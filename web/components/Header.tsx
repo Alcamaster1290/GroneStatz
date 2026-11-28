@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { ShortlistLink } from "@/components/Shortlist";
 
-export default function Header() {
+export default function Header({ latestSeason }: { latestSeason: number }) {
   return (
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex w-full max-w-7xl items-center gap-6 px-4 py-3">
@@ -11,6 +12,10 @@ export default function Header() {
           <Link href="/" className="hover:text-ink">
             Liga
           </Link>
+          <Link href="/jugadores" className="hover:text-ink">
+            Jugadores
+          </Link>
+          <ShortlistLink season={latestSeason} />
           <Link href="/estado" className="hover:text-ink">
             Estado de los datos
           </Link>

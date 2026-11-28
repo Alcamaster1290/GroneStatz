@@ -3,14 +3,17 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Crest from "@/components/Crest";
 import Heatmap from "@/components/Heatmap";
+import PercentileBars from "@/components/PercentileBars";
 import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import ShotMap from "@/components/ShotMap";
+import SimilarPlayers from "@/components/SimilarPlayers";
+import { ShortlistToggle } from "@/components/Shortlist";
 import StatCard from "@/components/StatCard";
 import { getJson } from "@/lib/api";
 import { formatDate, idFromSlug, number, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
-import type { Heatmap as HeatmapData, PlayerProfile, PlayerShots } from "@/lib/types";
+import type { Heatmap as HeatmapData, PlayerProfile, PlayerScouting, PlayerShots } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: { season?: string } };
 
@@ -30,10 +33,14 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const { player, seasons } = profile;
   const selected = profile.selected_season;
   const stats = profile.season_stats;
-  const [shots, heat] =
+  const [shots, heat, scouting] =
     selected !== null
-      ? await Promise.all([getJson<PlayerShots>(`/v1/players/${id}/shots?season=${selected}`), getJson<HeatmapData>(`/v1/players/${id}/heatmap?season=${selected}`)])
-      : [null, null];
+      ? await Promise.all([
+          getJson<PlayerShots>(`/v1/players/${id}/shots?season=${selected}`),
+          getJson<HeatmapData>(`/v1/players/${id}/heatmap?season=${selected}`),
+          getJson<PlayerScouting>(`/v1/players/${id}/scouting?season=${selected}`),
+        ])
+      : [null, null, null];
   const color = stats?.team?.color ?? player.team?.color ?? null;
   const dim = stats !== null && stats.matches < SMALL_SAMPLE;
   const per90 = (value: number | null | undefined) => (stats && stats.minutes && value !== null && value !== undefined ? number((value / stats.minutes) * 90, 2) : "—");
@@ -44,9 +51,12 @@ export default async function PlayerPage({ params, searchParams }: Props) {
       <header className="mb-5 flex flex-wrap items-center gap-5">
         <PlayerPhoto name={player.name} photo={player.photo} color={color} size={96} />
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight">{player.name}</h1>
+          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+            {player.name}
+            <ShortlistToggle id={player.player_id} name={player.name} />
+          </h1>
           <p className="mt-1 flex flex-wrap items-center gap-2 text-sm text-muted">
-            <span>{player.position ? (POSITION_LABEL[player.position] ?? player.position) : "Posición sin dato"}</span>
+            <span>{scouting?.role_label ?? (player.position ? (POSITION_LABEL[player.position] ?? player.position) : "Posición sin dato")}</span>
             {player.team ? (
               <>
                 <span aria-hidden>·</span>
@@ -80,6 +90,37 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <StatCard label="Rating" value={number(stats.rating, 2)} hint="promedio de SofaScore" dim={dim} />
             <StatCard label="Tarjetas" value="sin dato" hint="no vienen por jugador; las del equipo están en su página" />
           </section>
+
+          {scouting ? (
+            <section className="mt-10" aria-labelledby="scouting">
+              <h2 id="scouting" className="text-lg font-semibold">
+                Perfil de scouting {selected}
+              </h2>
+              {scouting.available ? (
+                <>
+                  <p className="mb-4 mt-1 text-sm text-muted">
+                    {[scouting.role_label ? `${scouting.role_label} (la posición con más minutos en ${scouting.season})` : null, scouting.age != null ? `${number(scouting.age, 0)} años` : null, scouting.height != null ? `${number(scouting.height)} cm` : null, `${number(scouting.minutes)} min`]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </p>
+                  <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
+                    <div className="lg:col-span-2">
+                      <PercentileBars scouting={scouting} />
+                    </div>
+                    <div>
+                      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Jugadores parecidos</h3>
+                      <p className="mb-2 text-xs text-muted">Misma posición y temporada, perfil por 90 más cercano.</p>
+                      <SimilarPlayers players={scouting.similar} season={scouting.season ?? selected!} />
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <p className="mt-2 text-sm text-muted">
+                  {scouting.missing_reason === "no_role" ? "SofaScore no registró una posición para este jugador, así que no se calcula su perfil." : "Sin estadísticas de scouting en esta temporada."}
+                </p>
+              )}
+            </section>
+          ) : null}
 
           <section className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
             <div>
@@ -152,10 +193,8 @@ export default async function PlayerPage({ params, searchParams }: Props) {
 
       <section className="mt-10" aria-label="Próximamente">
         <h2 className="mb-3 text-lg font-semibold">Próximamente</h2>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            ["Percentiles por rol", "Cómo se compara con los de su misma posición."],
-            ["Jugadores parecidos", "Similitud de perfil dentro y fuera de su club."],
             ["Compañeros", "Con quién rinde mejor: xGD o diferencia de goles."],
             ["Pases y zonas", "Inicio y fin de pases, take-ons y zonas defensivas."],
           ].map(([title, text]) => (

@@ -1,4 +1,12 @@
-import { formatDate, idFromSlug, meters, pct, signedMeters, slug } from "./format";
+import { formatDate, idFromSlug, meters, pct, shownPercentile, signedMeters, slug } from "./format";
+
+describe("shownPercentile", () => {
+  it("redondea al entero y no muestra 0 ni 100", () => {
+    expect(shownPercentile(87.5)).toBe(88);
+    expect(shownPercentile(99.7)).toBe(99);
+    expect(shownPercentile(0.2)).toBe(1);
+  });
+});
 
 describe("pct", () => {
   it("usa coma decimal y un espacio antes del %", () => {

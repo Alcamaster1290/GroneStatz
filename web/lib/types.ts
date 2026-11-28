@@ -359,3 +359,117 @@ export interface Status {
   models: ModelRun[];
   release_log: { release_id: string; built_at: string; matches: number; data_as_of: string | null }[];
 }
+
+/* --- jugadores y scouting --------------------------------------------------------------------------------------------- */
+
+export type PlayerValues = "totales" | "por90";
+
+export interface PlayerTeamRef {
+  team_id: number;
+  name: string;
+  color: string | null;
+  crest: string | null;
+}
+
+export interface PlayerRef {
+  player_id: number;
+  name: string;
+  short_name: string | null;
+  photo: string | null;
+  team: PlayerTeamRef | null;
+}
+
+/** Una fila del índice: cifras por 90 o totales según el filtro «valores»; `null` = la temporada no la registró. */
+export interface PlayerRow extends PlayerRef {
+  role: string | null;
+  age: number | null;
+  height: number | null;
+  matches: number;
+  minutes: number;
+  rating: number | null;
+  goals: number | null;
+  assists: number | null;
+  xg: number | null;
+  shots: number | null;
+  shots_on_target: number | null;
+  key_passes: number | null;
+  dribbles_won: number | null;
+  passes: number | null;
+  tackles: number | null;
+  interceptions: number | null;
+  aerials_won: number | null;
+  saves: number | null;
+  pass_pct: number | null;
+  duel_pct: number | null;
+}
+
+export interface PlayersData {
+  release_id: string;
+  season: number;
+  total: number;
+  limit: number;
+  offset: number;
+  filters: { q: string | null; team_id: number | null; role: string | null; min_minutes: number; age_min: number | null; age_max: number | null; values: PlayerValues; sort: string; order: "asc" | "desc" };
+  unavailable: string[];
+  note: string | null;
+  rows: PlayerRow[];
+}
+
+export interface LeaderRow extends PlayerRef {
+  value: number;
+  matches: number | null;
+  minutes: number | null;
+}
+
+export interface LeaderCategory {
+  key: string;
+  label: string;
+  kind: "total" | "media";
+  min_minutes: number | null;
+  role: string | null;
+  rows: LeaderRow[];
+}
+
+export interface PlayerLeaders {
+  release_id: string;
+  season: number;
+  categories: LeaderCategory[];
+}
+
+export interface ScoutingMetric {
+  key: string;
+  label: string;
+  unit: "por 90" | "%";
+  value: number;
+  percentile: number | null;
+  pool: number | null;
+  lower_is_better: boolean;
+}
+
+export interface SimilarPlayer extends PlayerRef {
+  rank: number;
+  similarity: number;
+  age: number | null;
+  minutes: number | null;
+}
+
+export interface PlayerScouting {
+  release_id: string;
+  player_id: number;
+  season: number | null;
+  seasons: number[];
+  available: boolean;
+  missing_reason: string | null;
+  min_minutes: number;
+  role?: string | null;
+  role_label?: string | null;
+  age?: number | null;
+  height?: number | null;
+  matches?: number | null;
+  minutes?: number | null;
+  rating?: number | null;
+  team?: Team | null;
+  eligible?: boolean;
+  groups: { group: string; metrics: ScoutingMetric[] }[];
+  similar: SimilarPlayer[];
+}

@@ -28,11 +28,15 @@ Para desarrollar la web con recarga en caliente: `npm run dev` en lugar de `buil
 | `/` | redirige a la liga de la última temporada |
 | `/liga/[temporada]/[torneo]` | tabla de liga (Apertura, Clausura o Acumulada, tras cada fecha) con estadísticas de equipo (xG, posesión, tiros, tiros al arco, córners, atajadas, faltas, tarjetas), filtros **Condición** (general, local, visitante) y **Valores** (promedio por partido o totales acumulados), orden por cualquier columna (`?cond=&valores=&orden=&dir=`) y probabilidad de campeonar |
 | `/equipos/[slug]?season=&torneo=` | resumen, probabilidad, partido a partido (rival, altitud, xG, formación declarada, importancia), plantel |
-| `/jugadores/[slug]?season=` | ficha: totales, mapa de tiros con xG, heatmap, historial por temporada |
+| `/jugadores?season=` | líderes de la temporada (goles, asistencias, G+A, xG, tiros al arco, pases clave, atajadas, valoración) y tabla de todos los jugadores con búsqueda, equipo, posición, minutos mínimos, edad, valores (totales o por 90) y orden por columna (`?q=&equipo=&rol=&min=&edad_min=&edad_max=&valores=&orden=&dir=&pag=`) |
+| `/jugadores/lista?ids=` | lista corta: los jugadores marcados con ★ (se guardan en el navegador y viajan en la URL, así que se comparten) |
+| `/jugadores/[slug]?season=` | ficha: totales, perfil de scouting (percentiles por posición y jugadores parecidos), mapa de tiros con xG, heatmap, historial por temporada |
 | `/partidos/[id]` | marcador, formaciones, tiros de ambos equipos, jugadores |
 | `/estado` | cobertura de datos, huecos conocidos, modelos y releases |
 
-Todavía «próximamente»: estilo de juego, contextos, compañeros, percentiles por rol, jugadores parecidos y tarjetas para compartir.
+Definiciones del scouting (rol, percentiles, similitud, qué métricas existen en cada temporada): `docs/recursos-dashboard/scouting-jugadores.md`.
+
+Todavía «próximamente»: estilo de juego, contextos, compañeros, comparador, buscador de partidos, simulador y tarjetas para compartir.
 
 ## Variables de entorno (servidor)
 
@@ -44,7 +48,7 @@ Todavía «próximamente»: estilo de juego, contextos, compañeros, percentiles
 
 ## Pruebas
 
-`npm test` (Jest: formato, fechas, slugs y geometría de la cancha), `npm run typecheck` y `scripts/smoke_web.py` con la API y la web en marcha.
+`npm test` (Jest: formato, fechas, slugs, geometría de la cancha, filtros de jugadores y lista corta), `npm run typecheck` y `scripts/smoke_web.py` con la API y la web en marcha.
 
 ## Convenciones del diseño
 
