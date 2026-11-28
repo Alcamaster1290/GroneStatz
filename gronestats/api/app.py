@@ -57,6 +57,21 @@ class Side(str, Enum):
     contra = "contra"  # lo que le hacen sus rivales
 
 
+class MatchState(str, Enum):
+    all = "all"
+    played = "played"
+    pending = "pending"
+
+
+class MatchResult(str, Enum):
+    win = "win"
+    draw = "draw"
+    loss = "loss"
+
+
+MatchSort = Enum("MatchSort", {key: key for key in queries.MATCH_SORTS}, type=str)
+
+
 class Role(str, Enum):
     G = "G"
     D = "D"
@@ -117,6 +132,29 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     @app.get("/v1/seasons/{season}/standings")
     def standings(season: int, tournament: Tournament | None = None, round: int | None = Query(default=None, ge=0)) -> dict[str, Any]:
         return run(queries.standings, season, tournament.value if tournament else None, round)
+
+    @app.get("/v1/seasons/{season}/matches")
+    def matches_catalog(
+        season: int,
+        tournament: Tournament | None = None,
+        round: int | None = Query(default=None, ge=1, le=60),
+        team_id: int | None = None,
+        opponent_id: int | None = None,
+        condition: Condition = Condition.general,
+        result: MatchResult | None = None,
+        state: MatchState = MatchState.all,
+        q: str | None = Query(default=None, max_length=80),
+        date_from: str | None = Query(default=None, max_length=10),
+        date_to: str | None = Query(default=None, max_length=10),
+        sort: MatchSort = MatchSort.date,  # type: ignore[assignment]
+        order: Order = Order.desc,
+        limit: int = Query(default=40, ge=1, le=queries.MATCH_PAGE),
+        offset: int = Query(default=0, ge=0),
+    ) -> dict[str, Any]:
+        return run(
+            queries.matches_catalog, season, tournament.value if tournament else None, round, team_id, opponent_id, condition.value, result.value if result else None, state.value, q, date_from,
+            date_to, sort.value, order.value, limit, offset,
+        )
 
     @app.get("/v1/seasons/{season}/points-race")
     def points_race(season: int, tournament: Tournament = Tournament.acumulada) -> dict[str, Any]:

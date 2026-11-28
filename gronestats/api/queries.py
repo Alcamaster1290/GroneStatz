@@ -197,6 +197,127 @@ def points_race(release: Release, season: int, tournament: str) -> dict[str, Any
     }
 
 
+MATCH_SORTS = ("date", "goals", "xg")
+MATCH_PAGE = 200
+
+
+def _match_result(goals_for: pd.Series, goals_against: pd.Series) -> pd.Series:
+    return pd.Series("E", index=goals_for.index).mask(goals_for > goals_against, "G").mask(goals_for < goals_against, "P")
+
+
+def matches_catalog(
+    release: Release, season: int, tournament: str | None, round_number: int | None, team_id: int | None, opponent_id: int | None, condition: str, result: str | None,
+    state: str, q: str | None, date_from: str | None, date_to: str | None, sort: str, order: str, limit: int, offset: int,
+) -> dict[str, Any]:
+    """Catálogo de partidos de una temporada con filtros (torneo, fecha, equipo y su rival, condición, resultado del equipo, jugados o pendientes, texto y fechas),
+    cada uno con su marcador y lo que se ve en televisión (xG, posesión, tiros), más un resumen del conjunto filtrado."""
+    if (condition != "general" or result) and team_id is None:
+        raise Invalid("la condición y el resultado son de un equipo: elige primero el equipo")
+    try:
+        start = pd.Timestamp(date_from) if date_from else None
+        end = pd.Timestamp(date_to) + pd.Timedelta(days=1) if date_to else None
+    except (ValueError, TypeError) as exc:
+        raise Invalid("las fechas van como AAAA-MM-DD") from exc
+    frame = release.q(
+        "SELECT m.match_id, m.season, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.estadio, m.ciudad, m.arbitro, "
+        "hx.value AS home_xg, ax.value AS away_xg, hs.possession AS home_possession, a_s.possession AS away_possession, hs.shots AS home_shots, a_s.shots AS away_shots, "
+        "hs.shots_on_target AS home_sot, a_s.shots_on_target AS away_sot "
+        "FROM matches m "
+        "LEFT JOIN team_stat_values hx ON hx.match_id = m.match_id AND hx.team_id = m.home_id AND hx.key = 'xgOwn' "
+        "LEFT JOIN team_stat_values ax ON ax.match_id = m.match_id AND ax.team_id = m.away_id AND ax.key = 'xgOwn' "
+        "LEFT JOIN team_match_stats hs ON hs.match_id = m.match_id AND hs.team_id = m.home_id "
+        "LEFT JOIN team_match_stats a_s ON a_s.match_id = m.match_id AND a_s.team_id = m.away_id WHERE m.season = ?",
+        [season],
+    )
+    if frame.empty:
+        raise NotFound(f"no hay partidos de {season}")
+    counted = frame["home_score"].notna() & frame["away_score"].notna() & (frame["status"].fillna("").str.lower() != "annulled")
+    mask = pd.Series(True, index=frame.index)
+    if tournament and tournament != "Acumulada":
+        mask &= frame["tournament"] == tournament
+    if round_number is not None:
+        mask &= frame["round_number"] == round_number
+    if team_id is not None:
+        is_home, is_away = frame["home_id"] == team_id, frame["away_id"] == team_id
+        mask &= is_home | is_away
+        if condition == "local":
+            mask &= is_home
+        elif condition == "visita":
+            mask &= is_away
+        if opponent_id is not None:
+            mask &= (is_home & (frame["away_id"] == opponent_id)) | (is_away & (frame["home_id"] == opponent_id))
+    elif opponent_id is not None:
+        raise Invalid("el rival se elige junto con el equipo")
+    if state == "played":
+        mask &= counted
+    elif state == "pending":
+        mask &= frame["home_score"].isna() | frame["away_score"].isna()
+    if start is not None:
+        mask &= frame["date"] >= start
+    if end is not None:
+        mask &= frame["date"] < end
+    if q and q.strip():
+        needle = _fold(q.strip())
+        names = frame["home_id"].map(lambda value: (release.team(int(value)) or {}).get("name", "")) + " " + frame["away_id"].map(lambda value: (release.team(int(value)) or {}).get("name", ""))
+        text = (names + " " + frame["estadio"].fillna("") + " " + frame["ciudad"].fillna("") + " " + frame["arbitro"].fillna("")).map(_fold)
+        mask &= text.str.contains(needle, regex=False)
+    frame = frame.assign(counted=counted)
+    if team_id is not None:
+        mine = frame["home_id"] == team_id
+        goals_for, goals_against = frame["home_score"].where(mine, frame["away_score"]), frame["away_score"].where(mine, frame["home_score"])
+        frame["result"] = _match_result(goals_for, goals_against).where(counted)
+        frame["gf"], frame["ga"] = goals_for, goals_against
+        if result:
+            mask &= frame["result"] == {"win": "G", "draw": "E", "loss": "P"}[result]
+    filtered = frame[mask]
+    summary = _catalog_summary(filtered[filtered["counted"]], team_id)
+    filtered = filtered.assign(goals=filtered["home_score"] + filtered["away_score"], xg=filtered["home_xg"] + filtered["away_xg"])
+    key = {"date": "date", "goals": "goals", "xg": "xg"}[sort]
+    ascending = order == "asc"
+    filtered = filtered.sort_values([key, "match_id"], ascending=[ascending, ascending], na_position="last")
+    page = filtered.iloc[offset : offset + limit]
+
+    def ref(team: Any) -> dict[str, Any]:
+        info = release.team(_int(team)) or {}
+        return {key: info.get(key) for key in ("team_id", "name", "color", "crest")}
+
+    rows = []
+    for row in records(page):
+        both = lambda name: {"home": row[f"home_{name}"], "away": row[f"away_{name}"]}  # noqa: E731
+        rows.append(
+            {
+                "match_id": row["match_id"], "season": row["season"], "tournament": row["tournament"], "round_number": row["round_number"], "date": row["date"], "status": row["status"],
+                "home": ref(row["home_id"]), "away": ref(row["away_id"]), "home_score": row["home_score"], "away_score": row["away_score"],
+                "estadio": row["estadio"], "ciudad": row["ciudad"], "arbitro": row["arbitro"], "xg": both("xg"), "possession": both("possession"), "shots": both("shots"), "shots_on_target": both("sot"),
+                "result": row.get("result"),
+            }
+        )
+    return {
+        "release_id": release.release_id, "season": season, "total": int(len(filtered)), "limit": limit, "offset": offset, "summary": summary,
+        "filters": {"tournament": tournament, "round": round_number, "team_id": team_id, "opponent_id": opponent_id, "condition": condition, "result": result, "state": state, "q": q, "date_from": date_from, "date_to": date_to, "sort": sort, "order": order},
+        "rows": rows,
+    }
+
+
+def _catalog_summary(played: pd.DataFrame, team_id: int | None) -> dict[str, Any]:
+    """Resumen de los partidos jugados del conjunto filtrado: goles por partido, quién gana y xG; con un equipo elegido, su balance."""
+    if played.empty:
+        return {"matches": 0}
+    goals = played["home_score"] + played["away_score"]
+    xg = (played["home_xg"] + played["away_xg"]).dropna()
+    summary: dict[str, Any] = {
+        "matches": int(len(played)), "goals_per_match": round(float(goals.mean()), 3), "home_wins": int((played["home_score"] > played["away_score"]).sum()),
+        "draws": int((played["home_score"] == played["away_score"]).sum()), "away_wins": int((played["home_score"] < played["away_score"]).sum()),
+        "xg_per_match": round(float(xg.mean()), 3) if len(xg) else None, "xg_matches": int(len(xg)),
+    }
+    if team_id is not None:
+        mine = played["home_id"] == team_id
+        goals_for, goals_against = played["home_score"].where(mine, played["away_score"]), played["away_score"].where(mine, played["home_score"])
+        wins, draws = int((goals_for > goals_against).sum()), int((goals_for == goals_against).sum())
+        summary["team"] = {"wins": wins, "draws": draws, "losses": int(len(played) - wins - draws), "goals_for": int(goals_for.sum()), "goals_against": int(goals_against.sum()), "points": 3 * wins + draws}
+    return summary
+
+
 LEAGUE_SORTS = ("pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", "shots", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
 STAT_COLUMNS = ("xg", "xga", "possession", "shots", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
 DECIMAL_STATS = {"xg", "xga", "possession"}  # el resto son conteos: enteros cuando se piden los totales
