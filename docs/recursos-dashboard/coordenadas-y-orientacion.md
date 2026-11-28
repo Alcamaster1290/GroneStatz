@@ -11,6 +11,7 @@ Verificado el **2026-11-25** imprimiendo valores con las funciones de `gronestat
 | **Tiros** `x` | Distancia a la línea de fondo del **arco que se ataca** (0 = línea de gol), en unidades Opta (0–100 del largo). **Igual para local y visita** | Goles: `x` medio **10,6 local y 10,6 visita** (509 y 315 goles). Penales: **11,5 en ambos lados**, el punto de penal de Opta |
 | **Tiros** `y` | Ancho de 0 a 100, centrado en 50 | Goles: `y` medio 50,2 y 50,5; penales 50,0 |
 | **Posiciones medias** `average_x` | **Dirección de ataque** (0 = arco propio, 100 = arco rival) | Arqueros ≈ 9; defensas ≈ 42; medios ≈ 58; delanteros ≈ 66 |
+| **Eje `y` de las posiciones y el heatmap** | Es el de la cancha `opta` de mplsoccer: en la `VerticalPitch` de Streamlit (ataque hacia arriba) **`y` = 0 queda a la derecha** (`xlim = (104, −4)`); en una cancha horizontal que ataca hacia la derecha, `y` = 0 queda **abajo** | `pitch.py:22-32` y comprobación con mplsoccer 2026-11-28; la web gira el dibujo de Streamlit un cuarto de vuelta sin espejo (`averagePositionToPitch`, `detalle-del-partido.md`) |
 | **Relación** | **Tiros y posiciones usan sentidos opuestos**: `x_posición ≈ 100 − x_tiro` | Delanteros: posición media 66,2, tiran desde `x` = 13,7 (distancia al arco) |
 | Escala | Cancha Opta 100×100 se dibuja como 105×68 m (`VerticalPitch(pitch_type="opta")`) | `pitch.py:22-32` |
 | Portería | Postes en `y` = 44,2 y 55,8 (Opta) | Estándar de mplsoccer para `opta` |

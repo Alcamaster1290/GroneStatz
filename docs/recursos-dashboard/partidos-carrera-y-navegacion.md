@@ -25,7 +25,7 @@ Catálogo de los partidos de una temporada (`GET /v1/seasons/{temporada}/matches
 - La condición, el resultado y el rival solo valen con un equipo elegido (la API responde 422 si no, y la web los descarta). Un valor inválido en la URL vuelve al valor por defecto.
 - La posesión y los tiros vienen de «Team Stats»: un guion es un partido que no las trae (en 2022 faltan los de unos 40 partidos). El xG sale de los tiros y existe en todos los partidos con mapa de tiros.
 
-**Todavía no está:** las estadísticas completas del partido por grupo, el momentum, las posiciones promedio y las atajadas en el detalle (los datos existen en el warehouse; falta publicarlos en el bundle). El detalle actual trae marcador, formaciones, xG, importancia, mapa de tiros y los jugadores de cada equipo.
+**El detalle del partido** (estadísticas por grupo, impulso, posiciones promedio y atajadas) se completó el 2026-11-28: ver [`detalle-del-partido.md`](detalle-del-partido.md).
 
 ## Navegación entre pantallas
 

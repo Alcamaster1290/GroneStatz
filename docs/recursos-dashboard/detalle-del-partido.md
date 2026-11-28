@@ -1,0 +1,49 @@
+# Detalle del partido
+
+Hecho el **2026-11-28**. Código: `gronestats/web_bundle/build.py` (`build_match_momentum`, `build_average_positions`), `gronestats/api/queries.py` (`match_stats`, `match_momentum`, `match_positions`), `web/app/partidos/[id]/page.tsx`, `web/components/{MatchStats,MomentumChart,AveragePositions,KeeperSaves,PitchLines}.tsx`, `web/lib/{matchView,pitch}.ts`. Pruebas: `tests/test_web_bundle.py`, `tests/test_api_match_detail.py`, `web/lib/matchView.test.ts`, `web/lib/pitch.test.ts`.
+
+## Qué trae la pantalla (`/partidos/[id]`)
+
+En este orden, con un índice de anclas bajo las tarjetas de los equipos:
+
+1. **En la transmisión** (capa simple): posesión, xG, tiros, tiros al arco, córners, atajadas, faltas y amarillas, con barras de dos lados (local azul a la izquierda, visita naranja a la derecha).
+2. **Quién llevó el partido**: curva de impulso minuto a minuto de SofaScore, con la media móvil de 5 puntos y una frase que dice cuántos minutos dominó cada lado.
+3. **Tiros y xG**: mapa de tiros de cada equipo (ya existía).
+4. **Posiciones promedio**: los dos equipos sobre la cancha completa, con el número de camiseta.
+5. **Todas las estadísticas**: las 51 de `analysis.team_metrics` por grupo (Resumen, Tiros, Ataque, Pases, Defensa, Duelos, Portería) que el partido trae.
+6. **Arqueros**: quién jugó, minutos y atajadas.
+7. **Jugadores** (ya existía) y **la fecha** con los demás partidos.
+
+## Reglas
+
+- **Estadísticas por grupo** (`GET /v1/matches/{id}/stats`, de `team_stat_values`): un dato que el partido no trae es un guion, nunca un 0. SofaScore omite el cero; se completa solo en partidos con estadísticas detalladas (las reglas de `analysis/team_metrics.py`). Los porcentajes «aciertos/intentos» muestran el porcentaje y debajo `aciertos/intentos` (6/22); la precisión de pases se deriva de pases precisos sobre pases. Un equipo sin tiros en un partido con mapa de tiros tiene 0 de xG. Los conteos de un solo partido son enteros: solo xG (2 decimales), valoración media (2) y distancia (1) llevan decimales; los dígitos del catálogo son para promedios. Si menos es mejor (faltas, tarjetas, tiros desviados) gana la barra más corta; un empate al redondear no tiene ganador.
+- **Partido con solo lo básico** (`detailed` falso: no trae `passes`): solo hay córners, tarjetas, tiros y xG; la pantalla lo dice y no muestra atajadas, pases ni duelos.
+- **Impulso** (`GET /v1/matches/{id}/momentum`, tabla `match_momentum`): valor positivo = domina el local, negativo = la visita (el signo coincide con `dominant_side` en las 5 temporadas). Un minuto negativo es inválido y no se publica (hay uno, en 2025); un minuto repetido se promedia, como en Streamlit. Los minutos 45,5 y 90,5 son los bloques de descuento y se dibujan como barras angostas junto al 45 y al 90. La escala del eje es el mayor impulso con mínimo 10 y margen 1,16, como en Streamlit.
+- **Posiciones promedio** (`GET /v1/matches/{id}/positions`, tabla `average_positions`): como en Streamlit, se dibujan los titulares; si el origen marca menos de 8, los 11 con más minutos (y si no hay minutos, los 11 con más toques). La alineación se declara en el pie de la cancha. Es la posición media de **todos los toques con el balón**, no la formación.
+- **Atajadas**: vienen de `player_match.saves` (arqueros con minutos). Un guion es que el partido no las trae: el 91-96 % de las actuaciones de arquero las tienen en cada temporada.
+
+## Orientación de la cancha
+
+Verificada con el código de Streamlit (`dashboard/views/pitch.py`: `VerticalPitch(pitch_type="opta")`; el local con las coordenadas crudas, la visita con `100 − x` y `100 − y`) y con mplsoccer (`xlim = (104, −4)` en la vertical: **`y` = 0 queda a la derecha** cuando el ataque va hacia arriba). La web dibuja la cancha horizontal, que es ese dibujo girado un cuarto de vuelta hacia la derecha **sin espejo**: el local ataca hacia la derecha y la visita hacia la izquierda, y `y` = 0 queda abajo (`averagePositionToPitch` en `web/lib/pitch.ts`). La prueba `pitch.test.ts` reconstruye el dibujo vertical de Streamlit y comprueba que el giro coincide punto a punto, en local y visita.
+
+**Corrección del heatmap del jugador:** hasta hoy la web dibujaba `y` de arriba hacia abajo (`y` = 0 arriba), lo que espejaba el heatmap respecto de Streamlit (un lateral derecho se veía como izquierdo). Ahora `heatCell` pone la fila 0 abajo. El mapa de tiros no cambia: usa media cancha con el arco arriba y `y` = 0 a la izquierda, que es el dibujo de Streamlit girado media vuelta, sin espejo.
+
+## Cobertura
+
+Partidos del catálogo con cada dato (recorrido de los 1.623 partidos, sin errores en ningún endpoint):
+
+| Temporada | Estadísticas | Impulso | Posiciones |
+|---|---|---|---|
+| 2026 | 306/306 | 305/306 | 306/306 |
+| 2025 | 329/329 | 323/329 | 329/329 |
+| 2024 | 306/306 | 305/306 | 306/306 |
+| 2023 | 334/340 | 331/340 | 330/340 |
+| 2022 | 342/342 | 304/342 | 300/342 |
+
+«Estadísticas» cuenta partidos con alguna fila de equipo, incluido el xG propio; un partido sin «Team Stats» trae solo el xG y se rotula como básico. Un partido sin impulso o sin posiciones muestra su sección con el aviso, no desaparece. La cobertura exacta por tipo de dato y sus huecos clasificados están en `/estado`.
+
+## Límites
+
+- El impulso es el de SofaScore: mide empuje, no ocasiones; no es un modelo propio.
+- No hay posición media de los suplentes en el dibujo (el dashboard de Streamlit tampoco los dibuja).
+- Las tarjetas por jugador y los incidentes (cambios, goles con minuto) siguen fuera: exigen `/event/{id}/incidents`, que no está autorizado.

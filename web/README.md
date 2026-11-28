@@ -34,14 +34,14 @@ Para desarrollar la web con recarga en caliente: `npm run dev` en lugar de `buil
 | `/jugadores/lista?ids=` | lista corta: los jugadores marcados con ★ (se guardan en el navegador y viajan en la URL, así que se comparten) |
 | `/jugadores/[slug]?season=` | ficha: totales, perfil de scouting (percentiles por posición y jugadores parecidos), mapa de tiros con xG, heatmap, historial por temporada |
 | `/partidos?season=` | buscador de partidos: marcador, xG, posesión y tiros de cada partido, con filtros de torneo, fecha, equipo (y su rival, condición y resultado), jugados o pendientes, texto y fechas, y un resumen del conjunto (`?torneo=&fecha=&equipo=&rival=&cond=&res=&estado=&q=&desde=&hasta=&orden=&dir=&pag=`) |
-| `/partidos/[id]` | ruta, marcador, formaciones, tiros de ambos equipos, jugadores, los demás partidos de la fecha y enlaces a los partidos entre ambos y al comparador |
+| `/partidos/[id]` | ruta, marcador, formaciones, **estadísticas de la transmisión y por grupo (51 de equipo, barras de dos lados), curva de impulso, posiciones promedio de ambos equipos, arqueros con sus atajadas**, tiros de ambos equipos, jugadores, los demás partidos de la fecha y enlaces a los partidos entre ambos y al comparador |
 | `/estado` | cobertura de datos, huecos conocidos, modelos y releases |
 
 Definiciones del scouting (rol, percentiles, similitud, qué métricas existen en cada temporada): `docs/recursos-dashboard/scouting-jugadores.md`.
 
 Comparador (reglas de cálculo y qué hay en cada temporada): `docs/recursos-dashboard/comparador.md`. Carrera de puntos, buscador de partidos y mapa de navegación entre pantallas: `docs/recursos-dashboard/partidos-carrera-y-navegacion.md`.
 
-Todavía «próximamente»: estilo de juego, contextos, compañeros, el detalle completo del partido (estadísticas por grupo, momentum, posiciones promedio), simulador y tarjetas para compartir.
+Todavía «próximamente»: estilo de juego, contextos, compañeros, simulador y tarjetas para compartir.
 
 ## Variables de entorno (servidor)
 
@@ -61,4 +61,4 @@ Todavía «próximamente»: estilo de juego, contextos, compañeros, el detalle 
 - Toda cifra derivada muestra su n; con menos de 6 partidos se atenúa.
 - ⚠ solo marca una formación declarada cuyo número de defensas no coincide con el de los 11 titulares.
 - El nivel del rival va en texto, no solo en color; los colores de club se mezclan con el color del texto del tema para que no desaparezcan sobre fondo oscuro.
-- Coordenadas (`lib/pitch.ts`): en los tiros, `x` es la distancia al arco que se ataca; en el heatmap, `x` va en dirección de ataque.
+- Coordenadas (`lib/pitch.ts`): en los tiros, `x` es la distancia al arco que se ataca; en el heatmap y las posiciones medias, `x` va en dirección de ataque y `y` = 0 queda abajo (cancha `opta`, el dibujo de Streamlit girado sin espejo).
