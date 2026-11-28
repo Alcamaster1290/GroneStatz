@@ -235,6 +235,18 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     def match(match_id: int) -> dict[str, Any]:
         return run(queries.match_detail, match_id)
 
+    @app.get("/v1/matches/{match_id}/stats")
+    def match_stats(match_id: int) -> dict[str, Any]:
+        return run(queries.match_stats, match_id)
+
+    @app.get("/v1/matches/{match_id}/momentum")
+    def match_momentum(match_id: int) -> dict[str, Any]:
+        return run(queries.match_momentum, match_id)
+
+    @app.get("/v1/matches/{match_id}/positions")
+    def match_positions(match_id: int) -> dict[str, Any]:
+        return run(queries.match_positions, match_id)
+
     @app.get("/v1/players/{player_id}")
     def player(player_id: int, season: int | None = None) -> dict[str, Any]:
         return run(queries.player_profile, player_id, season)

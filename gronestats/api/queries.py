@@ -529,7 +529,7 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
             "p_title_after": after.get(team_id),
         }
 
-    players = release.q("SELECT pm.player_id, p.name, p.photo, pm.team_id, pm.position, pm.minutesplayed, pm.goals, pm.assists, pm.rating FROM player_match pm JOIN players p ON p.player_id = pm.player_id WHERE pm.match_id = ? ORDER BY pm.team_id, pm.minutesplayed DESC", [match_id])
+    players = release.q("SELECT pm.player_id, p.name, p.photo, pm.team_id, pm.position, pm.minutesplayed, pm.goals, pm.assists, pm.saves, pm.rating FROM player_match pm JOIN players p ON p.player_id = pm.player_id WHERE pm.match_id = ? ORDER BY pm.team_id, pm.minutesplayed DESC", [match_id])
     match = {
         "match_id": match_id, "season": season, "tournament": tournament, "round_number": _int(row["round_number"]), "date": _iso(row["date"]), "status": _py(row["status"]),
         "estadio": _py(row["estadio"]), "ciudad": _py(row["ciudad"]), "arbitro": _py(row["arbitro"]), "altitude_m": _py(row["altitude_m"]), "home": side("home"), "away": side("away"),
@@ -540,6 +540,102 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
         "shots": records(shots),
         "players": [{**item, "photo": Release.photo_url(item["photo"])} for item in records(players)],
     }
+
+
+MOMENTUM_WINDOW = 5  # puntos de la media móvil centrada de la curva de impulso, como en el dashboard de Streamlit
+LINEUP_SIZE = 11
+MIN_STARTERS = 8  # con menos titulares marcados en el origen, la alineación sale de los minutos jugados
+
+
+def _match_row(release: Release, match_id: int) -> pd.Series:
+    frame = release.q("SELECT match_id, season, tournament, home_id, away_id FROM matches WHERE match_id = ?", [match_id])
+    if frame.empty:
+        raise NotFound(f"no existe el partido {match_id}")
+    return frame.iloc[0]
+
+
+def _match_base(release: Release, row: pd.Series) -> dict[str, Any]:
+    return {"release_id": release.release_id, "match_id": int(row["match_id"]), "teams": {"home": _ref(release, row["home_id"]), "away": _ref(release, row["away_id"])}}
+
+
+def match_stats(release: Release, match_id: int) -> dict[str, Any]:
+    """Las estadísticas de equipo de un partido por grupo (las 51 de ``analysis.team_metrics`` que el origen trae), local frente a visita.
+    Un porcentaje «aciertos/intentos» trae ambos números; un dato que el partido no trae es ``None``, nunca un 0. ``detailed`` es falso en los
+    partidos con solo las estadísticas básicas (córners, tarjetas, tiros): ahí no hay pases, duelos ni defensa."""
+    row = _match_row(release, match_id)
+    home_id, away_id = int(row["home_id"]), int(row["away_id"])
+    base = _match_base(release, row)
+    rows = release.q("SELECT team_id, key, value, total FROM team_stat_values WHERE match_id = ?", [match_id])
+    if rows.empty:
+        return {**base, "available": False, "missing_reason": "no_data", "detailed": False, "groups": []}
+    values = {(int(item.team_id), str(item.key)): float(item.value) for item in rows.itertuples()}
+    totals = {(int(item.team_id), str(item.key)): float(item.total) for item in rows.itertuples() if pd.notna(item.total)}
+    for mine, other in ((home_id, away_id), (away_id, home_id)):  # un equipo sin tiros en un partido con mapa de tiros tiene 0 de xG, no un dato ausente
+        if (mine, OWN_XG_KEY) in values and (other, OWN_XG_KEY) not in values:
+            values[(other, OWN_XG_KEY)] = 0.0
+
+    def cell(team_id: int, metric: TeamMetric) -> dict[str, Any] | None:
+        if metric.kind == "derived":
+            made, attempts = values.get((team_id, metric.num)), values.get((team_id, metric.den))
+            return {"value": made / attempts * 100, "made": made, "of": attempts} if made is not None and attempts else None
+        found = values.get((team_id, metric.key))
+        if found is None:
+            return None
+        if metric.kind == "ratio":
+            attempts = totals.get((team_id, metric.key))
+            return {"value": found / attempts * 100, "made": found, "of": attempts} if attempts else None
+        return {"value": found, "made": None, "of": None}
+
+    groups: dict[str, list[dict[str, Any]]] = {name: [] for name in TEAM_GROUPS}
+    for metric in TEAM_METRICS:
+        home, away = cell(home_id, metric), cell(away_id, metric)
+        if home is None and away is None:
+            continue
+        groups[metric.group].append({"key": metric.key, "label": metric.label, "unit": metric.unit if metric.unit == "%" else "", "digits": metric.digits, "lower_is_better": metric.lower_is_better, "home": home, "away": away})
+    detailed = any(team_key[1] == "passes" for team_key in values)
+    return {**base, "available": True, "missing_reason": None, "detailed": detailed, "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items() if metrics]}
+
+
+def match_momentum(release: Release, match_id: int) -> dict[str, Any]:
+    """Curva de impulso del partido: ``value`` positivo domina el local y negativo la visita; ``smooth`` es la media móvil centrada de 5 puntos.
+    ``dominance`` cuenta los puntos de cada lado (y los neutros) para leer la curva sin verla."""
+    row = _match_row(release, match_id)
+    base = _match_base(release, row)
+    frame = release.q("SELECT minute, value FROM match_momentum WHERE match_id = ? ORDER BY minute", [match_id])
+    if frame.empty:
+        return {**base, "available": False, "missing_reason": "no_data", "points": [], "max_abs": None, "dominance": None}
+    frame = frame.assign(smooth=frame["value"].rolling(window=MOMENTUM_WINDOW, min_periods=1, center=True).mean())
+    points = [{"minute": float(item.minute), "value": round(float(item.value), 2), "smooth": round(float(item.smooth), 2)} for item in frame.itertuples()]
+    dominance = {"home": int((frame["value"] > 0).sum()), "away": int((frame["value"] < 0).sum()), "neutral": int((frame["value"] == 0).sum())}
+    return {**base, "available": True, "missing_reason": None, "points": points, "max_abs": float(frame["value"].abs().max()), "dominance": dominance}
+
+
+def match_positions(release: Release, match_id: int) -> dict[str, Any]:
+    """Posición media de los jugadores de cada equipo en el partido, en el sentido de ataque de su equipo (``x``: 0 = arco propio, 100 = arco rival).
+    Como en el dashboard de Streamlit, se muestran los titulares; con menos de ``MIN_STARTERS`` marcados, los 11 con más minutos."""
+    row = _match_row(release, match_id)
+    base = _match_base(release, row)
+    frame = release.q(
+        "SELECT ap.team_id, ap.player_id, p.name, ap.shirt_number, ap.position, ap.average_x AS x, ap.average_y AS y, ap.points_count, ap.is_starter, pm.minutesplayed AS minutes "
+        "FROM average_positions ap LEFT JOIN players p ON p.player_id = ap.player_id LEFT JOIN player_match pm ON pm.match_id = ap.match_id AND pm.player_id = ap.player_id "
+        "WHERE ap.match_id = ?",
+        [match_id],
+    )
+    sides: dict[str, dict[str, Any]] = {}
+    for name, team_id in (("home", int(row["home_id"])), ("away", int(row["away_id"]))):
+        team = frame[frame["team_id"] == team_id]
+        starters = team[team["is_starter"] == True]  # noqa: E712
+        if len(starters) >= MIN_STARTERS:
+            chosen, strategy = starters, "titulares"
+        elif not team.empty:
+            ranked = team.assign(_minutes=team["minutes"].fillna(0)).sort_values(["_minutes", "points_count", "player_id"], ascending=[False, False, True], kind="mergesort")
+            chosen, strategy = ranked.head(LINEUP_SIZE).drop(columns="_minutes"), "minutos" if team["minutes"].notna().any() else "todos"
+        else:
+            chosen, strategy = team, "sin datos"
+        chosen = chosen.sort_values(["x", "player_id"], kind="mergesort")
+        sides[name] = {"strategy": strategy, "players": [{**item, "x": round(float(item["x"]), 2), "y": round(float(item["y"]), 2)} for item in records(chosen.drop(columns=["team_id", "is_starter"]))]}
+    available = any(side["players"] for side in sides.values())
+    return {**base, "available": available, "missing_reason": None if available else "no_data", "home": sides["home"], "away": sides["away"]}
 
 
 def _player_row(release: Release, player_id: int) -> pd.Series:
