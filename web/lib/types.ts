@@ -303,6 +303,54 @@ export interface MatchPositionsData {
   away: PositionSide;
 }
 
+export interface SimTeam {
+  team: Team | null;
+  played: number;
+  points: number;
+  goal_diff: number;
+  position_now: number;
+  rating: number;
+  p_title: number;
+  p_title_base: number;
+  p_podium: number;
+  points_expected: number;
+  points_low: number;
+  points_high: number;
+  position_expected: number;
+  final: { pos: number; pts: number } | null;
+  sanction: number | null;
+}
+
+export interface SimFixture {
+  match_id: number;
+  round: number | null;
+  date: string | null;
+  status: string | null;
+  home: Team | null;
+  away: Team | null;
+  p_home: number;
+  p_draw: number;
+  p_away: number;
+  real: { home: number; away: number } | null;
+  fixed: { home: number; away: number; source: "hipotesis" | "real" } | null;
+}
+
+export interface SimulatorData {
+  release_id: string;
+  season: number;
+  tournament: string;
+  round: number;
+  rounds: { last: number; default: number };
+  complete: boolean;
+  real: boolean;
+  model: { k: number; home: number; altitude: number; draw_max: number; sigma: number; n_sim: number };
+  teams: SimTeam[];
+  remaining: SimFixture[];
+  hypotheses: number;
+  fixed: number;
+  ignored: number[];
+}
+
 export interface MatchDetail {
   release_id: string;
   match: {

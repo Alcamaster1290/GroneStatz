@@ -8,6 +8,7 @@ import TitleChart from "@/components/TitleChart";
 import { getJson } from "@/lib/api";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
+import { simHref } from "@/lib/simulator";
 import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleRace } from "@/lib/types";
 
 const TOURNAMENTS = ["Apertura", "Clausura", "Acumulada"];
@@ -70,6 +71,12 @@ export default async function LigaPage({ params, searchParams }: Props) {
           </Link>
           <Link href={`/jugadores?season=${season}`} className="text-muted underline hover:text-ink">
             Jugadores de {season}
+          </Link>
+          <Link
+            href={simHref({ season, tournament: tournament === "Acumulada" ? "Clausura" : tournament, round: tournament === "Acumulada" || round === undefined || !Number.isInteger(round) ? null : round, real: false, picks: {} })}
+            className="text-muted underline hover:text-ink"
+          >
+            {tournament === "Acumulada" ? "Simulador del torneo" : `Simular lo que queda del ${tournament}`}
           </Link>
           <Link href={`/comparador/clubes?season=${season}&a=${leader.team_id}&b=${standings.rows[1]?.team_id ?? ""}${tournament === "Acumulada" ? "" : `&torneo=${tournament}`}`} className="text-muted underline hover:text-ink">
             Comparar a los dos primeros

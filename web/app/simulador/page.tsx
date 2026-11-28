@@ -1,0 +1,191 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import AutoSubmit from "@/components/AutoSubmit";
+import Breadcrumb from "@/components/Breadcrumb";
+import ScenarioMatches from "@/components/ScenarioMatches";
+import ScenarioTeams from "@/components/ScenarioTeams";
+import { getJson, getJsonSafe } from "@/lib/api";
+import { catalogHref } from "@/lib/matches";
+import type { RawSearch } from "@/lib/players";
+import { SIM_TOURNAMENTS, apiPath, clearScenario, parseSimView, roundLabel, simHref } from "@/lib/simulator";
+import type { SeasonInfo, SimulatorData } from "@/lib/types";
+
+export const metadata: Metadata = { title: "Simulador del torneo" };
+
+const field = "rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink";
+
+/** El torneo más reciente de una temporada entre los que el simulador admite. */
+function latestTournament(info: SeasonInfo): string {
+  return [...SIM_TOURNAMENTS].reverse().find((name) => info.tournaments.includes(name)) ?? SIM_TOURNAMENTS[0];
+}
+
+export default async function SimuladorPage({ searchParams }: { searchParams: RawSearch }) {
+  const { seasons } = await getJson<{ seasons: SeasonInfo[] }>("/v1/seasons");
+  let view = parseSimView(searchParams, seasons[0].season, latestTournament(seasons[0]));
+  const info = seasons.find((item) => item.season === view.season);
+  if (!info) notFound();
+  const tournaments = SIM_TOURNAMENTS.filter((name) => info.tournaments.includes(name));
+  if (!tournaments.includes(view.tournament)) view = { ...view, tournament: latestTournament(info), picks: {} };
+  const last = info.rounds[view.tournament];
+  if (last !== undefined && view.round !== null && view.round > last) view = { ...view, round: null }; // una fecha de otro torneo no vale en este
+  const result = await getJsonSafe<SimulatorData>(apiPath(view));
+  if (!result.ok && result.status === 404) notFound();
+
+  return (
+    <div>
+      <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${view.season}/${view.tournament}` }, { label: "Simulador" }]} />
+      <header className="mb-5">
+        <h1 className="text-2xl font-bold tracking-tight">
+          Simulador · {view.tournament} {view.season}
+        </h1>
+        <p className="mt-1 max-w-3xl text-sm text-muted">
+          ¿Y si ese partido terminaba distinto? Elige el resultado de los partidos que faltan (1 gana el local, X empate, 2 gana la visita) y mira cuánto cambia la probabilidad de campeonar de cada equipo. Lo que no elijas se
+          simula con el Elo.
+        </p>
+      </header>
+
+      <form action="/simulador" method="get" className="space-y-6">
+        <div className="flex flex-wrap items-end gap-x-5 gap-y-3 rounded-lg border border-line bg-surface p-4">
+          <label className="text-sm">
+            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Temporada</span>
+            <select name="season" defaultValue={view.season} className={field}>
+              {seasons.map((item) => (
+                <option key={item.season} value={item.season}>
+                  {item.season}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="text-sm">
+            <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Torneo</span>
+            <select name="torneo" defaultValue={view.tournament} className={field}>
+              {tournaments.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </label>
+          {result.ok ? (
+            <label className="text-sm">
+              <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Desde</span>
+              <select name="fecha" defaultValue={result.data.round} key={`fecha-${result.data.season}-${result.data.tournament}-${result.data.round}`} className={field}>
+                {Array.from({ length: result.data.rounds.last + 1 }, (_, round) => (
+                  <option key={round} value={round}>
+                    {roundLabel(round)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : null}
+          {result.ok && result.data.remaining.some((item) => item.real) ? (
+            <label className="flex items-center gap-2 pb-1.5 text-sm" key={`real-${view.real}`}>
+              <input type="checkbox" name="real" value="1" defaultChecked={view.real} className="h-4 w-4 accent-[var(--accent)]" />
+              Partir de los resultados reales
+            </label>
+          ) : null}
+          <button type="submit" className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90">
+            Simular
+          </button>
+          <Link href={simHref(clearScenario(view))} className="pb-1.5 text-sm text-muted underline hover:text-ink">
+            Borrar el escenario
+          </Link>
+          <AutoSubmit action="/simulador" />
+        </div>
+
+        {!result.ok ? (
+          <p role="alert" className="rounded-lg border border-dashed border-loss p-5 text-sm">
+            {result.detail}{" "}
+            <Link href={simHref({ ...view, round: null, picks: {} })} className="underline">
+              Volver a la fecha por omisión
+            </Link>
+          </p>
+        ) : (
+          <Simulation data={result.data} view={view} />
+        )}
+      </form>
+    </div>
+  );
+}
+
+function Simulation({ data, view }: { data: SimulatorData; view: ReturnType<typeof parseSimView> }) {
+  const open = data.remaining.length;
+  const nextRound = data.round + 1;
+  return (
+    <>
+      <section aria-labelledby="resumen-titulo" className="space-y-2">
+        <h2 id="resumen-titulo" className="text-lg font-semibold">
+          {roundLabel(data.round)} del {data.tournament} {data.season}
+        </h2>
+        <p className="max-w-3xl text-sm">
+          {data.complete ? (
+            <>
+              El torneo ya terminó: se simulan los <span className="num font-semibold">{open}</span> partidos que faltaban en esa fecha y la última columna es la tabla real.
+            </>
+          ) : (
+            <>
+              Faltan <span className="num font-semibold">{open}</span> partidos.
+            </>
+          )}{" "}
+          {data.real && data.hypotheses === 0 ? (
+            <>Con el resultado real de cada uno de esos partidos el torneo termina como terminó; las flechas comparan con simular todo con el Elo. Cambia un partido para ver qué habría pasado.</>
+          ) : data.hypotheses > 0 ? (
+            <>
+              {data.real ? "Resultados reales con " : "Escenario con "}
+              <span className="num font-semibold">{data.hypotheses}</span> {data.real ? (data.hypotheses === 1 ? "partido cambiado" : "partidos cambiados") : data.hypotheses === 1 ? "resultado elegido" : "resultados elegidos"}: las
+              flechas muestran el cambio de la probabilidad de campeonar frente a simular todo con el Elo.
+            </>
+          ) : (
+            <>Sin resultados elegidos: es la probabilidad del modelo.</>
+          )}
+        </p>
+        {data.ignored.length > 0 ? (
+          <p role="status" className="text-sm text-muted">
+            {data.ignored.length === 1 ? "Se ignoró 1 resultado elegido" : `Se ignoraron ${data.ignored.length} resultados elegidos`} porque esos partidos ya estaban jugados en esta fecha.
+          </p>
+        ) : null}
+      </section>
+
+      <section aria-labelledby="equipos-titulo">
+        <h2 id="equipos-titulo" className="sr-only">
+          Probabilidades por equipo
+        </h2>
+        <ScenarioTeams data={data} />
+      </section>
+
+      <section aria-labelledby="partidos-titulo">
+        <h2 id="partidos-titulo" className="mb-1 text-lg font-semibold">
+          {data.complete ? "Partidos que faltaban" : "Partidos que faltan"}
+        </h2>
+        <p className="mb-4 text-sm text-muted">
+          {data.real ? "«Real» es el resultado que tuvo el partido; elige 1, X o 2 para cambiarlo." : "«Elo» deja el partido a la simulación; elige 1, X o 2 para fijar su resultado."} Debajo de cada partido, la probabilidad de 1, X y 2
+          según el Elo.
+        </p>
+        {open === 0 ? (
+          <p className="rounded-lg border border-dashed border-line p-5 text-muted">En esta fecha no queda ningún partido por jugar: elige una fecha anterior para simular.</p>
+        ) : (
+          <ScenarioMatches fixtures={data.remaining} real={data.real} />
+        )}
+      </section>
+
+      <section className="max-w-3xl space-y-1 text-xs text-muted" aria-label="Cómo se calcula">
+        <p>
+          Elo con altitud (K {data.model.k}, ventaja de local {data.model.home} y {data.model.altitude} puntos por cada 1.000 m que el estadio supera a la sede habitual del visitante), incertidumbre de rating σ = {data.model.sigma} y{" "}
+          {data.model.n_sim.toLocaleString("es-PE")} simulaciones del resto del torneo. Es una estimación, no una predicción: no ve lesiones, plantillas ni suspensiones. Desempata la diferencia de gol; un resultado elegido vale como
+          un gol de diferencia (1–0, 0–0 o 0–1).
+        </p>
+        <p>
+          Con los mismos datos, la misma fecha y los mismos resultados elegidos el cálculo da siempre lo mismo, así que puedes compartir el enlace.{" "}
+          <Link href={catalogHref({ season: data.season, torneo: data.tournament, fecha: nextRound <= data.rounds.last ? nextRound : undefined })} className="underline hover:text-ink">
+            Ver los partidos de la fecha {nextRound <= data.rounds.last ? nextRound : data.rounds.last}
+          </Link>{" "}
+          ·{" "}
+          <Link href={`/liga/${data.season}/${data.tournament}`} className="underline hover:text-ink">
+            Tabla del {data.tournament}
+          </Link>
+        </p>
+      </section>
+    </>
+  );
+}

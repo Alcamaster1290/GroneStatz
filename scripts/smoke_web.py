@@ -34,6 +34,7 @@ def main() -> int:
     keeper = api.get(f"/v1/seasons/{season}/players", params={"role": "G", "limit": 1}).json()["rows"][0]
     second = standings["rows"][1]
     forward_ids = ",".join(str(player["player_id"]) for player in forwards)
+    open_fixture = api.get(f"/v1/seasons/{season}/simulator", params={"tournament": "Apertura", "round": 0}).json()["remaining"][0]["match_id"]
 
     checks = [
         ("/", ["Tabla tras la fecha", leader["name"]]),
@@ -78,6 +79,13 @@ def main() -> int:
         (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Comparar con otro jugador"]),
         (f"/partidos/{first_match['match_id']}", ["Tiros y xG", "Formación declarada", "Jugadores"]),
         (f"/partidos/{first_match['match_id']}", ["En la transmisión", "Quién llevó el partido", "Posiciones promedio", "Todas las estadísticas", "Precisión de pases", "Arqueros", "En esta página", "media móvil"]),
+        (f"/simulador?season={season}", ["Simulador ·", "Campeón", "Partidos que falta", "Elo con altitud", "Borrar el escenario", "Sin resultados elegidos"]),
+        (f"/simulador?season={season}&torneo=Apertura&fecha=0&real=1", ["Antes del torneo", "ya terminó", "Final real", "Partir de los resultados reales", "Real"]),
+        (f"/simulador?season={season}&torneo=Apertura&fecha=0&m{open_fixture}=V", ["resultado elegido", "cambio frente a la base", "pp"]),
+        (f"/simulador?season=inventada&torneo=Verano&fecha=-4&m1=Z", ["Simulador ·", "Campeón"]),  # parámetros inválidos caen al valor por defecto
+        (f"/simulador?season={season}&torneo=Apertura&fecha=0&m999={open_fixture}", ["Campeón"]),  # una hipótesis sobre un partido que no es de la lista no rompe la página
+        (f"/liga/{season}/Clausura", ["Simular lo que queda del Clausura"]),
+        (f"/partidos/{first_match['match_id']}", ["Simular el torneo desde antes de este partido"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
     failures = 0
@@ -87,7 +95,7 @@ def main() -> int:
         ok = response.status_code == 200 and not missing
         failures += not ok
         print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
-    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/partidos/1")
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1")
     for path in not_found:
         status = web.get(path).status_code
         failures += status != 404

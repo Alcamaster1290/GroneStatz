@@ -8,6 +8,7 @@ export default function Header({ latestSeason, ligaHref }: { latestSeason: numbe
     ["Partidos", `/partidos?season=${latestSeason}`],
     ["Jugadores", `/jugadores?season=${latestSeason}`],
     ["Comparador", "/comparador/clubes"],
+    ["Simulador", `/simulador?season=${latestSeason}`],
   ];
   return (
     <header className="border-b border-line bg-surface">

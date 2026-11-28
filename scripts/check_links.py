@@ -26,18 +26,19 @@ PER_TYPE = 5  # páginas que se visitan de cada tipo
 MAX_PAGES = 200
 
 # Secciones que el encabezado tiene que ofrecer en toda pantalla.
-SECTIONS = {"liga", "partidos", "jugadores", "comparador-clubes", "estado"}
+SECTIONS = {"liga", "partidos", "jugadores", "comparador-clubes", "simulador", "estado"}
 
 # Tipo de pantalla -> tipos a los que tiene que enlazar su contenido (sin contar el encabezado).
 EXPECTED = {
-    "liga": {"equipo", "jugadores", "comparador-clubes", "partidos"},
-    "equipo": {"liga", "jugador", "partido", "comparador-clubes", "partidos", "jugadores"},
+    "liga": {"equipo", "jugadores", "comparador-clubes", "partidos", "simulador"},
+    "equipo": {"liga", "jugador", "partido", "comparador-clubes", "partidos", "jugadores", "simulador"},
     "jugador": {"equipo", "jugadores", "comparador-jugadores", "liga", "partidos"},
     "jugadores": {"jugador", "equipo", "comparador-jugadores", "liga", "partidos", "lista"},
     "lista": {"jugador", "equipo", "jugadores", "comparador-jugadores"},
     "comparador-clubes": {"equipo", "liga", "comparador-jugadores", "partidos", "jugadores"},
     "comparador-jugadores": {"jugador", "equipo", "jugadores", "comparador-clubes", "liga"},
-    "partido": {"equipo", "liga", "jugador", "partidos", "comparador-clubes", "partido"},
+    "partido": {"equipo", "liga", "jugador", "partidos", "comparador-clubes", "partido", "simulador"},
+    "simulador": {"liga", "equipo", "partidos"},
     "partidos": {"partido", "equipo", "liga", "jugadores", "comparador-clubes"},
     "estado": {"liga", "partidos", "jugadores"},
 }
@@ -53,6 +54,7 @@ KINDS = (
     (r"^/comparador/?$", "comparador-clubes"),
     (r"^/partidos/\d+", "partido"),
     (r"^/partidos(\?|$)", "partidos"),
+    (r"^/simulador", "simulador"),
     (r"^/estado", "estado"),
     (r"^/$", "inicio"),
 )
@@ -93,7 +95,7 @@ def main() -> int:
     queue = deque(
         [
             "/", f"/liga/{season}/Clausura", f"/liga/{season}/Acumulada", "/jugadores", f"/jugadores/lista?ids={top[0]['player_id']},{top[1]['player_id']}&season={season}",
-            "/comparador/clubes", "/comparador/jugadores", "/partidos", "/estado",
+            "/comparador/clubes", "/comparador/jugadores", "/partidos", "/simulador", "/estado",
         ]
     )
     seen: set[str] = set()

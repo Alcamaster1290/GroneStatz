@@ -12,6 +12,7 @@ import { getJson } from "@/lib/api";
 import { idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
+import { simHref } from "@/lib/simulator";
 import type { SeasonInfo, TeamMatches, TeamPlayers, TitleRace } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: { season?: string; torneo?: string } };
@@ -79,6 +80,9 @@ export default async function TeamPage({ params, searchParams }: Props) {
             </Link>
             <Link href={`/comparador/clubes?season=${season}&a=${team.team_id}`} className="text-muted underline hover:text-ink">
               Comparar con otro club
+            </Link>
+            <Link href={simHref({ season, tournament, round: null, real: false, picks: {} })} className="text-muted underline hover:text-ink">
+              Simular el {tournament}
             </Link>
           </nav>
         </div>

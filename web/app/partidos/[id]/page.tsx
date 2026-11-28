@@ -15,6 +15,7 @@ import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
 import { keepersOf, tvMetrics } from "@/lib/matchView";
+import { simHref } from "@/lib/simulator";
 import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData } from "@/lib/types";
 
 type Props = { params: { id: string } };
@@ -151,6 +152,11 @@ export default async function MatchPage({ params }: Props) {
           <Link href={`/comparador/clubes?season=${match.season}&a=${homeId}&b=${awayId}&torneo=${match.tournament}`} className="text-muted underline hover:text-ink">
             Comparar a los dos clubes
           </Link>
+          {match.round_number !== null && match.round_number >= 1 ? (
+            <Link href={simHref({ season: match.season, tournament: match.tournament, round: match.round_number - 1, real: true, picks: {} })} className="text-muted underline hover:text-ink">
+              Simular el torneo desde antes de este partido
+            </Link>
+          ) : null}
         </nav>
       ) : null}
 
