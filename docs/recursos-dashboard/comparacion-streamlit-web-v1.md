@@ -26,10 +26,10 @@ Leyenda: ✔ igual o mejor · ◐ parcial · ✘ falta · ➕ solo existe en la 
 | · split local y visita | ✘ |
 | · top contribuyentes (G+A cada 90) | ◐ plantel con goles y xG, sin G+A cada 90 |
 | · comparación contra el promedio de la liga | ✘ |
-| **Jugadores** · tabla con filtros (equipo, posición, minutos) y búsqueda | ✘ no hay índice: solo se llega por el plantel de un equipo |
+| **Jugadores** · tabla con filtros (equipo, posición, minutos) y búsqueda | ✔ `/jugadores` (2026-11-28): búsqueda, equipo, posición, minutos, edad, totales o por 90, orden por columna y lista corta |
 | · foto y resumen | ✔ foto en el 89,3 % de los jugadores con minutos |
 | · mapa del jugador: posición promedio o heatmap, por partido o acumulado | ◐ solo heatmap acumulado de la temporada |
-| · percentiles por posición | ✘ |
+| · percentiles por posición | ✔ de 7 a 13 métricas por rol, más jugadores parecidos (ver [`scouting-jugadores.md`](scouting-jugadores.md)) |
 | · últimos partidos | ✘ (hay historial por temporada) |
 | **Partidos** · catálogo con filtros (equipo, condición, resultado) | ✘ no hay índice: solo desde la tira de un equipo |
 | · detalle · comparación curada, protagonistas | ✘ |
@@ -92,11 +92,13 @@ Alvaro aclaró que el Streamlit es sobre todo **una referencia del tipo de infor
 | Pos %, Tiros, Al Arco, Córners, Atajadas | `team_stats`: `ballPossession`, `totalShotsOnGoal`, `shotsOnGoal`, `cornerKicks`, `goalkeeperSaves` | está en el warehouse; falta publicarlo en el bundle |
 | Ficha de club | página de equipo actual | parcial |
 | Comparador de clubes | las 50 métricas de equipo | datos listos; falta la pantalla |
-| Comparador de jugadores | percentiles por rol | falta calcularlos |
+| Comparador de jugadores | percentiles por rol | los percentiles ya están (2026-11-28); falta la pantalla |
 | Buscador de partidos | catálogo con filtros | falta |
-| Jugadores y Scouting | `player_match`, xG por jugador, edad (`dateofbirth`), posición, fotos (89,3 %) | falta per-90, percentiles por rol, jugadores parecidos, filtros por edad, posición y minutos, y lista corta |
+| Jugadores y Scouting | `Player Stats` (staging), xG propio, edad, posición, fotos (89,3 %) | **hecho (2026-11-28)**: per-90, percentiles por rol, jugadores parecidos, filtros por edad, posición y minutos, y lista corta |
 | Simulador predictivo | Elo con altitud y Monte Carlo (ya calcula la probabilidad de título) | falta exponerlo de forma interactiva (resultados hipotéticos) |
 
 **Orden propuesto con este criterio:** (1) tablas de liga con estadísticas y los filtros Condición y Valores; (2) Jugadores y Scouting; (3) Comparador; (4) Buscador de partidos; (5) Simulador.
 
 **Avance (2026-11-27):** el punto 1 está hecho. `/liga/[temporada]/[torneo]` muestra PJ, PTS, Efec %, GF, GC, DG, xG, xGC, Pos %, Tiros, Al arco, Córners, Atajadas, Faltas y tarjetas, con los filtros Condición (general, local, visitante) y Valores (promedio por partido, totales acumulados) y orden por cualquier columna. En «general» usa las posiciones y puntos oficiales (con sanciones); local y visitante se calculan solo con los partidos jugados, sin sanciones. Las estadísticas de equipo vienen de la tabla nueva `team_match_stats` del bundle (esquema 1.2.0).
+
+**Avance (2026-11-28):** el punto 2 está hecho. `/jugadores` trae las listas de televisión (goles, asistencias, goles + asistencias, xG, tiros al arco, pases clave, atajadas y valoración media) y, debajo, la tabla de todos los jugadores con búsqueda, equipo, posición, minutos mínimos, edad, totales o por 90 y orden por columna; la ficha suma el perfil por posición (percentiles) y los cinco jugadores más parecidos; `/jugadores/lista` es la lista corta. Esquema 1.3.0 del bundle (`player_season`, `player_percentiles`, `player_similarity`). Definiciones, qué métricas existen en cada temporada y límites: [`scouting-jugadores.md`](scouting-jugadores.md).

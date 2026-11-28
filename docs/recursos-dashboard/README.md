@@ -13,6 +13,7 @@ Carpeta de apoyo creada el **2026-11-25**: reúne en un solo sitio lo que hace f
 | [`formacion-declarada.md`](formacion-declarada.md) | Formación declarada por SofaScore para cada equipo y partido (2022-2026) y su cruce con la posición de los 11 titulares |
 | [`verificacion-tablas.md`](verificacion-tablas.md) | Comprobación de las tablas de Apertura, Clausura y acumulada 2022-2026 contra Wikipedia y crónicas: dónde coinciden, sanciones de puntos y partidos anulados o adjudicados |
 | [`importancia-y-probabilidad.md`](importancia-y-probabilidad.md) | Importancia de cada partido (derrotas permitidas) y probabilidad de campeonar de los 10 torneos de 2022 a 2026 (módulo `gronestats/analysis/title_race.py`), con los límites del umbral fijo |
+| [`scouting-jugadores.md`](scouting-jugadores.md) | Jugadores y scouting (módulos `player_metrics.py` y `player_scouting.py`): totales por temporada, percentiles por rol, jugadores parecidos, qué métricas existen en cada temporada y sus límites |
 | [`enlaces.md`](enlaces.md) | Enlaces verificados: galería de mplsoccer, datos y modelos, web, stack y tus repos con estrella |
 | [`literatura/`](literatura/README.md) | Notas de la documentación de football-docs (nutmeg.withqwerty.com): coordenadas entre proveedores, xG y valoración de acciones, y estadísticas de scouting contra la capa de televisión |
 | [`CHECKLIST-CALIDAD.md`](CHECKLIST-CALIDAD.md) | Lista de comprobación para dar una pantalla por terminada |
@@ -30,7 +31,7 @@ Cada panel de las referencias y dónde mirar. Son sugerencias.
 | Panel de la referencia | Dato disponible hoy | Dónde mirar |
 |---|---|---|
 | Tarjeta del jugador | Sí (foto con avatar de respaldo) | `plot_photo`; `CHECKLIST-CALIDAD.md` (fotos) |
-| Tabla de percentiles vs su posición | Sí, desde `player_stats_raw` | A construir en SVG; el bundle publicado hoy no trae las columnas |
+| Tabla de percentiles vs su posición | Sí, desde `player_stats_raw` | Hecho (2026-11-28) con barras de percentil en la ficha; ver `scouting-jugadores.md` |
 | Radar polar de percentiles | Sí | Galerías *radar* y *pizza* de mplsoccer (solo referencia visual) |
 | Top 10 por métrica | Sí | Tabla propia |
 | Tiempo por posición | Aproximado | `plot_heatmap_positional`, `plot_formations` |

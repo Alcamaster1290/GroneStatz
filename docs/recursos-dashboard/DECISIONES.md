@@ -30,6 +30,7 @@ Borrador de apoyo, **no es el spec**. El spec formal (`docs/superpowers/specs/`)
 - **Modelo de probabilidad**: Elo con avance partido a partido + simulación Monte Carlo del resto del torneo, con incertidumbre de rating σ = 120 puntos Elo.
 - **xG propio** (regresión logística con coordenadas del tiro), calibrado contra el xG de equipo del proveedor.
 - **Sinergia** con contracción estadística y umbral de 8 partidos juntos como titulares.
+- **Scouting de jugadores (2026-11-28, ver `scouting-jugadores.md`)**: rol de cuatro grupos (G, D, M, F) según la posición con más minutos en la temporada; percentiles dentro de la misma temporada y rol con un mínimo de 450 minutos; una estadística que SofaScore no registró en una temporada no aparece (no se rellena con ceros); jugadores parecidos por distancia entre métricas estandarizadas. Los umbrales (450 minutos, 15 % de registro, grupo mínimo de 4) son constantes de `player_metrics.py` y se pueden cambiar.
 
 ## Hallazgos que condicionan el diseño
 - El bundle publicado de `player_match` tiene **16 columnas**; `staging/player_stats_raw.parquet` tiene **157** (pases clave, duelos, intercepciones…).

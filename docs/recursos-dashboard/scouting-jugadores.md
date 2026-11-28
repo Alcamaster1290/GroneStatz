@@ -1,0 +1,55 @@
+# Jugadores y scouting: definiciones y límites
+
+Hecho el **2026-11-28**. Código: `gronestats/analysis/player_metrics.py` (catálogo de métricas y constantes), `gronestats/analysis/player_scouting.py` (cálculo) y `gronestats/web_bundle/build.py` (`build_player_scouting`). Pruebas: `tests/test_player_scouting.py`, `tests/test_web_bundle.py` y `tests/test_api_players.py`.
+
+## Qué se publica (esquema 1.3.0 del bundle)
+
+| Tabla | Clave | Contenido |
+|---|---|---|
+| `player_season` | temporada, jugador | totales de la temporada: partidos, titularidades, minutos, nota media, edad, estatura, rol y 41 estadísticas (goles, asistencias, xG propio, tiros, pases clave, pases, regates, entradas, intercepciones, duelos, atajadas…) |
+| `player_percentiles` | temporada, jugador, métrica | valor por 90 (o porcentaje) y percentil frente a su rol |
+| `player_similarity` | temporada, jugador, lugar (1 a 5) | los cinco jugadores más cercanos y su índice de similitud |
+
+API: `GET /v1/seasons/{temporada}/players` (índice con filtros), `GET /v1/seasons/{temporada}/player-leaders` (listas de televisión) y `GET /v1/players/{id}/scouting`. Web: `/jugadores`, `/jugadores/lista` y el bloque «Perfil de scouting» de la ficha.
+
+## Reglas del cálculo
+
+- **Fuente.** `Player Stats` de SofaScore (capa staging, 64 estadísticas por jugador y partido) y los tiros con xG propio. Los minutos salen de `player_match` (curated): en 2025 SofaScore no trae los minutos de 1 106 filas con estadísticas completas y esa capa los completa. Con esa corrección, los goles y asistencias suman lo mismo que `player_match` en las cinco temporadas (2026: 845 goles y 571 asistencias).
+- **Ceros omitidos.** SofaScore omite las estadísticas en cero. Goles y asistencias nulos de quien jugó son 0. Las demás son 0 solo en partidos con detalle (hay `touches`); en un partido sin detalle son un dato ausente y esos minutos no entran en el por 90.
+- **Estadística no registrada.** Una estadística existe en una temporada solo si al menos el 15 % de las filas de quien jugó la trae (las de arquero se miden entre arqueros, el resto entre jugadores de campo). Si no, el total es nulo y la métrica no aparece. No hay ceros inventados.
+- **Goles sin minutos.** En 2022 hay 98 goles y 58 asistencias en filas sin minutos registrados (en 2023, 9 y 10). Cuentan en el total, igual que en el resto de la web, y no en el por 90 (que usa `goals_timed` y `assists_timed` con sus minutos).
+- **Tiros y xG.** Salen de los tiros con xG propio, sin autogoles ni tandas de penales; «al arco» es gol o atajada; el xG sin penales quita los penales (constante). En 2022 faltan los tiros de 44 de 342 partidos: sus minutos no cuentan en el por 90 de tiros y xG, y la web avisa que los totales de esa temporada están incompletos.
+- **Edad.** Al 1 de julio de la temporada, desde la fecha de nacimiento de SofaScore.
+- **Rol.** La posición (G, D, M o F) que SofaScore declara con más minutos en la temporada; no hay una posición más fina en todas las temporadas. Es la posición *en los partidos*, que puede no coincidir con la que figura en su perfil (por ejemplo, un extremo que aparece como mediocampista).
+- **Percentil.** Se compara con los jugadores del mismo rol y temporada que jugaron al menos 450 minutos (unos cinco partidos completos) y con datos de esa métrica; con menos de 4 jugadores no se calcula. Es `(menores + ½ iguales) / n`, de modo que nunca da 0 ni 100 (la web muestra de 1 a 99). Más alto siempre es mejor: en las métricas donde menos es mejor (veces despojado, faltas cometidas, goles recibidos) el percentil se invierte, pero el valor mostrado no. Quien no llega a los 450 minutos ve sus cifras sin percentil.
+- **Jugadores parecidos.** Entre los elegibles de su rol y temporada: distancia euclidiana entre las métricas del rol estandarizadas (z) dentro del grupo; un dato ausente cuenta como el promedio del grupo; hacen falta al menos tres métricas. El índice de similitud es `100 × (1 − dif / 2)`, con `dif` la diferencia media por métrica en desviaciones estándar (100 = perfil idéntico, 0 desde 2). Es un índice para ordenar, no una probabilidad. No se busca entre temporadas.
+
+## Perfil por rol
+
+| Rol | Métricas |
+|---|---|
+| Delantero (12) | goles, xG sin penales, tiros, tiros al arco %, asistencias, xA, pases clave, regates ganados y %, veces despojado, duelos aéreos ganados, faltas recibidas |
+| Mediocampista (13) | xG sin penales, tiros, asistencias, xA, pases clave, pases, precisión de pases, conducciones progresivas, regates ganados, entradas + intercepciones, recuperaciones, duelos ganados %, veces despojado |
+| Defensa (12) | entradas, intercepciones, despejes, bloqueos, recuperaciones, duelos aéreos ganados y %, duelos ganados %, precisión de pases, pases largos precisos %, conducciones progresivas, faltas cometidas |
+| Arquero (7) | atajadas, porcentaje de atajadas, goles recibidos, centros atrapados, salidas del arquero, precisión de pases, pases largos precisos % |
+
+## Qué métricas existen en cada temporada
+
+Todas las del perfil, solo en **2026**. Antes faltan:
+
+| Temporada | Faltan (SofaScore no las registró) |
+|---|---|
+| 2022 y 2023 | xA (delanteros y mediocampistas), conducciones progresivas (mediocampistas y defensas), recuperaciones (mediocampistas y defensas), porcentaje de atajadas y goles recibidos (arqueros) |
+| 2024 | lo anterior, más bloqueos (defensas) y salidas del arquero |
+| 2025 | xA, conducciones progresivas, bloqueos, porcentaje de atajadas y goles recibidos |
+
+Jugadores con al menos 450 minutos por temporada (los grupos de comparación): 2026 tiene 26 arqueros, 127 defensas, 147 mediocampistas y 65 delanteros; las otras temporadas son del mismo orden.
+
+## Límites y deudas
+
+- Es por temporada completa (Apertura y Clausura juntos). No hay percentiles por torneo ni por rango de fechas.
+- Las cifras se comparan dentro de una temporada: lo que SofaScore registra cambió entre años (más detalle en 2026), así que no se comparan percentiles ni totales de métricas de detalle entre temporadas.
+- El rol de cuatro grupos mezcla perfiles distintos (extremos y puntas, pivotes y volantes ofensivos). Refinarlo con `average_positions` o los heatmaps es el siguiente paso natural.
+- Las tarjetas por jugador siguen sin existir (no vienen en `Player Stats`; ver `plan-datos-faltantes.md`, sección 12).
+- El cálculo vive hoy en el constructor del bundle y lee la capa staging; debe pasar a la fase `build-analytics` del pipeline y a una tabla curated de estadísticas de jugador por partido.
+- La lista corta vive en el navegador (`localStorage`) y viaja en la URL; no hay cuentas.

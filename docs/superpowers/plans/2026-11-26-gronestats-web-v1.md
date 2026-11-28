@@ -16,7 +16,7 @@
 
 **No entra todavía (queda como «próximamente» en pantalla o en el plan siguiente):**
 - La fase `build-analytics` dentro del pipeline: el constructor lee las salidas de análisis ya generadas (`docs/recursos-dashboard/datos-de-apoyo/`), no las recalcula.
-- Tablas de la ficha que aún no existen como código: `player_percentiles`, `player_similarity`, `heatmap_density`, `teammate_synergy`, `team_match_style`. En su lugar el heatmap se agrega en la API y las pestañas Estilo, Contextos y Compañeros muestran «próximamente».
+- Tablas de la ficha que aún no existen como código: `heatmap_density`, `teammate_synergy`, `team_match_style` (`player_percentiles` y `player_similarity` ya existen desde el 2026-11-28, ver `docs/recursos-dashboard/scouting-jugadores.md`). En su lugar el heatmap se agrega en la API y las pestañas Estilo, Contextos y Compañeros muestran «próximamente».
 - Tarjetas Open Graph, despliegue (Compose, Caddy, rsync), `scripts/check` y pre-push, Playwright, `mypy`/`ruff`.
 - Standings por fecha con sanciones: los ajustes oficiales se aplican solo a la última fecha de cada torneo.
 
