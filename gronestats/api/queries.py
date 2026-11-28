@@ -542,6 +542,7 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
     }
 
 
+MATCH_DECIMALS = {OWN_XG_KEY: 2, "expectedGoals": 2, "avgRating": 2, "kilometersCovered": 1}  # en un solo partido los demás conteos son enteros (los dígitos del catálogo son para promedios)
 MOMENTUM_WINDOW = 5  # puntos de la media móvil centrada de la curva de impulso, como en el dashboard de Streamlit
 LINEUP_SIZE = 11
 MIN_STARTERS = 8  # con menos titulares marcados en el origen, la alineación sale de los minutos jugados
@@ -591,7 +592,7 @@ def match_stats(release: Release, match_id: int) -> dict[str, Any]:
         home, away = cell(home_id, metric), cell(away_id, metric)
         if home is None and away is None:
             continue
-        groups[metric.group].append({"key": metric.key, "label": metric.label, "unit": metric.unit if metric.unit == "%" else "", "digits": metric.digits, "lower_is_better": metric.lower_is_better, "home": home, "away": away})
+        groups[metric.group].append({"key": metric.key, "label": metric.label, "unit": metric.unit if metric.unit == "%" else "", "digits": 1 if metric.unit == "%" else MATCH_DECIMALS.get(metric.key, 0), "lower_is_better": metric.lower_is_better, "home": home, "away": away})
     detailed = any(team_key[1] == "passes" for team_key in values)
     return {**base, "available": True, "missing_reason": None, "detailed": detailed, "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items() if metrics]}
 

@@ -49,6 +49,14 @@ def test_the_stats_of_a_match_come_in_groups_with_both_sides(world) -> None:
     assert body["teams"]["home"]["team_id"] == int(world["matches"].loc[first, "home_id"])
 
 
+def test_the_counts_of_one_match_are_whole_numbers_and_only_xg_keeps_decimals(world) -> None:
+    body = world["client"].get(f"/v1/matches/{world['played'][0]}/stats").json()
+
+    assert metric(body, "cornerKicks")["digits"] == 0 and metric(body, "yellowCards")["digits"] == 0  # el catálogo da 2 decimales a las amarillas porque promedia
+    assert metric(body, "xgOwn")["digits"] == 2 and metric(body, "expectedGoals")["digits"] == 2
+    assert metric(body, "ballPossession")["digits"] == 1
+
+
 def test_a_percentage_of_attempts_carries_both_numbers_and_the_pass_accuracy_is_derived(world) -> None:
     body = world["client"].get(f"/v1/matches/{world['played'][0]}/stats").json()
 
