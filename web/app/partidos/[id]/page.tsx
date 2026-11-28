@@ -1,16 +1,21 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import AveragePositions from "@/components/AveragePositions";
 import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
+import KeeperSaves from "@/components/KeeperSaves";
+import MatchStats from "@/components/MatchStats";
 import { ImportanceChip } from "@/components/MatchStrip";
+import MomentumChart from "@/components/MomentumChart";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import ShotMap from "@/components/ShotMap";
-import { getJson } from "@/lib/api";
+import { getJson, getJsonSafe } from "@/lib/api";
 import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
-import type { MatchCatalog, MatchDetail, MatchSide } from "@/lib/types";
+import { keepersOf, tvMetrics } from "@/lib/matchView";
+import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData } from "@/lib/types";
 
 type Props = { params: { id: string } };
 
@@ -52,6 +57,26 @@ function SideSummary({ side, label }: { side: MatchSide; label: string }) {
   );
 }
 
+/** Quién es el azul y quién el naranja en las barras, el impulso y las posiciones; el color nunca es lo único que lo dice. */
+function DuelLegend({ home, away }: { home: MatchSide; away: MatchSide }) {
+  return (
+    <p className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
+      <span className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--cmp-1)" }}>
+        ● <Crest team={home.team} size={18} />
+        <span className="text-ink">{home.team?.name}</span> <span className="text-xs font-normal text-muted">local</span>
+      </span>
+      <span className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--cmp-2)" }}>
+        ● <Crest team={away.team} size={18} />
+        <span className="text-ink">{away.team?.name}</span> <span className="text-xs font-normal text-muted">visita</span>
+      </span>
+    </p>
+  );
+}
+
+function Empty({ children }: { children: React.ReactNode }) {
+  return <p className="rounded-lg border border-dashed border-line p-5 text-muted">{children}</p>;
+}
+
 export default async function MatchPage({ params }: Props) {
   const id = Number(params.id);
   if (!Number.isInteger(id)) notFound();
@@ -59,12 +84,22 @@ export default async function MatchPage({ params }: Props) {
   const { home, away } = match;
   const teamLink = (team: MatchSide["team"]) => (team ? `/equipos/${slug(team.team_id, team.name)}?season=${match.season}&torneo=${match.tournament}` : "#");
   // los demás partidos de la misma fecha, para pasar de uno a otro sin volver al catálogo
-  const round =
+  const [round, statsResult, momentumResult, positionsResult] = await Promise.all([
     match.round_number !== null
-      ? await getJson<MatchCatalog>(`/v1/seasons/${match.season}/matches?tournament=${match.tournament}&round=${match.round_number}&sort=date&order=asc&limit=30`)
-      : null;
+      ? getJson<MatchCatalog>(`/v1/seasons/${match.season}/matches?tournament=${match.tournament}&round=${match.round_number}&sort=date&order=asc&limit=30`)
+      : Promise.resolve(null),
+    getJsonSafe<MatchStatsData>(`/v1/matches/${id}/stats`),
+    getJsonSafe<MatchMomentumData>(`/v1/matches/${id}/momentum`),
+    getJsonSafe<MatchPositionsData>(`/v1/matches/${id}/positions`),
+  ]);
+  const stats = statsResult.ok && statsResult.data.available ? statsResult.data : null;
+  const momentum = momentumResult.ok && momentumResult.data.available ? momentumResult.data : null;
+  const positions = positionsResult.ok && positionsResult.data.available ? positionsResult.data : null;
   const homeId = home.team?.team_id;
   const awayId = away.team?.team_id;
+  const homeName = home.team?.name ?? "Local";
+  const awayName = away.team?.name ?? "Visita";
+  const headline = stats ? tvMetrics(stats.groups) : [];
 
   return (
     <div>
@@ -124,36 +159,48 @@ export default async function MatchPage({ params }: Props) {
         <SideSummary side={away} label="Visita" />
       </section>
 
-      {round && round.rows.length > 1 ? (
-        <section className="mt-10" aria-labelledby="fecha">
-          <h2 id="fecha" className="mb-3 text-lg font-semibold">
-            Fecha {match.round_number} del {match.tournament}
-          </h2>
-          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {round.rows.map((other) => (
-              <li key={other.match_id}>
-                <Link
-                  href={`/partidos/${other.match_id}`}
-                  aria-current={other.match_id === id ? "page" : undefined}
-                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm hover:border-accent ${other.match_id === id ? "border-accent bg-accent/10 font-semibold" : "border-line bg-surface"}`}
-                >
-                  <span className="flex min-w-0 items-center gap-1.5">
-                    <Crest team={other.home} size={18} />
-                    <span className="truncate">{other.home.name}</span>
-                  </span>
-                  <span className="num shrink-0 font-bold">{other.home_score !== null && other.away_score !== null ? `${other.home_score} – ${other.away_score}` : "vs"}</span>
-                  <span className="flex min-w-0 items-center justify-end gap-1.5">
-                    <span className="truncate">{other.away.name}</span>
-                    <Crest team={other.away} size={18} />
-                  </span>
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      ) : null}
+      <nav aria-label="En esta página" className="mt-6 flex flex-wrap gap-x-4 gap-y-1 border-y border-line py-2 text-sm">
+        {[
+          ["transmision", "En la transmisión"],
+          ["impulso", "Impulso"],
+          ["tiros", "Tiros y xG"],
+          ["posiciones", "Posiciones"],
+          ["estadisticas", "Todas las estadísticas"],
+          ["arqueros", "Arqueros"],
+          ["jugadores", "Jugadores"],
+          ...(round && round.rows.length > 1 ? [["fecha", `Fecha ${match.round_number}`]] : []),
+        ].map(([anchor, label]) => (
+          <a key={anchor} href={`#${anchor}`} className="text-muted underline hover:text-ink">
+            {label}
+          </a>
+        ))}
+      </nav>
 
-      <section className="mt-10">
+      <section className="mt-8 scroll-mt-4" id="transmision" aria-labelledby="transmision-titulo">
+        <h2 id="transmision-titulo" className="mb-1 text-lg font-semibold">
+          En la transmisión
+        </h2>
+        <p className="mb-3 text-sm text-muted">Lo que se ve en pantalla durante el partido: posesión, xG, tiros, tiros al arco, córners, atajadas, faltas y amarillas.</p>
+        {stats && headline.length > 0 ? (
+          <div className="max-w-3xl">
+            <DuelLegend home={home} away={away} />
+            <MatchStats metrics={headline} label="Estadísticas de la transmisión" />
+            {!stats.detailed ? <p className="mt-2 text-xs text-muted">Este partido solo trae las estadísticas básicas de SofaScore: faltan las atajadas, los pases, los duelos y la defensa.</p> : null}
+          </div>
+        ) : (
+          <Empty>Este partido no tiene estadísticas de equipo en el origen.</Empty>
+        )}
+      </section>
+
+      <section className="mt-10 scroll-mt-4" id="impulso" aria-labelledby="impulso-titulo">
+        <h2 id="impulso-titulo" className="mb-1 text-lg font-semibold">
+          Quién llevó el partido
+        </h2>
+        <p className="mb-3 text-sm text-muted">Impulso minuto a minuto según SofaScore: cuánto empujó cada equipo, no los goles.</p>
+        {momentum ? <MomentumChart data={momentum} home={homeName} away={awayName} /> : <Empty>Este partido no tiene curva de impulso en el origen.</Empty>}
+      </section>
+
+      <section className="mt-10 scroll-mt-4" id="tiros">
         <h2 className="mb-3 text-lg font-semibold">Tiros y xG</h2>
         {shots.length === 0 ? (
           <p className="text-muted">Este partido no tiene mapa de tiros en el origen.</p>
@@ -170,7 +217,57 @@ export default async function MatchPage({ params }: Props) {
         )}
       </section>
 
-      <section className="mt-10">
+      <section className="mt-10 scroll-mt-4" id="posiciones" aria-labelledby="posiciones-titulo">
+        <h2 id="posiciones-titulo" className="mb-1 text-lg font-semibold">
+          Posiciones promedio
+        </h2>
+        <p className="mb-3 text-sm text-muted">Dónde jugó cada uno en promedio, con el número de su camiseta.</p>
+        {positions ? (
+          <>
+            <DuelLegend home={home} away={away} />
+            <AveragePositions data={positions} home={homeName} away={awayName} />
+          </>
+        ) : (
+          <Empty>Este partido no tiene posiciones promedio en el origen.</Empty>
+        )}
+      </section>
+
+      <section className="mt-10 scroll-mt-4" id="estadisticas" aria-labelledby="estadisticas-titulo">
+        <h2 id="estadisticas-titulo" className="mb-1 text-lg font-semibold">
+          Todas las estadísticas
+        </h2>
+        <p className="mb-3 text-sm text-muted">
+          Las de «Team Stats» de SofaScore por grupo y el xG de nuestro modelo. Un guion es que el partido no trae ese dato; SofaScore omite lo que vale cero y aquí se cuenta como 0 solo en los partidos con estadísticas
+          detalladas. Si menos es mejor (faltas, tarjetas, pérdidas), la barra más corta gana.
+        </p>
+        {stats ? (
+          <>
+            <DuelLegend home={home} away={away} />
+            <div className="lg:columns-2 lg:gap-x-12">
+              {stats.groups.map((group) => (
+                <section key={group.group} aria-label={group.group} className="mb-6 break-inside-avoid">
+                  <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{group.group}</h3>
+                  <MatchStats metrics={group.metrics} label={group.group} />
+                </section>
+              ))}
+            </div>
+          </>
+        ) : (
+          <Empty>Este partido no tiene estadísticas de equipo en el origen.</Empty>
+        )}
+      </section>
+
+      <section className="mt-10 scroll-mt-4" id="arqueros" aria-labelledby="arqueros-titulo">
+        <h2 id="arqueros-titulo" className="mb-3 text-lg font-semibold">
+          Arqueros
+        </h2>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <KeeperSaves team={home.team} keepers={keepersOf(players, homeId)} season={match.season} />
+          <KeeperSaves team={away.team} keepers={keepersOf(players, awayId)} season={match.season} />
+        </div>
+      </section>
+
+      <section className="mt-10 scroll-mt-4" id="jugadores">
         <h2 className="mb-3 text-lg font-semibold">Jugadores</h2>
         {players.length === 0 ? (
           <p className="text-muted">Este partido no tiene estadísticas de jugadores en el origen.</p>
@@ -218,6 +315,35 @@ export default async function MatchPage({ params }: Props) {
           </div>
         )}
       </section>
+
+      {round && round.rows.length > 1 ? (
+        <section className="mt-10 scroll-mt-4" id="fecha" aria-labelledby="fecha-titulo">
+          <h2 id="fecha-titulo" className="mb-3 text-lg font-semibold">
+            Fecha {match.round_number} del {match.tournament}
+          </h2>
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {round.rows.map((other) => (
+              <li key={other.match_id}>
+                <Link
+                  href={`/partidos/${other.match_id}`}
+                  aria-current={other.match_id === id ? "page" : undefined}
+                  className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm hover:border-accent ${other.match_id === id ? "border-accent bg-accent/10 font-semibold" : "border-line bg-surface"}`}
+                >
+                  <span className="flex min-w-0 items-center gap-1.5">
+                    <Crest team={other.home} size={18} />
+                    <span className="truncate">{other.home.name}</span>
+                  </span>
+                  <span className="num shrink-0 font-bold">{other.home_score !== null && other.away_score !== null ? `${other.home_score} – ${other.away_score}` : "vs"}</span>
+                  <span className="flex min-w-0 items-center justify-end gap-1.5">
+                    <span className="truncate">{other.away.name}</span>
+                    <Crest team={other.away} size={18} />
+                  </span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }

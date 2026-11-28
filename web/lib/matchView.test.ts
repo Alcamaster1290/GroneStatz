@@ -1,0 +1,146 @@
+import { cellDetail, cellText, dominanceText, duelShare, duelWinner, keepersOf, momentumLayout, strategyText, tvMetrics } from "./matchView";
+import type { MatchPlayer, MatchStatMetric } from "./types";
+
+const metric = (patch: Partial<MatchStatMetric> & { key: string }): MatchStatMetric => ({
+  label: patch.key,
+  unit: "",
+  digits: 1,
+  lower_is_better: false,
+  home: null,
+  away: null,
+  ...patch,
+});
+const cell = (value: number, made: number | null = null, of: number | null = null) => ({ value, made, of });
+
+describe("tvMetrics", () => {
+  it("toma las estadísticas de la transmisión en su orden, aunque estén en grupos distintos", () => {
+    const groups = [
+      { group: "Resumen", metrics: [metric({ key: "fouls" }), metric({ key: "ballPossession" }), metric({ key: "passes" })] },
+      { group: "Tiros", metrics: [metric({ key: "shotsOnGoal" })] },
+    ];
+    expect(tvMetrics(groups).map((item) => item.key)).toEqual(["ballPossession", "shotsOnGoal", "fouls"]);
+  });
+  it("un partido sin atajadas ni tiros al arco no las inventa", () => {
+    expect(tvMetrics([{ group: "Resumen", metrics: [metric({ key: "cornerKicks" })] }]).map((item) => item.key)).toEqual(["cornerKicks"]);
+    expect(tvMetrics([])).toEqual([]);
+  });
+});
+
+describe("cellText y cellDetail", () => {
+  it("un porcentaje lleva coma y su porcentaje, un conteo sus decimales y sin dato va un guion", () => {
+    expect(cellText(cell(60), { unit: "%", digits: 1 })).toBe("60,0 %");
+    expect(cellText(cell(0.4), { unit: "", digits: 2 })).toBe("0,40");
+    expect(cellText(cell(11), { unit: "", digits: 1 })).toBe("11,0");
+    expect(cellText(null, { unit: "", digits: 1 })).toBe("—");
+  });
+  it("«aciertos/intentos» solo si el dato los trae", () => {
+    expect(cellDetail(cell(27.27, 6, 22))).toBe("6/22");
+    expect(cellDetail(cell(60))).toBe("");
+    expect(cellDetail(null)).toBe("");
+  });
+});
+
+describe("duelShare y duelWinner", () => {
+  it("la barra reparte el total entre los dos y no existe si falta un lado", () => {
+    expect(duelShare({ home: cell(60), away: cell(40) })).toBeCloseTo(0.6);
+    expect(duelShare({ home: cell(0), away: cell(0) })).toBe(0.5);
+    expect(duelShare({ home: cell(5), away: null })).toBeNull();
+  });
+  it("gana quien tiene más, o menos si menos es mejor, y un empate no tiene ganador", () => {
+    expect(duelWinner(metric({ key: "cornerKicks", home: cell(5), away: cell(2) }))).toBe("home");
+    expect(duelWinner(metric({ key: "fouls", lower_is_better: true, home: cell(11), away: cell(12) }))).toBe("home");
+    expect(duelWinner(metric({ key: "fouls", lower_is_better: true, home: cell(13), away: cell(12) }))).toBe("away");
+    expect(duelWinner(metric({ key: "cornerKicks", home: cell(4), away: cell(4) }))).toBeNull();
+    expect(duelWinner(metric({ key: "cornerKicks", home: cell(4), away: null }))).toBeNull();
+  });
+  it("dos porcentajes iguales al decimal que se muestra empatan", () => {
+    expect(duelWinner(metric({ key: "ballPossession", unit: "%", home: cell(50.02), away: cell(49.98) }))).toBeNull();
+  });
+});
+
+describe("momentumLayout", () => {
+  const points = [
+    { minute: 1, value: 40, smooth: 20 },
+    { minute: 2, value: -20, smooth: 10 },
+    { minute: 45.5, value: 10, smooth: 0 },
+    { minute: 90.5, value: 0, smooth: -5 },
+  ];
+
+  it("el local queda sobre el eje y la visita bajo él, a escala del mayor impulso con el margen de Streamlit", () => {
+    const layout = momentumLayout(points, 40, 700, 200);
+    const [home, away] = layout.bars;
+    expect(layout.yMax).toBeCloseTo(40 * 1.16);
+    expect(home.y + home.height).toBeCloseTo(layout.mid); // sube desde el eje
+    expect(away.y).toBeCloseTo(layout.mid); // baja desde el eje
+    expect(home.height).toBeCloseTo((40 / layout.yMax) * 100);
+    expect(away.height).toBeCloseTo((20 / layout.yMax) * 100);
+  });
+  it("con un impulso pequeño la escala no baja de 10", () => {
+    expect(momentumLayout(points, 3, 700, 200).yMax).toBeCloseTo(10 * 1.16);
+  });
+  it("las barras no se solapan ni dejan huecos, también con los bloques de descuento", () => {
+    const { bars } = momentumLayout(points, 40, 700, 200);
+    for (let index = 1; index < bars.length; index += 1) {
+      expect(bars[index].x).toBeCloseTo(bars[index - 1].x + bars[index - 1].width);
+    }
+    expect(bars.every((bar) => bar.width > 0)).toBe(true);
+  });
+  it("un impulso cero no dibuja altura y el eje x llega al descuento del segundo tiempo", () => {
+    const layout = momentumLayout(points, 40, 700, 200);
+    expect(layout.bars[3].height).toBe(0);
+    expect(layout.xMax).toBeCloseTo(91);
+    expect(layout.x(0)).toBe(0);
+    expect(layout.x(layout.xMax)).toBeCloseTo(700);
+  });
+  it("la línea suavizada tiene un punto por minuto", () => {
+    expect(momentumLayout(points, 40, 700, 200).line.split(" ")).toHaveLength(4);
+  });
+  it("un solo punto o ninguno no rompe la geometría", () => {
+    expect(momentumLayout([{ minute: 1, value: 5, smooth: 5 }], 5, 700, 200).bars[0].width).toBeGreaterThan(0);
+    expect(momentumLayout([], 0, 700, 200).bars).toEqual([]);
+  });
+});
+
+describe("dominanceText", () => {
+  it("dice quién llevó el impulso y en cuántos minutos", () => {
+    expect(dominanceText({ home: 51, away: 40, neutral: 1 }, "Huancayo", "Universitario")).toBe("Dominó Huancayo: Huancayo llevó el impulso en 51 de 92 minutos y Universitario en 40.");
+    expect(dominanceText({ home: 10, away: 30, neutral: 0 }, "A", "B")).toContain("Dominó B");
+    expect(dominanceText({ home: 20, away: 20, neutral: 0 }, "A", "B")).toContain("repartido");
+    expect(dominanceText(null, "A", "B")).toBe("Sin curva de impulso.");
+  });
+});
+
+describe("keepersOf", () => {
+  const player = (patch: Partial<MatchPlayer> & { player_id: number }): MatchPlayer => ({
+    name: `J${patch.player_id}`,
+    photo: null,
+    team_id: 1,
+    position: "G",
+    minutesplayed: 90,
+    goals: 0,
+    assists: 0,
+    saves: 3,
+    rating: 6.5,
+    ...patch,
+  });
+
+  it("solo los arqueros del equipo que jugaron, el de más minutos primero", () => {
+    const players = [player({ player_id: 1, minutesplayed: 30 }), player({ player_id: 2, minutesplayed: 60, saves: null }), player({ player_id: 3, position: "D" }), player({ player_id: 4, team_id: 2 }), player({ player_id: 5, minutesplayed: 0 })];
+    expect(keepersOf(players, 1)).toEqual([
+      { player_id: 2, name: "J2", minutes: 60, saves: null },
+      { player_id: 1, name: "J1", minutes: 30, saves: 3 },
+    ]);
+  });
+  it("sin equipo no hay arqueros", () => {
+    expect(keepersOf([player({ player_id: 1 })], undefined)).toEqual([]);
+  });
+});
+
+describe("strategyText", () => {
+  it("nombra cómo se eligió la alineación", () => {
+    expect(strategyText("titulares")).toBe("los titulares");
+    expect(strategyText("minutos")).toBe("los 11 con más minutos");
+    expect(strategyText("todos")).toBe("los 11 con más toques");
+    expect(strategyText("sin datos")).toBe("sin datos");
+  });
+});

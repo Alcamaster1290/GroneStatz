@@ -77,6 +77,7 @@ def main() -> int:
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Comparar con otro club"]),
         (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Comparar con otro jugador"]),
         (f"/partidos/{first_match['match_id']}", ["Tiros y xG", "Formación declarada", "Jugadores"]),
+        (f"/partidos/{first_match['match_id']}", ["En la transmisión", "Quién llevó el partido", "Posiciones promedio", "Todas las estadísticas", "Precisión de pases", "Arqueros", "En esta página", "media móvil"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
     failures = 0

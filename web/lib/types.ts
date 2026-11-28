@@ -224,7 +224,83 @@ export interface MatchPlayer {
   minutesplayed: number | null;
   goals: number | null;
   assists: number | null;
+  saves: number | null;
   rating: number | null;
+}
+
+export interface MatchTeams {
+  home: Team | null;
+  away: Team | null;
+}
+
+/** Valor de un equipo en una estadística del partido; ``made`` y ``of`` solo existen en las de «aciertos/intentos» (y la precisión de pases). */
+export interface MatchStatCell {
+  value: number;
+  made: number | null;
+  of: number | null;
+}
+
+export interface MatchStatMetric {
+  key: string;
+  label: string;
+  unit: "%" | "";
+  digits: number;
+  lower_is_better: boolean;
+  home: MatchStatCell | null;
+  away: MatchStatCell | null;
+}
+
+export interface MatchStatsData {
+  release_id: string;
+  match_id: number;
+  teams: MatchTeams;
+  available: boolean;
+  missing_reason: string | null;
+  detailed: boolean;
+  groups: { group: string; metrics: MatchStatMetric[] }[];
+}
+
+export interface MomentumPoint {
+  minute: number;
+  value: number;
+  smooth: number;
+}
+
+export interface MatchMomentumData {
+  release_id: string;
+  match_id: number;
+  teams: MatchTeams;
+  available: boolean;
+  missing_reason: string | null;
+  points: MomentumPoint[];
+  max_abs: number | null;
+  dominance: { home: number; away: number; neutral: number } | null;
+}
+
+export interface PositionPlayer {
+  player_id: number;
+  name: string | null;
+  shirt_number: number | null;
+  position: string | null;
+  x: number;
+  y: number;
+  points_count: number | null;
+  minutes: number | null;
+}
+
+export interface PositionSide {
+  strategy: "titulares" | "minutos" | "todos" | "sin datos";
+  players: PositionPlayer[];
+}
+
+export interface MatchPositionsData {
+  release_id: string;
+  match_id: number;
+  teams: MatchTeams;
+  available: boolean;
+  missing_reason: string | null;
+  home: PositionSide;
+  away: PositionSide;
 }
 
 export interface MatchDetail {

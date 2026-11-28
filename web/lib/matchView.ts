@@ -1,0 +1,118 @@
+import { metricText, sideShare, winner } from "./compare";
+import { number } from "./format";
+import type { MatchPlayer, MatchStatCell, MatchStatMetric, MatchStatsData, MomentumPoint } from "./types";
+
+/** Las estadísticas de la capa de transmisión (las que se ven en la tele), en el orden en que se muestran. El resto vive en los grupos. */
+export const TV_KEYS = ["ballPossession", "xgOwn", "totalShotsOnGoal", "shotsOnGoal", "cornerKicks", "goalkeeperSaves", "fouls", "yellowCards"] as const;
+
+/** De los grupos del partido, las de la capa de transmisión que el partido trae (un partido con solo lo básico no tiene atajadas ni tiros al arco). */
+export function tvMetrics(groups: MatchStatsData["groups"]): MatchStatMetric[] {
+  const byKey = new Map(groups.flatMap((group) => group.metrics).map((metric) => [metric.key, metric] as const));
+  return TV_KEYS.flatMap((key) => {
+    const metric = byKey.get(key);
+    return metric ? [metric] : [];
+  });
+}
+
+/** La cifra grande de un equipo en una estadística: un porcentaje con coma, un conteo o el promedio con sus decimales; sin dato, un guion. */
+export function cellText(cell: MatchStatCell | null, metric: Pick<MatchStatMetric, "unit" | "digits">): string {
+  return cell === null ? "—" : metricText(cell.value, metric.unit, metric.digits);
+}
+
+/** El detalle bajo la cifra grande: «aciertos/intentos» cuando el porcentaje los trae (6/22), vacío en el resto. */
+export function cellDetail(cell: MatchStatCell | null): string {
+  return cell !== null && cell.made !== null && cell.of !== null ? `${number(cell.made, 0)}/${number(cell.of, 0)}` : "";
+}
+
+/** Parte del local en la barra de dos lados (0 a 1); si falta un lado no hay barra. */
+export function duelShare(metric: Pick<MatchStatMetric, "home" | "away">): number | null {
+  return sideShare(metric.home?.value ?? null, metric.away?.value ?? null);
+}
+
+/** Quién va mejor; un empate al redondear a lo que se muestra, o un lado sin dato, no tiene ganador. */
+export function duelWinner(metric: MatchStatMetric): "home" | "away" | null {
+  const best = winner(metric.home?.value ?? null, metric.away?.value ?? null, metric.lower_is_better, metric.unit === "%" ? 1 : metric.digits);
+  return best === "a" ? "home" : best === "b" ? "away" : null;
+}
+
+export interface MomentumBar {
+  minute: number;
+  value: number;
+  x: number;
+  width: number;
+  y: number;
+  height: number;
+}
+
+export interface MomentumLayout {
+  xMax: number;
+  yMax: number;
+  mid: number;
+  bars: MomentumBar[];
+  line: string;
+  x: (minute: number) => number;
+}
+
+/** El eje vertical llega al mayor impulso, con el mínimo y el margen del dashboard de Streamlit (máx. 10, ×1,16). */
+export const MOMENTUM_MIN_SCALE = 10;
+export const MOMENTUM_MARGIN = 1.16;
+
+/**
+ * Geometría de la curva de impulso: una barra por punto (arriba el local, abajo la visita) que llega hasta la mitad del hueco con sus vecinas, de modo que no se
+ * solapan ni dejan huecos (los bloques de descuento 45,5 y 90,5 quedan angostos), más la línea suavizada. El eje x va de 0 al último minuto.
+ */
+export function momentumLayout(points: MomentumPoint[], maxAbs: number, width: number, height: number): MomentumLayout {
+  const last = points.length ? points[points.length - 1].minute : 90;
+  const xMax = Math.max(91, last + 0.5);
+  const yMax = Math.max(maxAbs, MOMENTUM_MIN_SCALE) * MOMENTUM_MARGIN;
+  const mid = height / 2;
+  const x = (minute: number) => (minute / xMax) * width;
+  const y = (value: number) => mid - (value / yMax) * mid;
+  const bars = points.map((point, index) => {
+    const before = index > 0 ? points[index - 1].minute : null;
+    const after = index < points.length - 1 ? points[index + 1].minute : null;
+    const left = before !== null ? (before + point.minute) / 2 : point.minute - (after !== null ? (after - point.minute) / 2 : 0.5);
+    const right = after !== null ? (point.minute + after) / 2 : point.minute + (before !== null ? (point.minute - before) / 2 : 0.5);
+    const top = Math.min(y(point.value), mid);
+    return { minute: point.minute, value: point.value, x: x(left), width: x(right) - x(left), y: top, height: Math.abs(y(point.value) - mid) };
+  });
+  const line = points.map((point) => `${x(point.minute).toFixed(1)},${y(point.smooth).toFixed(1)}`).join(" ");
+  return { xMax, yMax, mid, bars, line, x };
+}
+
+/** La curva dicha con palabras para quien no la ve: cuántos minutos dominó cada lado. */
+export function dominanceText(dominance: { home: number; away: number; neutral: number } | null, home: string, away: string): string {
+  if (dominance === null) return "Sin curva de impulso.";
+  const total = dominance.home + dominance.away + dominance.neutral;
+  const lead = dominance.home === dominance.away ? "El impulso estuvo repartido" : dominance.home > dominance.away ? `Dominó ${home}` : `Dominó ${away}`;
+  return `${lead}: ${home} llevó el impulso en ${dominance.home} de ${total} minutos y ${away} en ${dominance.away}.`;
+}
+
+export interface Keeper {
+  player_id: number;
+  name: string;
+  minutes: number;
+  saves: number | null;
+}
+
+/** Los arqueros que jugaron de un equipo, con sus atajadas (nulo: el partido no las trae). */
+export function keepersOf(players: MatchPlayer[], teamId: number | undefined): Keeper[] {
+  return players
+    .filter((player) => player.team_id === teamId && player.position === "G" && (player.minutesplayed ?? 0) > 0)
+    .sort((a, b) => (b.minutesplayed ?? 0) - (a.minutesplayed ?? 0))
+    .map((player) => ({ player_id: player.player_id, name: player.name, minutes: player.minutesplayed ?? 0, saves: player.saves }));
+}
+
+/** Cómo se eligió la alineación que se dibuja, dicho para el pie de la cancha. */
+export function strategyText(strategy: string): string {
+  switch (strategy) {
+    case "titulares":
+      return "los titulares";
+    case "minutos":
+      return "los 11 con más minutos";
+    case "todos":
+      return "los 11 con más toques";
+    default:
+      return "sin datos";
+  }
+}
