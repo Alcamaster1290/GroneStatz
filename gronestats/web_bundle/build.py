@@ -23,6 +23,7 @@ import pandas as pd
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity, load_player_rows
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
+from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
 from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES, TOURNAMENTS
 from gronestats.web_bundle.validate import validate_bundle
@@ -252,6 +253,48 @@ def build_team_match_stats(data_dir: Path, seasons: Iterable[int], matches: pd.D
     return pd.DataFrame(rows, columns=columns)
 
 
+def build_team_stat_values(data_dir: Path, seasons: Iterable[int], matches: pd.DataFrame, shot_events: pd.DataFrame) -> pd.DataFrame:
+    """Estadísticas de equipo por partido (formato largo) con las reglas de ``analysis.team_metrics``: SofaScore omite los ceros de evento, así que en
+    un partido con detalle una clave que la temporada registra y falta vale 0; en uno sin detalle falta el dato. Más el xG propio de cada equipo."""
+    columns = list(TABLES["team_stat_values"].columns)
+    teams = {int(row.match_id): (int(row.home_id), int(row.away_id)) for row in matches.itertuples()}
+    frames = []
+    for season in seasons:
+        stats = _season_table(data_dir, season, "team_stats", ["MATCH_ID", "KEY", "PERIOD", "HOMEVALUE", "AWAYVALUE", "HOMETOTAL", "AWAYTOTAL"])
+        if not stats.empty:
+            stats = stats[(stats["PERIOD"].astype(str).str.upper() == "ALL") & stats["KEY"].isin(SOURCE_KEYS)].copy()
+            stats["MATCH_ID"] = pd.to_numeric(stats["MATCH_ID"], errors="coerce")
+            stats = stats.dropna(subset=["MATCH_ID"]).drop_duplicates(["MATCH_ID", "KEY"])
+        if not stats.empty:
+            stats["MATCH_ID"] = stats["MATCH_ID"].astype(int)
+            detailed = set(stats.loc[stats["KEY"] == DETAIL_KEY, "MATCH_ID"])
+            present = {key: set(group["MATCH_ID"]) for key, group in stats.groupby("KEY")}
+            for side, index in (("HOME", 0), ("AWAY", 1)):
+                wide = stats.pivot(index="MATCH_ID", columns="KEY", values=f"{side}VALUE").apply(pd.to_numeric, errors="coerce")
+                totals = stats.pivot(index="MATCH_ID", columns="KEY", values=f"{side}TOTAL").apply(pd.to_numeric, errors="coerce")
+                for key in wide.columns:
+                    metric = BY_KEY[key]
+                    if not metric.omitted_zero:
+                        continue
+                    if key in ALWAYS_ZERO:
+                        rows = wide.index.to_series().notna()
+                    elif detailed and (metric.rare or len(present[key] & detailed) / len(detailed) >= MIN_PRESENCE):
+                        rows = wide.index.isin(detailed)
+                    else:
+                        continue  # la temporada no registró esta clave: no hay dato, no un cero
+                    wide.loc[rows, key] = wide.loc[rows, key].fillna(0)
+                long = wide.reset_index().melt(id_vars="MATCH_ID", var_name="key", value_name="value").dropna(subset=["value"])
+                long = long.merge(totals.reset_index().melt(id_vars="MATCH_ID", var_name="key", value_name="total"), on=["MATCH_ID", "key"], how="left")
+                long["team_id"] = long["MATCH_ID"].map(lambda match: teams[match][index] if match in teams else float("nan"))
+                frames.append(long.dropna(subset=["team_id"]).rename(columns={"MATCH_ID": "match_id"}).assign(season=season))
+        own = shot_events[shot_events["season"] == season].groupby(["match_id", "team_id"], as_index=False)["xg"].sum()
+        if not own.empty:
+            frames.append(own.rename(columns={"xg": "value"}).assign(key=OWN_XG_KEY, total=float("nan"), season=season))
+    if not frames:
+        return pd.DataFrame(columns=columns)
+    return pd.concat(frames, ignore_index=True)[columns]
+
+
 def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """Totales por jugador y temporada, percentiles por rol y jugadores parecidos. ``shots`` trae los tiros de todas las temporadas con ``xg_source``."""
     frames = []
@@ -355,6 +398,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["data_coverage"] = _typed(build_coverage(data_dir, seasons, matches, tables), "data_coverage")
     tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, matches), "team_cards")
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, matches, tables["shot_events"]), "team_match_stats")
+    tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, matches, tables["shot_events"]), "team_stat_values")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots))
 
     played = matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]

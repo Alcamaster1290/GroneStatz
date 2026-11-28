@@ -239,6 +239,69 @@ def test_stats_that_sofascore_omits_for_players_who_played_become_zero_but_cards
     assert player_match["yellowcards"].isna().all() and player_match["redcards"].isna().all()  # las tarjetas no se inventan
 
 
+def test_team_stat_values_fill_omitted_zeros_only_in_matches_with_detail_and_keep_totals(built) -> None:
+    inputs, _, release = built
+    values = _table(release, "team_stat_values")
+    season = values[values["season"] == 2025]
+    played = inputs.played[2025]
+    first, fourth = played[0], played[3]
+
+    def get(key: str, match_id: int) -> dict[int, float]:
+        rows = season[(season["key"] == key) & (season["match_id"] == match_id)]
+        return dict(zip(rows["team_id"], rows["value"]))
+
+    assert get("passes", first) == {1: 400, 2: 300}
+    assert get("redCards", first) == {1: 1, 2: 0} and get("redCards", played[1]) == {3: 0, 4: 0}  # la roja se omite cuando no hubo ninguna: 0 en los partidos con estadísticas
+    assert season[season["key"] == "redCards"]["match_id"].nunique() == 3  # el cuarto partido no trae estadísticas de equipo: sin filas, no ceros
+    assert season[season["match_id"] == fourth]["key"].tolist() == ["xgOwn"] * 2  # solo el xG propio, que sale de los tiros
+    assert "hitWoodwork" not in set(season["key"])  # una clave que la temporada no registró no existe, no vale 0
+    aerial = season[(season["key"] == "aerialDuelsPercentage") & (season["match_id"] == first)].set_index("team_id")
+    assert (aerial.loc[1, "value"], aerial.loc[1, "total"], aerial.loc[2, "value"]) == (6, 22, 16)  # aciertos e intentos
+    assert season[(season["key"] == "passes")]["total"].isna().all()
+    assert (season.groupby(["match_id", "team_id", "key"]).size() == 1).all()
+
+
+def test_the_own_xg_is_the_sum_of_the_team_shots_and_matches_team_match_stats(built) -> None:
+    _, _, release = built
+    values = _table(release, "team_stat_values")
+    own = values[values["key"] == "xgOwn"].set_index(["season", "match_id", "team_id"])["value"]
+    stats = _table(release, "team_match_stats").set_index(["season", "match_id", "team_id"])["xg"]
+
+    assert len(own) == len(_table(release, "shot_events").groupby(["season", "match_id", "team_id"]))
+    assert own.loc[stats.index].tolist() == pytest.approx(stats.tolist())
+
+
+def test_a_match_without_detail_keeps_missing_data_instead_of_zeros(tmp_path: Path) -> None:
+    from gronestats.web_bundle.build import build_team_stat_values
+
+    folder = tmp_path / "2026" / "dashboard" / "current"
+    folder.mkdir(parents=True)
+    rows = []
+    for match_id in range(1, 10):  # 1-8 con detalle (hay «passes»); el 9 solo trae lo básico
+        rows += [{"MATCH_ID": match_id, "KEY": "cornerKicks", "PERIOD": "ALL", "HOMEVALUE": 4.0, "AWAYVALUE": 2.0}]
+        if match_id < 9:
+            rows += [{"MATCH_ID": match_id, "KEY": "passes", "PERIOD": "ALL", "HOMEVALUE": 400.0, "AWAYVALUE": 300.0}]
+    rows += [{"MATCH_ID": match_id, "KEY": "interceptionWon", "PERIOD": "ALL", "HOMEVALUE": 5.0, "AWAYVALUE": 6.0} for match_id in (1, 2)]  # 2 de 8 con detalle (25 %): la temporada la registra
+    rows += [{"MATCH_ID": 1, "KEY": "punches", "PERIOD": "ALL", "HOMEVALUE": 1.0, "AWAYVALUE": 0.0}]  # 1 de 8 (12,5 %): por debajo del mínimo, no se considera registrada
+    rows += [{"MATCH_ID": 1, "KEY": "penaltySaves", "PERIOD": "ALL", "HOMEVALUE": 1.0, "AWAYVALUE": 0.0}]  # también 1 de 8, pero es un evento raro: basta una vez
+    frame = pd.DataFrame(rows).assign(HOMETOTAL=float("nan"), AWAYTOTAL=float("nan"))
+    frame.to_parquet(folder / "team_stats.parquet", index=False)
+    matches = pd.DataFrame({"match_id": range(1, 10), "home_id": 1, "away_id": 2})
+    shots = pd.DataFrame(columns=["season", "match_id", "team_id", "xg"])
+
+    result = build_team_stat_values(tmp_path, [2026], matches, shots)
+
+    def column(key: str) -> pd.Series:
+        return result[result["key"] == key].set_index(["match_id", "team_id"])["value"]
+
+    interceptions = column("interceptionWon")
+    assert interceptions.loc[(1, 1)] == 5 and interceptions.loc[(3, 1)] == 0 and interceptions.loc[(8, 2)] == 0  # omitidas en partidos con detalle: 0
+    assert 9 not in set(interceptions.reset_index()["match_id"])  # el partido 9 no tiene detalle: no hay dato
+    assert set(result[result["match_id"] == 9]["key"]) == {"cornerKicks"}
+    assert len(column("punches")) == 2  # poco registrada: solo el partido donde apareció (ambos equipos), sin ceros inventados
+    assert len(column("penaltySaves")) == 16 and column("penaltySaves").loc[(5, 1)] == 0  # evento raro: 0 en los 8 partidos con detalle
+
+
 def test_player_season_totals_agree_with_player_match_and_shots_and_leave_unrecorded_stats_null(built) -> None:
     _, _, release = built
     season = _table(release, "player_season")

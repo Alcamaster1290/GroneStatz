@@ -95,6 +95,7 @@ def make_web_inputs(root: Path) -> WebInputs:
             stats.append({"MATCH_ID": match_id, "KEY": "yellowCards", "PERIOD": "1ST", "HOMEVALUE": 1.0, "AWAYVALUE": 0.0})  # otros periodos no cuentan
             for key, (home_value, away_value) in TEAM_STATS.items():
                 stats.append({"MATCH_ID": match_id, "KEY": key, "PERIOD": "ALL", "HOMEVALUE": home_value, "AWAYVALUE": away_value})
+            stats.append({"MATCH_ID": match_id, "KEY": "aerialDuelsPercentage", "PERIOD": "ALL", "HOMEVALUE": 6.0, "AWAYVALUE": 16.0, "HOMETOTAL": 22.0, "AWAYTOTAL": 22.0})  # «aciertos/intentos»
             stats.append({"MATCH_ID": match_id, "KEY": "totalShotsOnGoal", "PERIOD": "ALL", "HOMEVALUE": 10.0, "AWAYVALUE": 8.0})  # SofaScore repite la clave en dos grupos
             stats.append({"MATCH_ID": match_id, "KEY": "ballPossession", "PERIOD": "1ST", "HOMEVALUE": 50.0, "AWAYVALUE": 50.0})
             if number == 0:  # SofaScore solo trae las rojas cuando las hay: el resto de los partidos las omite

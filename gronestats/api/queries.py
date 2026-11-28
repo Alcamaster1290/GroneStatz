@@ -16,6 +16,9 @@ import pandas as pd
 
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
 from gronestats.analysis.player_scouting import metric_values
+from gronestats.analysis.team_metrics import GROUPS as TEAM_GROUPS
+from gronestats.analysis.team_metrics import METRICS as TEAM_METRICS
+from gronestats.analysis.team_metrics import OWN_XG_KEY, TeamMetric
 from gronestats.api.store import Release, records
 
 STALE_AFTER_HOURS = 48
@@ -25,6 +28,10 @@ HEATMAP_BINS = 20  # cuadrícula de 5 unidades sobre la cancha de 100 × 100
 
 class NotFound(LookupError):
     """El recurso pedido no existe en el release."""
+
+
+class Invalid(ValueError):
+    """La combinación pedida no se puede calcular (por ejemplo, comparar un club consigo mismo)."""
 
 
 def _py(value: Any) -> Any:
@@ -521,6 +528,139 @@ def player_scouting(release: Release, player_id: int, season: int | None) -> dic
         **base, "season": selected, "available": True, "missing_reason": None, **summary, "eligible": eligible,
         "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items()],
         "similar": [{**_player_ref(release, item), "rank": int(item["rank"]), "similarity": item["similarity"], "age": item["age"], "minutes": _int(item["minutes"])} for item in records(similar)],
+    }
+
+
+MAX_COMPARED_PLAYERS = 4
+
+
+def _club_values(frame: dict[str, pd.DataFrame], metric: TeamMetric) -> tuple[pd.Series, pd.Series]:
+    """Valor de la métrica por club y número de partidos que la traen. ``frame`` tiene una fila por (partido, club) y una columna por clave."""
+    wide, totals = frame["value"], frame["total"]
+    club = "club_id"
+    empty = (pd.Series(dtype=float), pd.Series(dtype=int))
+    if metric.kind == "derived":  # cociente de dos conteos, sumados en los partidos que traen ambos
+        if metric.num not in wide or metric.den not in wide:
+            return empty
+        ok = wide[metric.num].notna() & wide[metric.den].notna()
+        top, bottom = wide.loc[ok, metric.num].groupby(level=club).sum(), wide.loc[ok, metric.den].groupby(level=club).sum()
+    elif metric.key not in wide:
+        return empty
+    elif metric.kind == "ratio":  # aciertos totales sobre intentos totales, no el promedio de porcentajes
+        ok = wide[metric.key].notna() & (totals[metric.key] > 0)
+        top, bottom = wide.loc[ok, metric.key].groupby(level=club).sum(), totals.loc[ok, metric.key].groupby(level=club).sum()
+    else:  # promedio por partido (los porcentajes de posesión o de duelos también se promedian)
+        grouped = wide.loc[wide[metric.key].notna(), metric.key].groupby(level=club)
+        return grouped.mean(), grouped.size()
+    values = (top / bottom.where(bottom > 0) * 100).dropna()
+    return values, ok[ok].groupby(level=club).size().reindex(values.index)
+
+
+def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tournament: str, condition: str, side: str) -> dict[str, Any]:
+    """Dos clubes frente a frente con las estadísticas de equipo de la temporada (promedio por partido, o porcentaje agregado), el puesto de cada uno entre
+    los clubes de la liga y el promedio de la liga. ``side`` «favor» es lo que hace el club; «contra», lo que le hacen sus rivales (se invierte qué es mejor)."""
+    if team_a == team_b:
+        raise Invalid("elige dos clubes distintos")
+    in_season = {int(value) for value in release.q("SELECT home_id AS t FROM matches WHERE season = ? UNION SELECT away_id FROM matches WHERE season = ?", [season, season])["t"]}
+    if not in_season:
+        raise NotFound(f"no hay partidos de {season}")
+    for team_id in (team_a, team_b):
+        if team_id not in in_season:
+            raise NotFound(f"el equipo {team_id} no jugó la temporada {season}")
+    rows = release.q(
+        "SELECT v.match_id, v.team_id, v.key, v.value, v.total, m.tournament, m.home_id, m.away_id FROM team_stat_values v JOIN matches m ON m.match_id = v.match_id "
+        "WHERE v.season = ? AND lower(coalesce(m.status, '')) <> 'annulled'",
+        [season],
+    )
+    if tournament != "Acumulada":
+        rows = rows[rows["tournament"] == tournament]
+    opponent = rows["away_id"].where(rows["team_id"] == rows["home_id"], rows["home_id"])
+    rows = rows.assign(club_id=rows["team_id"] if side == "favor" else opponent)
+    at_home = rows["club_id"] == rows["home_id"]
+    if condition == "local":
+        rows = rows[at_home.loc[rows.index]]
+    elif condition == "visita":
+        rows = rows[~at_home.loc[rows.index]]
+    frame = {"value": rows.pivot(index=["match_id", "club_id"], columns="key", values="value") if not rows.empty else pd.DataFrame(),
+             "total": rows.pivot(index=["match_id", "club_id"], columns="key", values="total") if not rows.empty else pd.DataFrame()}
+    with_stats = rows[rows["key"] != OWN_XG_KEY]  # el xG propio sale de los tiros: no cuenta como «partido con estadísticas de equipo»
+    matches_with_stats = with_stats.groupby("club_id")["match_id"].nunique() if not with_stats.empty else pd.Series(dtype=int)
+
+    groups: dict[str, list[dict[str, Any]]] = {name: [] for name in TEAM_GROUPS}
+    unavailable: list[str] = []
+    for metric in TEAM_METRICS:
+        values, counts = _club_values(frame, metric) if not rows.empty else (pd.Series(dtype=float), pd.Series(dtype=int))
+        if values.empty:
+            unavailable.append(metric.label)
+            continue
+        lower = metric.lower_is_better != (side == "contra")  # lo que hacen los rivales: más de una estadística negativa le conviene al club
+        ranks = values.rank(ascending=lower, method="min")
+
+        def cell(team_id: int) -> dict[str, Any]:
+            if team_id not in values.index:
+                return {"value": None, "n": 0, "rank": None}
+            return {"value": round(float(values[team_id]), 4), "n": int(counts[team_id]), "rank": int(ranks[team_id])}
+
+        groups[metric.group].append(
+            {"key": metric.key, "label": metric.label, "unit": metric.unit, "digits": metric.digits, "lower_is_better": lower, "league": round(float(values.mean()), 4), "n_clubs": int(len(values)), "a": cell(team_a), "b": cell(team_b)}
+        )
+
+    def ref(team_id: int) -> dict[str, Any]:
+        team = release.team(team_id) or {}
+        return {key: team.get(key) for key in ("team_id", "name", "color", "crest")}
+
+    return {
+        "release_id": release.release_id, "season": season, "tournament": tournament, "condition": condition, "side": side,
+        "teams": {"a": ref(team_a), "b": ref(team_b)},
+        "matches": {"a": int(matches_with_stats.get(team_a, 0)), "b": int(matches_with_stats.get(team_b, 0))},
+        "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items() if metrics],
+        "unavailable": unavailable,
+        "note": "Lo que hacen los rivales contra cada club: en las estadísticas donde menos es mejor para el club, aquí es al revés." if side == "contra" else None,
+    }
+
+
+def compare_players(release: Release, season: int, ids: list[int]) -> dict[str, Any]:
+    """De dos a cuatro jugadores de la misma posición y temporada, lado a lado: cifras por 90 del perfil de su posición y el percentil de cada uno."""
+    if len(set(ids)) != len(ids):
+        raise Invalid("un jugador no se puede comparar consigo mismo")
+    if not 2 <= len(ids) <= MAX_COMPARED_PLAYERS:
+        raise Invalid(f"compara de 2 a {MAX_COMPARED_PLAYERS} jugadores")
+    marks = ", ".join("?" for _ in ids)
+    found = release.q(f"SELECT ps.*, p.name, p.short_name, p.photo FROM player_season ps JOIN players p ON p.player_id = ps.player_id WHERE ps.season = ? AND ps.player_id IN ({marks})", [season, *ids])
+    absent = [player_id for player_id in ids if player_id not in set(found["player_id"])]
+    if absent:
+        raise NotFound(f"sin estadísticas en {season}: jugador {', '.join(str(player_id) for player_id in absent)}")
+    frame = found.set_index("player_id").loc[ids].reset_index()
+    roles = set(frame["role"].dropna())
+    if len(roles) != 1 or frame["role"].isna().any():
+        raise Invalid("compara jugadores de la misma posición: sus percentiles se calculan frente a su propia posición")
+    role = roles.pop()
+    percentiles = {(int(row["player_id"]), row["metric"]): row for row in records(release.q(f"SELECT player_id, metric, percentile, pool FROM player_percentiles WHERE season = ? AND player_id IN ({marks})", [season, *ids]))}
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for key in PROFILES[role]:
+        metric = METRICS[key]
+        values = metric_values(frame, metric)
+        if values.isna().all():
+            continue
+        cells = []
+        for position, player_id in enumerate(ids):
+            percentile = percentiles.get((player_id, key))
+            value = _py(values.iloc[position])
+            cells.append({"player_id": player_id, "value": None if value is None else round(float(value), 3), "percentile": percentile["percentile"] if percentile else None, "pool": percentile["pool"] if percentile else None})
+        scored = [(cell["percentile"], cell["player_id"]) for cell in cells if cell["percentile"] is not None]
+        raw = [(-cell["value"] if metric.lower_is_better else cell["value"], cell["player_id"]) for cell in cells if cell["value"] is not None]
+        ranking = scored if len(scored) >= 2 else raw if len(scored) == 0 else []
+        best = max(ranking)[0] if ranking else None
+        leaders = [player_id for score, player_id in ranking if score == best] if ranking else []
+        groups.setdefault(metric.group, []).append(
+            {"key": key, "label": metric.label, "unit": metric.unit, "lower_is_better": metric.lower_is_better, "values": cells, "leader_id": leaders[0] if len(leaders) == 1 else None}
+        )
+    players = []
+    for row in records(frame):
+        players.append({**_player_ref(release, row), "role": role, "age": row["age"], "height": row["height"], "matches": _int(row["matches"]), "minutes": _int(row["minutes"]), "rating": row["rating"], "eligible": float(row["minutes"]) >= MIN_POOL_MINUTES})
+    return {
+        "release_id": release.release_id, "season": season, "role": role, "role_label": ROLES[role], "min_minutes": MIN_POOL_MINUTES, "players": players,
+        "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items()],
     }
 
 

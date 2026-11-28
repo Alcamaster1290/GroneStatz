@@ -52,6 +52,11 @@ class PlayerValues(str, Enum):
     por90 = "por90"
 
 
+class Side(str, Enum):
+    favor = "favor"  # lo que hace el club
+    contra = "contra"  # lo que le hacen sus rivales
+
+
 class Role(str, Enum):
     G = "G"
     D = "D"
@@ -77,6 +82,8 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
             return function(store.release, *args)
         except queries.NotFound as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
+        except queries.Invalid as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
 
     @app.middleware("http")
     async def immutable_per_release(request: Request, call_next):
@@ -150,6 +157,25 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     @app.get("/v1/seasons/{season}/player-leaders")
     def player_leaders(season: int, limit: int = Query(default=5, ge=1, le=20)) -> dict[str, Any]:
         return run(queries.player_leaders, season, limit)
+
+    @app.get("/v1/seasons/{season}/compare/clubs")
+    def compare_clubs(
+        season: int,
+        a: int,
+        b: int,
+        tournament: Tournament = Tournament.acumulada,
+        condition: Condition = Condition.general,
+        side: Side = Side.favor,
+    ) -> dict[str, Any]:
+        return run(queries.compare_clubs, season, a, b, tournament.value, condition.value, side.value)
+
+    @app.get("/v1/seasons/{season}/compare/players")
+    def compare_players(season: int, ids: str = Query(max_length=120, description="de 2 a 4 ids de jugador separados por coma")) -> dict[str, Any]:
+        try:
+            wanted = [int(token) for token in ids.split(",") if token.strip()]
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="ids debe ser una lista de números separados por coma") from exc
+        return run(queries.compare_players, season, wanted)
 
     @app.get("/v1/teams/{team_id}/seasons/{season}/matches")
     def team_matches(team_id: int, season: int) -> dict[str, Any]:

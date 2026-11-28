@@ -16,7 +16,8 @@ from dataclasses import dataclass
 # 1.1.0: data_coverage clasifica cada hueco con el registro de scrapeo y se añade team_cards.
 # 1.2.0: se añade team_match_stats (estadísticas de equipo por partido para las tablas de liga). Cambios compatibles: solo añaden.
 # 1.3.0: se añaden player_season (totales por jugador y temporada), player_percentiles y player_similarity (scouting). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.3.0"
+# 1.4.0: se añade team_stat_values (las estadísticas de equipo de «Team Stats» por partido, en formato largo, para comparar clubes). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.4.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -61,6 +62,10 @@ TABLES: dict[str, TableSpec] = {
         ("season", "match_id", "team_id", "possession", "shots", "shots_on_target", "shots_inside_box", "corners", "saves", "fouls", "passes", "accurate_passes", "tackles", "interceptions", "xg_provider", "xg"),
         ("season", "match_id", "team_id"),
     ),
+    # Estadísticas de equipo por partido en formato largo (catálogo en ``analysis.team_metrics``): ``key`` es la clave de «Team Stats» o ``xgOwn`` (xG propio),
+    # ``value`` el dato del equipo en ese partido y ``total`` los intentos cuando la estadística es «aciertos/intentos». Una clave que el partido no trae no tiene fila
+    # (dato ausente); los ceros que SofaScore omite se completan en los partidos con detalle.
+    "team_stat_values": TableSpec(("season", "match_id", "team_id", "key", "value", "total"), ("season", "match_id", "team_id", "key")),
     # Tarjetas por equipo y partido, de «Team Stats» (periodo ALL). «Player Stats» no trae tarjetas por jugador.
     "team_cards": TableSpec(("season", "match_id", "team_id", "yellow", "red"), ("season", "match_id", "team_id")),
     # Totales por jugador y temporada (ver ``analysis.player_scouting``). Nulo = la estadística no se registró ese año, no un cero.
