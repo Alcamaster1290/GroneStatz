@@ -15,7 +15,8 @@ from dataclasses import dataclass
 
 # 1.1.0: data_coverage clasifica cada hueco con el registro de scrapeo y se añade team_cards.
 # 1.2.0: se añade team_match_stats (estadísticas de equipo por partido para las tablas de liga). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.2.0"
+# 1.3.0: se añaden player_season (totales por jugador y temporada), player_percentiles y player_similarity (scouting). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.3.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -62,6 +63,23 @@ TABLES: dict[str, TableSpec] = {
     ),
     # Tarjetas por equipo y partido, de «Team Stats» (periodo ALL). «Player Stats» no trae tarjetas por jugador.
     "team_cards": TableSpec(("season", "match_id", "team_id", "yellow", "red"), ("season", "match_id", "team_id")),
+    # Totales por jugador y temporada (ver ``analysis.player_scouting``). Nulo = la estadística no se registró ese año, no un cero.
+    # ``role`` es la posición con más minutos (G, D, M, F); ``age`` es la edad al 1 de julio; ``goals`` y ``assists`` suman todo partido y ``*_timed`` solo
+    # los de minutos registrados; ``minutes_detail`` y ``minutes_shots`` son los minutos de partidos con estadísticas detalladas y con mapa de tiros.
+    "player_season": TableSpec(
+        (
+            "season", "player_id", "team_id", "role", "age", "height", "matches", "starts", "minutes", "minutes_detail", "minutes_shots", "rating",
+            "goals", "assists", "xa", "big_chances_created", "big_chances_missed", "key_passes", "crosses", "crosses_accurate", "dribbles", "dribbles_won", "dispossessed", "fouled",
+            "passes", "passes_accurate", "long_balls", "long_balls_accurate", "touches", "carries", "progressive_carries", "carry_distance",
+            "tackles", "tackles_won", "interceptions", "clearances", "blocks", "recoveries", "duels_won", "duels_lost", "aerials_won", "aerials_lost", "fouls",
+            "saves", "goals_conceded", "saves_inside_box", "punches", "high_claims", "sweeper", "goals_timed", "assists_timed", "shots", "shots_on_target", "xg", "npxg",
+        ),
+        ("season", "player_id"),
+    ),
+    # Percentil (más alto = mejor) de cada jugador con minutos suficientes frente a los de su rol y temporada; ``value`` es la cifra sin invertir.
+    "player_percentiles": TableSpec(("season", "player_id", "role", "metric", "value", "percentile", "pool"), ("season", "player_id", "metric")),
+    # Los cinco jugadores más parecidos (mismo rol y temporada); ``similarity`` es 100 con un perfil idéntico.
+    "player_similarity": TableSpec(("season", "player_id", "neighbor_id", "rank", "similarity"), ("season", "player_id", "rank")),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
 }

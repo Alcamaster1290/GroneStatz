@@ -21,6 +21,7 @@ from typing import Iterable
 import pandas as pd
 
 from gronestats.analysis.match_status import is_annulled, is_official_award
+from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity, load_player_rows
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
 from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES, TOURNAMENTS
@@ -28,7 +29,7 @@ from gronestats.web_bundle.validate import validate_bundle
 
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
-INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "shot_id", "minute", "k"}
+INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k"}
 
 
 def _season_table(data_dir: Path, season: int, name: str, columns: list[str] | None = None) -> pd.DataFrame:
@@ -251,6 +252,23 @@ def build_team_match_stats(data_dir: Path, seasons: Iterable[int], matches: pd.D
     return pd.DataFrame(rows, columns=columns)
 
 
+def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame) -> dict[str, pd.DataFrame]:
+    """Totales por jugador y temporada, percentiles por rol y jugadores parecidos. ``shots`` trae los tiros de todas las temporadas con ``xg_source``."""
+    frames = []
+    for season in seasons:
+        rows = load_player_rows(data_dir, season)
+        if not rows.empty:
+            frames.append(build_player_season(rows, shots[shots["season"] == season], season))
+    if not frames:
+        return {name: pd.DataFrame(columns=list(TABLES[name].columns)) for name in ("player_season", "player_percentiles", "player_similarity")}
+    player_season = pd.concat(frames, ignore_index=True)
+    return {
+        "player_season": _typed(player_season, "player_season"),
+        "player_percentiles": _typed(compute_percentiles(player_season), "player_percentiles"),
+        "player_similarity": _typed(compute_similarity(player_season), "player_similarity"),
+    }
+
+
 def build_coverage(data_dir: Path, seasons: Iterable[int], matches: pd.DataFrame, tables: dict[str, pd.DataFrame]) -> pd.DataFrame:
     """Por temporada y tipo de dato: partidos esperados (jugados, sin marcador fijado ni anulados), los que tienen ese dato y, de los
     que faltan, cuántos SofaScore no tiene (404), cuántos nunca se pidieron, cuántos dieron error y cuántos se cortaron por bloqueo."""
@@ -337,6 +355,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["data_coverage"] = _typed(build_coverage(data_dir, seasons, matches, tables), "data_coverage")
     tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, matches), "team_cards")
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, matches, tables["shot_events"]), "team_match_stats")
+    tables.update(build_player_scouting(data_dir, seasons, xg_shots))
 
     played = matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
     data_as_of = played["date"].max()

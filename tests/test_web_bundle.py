@@ -239,6 +239,47 @@ def test_stats_that_sofascore_omits_for_players_who_played_become_zero_but_cards
     assert player_match["yellowcards"].isna().all() and player_match["redcards"].isna().all()  # las tarjetas no se inventan
 
 
+def test_player_season_totals_agree_with_player_match_and_shots_and_leave_unrecorded_stats_null(built) -> None:
+    _, _, release = built
+    season = _table(release, "player_season")
+    player_match = _table(release, "player_match")
+    shots = _table(release, "shot_events")
+    rows = season[season["season"] == 2026].set_index("player_id")
+    match_rows = player_match[(player_match["season"] == 2026) & (player_match["player_id"] == 11)]
+
+    assert list(season.columns) == list(TABLES["player_season"].columns)
+    assert len(rows) == 8 and set(rows["role"]) == {"F"}
+    assert rows.loc[11, "minutes"] == match_rows["minutesplayed"].sum() and rows.loc[11, "matches"] == len(match_rows)
+    assert rows.loc[11, "goals"] == match_rows["goals"].sum() and rows.loc[11, "goals_timed"] == rows.loc[11, "goals"]
+    player_shots = shots[(shots["season"] == 2026) & (shots["player_id"] == 11)]
+    assert rows.loc[11, "shots"] == len(player_shots) and rows.loc[11, "xg"] == pytest.approx(player_shots["xg"].sum())
+    assert rows.loc[11, "key_passes"] == 1 * rows.loc[11, "matches"]  # el equipo 1 aporta un pase clave por partido
+    assert rows.loc[12, "key_passes"] == 0  # el suplente trae detalle (toques) y no trae la clave: un cero omitido
+    assert rows.loc[11, "age"] == pytest.approx(25.5, abs=0.1) and rows.loc[12, "age"] == pytest.approx(24.5, abs=0.1) and rows.loc[11, "height"] == 176
+    assert season[["tackles", "xa", "saves", "goals_conceded"]].isna().all().all()  # la fuente no trae esas columnas: dato ausente, no ceros
+
+
+def test_percentiles_compare_only_players_with_enough_minutes_in_their_role_and_season(built) -> None:
+    _, _, release = built
+    percentiles = _table(release, "player_percentiles")
+    mine = percentiles[(percentiles["season"] == 2026) & (percentiles["metric"] == "key_passes_p90")].set_index("player_id")
+
+    assert sorted(mine.index) == [11, 21, 31, 41]  # los suplentes juegan 20 minutos por partido: no llegan a los 450
+    assert mine["pool"].eq(4).all() and mine["role"].eq("F").all()
+    assert mine.loc[41, "value"] == pytest.approx(4.0) and mine.loc[41, "percentile"] == 87.5 and mine.loc[11, "percentile"] == 12.5
+    assert not percentiles["metric"].isin(["tackles_p90", "xa_p90"]).any()  # esas métricas no se registraron
+
+
+def test_similar_players_never_include_the_player_and_come_from_the_same_pool(built) -> None:
+    _, _, release = built
+    similarity = _table(release, "player_similarity")
+    first = similarity[(similarity["season"] == 2026) & (similarity["player_id"] == 11)].sort_values("rank")
+
+    assert first["rank"].tolist() == [1, 2, 3]  # el grupo tiene cuatro jugadores: tres vecinos
+    assert set(first["neighbor_id"]) == {21, 31, 41} and first["similarity"].between(0, 100).all()
+    assert not (similarity["player_id"] == similarity["neighbor_id"]).any()
+
+
 def test_team_match_stats_use_the_all_period_drop_repeated_groups_and_add_the_own_xg(built) -> None:
     inputs, _, release = built
     stats = _table(release, "team_match_stats")

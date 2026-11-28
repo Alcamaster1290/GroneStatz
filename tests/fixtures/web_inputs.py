@@ -109,6 +109,16 @@ def make_web_inputs(root: Path) -> WebInputs:
             encoding="utf-8",
         )
         pd.DataFrame(pm_rows).to_parquet(folder / "player_match.parquet", index=False)
+        staging = data_dir / str(season) / "staging"
+        staging.mkdir(parents=True, exist_ok=True)
+        pd.DataFrame(  # «Player Stats»: los mismos jugadores y partidos con nombres de columna de SofaScore; el titular trae el detalle (toques, pases clave) y el suplente no
+            [
+                {"id": row["player_id"], "teamId": row["team_id"], "match_id": row["match_id"], "position": "F", "substitute": row["player_id"] % 10 == 2, "minutesPlayed": float(row["minutesplayed"]), "rating": row["rating"],
+                 "dateOfBirthTimestamp": 946684800.0 + (row["player_id"] % 10) * 31622400.0, "height": 175.0 + row["team_id"], "touches": 30.0, "goals": row["goals"], "goalAssist": row["assists"],
+                 "keyPass": float(row["team_id"]) if row["player_id"] % 10 == 1 else None, "totalPass": 40.0, "accuratePass": 30.0 + row["team_id"]}
+                for row in pm_rows
+            ]
+        ).to_parquet(staging / "player_stats_raw.parquet", index=False)
         pd.DataFrame(hm_rows).to_parquet(folder / "heatmap_points.parquet", index=False)
         pd.DataFrame(momentum).to_parquet(folder / "match_momentum.parquet", index=False)
         pd.DataFrame(stats).to_parquet(folder / "team_stats.parquet", index=False)
