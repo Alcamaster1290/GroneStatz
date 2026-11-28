@@ -87,8 +87,13 @@ def make_web_inputs(root: Path) -> WebInputs:
                                     "saves": None if omitted else 0, "fouls": 1, "penaltywon": 0, "penaltysave": 0, "penaltyconceded": 0, "rating": 6.5 + n / 10})
         for match_id in played[season][:2]:
             hm_rows += [{"match_id": match_id, "player_id": 11, "team_id": 1, "team_name": "Alfa", "name": "Jugador 11", "x": 40 + i * 5, "y": 30 + i * 8} for i in range(5)]
-        for match_id in played[season][::2]:
+        for number, match_id in enumerate(played[season][::2]):
             momentum.append({"match_id": match_id, "minute": 1, "value": 5, "dominant_side": "home"})
+            momentum.append({"match_id": match_id, "minute": 2.0, "value": -3, "dominant_side": "away"})
+            momentum.append({"match_id": match_id, "minute": 45.5, "value": 4, "dominant_side": "home"})  # bloque de descuento del primer tiempo
+            if number == 0:
+                momentum.append({"match_id": match_id, "minute": -14.0, "value": 0, "dominant_side": "neutral"})  # punto inválido del origen: no se publica
+                momentum.append({"match_id": match_id, "minute": 2.0, "value": -5, "dominant_side": "away"})  # minuto repetido: se promedia con el anterior (-4)
         for number, match_id in enumerate(played[season][:3]):
             stats.append({"MATCH_ID": match_id, "KEY": "expectedGoals", "PERIOD": "ALL", "HOMEVALUE": 1.1, "AWAYVALUE": 0.8})
             stats.append({"MATCH_ID": match_id, "KEY": "yellowCards", "PERIOD": "ALL", "HOMEVALUE": 2.0, "AWAYVALUE": 1.0})
@@ -100,7 +105,17 @@ def make_web_inputs(root: Path) -> WebInputs:
             stats.append({"MATCH_ID": match_id, "KEY": "ballPossession", "PERIOD": "1ST", "HOMEVALUE": 50.0, "AWAYVALUE": 50.0})
             if number == 0:  # SofaScore solo trae las rojas cuando las hay: el resto de los partidos las omite
                 stats.append({"MATCH_ID": match_id, "KEY": "redCards", "PERIOD": "ALL", "HOMEVALUE": 1.0, "AWAYVALUE": 0.0})
-            positions.append({"match_id": match_id, "player_id": 11, "team_id": 1, "average_x": 50, "average_y": 50})
+            home, away = matches.loc[matches["match_id"] == match_id, ["home_id", "away_id"]].iloc[0]
+            for team in (home, away):
+                for n in (1, 2):  # el titular (1) trae más toques que el suplente (2)
+                    positions.append({"match_id": match_id, "player_id": team * 10 + n, "team_id": team, "team_name": TEAMS[team][0], "name": f"Jugador {team}{n}", "shirt_number": n,
+                                      "position": "F", "average_x": 50.0 + team + 10 * (n - 1), "average_y": 40.0 + 5 * n, "points_count": 40 if n == 1 else 8, "is_starter": n == 1})
+            if number == 1:  # el local de este partido trae diez titulares marcados (más que el mínimo de ocho): la alineación sale de ellos y no de los minutos
+                positions += [{"match_id": match_id, "player_id": 7000 + i, "team_id": home, "team_name": TEAMS[home][0], "name": f"Titular {i}", "shirt_number": 20 + i, "position": "D",
+                               "average_x": 20.0 + 5 * i, "average_y": 10.0 + 8 * i, "points_count": 30, "is_starter": True} for i in range(9)]
+            if number == 0:  # un jugador sin coordenadas no se publica; uno repetido deja la fila con más toques
+                positions.append({"match_id": match_id, "player_id": 999, "team_id": home, "average_x": float("nan"), "average_y": 50.0, "points_count": 99, "is_starter": True})
+                positions.append({"match_id": match_id, "player_id": home * 10 + 1, "team_id": home, "average_x": 1.0, "average_y": 1.0, "points_count": 3, "is_starter": True})
         # Registro de scrapeo: de los momentum que faltan, uno dio 404, uno error, uno bloqueo y el resto nunca se pidió.
         ledger_modes = {1: "vacio", 3: "error", 5: "bloqueado"}
         ledger_path = data_dir / str(season) / "raw"

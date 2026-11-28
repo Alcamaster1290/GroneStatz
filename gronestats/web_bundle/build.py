@@ -31,6 +31,7 @@ from gronestats.web_bundle.validate import validate_bundle
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
 INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k"}
+DECIMAL_COLUMNS = {("match_momentum", "minute")}  # el minuto del impulso es decimal (45,5 y 90,5 son los descuentos), no un entero como en los tiros
 
 
 def _season_table(data_dir: Path, season: int, name: str, columns: list[str] | None = None) -> pd.DataFrame:
@@ -48,7 +49,7 @@ def _typed(frame: pd.DataFrame, name: str) -> pd.DataFrame:
     """Columnas en el orden del esquema y los ids como enteros que admiten nulos."""
     frame = frame[list(TABLES[name].columns)].copy()
     for column in frame.columns:
-        if column in INT_COLUMNS:
+        if column in INT_COLUMNS and (name, column) not in DECIMAL_COLUMNS:
             frame[column] = pd.to_numeric(frame[column], errors="coerce").astype("Int64")
     return frame.reset_index(drop=True)
 
@@ -295,6 +296,27 @@ def build_team_stat_values(data_dir: Path, seasons: Iterable[int], matches: pd.D
     return pd.concat(frames, ignore_index=True)[columns]
 
 
+def build_match_momentum(data_dir: Path, seasons: Iterable[int], matches: pd.DataFrame) -> pd.DataFrame:
+    """Impulso por minuto de cada partido del release. Un minuto negativo es un punto inválido del origen (hay uno en 2025) y no se publica;
+    si un minuto se repite se promedia, como hace el dashboard de Streamlit."""
+    frame = _concat_seasons(data_dir, seasons, "match_momentum", ["match_id", "minute", "value"])
+    frame["minute"] = pd.to_numeric(frame["minute"], errors="coerce").round(1)
+    frame["value"] = pd.to_numeric(frame["value"], errors="coerce")
+    frame = frame[frame["minute"].notna() & frame["value"].notna() & (frame["minute"] >= 0) & frame["match_id"].isin(matches["match_id"])]
+    return frame.groupby(["season", "match_id", "minute"], as_index=False)["value"].mean()[list(TABLES["match_momentum"].columns)]
+
+
+def build_average_positions(data_dir: Path, seasons: Iterable[int], matches: pd.DataFrame) -> pd.DataFrame:
+    """Posición media de cada jugador por partido. Sin coordenadas no hay punto que dibujar; si un jugador se repite en un partido, queda la fila con más toques."""
+    frame = _concat_seasons(data_dir, seasons, "average_positions", ["match_id", "player_id", "team_id", "shirt_number", "position", "average_x", "average_y", "points_count", "is_starter"])
+    for column in ("average_x", "average_y", "points_count", "shirt_number"):
+        frame[column] = pd.to_numeric(frame[column], errors="coerce")
+    frame = frame[frame["average_x"].notna() & frame["average_y"].notna() & frame["player_id"].notna() & frame["team_id"].notna() & frame["match_id"].isin(matches["match_id"])]
+    frame = frame.sort_values("points_count", ascending=False, na_position="last", kind="mergesort").drop_duplicates(["season", "match_id", "player_id"])
+    frame["is_starter"] = frame["is_starter"].astype("boolean")
+    return frame.sort_values(["season", "match_id", "team_id", "player_id"]).reset_index(drop=True)
+
+
 def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """Totales por jugador y temporada, percentiles por rol y jugadores parecidos. ``shots`` trae los tiros de todas las temporadas con ``xg_source``."""
     frames = []
@@ -400,8 +422,10 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, matches, tables["shot_events"]), "team_match_stats")
     tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, matches, tables["shot_events"]), "team_stat_values")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots))
+    tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, matches), "match_momentum")
+    tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, matches), "average_positions")
 
-    played = matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
+    played =matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
     data_as_of = played["date"].max()
     built_at = datetime.now().isoformat(timespec="seconds")
     previous = out_dir / "current" / "release_log.parquet"

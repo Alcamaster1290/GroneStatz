@@ -357,3 +357,29 @@ def test_team_match_stats_use_the_all_period_drop_repeated_groups_and_add_the_ow
     assert rows.loc[1, "xg"] == pytest.approx(own)  # xG propio: suma de los tiros del equipo en el partido
     assert len(stats[stats["season"] == 2025]) == 6  # 3 partidos con estadísticas de equipo y dos filas cada uno
     assert stats["possession"].notna().all()
+
+
+def test_match_momentum_drops_invalid_minutes_averages_repeated_ones_and_keeps_the_decimal_stoppage_blocks(built) -> None:
+    inputs, _, release = built
+    momentum = _table(release, "match_momentum")
+    first = momentum[(momentum["season"] == 2025) & (momentum["match_id"] == inputs.played[2025][0])].set_index("minute")["value"]
+
+    assert first.to_dict() == {1.0: 5, 2.0: -4, 45.5: 4}  # el minuto -14 no se publica y el 2 repetido (-3 y -5) queda en su promedio
+    assert momentum["minute"].dtype == "float64" and (momentum["minute"] >= 0).all()
+    assert momentum.groupby(["season", "match_id"])["minute"].apply(lambda minutes: minutes.is_unique).all()
+    assert set(momentum["match_id"]) == {match_id for season in SEASONS for match_id in inputs.played[season][::2]}  # los partidos sin impulso no tienen filas
+
+
+def test_average_positions_keep_starters_and_subs_without_coordinates_gaps_or_repeats(built) -> None:
+    inputs, _, release = built
+    positions = _table(release, "average_positions")
+    first = positions[(positions["season"] == 2025) & (positions["match_id"] == inputs.played[2025][0])]
+    teams = _table(release, "matches").set_index("match_id").loc[inputs.played[2025][0], ["home_id", "away_id"]]
+    home = int(teams["home_id"])
+    starter = first[first["player_id"] == home * 10 + 1].iloc[0]
+
+    assert 999 not in set(positions["player_id"])  # sin coordenadas no hay punto que dibujar
+    assert len(first) == 4 and set(first["team_id"]) == {home, int(teams["away_id"])} and first["is_starter"].tolist().count(True) == 2
+    assert (starter["average_x"], starter["points_count"]) == (50.0 + home, 40)  # el repetido (3 toques) no desplaza al de más toques
+    assert positions["is_starter"].dtype.name == "boolean"
+    assert positions.duplicated(["season", "match_id", "player_id"]).sum() == 0
