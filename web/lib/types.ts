@@ -544,3 +544,36 @@ export interface ComparePlayersData {
   players: ComparedPlayer[];
   groups: { group: string; metrics: CompareMetric[] }[];
 }
+
+/* --- carrera de puntos ------------------------------------------------------------------------------------------------- */
+
+/** El partido que dio los puntos de una jornada: rival (`o`), si fue de local (`h`), goles a favor y en contra, puntos ganados y sanción aplicada en ese partido. */
+export interface RaceGame {
+  m: number;
+  o: number;
+  h: boolean;
+  gf: number;
+  gc: number;
+  pts: number;
+  adj: number;
+}
+
+export interface RaceTeam {
+  team_id: number;
+  name: string;
+  color: string | null;
+  crest: string | null;
+  points: number[];
+  pos: number[];
+  games: (RaceGame | null)[];
+}
+
+export interface PointsRaceData {
+  release_id: string;
+  season: number;
+  tournament: string;
+  frames: number;
+  teams: RaceTeam[];
+  phase_split: number | null;
+  note: string;
+}

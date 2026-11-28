@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
 import Pills from "@/components/Pills";
+import PointsRace from "@/components/PointsRace";
 import TitleChart from "@/components/TitleChart";
 import { getJson } from "@/lib/api";
 import { href } from "@/lib/query";
-import type { LeagueCondition, LeagueTableData, LeagueValues, SeasonInfo, Standings, TitleRace } from "@/lib/types";
+import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleRace } from "@/lib/types";
 
 const TOURNAMENTS = ["Apertura", "Clausura", "Acumulada"];
 const CONDITIONS: [LeagueCondition, string][] = [["general", "General"], ["local", "Local"], ["visita", "Visitante"]];
@@ -36,10 +37,11 @@ export default async function LigaPage({ params, searchParams }: Props) {
   };
 
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
-  const [standings, table, { seasons }] = await Promise.all([
+  const [standings, table, { seasons }, pointsRace] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
     getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"),
+    getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
   ]);
   const info = seasons.find((item) => item.season === season);
   const leader = standings.rows[0];
@@ -62,33 +64,44 @@ export default async function LigaPage({ params, searchParams }: Props) {
         </p>
       </header>
 
-      <div className="mb-6 space-y-3">
-        <Pills
-          label="Temporada"
-          items={seasons.map((item) => ({ label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season }))}
-        />
-        {info ? <Pills label="Torneo" items={info.tournaments.map((name) => ({ label: name, href: href(`/liga/${season}/${name}`, leagueParams(keep)), active: name === tournament }))} /> : null}
-        {rounds > 0 ? (
-          <Pills
-            label="Fecha"
-            items={Array.from({ length: rounds }, (_, index) => index + 1).map((value) => ({
-              label: `F${value}`,
-              href: href(base, leagueParams({ ...view, fecha: value === rounds ? undefined : value })),
-              active: value === standings.round_number,
-            }))}
-          />
-        ) : null}
-      </div>
-
-      <div className="mb-3 flex flex-wrap items-end gap-x-8 gap-y-3">
-        <div>
-          <p className="mb-1 text-xs uppercase tracking-wide text-muted">Condición</p>
-          <Pills label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
+      <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
+        <div className="space-y-4" aria-label="Filtros de la tabla">
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">Temporada</p>
+            <Pills
+              label="Temporada"
+              items={seasons.map((item) => ({ label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season }))}
+            />
+          </div>
+          {info ? (
+            <div>
+              <p className="mb-1 text-xs uppercase tracking-wide text-muted">Torneo</p>
+              <Pills label="Torneo" items={info.tournaments.map((name) => ({ label: name, href: href(`/liga/${season}/${name}`, leagueParams(keep)), active: name === tournament }))} />
+            </div>
+          ) : null}
+          {rounds > 0 ? (
+            <div>
+              <p className="mb-1 text-xs uppercase tracking-wide text-muted">Tabla tras la fecha</p>
+              <Pills
+                label="Fecha"
+                items={Array.from({ length: rounds }, (_, index) => index + 1).map((value) => ({
+                  label: `F${value}`,
+                  href: href(base, leagueParams({ ...view, fecha: value === rounds ? undefined : value })),
+                  active: value === standings.round_number,
+                }))}
+              />
+            </div>
+          ) : null}
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">Condición</p>
+            <Pills label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
+          </div>
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">Valores</p>
+            <Pills label="Valores" items={VALUES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, valores: key })), active: key === view.valores }))} />
+          </div>
         </div>
-        <div>
-          <p className="mb-1 text-xs uppercase tracking-wide text-muted">Valores</p>
-          <Pills label="Valores" items={VALUES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, valores: key })), active: key === view.valores }))} />
-        </div>
+        <PointsRace data={pointsRace} season={season} />
       </div>
 
       <LeagueTable table={table} baseHref={base} view={view} />
