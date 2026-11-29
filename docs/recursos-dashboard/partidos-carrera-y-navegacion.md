@@ -46,3 +46,12 @@ Toda pantalla lleva el encabezado con **Liga, Partidos, Jugadores, Comparador, S
 | Estado | liga, partidos, jugadores |
 
 `py -3.11 scripts/check_links.py` lo comprueba con datos reales: recorre la web desde las pantallas principales y verifica que ningún enlace interno esté roto, que todas las pantallas tengan el encabezado completo y que cada tipo de pantalla enlace a las que le corresponden en su contenido.
+
+## Encabezado: sección activa y temporada que se mira
+El menú (`web/components/HeaderNav.tsx`, lógica en `web/lib/nav.ts`) hace dos cosas desde la revisión de navegación del 2026-11-28:
+- **Marca la sección donde estás** (`aria-current="page"`, texto en negrita y subrayado de acento). Los equipos cuelgan de Liga y las fichas de jugador de Jugadores.
+- **Lleva la temporada que miras**, no siempre la última: estando en la liga 2024, «Partidos», «Jugadores», «Comparador», «Simulador» y «Lista corta» abren 2024, y «Liga» conserva el torneo que mirabas. La temporada sale de la ruta (`/liga/2024/…`) o de `?season=`. Una limitación conocida: la pantalla de un partido no lleva la temporada en su ruta, así que su menú usa la última.
+
+Otros ajustes de esa revisión: «Todavía no marcaste a nadie» (lista corta) enlaza a la tabla de jugadores de la misma temporada, y una `?fecha=` mal escrita en la liga se ignora en vez de dar 404.
+
+`check_links.py` ahora también falla si una pantalla no marca su sección activa o si, mirando una temporada anterior, el menú te devuelve a la última.

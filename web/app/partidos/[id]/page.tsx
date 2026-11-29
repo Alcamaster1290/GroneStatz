@@ -243,7 +243,7 @@ export default async function MatchPage({ params }: Props) {
           Todas las estadísticas
         </h2>
         <p className="mb-3 text-sm text-muted">
-          Las estadísticas de equipo de la fuente de datos por grupo y el xG de nuestro modelo. Un guion es que el partido no trae ese dato; La fuente omite lo que vale cero y aquí se cuenta como 0 solo en los partidos con estadísticas
+          Las estadísticas de equipo de la fuente de datos por grupo y el xG de nuestro modelo. Un guion es que el partido no trae ese dato; la fuente omite lo que vale cero y aquí se cuenta como 0 solo en los partidos con estadísticas
           detalladas. Si menos es mejor (faltas, tarjetas, pérdidas), la barra más corta gana.
         </p>
         {stats ? (

@@ -29,8 +29,8 @@ export default async function LigaPage({ params, searchParams }: Props) {
   const season = Number(params.season);
   const tournament = decodeURIComponent(params.tournament);
   if (!Number.isInteger(season) || !TOURNAMENTS.includes(tournament)) notFound();
-  const round = searchParams.fecha !== undefined ? Number(searchParams.fecha) : undefined;
-  if (round !== undefined && (!Number.isInteger(round) || round < 0)) notFound();
+  const asked = Number(searchParams.fecha);
+  const round = searchParams.fecha !== undefined && Number.isInteger(asked) && asked >= 0 ? asked : undefined; // una fecha mal escrita se ignora: se muestra la tabla vigente
   const view: LeagueView = {
     fecha: round,
     cond: CONDITIONS.some(([key]) => key === searchParams.cond) ? (searchParams.cond as string) : "general",

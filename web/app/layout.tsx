@@ -20,7 +20,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="es">
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">
-        <Header latestSeason={release.seasons[0]} ligaHref={ligaHref} />
+        <Header seasons={seasons.map((item) => ({ season: item.season, tournaments: item.tournaments }))} ligaHref={ligaHref} />
         <main className="mx-auto w-full max-w-7xl px-4 py-6">{children}</main>
         <footer className="mx-auto w-full max-w-7xl px-4 pb-10 pt-4 text-xs text-muted">
           <p>

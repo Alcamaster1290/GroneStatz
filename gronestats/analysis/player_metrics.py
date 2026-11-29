@@ -96,7 +96,7 @@ METRICS: dict[str, Metric] = {
         _p90("shots_p90", "Tiros", "Ataque", "shots"),
         _pct("sot_pct", "Tiros al arco", "Ataque", ("shots_on_target",), ("shots",), 10),
         _p90("assists_p90", "Asistencias", "Creación", "assists"),
-        _p90("xa_p90", "xA (de la fuente)", "Creación", "xa"),
+        _p90("xa_p90", "xA", "Creación", "xa"),
         _p90("key_passes_p90", "Pases clave", "Creación", "key_passes"),
         _p90("dribbles_won_p90", "Regates ganados", "Posesión", "dribbles_won"),
         _pct("dribble_pct", "Regates ganados", "Posesión", ("dribbles_won",), ("dribbles",), 10),

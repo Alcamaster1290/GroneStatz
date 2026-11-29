@@ -3,7 +3,8 @@
 Sigue los enlaces internos desde las pantallas principales (hasta unas pocas páginas de cada tipo) y comprueba tres cosas:
 
 1. Ningún enlace interno está roto (todos responden 200).
-2. Toda pantalla lleva en el encabezado a las secciones principales (liga, partidos, jugadores, comparador y estado de los datos).
+2. Toda pantalla lleva en el encabezado a las secciones principales (liga, partidos, jugadores, comparador y estado de los datos), marca la
+   que le corresponde (`aria-current`) y conserva la temporada que se está mirando.
 3. Cada tipo de pantalla enlaza, en su contenido, a las que le corresponden (por ejemplo, un partido lleva a sus dos equipos, a la tabla del
    torneo, a sus jugadores y a los demás partidos de ambos).
 
@@ -77,6 +78,11 @@ def links(body: str) -> set[str]:
     return found
 
 
+def season_of(path: str) -> str | None:
+    found = re.match(r"^/liga/(\d+)/", path) or re.search(r"[?&]season=(\d+)", path)
+    return found.group(1) if found else None
+
+
 def main_of(page: str) -> str:
     found = re.search(r"<main\b.*?</main>", page, re.S)
     return found.group(0) if found else page
@@ -103,6 +109,8 @@ def main() -> int:
     visited: dict[str, int] = defaultdict(int)
     reached: dict[str, set[str]] = defaultdict(set)
     no_header: list[str] = []
+    no_active: list[str] = []
+    lost_season: list[str] = []
     broken: list[tuple[str, str, int]] = []
     pages = 0
     while queue and pages < MAX_PAGES:
@@ -124,6 +132,11 @@ def main() -> int:
         head = {kind_of(target) for target in links(header_of(response.text))}
         if SECTIONS - head:
             no_header.append(f"{path} (falta {', '.join(sorted(SECTIONS - head))})")
+        if kind not in ("inicio", "otro") and "aria-current" not in header_of(response.text):
+            no_active.append(path)
+        shown = season_of(path)
+        if shown and shown != str(season) and not any(f"season={shown}" in target or f"/liga/{shown}/" in target for target in links(header_of(response.text))):
+            lost_season.append(path)  # miras una temporada anterior y el menú te devuelve a la última
         for target in sorted(links(main_of(response.text))):
             reached[kind].add(kind_of(target))
             if target not in seen:
@@ -153,6 +166,12 @@ def main() -> int:
     for item in no_header:
         failures += 1
         print(f"FALLA  encabezado sin todas las secciones: {item}")
+    for path in no_active:
+        failures += 1
+        print(f"FALLA  el encabezado no marca la sección activa: {path}")
+    for path in lost_season:
+        failures += 1
+        print(f"FALLA  el encabezado pierde la temporada que se mira: {path}")
     for path in names_source:
         failures += 1
         print(f"FALLA  la página pública nombra la fuente de datos: {path}")

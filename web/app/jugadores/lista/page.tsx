@@ -53,7 +53,7 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
           <p>Todavía no marcaste a nadie.</p>
           <p className="mt-1 text-sm">
             Pulsa ☆ junto al nombre de un jugador, en{" "}
-            <Link href="/jugadores" className="underline">
+            <Link href={`/jugadores?season=${view.season}`} className="underline">
               la tabla de jugadores
             </Link>{" "}
             o en su ficha.
