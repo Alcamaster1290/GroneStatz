@@ -102,3 +102,7 @@ El favorito del modelo es el campeón real tras el partido 6 en 4 de 10 torneos,
 - Todos los equipos nuevos arrancan en 1450; 2022 es calentamiento, así que sus primeras probabilidades son poco informativas.
 - Los torneos con partidos sin jugar (Clausura 2023: dos cruces de Municipal) se simulan con el calendario que existe, no con uno inventado.
 - La maqueta `mockups/pantalla-liga.html` se regeneró con estos números (v4, `prototipos/mock_liga_v4.py`): Liga 1 2026, ambos torneos.
+
+### Cómo se lee el gráfico en la liga
+- **Pasar el cursor por una línea** la destaca y muestra un recuadro con el equipo, su probabilidad de campeonar y sus puntos en esa fecha (se toma la fecha más cercana al cursor y, en ella, la línea más cercana; si ninguna está cerca, no muestra nada).
+- **Elegir la fecha del corte:** pulsando el gráfico o con el deslizador «Corte». La leyenda de abajo pasa a mostrar las probabilidades y los puntos de todos los equipos en ese corte, y «Quitar corte» vuelve a la fecha de la tabla (o a la última). En la acumulada las fechas se nombran por torneo («Clausura, fecha 5»). Al cambiar de pestaña el corte se reinicia, porque las fechas son otras.

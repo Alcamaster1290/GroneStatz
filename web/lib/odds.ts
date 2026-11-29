@@ -71,3 +71,50 @@ export function markedRound(tab: string, viewed: string, round: number | undefin
 export function initialTab(tournaments: OddsTournament[], wanted: string): string {
   return tournaments.some((item) => item.tournament === wanted) ? wanted : (tournaments[0]?.tournament ?? wanted);
 }
+
+export interface LineHit {
+  teamId: number;
+  index: number;
+}
+
+/** Índice de la fecha más cercana en horizontal a un punto del dibujo (para elegir una fecha con el cursor). */
+export function nearestIndex(rounds: number[], x: number): number {
+  let index = 0;
+  let best = Infinity;
+  rounds.forEach((round, position) => {
+    const gap = Math.abs(oddsX(round, rounds) - x);
+    if (gap < best) {
+      best = gap;
+      index = position;
+    }
+  });
+  return index;
+}
+
+/**
+ * La línea más cercana a un punto del dibujo: se toma la fecha más cercana en horizontal y, en esa fecha, el equipo cuyo valor queda más cerca en vertical.
+ * Si ninguno está a `reach` o menos, no hay línea (el cursor está en un hueco del gráfico).
+ */
+export function nearestLine(teams: OddsTeam[], rounds: number[], yMax: number, x: number, y: number, reach = 16): LineHit | null {
+  if (rounds.length === 0) return null;
+  const index = nearestIndex(rounds, x);
+  let hit: LineHit | null = null;
+  let best = reach;
+  for (const team of teams) {
+    const gap = Math.abs(oddsY(team.p[index], yMax) - y);
+    if (gap <= best) {
+      best = gap;
+      hit = { teamId: team.team.team_id, index };
+    }
+  }
+  return hit;
+}
+
+/** Nombre de una fecha: «inicio» antes de jugar; en la acumulada, la fecha del torneo al que pertenece («Clausura, fecha 3»). */
+export function roundLabel(tournament: OddsTournament, round: number): string {
+  if (round === 0) return "inicio";
+  if (tournament.tournament === "Acumulada" && tournament.split !== null) {
+    return round <= tournament.split ? `Apertura, fecha ${round}` : `Clausura, fecha ${round - tournament.split}`;
+  }
+  return `fecha ${round}`;
+}

@@ -1,4 +1,4 @@
-import { ODDS_VIEW, favouriteAt, indexAt, initialTab, legendAt, markedRound, oddsAxis, oddsLine, oddsX, oddsY, tabDescription } from "./odds";
+import { ODDS_VIEW, favouriteAt, indexAt, initialTab, legendAt, markedRound, nearestIndex, nearestLine, roundLabel, oddsAxis, oddsLine, oddsX, oddsY, tabDescription } from "./odds";
 import type { OddsTeam, OddsTournament } from "./types";
 
 const team = (id: number, name: string, p: number[], points: number[]): OddsTeam => ({ team: { team_id: id, name, color: null, crest: null }, p, points });
@@ -88,5 +88,36 @@ describe("markedRound, initialTab y tabDescription", () => {
   it("la acumulada se explica distinto", () => {
     expect(tabDescription("Acumulada")).toContain("acumulada");
     expect(tabDescription("Clausura")).toContain("Clausura");
+  });
+});
+
+describe("nearestIndex y nearestLine", () => {
+  const rounds = [0, 1, 2];
+  const teams = [team(1, "A", [0.1, 0.2, 0.6], [0, 3, 6]), team(2, "B", [0.1, 0.1, 0.1], [0, 1, 2])];
+
+  it("elige la fecha más cercana en horizontal", () => {
+    expect(nearestIndex(rounds, oddsX(0, rounds) - 30)).toBe(0);
+    expect(nearestIndex(rounds, oddsX(1, rounds) + 5)).toBe(1);
+    expect(nearestIndex(rounds, oddsX(2, rounds) + 40)).toBe(2);
+  });
+
+  it("elige el equipo cuya línea queda más cerca del cursor en esa fecha", () => {
+    expect(nearestLine(teams, rounds, 0.6, oddsX(2, rounds), oddsY(0.58, 0.6))).toEqual({ teamId: 1, index: 2 });
+    expect(nearestLine(teams, rounds, 0.6, oddsX(2, rounds), oddsY(0.12, 0.6))).toEqual({ teamId: 2, index: 2 });
+  });
+
+  it("sin línea cerca no devuelve nada", () => {
+    expect(nearestLine(teams, rounds, 0.6, oddsX(2, rounds), oddsY(0.35, 0.6))).toBeNull();
+    expect(nearestLine(teams, [], 0.6, 100, 100)).toBeNull();
+  });
+});
+
+describe("roundLabel", () => {
+  it("nombra la fecha y, en la acumulada, el torneo al que pertenece", () => {
+    expect(roundLabel(tournament([]), 0)).toBe("inicio");
+    expect(roundLabel(tournament([]), 5)).toBe("fecha 5");
+    const accumulated = { ...tournament([]), tournament: "Acumulada", split: 17 };
+    expect(roundLabel(accumulated, 17)).toBe("Apertura, fecha 17");
+    expect(roundLabel(accumulated, 20)).toBe("Clausura, fecha 3");
   });
 });

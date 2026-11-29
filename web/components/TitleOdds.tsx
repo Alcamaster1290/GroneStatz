@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { pct } from "@/lib/format";
-import { ODDS_VIEW, favouriteAt, initialTab, legendAt, markedRound, oddsAxis, oddsLine, oddsX, oddsY, tabDescription } from "@/lib/odds";
+import { ODDS_VIEW, type LineHit, favouriteAt, initialTab, legendAt, markedRound, nearestIndex, nearestLine, oddsAxis, oddsLine, oddsX, oddsY, roundLabel, tabDescription } from "@/lib/odds";
 import type { TitleOddsData } from "@/lib/types";
 
 const { width: W, height: H, left, right, bottom } = ODDS_VIEW;
@@ -12,23 +12,51 @@ const visible = (color: string | null): string => (color ? `color-mix(in srgb, $
 
 /**
  * Probabilidad de campeonar fecha a fecha: pestañas para el Apertura, el Clausura y la acumulada (terminar primero entre los dos torneos). Un equipo se destaca pulsando su nombre;
- * si nadie elige, va destacado el favorito. La leyenda lee la fecha de la tabla (`viewedRound`) en el torneo que se está viendo y la última fecha en el resto.
- * El estado (pestaña y equipo elegido) vive en el navegador: ordenar la tabla no lo reinicia.
+ * si nadie elige, va destacado el favorito. Al pasar el cursor por una línea se destaca y muestra el equipo, su probabilidad y sus puntos en esa fecha.
+ * La fecha del corte se elige pulsando el gráfico o con el deslizador; la leyenda muestra las probabilidades en ese corte. Sin elegir, lee la fecha de la tabla (`viewedRound`)
+ * en el torneo que se está viendo y la última fecha en el resto. El estado (pestaña, equipo y corte) vive en el navegador: ordenar la tabla no lo reinicia.
  */
 export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOddsData; viewed: string; viewedRound?: number }) {
   const [tab, setTab] = useState(() => initialTab(data.tournaments, viewed));
   const [focus, setFocus] = useState<number | null>(null);
+  const [picked, setPicked] = useState<number | null>(null); // fecha del corte elegida en el gráfico
+  const [hover, setHover] = useState<LineHit | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const current = data.tournaments.find((item) => item.tournament === tab) ?? data.tournaments[0];
-  const round = current ? markedRound(current.tournament, viewed, viewedRound) : undefined;
+  const tableRound = current ? markedRound(current.tournament, viewed, viewedRound) : undefined;
+  const chosen = current && picked !== null && current.rounds.includes(picked) ? picked : undefined;
+  const round = chosen ?? tableRound;
   const { yMax, ticks } = useMemo(() => oddsAxis(current?.teams ?? []), [current]);
   const rows = useMemo(() => (current ? legendAt(current, round) : []), [current, round]);
   if (!current) return null;
 
-  const highlighted = focus !== null && current.teams.some((item) => item.team.team_id === focus) ? focus : favouriteAt(current, round);
+  const hovered = hover ? current.teams.find((item) => item.team.team_id === hover.teamId) : undefined;
+  const highlighted = hovered ? hovered.team.team_id : focus !== null && current.teams.some((item) => item.team.team_id === focus) ? focus : favouriteAt(current, round);
   const last = current.rounds[current.rounds.length - 1];
   const ordered = [...current.teams].sort((a, b) => Number(a.team.team_id === highlighted) - Number(b.team.team_id === highlighted)); // el destacado se dibuja encima
   const shown = round ?? last;
   const marks = [0, Math.round(last / 2), last].filter((value, index, all) => all.indexOf(value) === index);
+  const sliderIndex = current.rounds.indexOf(round ?? last);
+
+  /** Pasa del cursor a las coordenadas del dibujo (el SVG se escala al ancho de la tarjeta). */
+  const toView = (event: React.PointerEvent<SVGSVGElement>) => {
+    const box = svgRef.current?.getBoundingClientRect();
+    if (!box || box.width === 0) return null;
+    return { x: ((event.clientX - box.left) / box.width) * W, y: ((event.clientY - box.top) / box.height) * H };
+  };
+  const onMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    const point = toView(event);
+    setHover(point ? nearestLine(current.teams, current.rounds, yMax, point.x, point.y) : null);
+  };
+  const onPick = (event: React.PointerEvent<SVGSVGElement>) => {
+    const point = toView(event);
+    if (point) setPicked(current.rounds[nearestIndex(current.rounds, point.x)]);
+  };
+  const pickTab = (name: string) => {
+    setTab(name);
+    setPicked(null); // las fechas cambian de una pestaña a otra
+    setHover(null);
+  };
 
   return (
     <section aria-label="Probabilidad de campeonar" className="rounded-lg border border-line bg-surface p-4">
@@ -40,7 +68,7 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
             type="button"
             role="tab"
             aria-selected={item.tournament === current.tournament}
-            onClick={() => setTab(item.tournament)}
+            onClick={() => pickTab(item.tournament)}
             className={`rounded-full border px-3 py-1 text-sm transition-colors ${
               item.tournament === current.tournament ? "border-accent bg-accent font-semibold text-white" : "border-line bg-surface text-muted hover:text-ink"
             }`}
@@ -51,7 +79,20 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
       </div>
       <p className="mb-3 mt-2 text-sm text-muted">{tabDescription(current.tournament)}</p>
 
-      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Probabilidad de campeonar de cada equipo tras cada fecha, ${current.tournament === "Acumulada" ? "acumulado" : current.tournament}`} className="h-auto w-full">
+      <div className="relative">
+        <svg
+          ref={svgRef}
+          viewBox={`0 0 ${W} ${H}`}
+          role="img"
+          aria-label={`Probabilidad de campeonar de cada equipo tras cada fecha, ${current.tournament === "Acumulada" ? "acumulado" : current.tournament}`}
+          className="h-auto w-full cursor-crosshair touch-pan-y"
+          onPointerMove={onMove}
+          onPointerDown={(event) => {
+            onMove(event);
+            onPick(event);
+          }}
+          onPointerLeave={() => setHover(null)}
+        >
         {ticks.map((tick) => (
           <g key={tick}>
             <line x1={left} x2={W - right} y1={oddsY(tick, yMax)} y2={oddsY(tick, yMax)} stroke="var(--line)" strokeWidth={1} />
@@ -75,10 +116,16 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
         ) : null}
         {round !== undefined ? (
           <g>
-            <line x1={oddsX(round, current.rounds)} x2={oddsX(round, current.rounds)} y1={ODDS_VIEW.top} y2={H - bottom} stroke="var(--ink)" strokeWidth={1} strokeDasharray="2 3" opacity={0.6} />
+            <line x1={oddsX(round, current.rounds)} x2={oddsX(round, current.rounds)} y1={ODDS_VIEW.top} y2={H - bottom} stroke={chosen !== undefined ? "var(--accent)" : "var(--ink)"} strokeWidth={chosen !== undefined ? 1.5 : 1} strokeDasharray={chosen !== undefined ? undefined : "2 3"} opacity={chosen !== undefined ? 0.9 : 0.6} />
             <text x={oddsX(round, current.rounds)} y={ODDS_VIEW.top + 9} textAnchor={round > last / 2 ? "end" : "start"} dx={round > last / 2 ? -4 : 4} fontSize={10} fill="var(--ink)">
-              tabla tras la fecha {round}
+              {chosen !== undefined ? `corte: ${roundLabel(current, round)}` : `tabla tras la fecha ${round}`}
             </text>
+          </g>
+        ) : null}
+        {hover && hovered ? (
+          <g pointerEvents="none">
+            <line x1={oddsX(current.rounds[hover.index], current.rounds)} x2={oddsX(current.rounds[hover.index], current.rounds)} y1={ODDS_VIEW.top} y2={H - bottom} stroke="var(--muted)" strokeWidth={1} opacity={0.5} />
+            <circle cx={oddsX(current.rounds[hover.index], current.rounds)} cy={oddsY(hovered.p[hover.index], yMax)} r={4.5} strokeWidth={2} style={{ fill: "var(--surface)", stroke: visible(hovered.team.color) }} />
           </g>
         ) : null}
         {ordered.map((item) => {
@@ -90,8 +137,54 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
           );
         })}
       </svg>
+      {hover && hovered ? (
+        <div
+          role="status"
+          className="pointer-events-none absolute z-10 w-max max-w-[14rem] rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs shadow-md"
+          style={{
+            left: `${(oddsX(current.rounds[hover.index], current.rounds) / W) * 100}%`,
+            top: `${(oddsY(hovered.p[hover.index], yMax) / H) * 100}%`,
+            transform: `translate(${oddsX(current.rounds[hover.index], current.rounds) > W / 2 ? "calc(-100% - 10px)" : "10px"}, -50%)`,
+          }}
+        >
+          <p className="flex items-center gap-1.5 font-semibold">
+            <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: visible(hovered.team.color) }} />
+            {hovered.team.name}
+          </p>
+          <p className="num mt-0.5">{pct(hovered.p[hover.index])} de campeonar</p>
+          <p className="num text-muted">
+            {hovered.points[hover.index]} pts · {roundLabel(current, current.rounds[hover.index])}
+          </p>
+        </div>
+      ) : null}
+      </div>
 
-      <p className="num mb-1 mt-3 text-xs text-muted">{round !== undefined ? `Tras la fecha ${round}` : `Tras la fecha ${shown}${current.complete ? " (final)" : ""}`} · pulsa un equipo para destacarlo</p>
+      <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+        <label htmlFor="corte-fecha" className="text-muted">
+          Corte
+        </label>
+        <input
+          id="corte-fecha"
+          type="range"
+          min={0}
+          max={current.rounds.length - 1}
+          step={1}
+          value={Math.max(sliderIndex, 0)}
+          onChange={(event) => setPicked(current.rounds[Number(event.target.value)])}
+          aria-valuetext={roundLabel(current, round ?? last)}
+          className="min-w-0 flex-1 accent-[var(--accent)]"
+        />
+        <span className="num w-36 text-right">{roundLabel(current, round ?? last)}</span>
+        {chosen !== undefined ? (
+          <button type="button" onClick={() => setPicked(null)} className="rounded-md border border-line px-2 py-0.5 text-xs text-muted hover:text-ink">
+            Quitar corte
+          </button>
+        ) : null}
+      </div>
+
+      <p className="num mb-1 mt-3 text-xs text-muted">
+        {chosen !== undefined ? `Probabilidades en el corte: ${roundLabel(current, chosen)}` : round !== undefined ? `Tras la fecha ${round}` : `Tras la fecha ${shown}${current.complete ? " (final)" : ""}`} · pulsa el gráfico para elegir la fecha o un equipo para destacarlo
+      </p>
       <ol className="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
         {rows.map((row) => {
           const active = row.team.team_id === highlighted;
