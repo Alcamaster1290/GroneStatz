@@ -50,7 +50,10 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
   };
   const onPick = (event: React.PointerEvent<SVGSVGElement>) => {
     const point = toView(event);
-    if (point) setPicked(current.rounds[nearestIndex(current.rounds, point.x)]);
+    if (!point) return;
+    setPicked(current.rounds[nearestIndex(current.rounds, point.x)]);
+    const line = nearestLine(current.teams, current.rounds, yMax, point.x, point.y);
+    if (line) setFocus(line.teamId); // pulsar una línea además fija ese equipo; pulsar en un hueco solo mueve el corte
   };
   const pickTab = (name: string) => {
     setTab(name);
