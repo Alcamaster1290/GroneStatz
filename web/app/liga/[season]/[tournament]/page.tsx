@@ -4,12 +4,12 @@ import { notFound } from "next/navigation";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
 import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
-import TitleChart from "@/components/TitleChart";
-import { getJson } from "@/lib/api";
+import TitleOdds from "@/components/TitleOdds";
+import { getJson, getJsonSafe } from "@/lib/api";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
-import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleRace } from "@/lib/types";
+import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
 
 const TOURNAMENTS = ["Apertura", "Clausura", "Acumulada"];
 const CONDITIONS: [LeagueCondition, string][] = [["general", "General"], ["local", "Local"], ["visita", "Visitante"]];
@@ -40,15 +40,15 @@ export default async function LigaPage({ params, searchParams }: Props) {
   };
 
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
-  const [standings, table, { seasons }, pointsRace] = await Promise.all([
+  const [standings, table, { seasons }, pointsRace, odds] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
     getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"),
     getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
+    getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
   ]);
   const info = seasons.find((item) => item.season === season);
   const leader = standings.rows[0];
-  const race = tournament === "Acumulada" ? null : await getJson<TitleRace>(`/v1/teams/${leader.team_id}/seasons/${season}/title-race?tournament=${tournament}`);
   const defaultTournament = (item: SeasonInfo) => (item.tournaments.includes(tournament) ? tournament : item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0]);
   const rounds = tournament === "Acumulada" ? 0 : standings.rounds;
   const base = `/liga/${season}/${tournament}`;
@@ -84,11 +84,11 @@ export default async function LigaPage({ params, searchParams }: Props) {
         </nav>
       </header>
 
-      <div className="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-        <div className="space-y-4" aria-label="Filtros de la tabla">
+      <div className="mb-6 flex flex-wrap gap-x-8 gap-y-4" aria-label="Filtros de la tabla">
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Temporada</p>
             <Pills
+              keepScroll
               label="Temporada"
               items={seasons.map((item) => ({ label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season }))}
             />
@@ -96,13 +96,14 @@ export default async function LigaPage({ params, searchParams }: Props) {
           {info ? (
             <div>
               <p className="mb-1 text-xs uppercase tracking-wide text-muted">Torneo</p>
-              <Pills label="Torneo" items={info.tournaments.map((name) => ({ label: name, href: href(`/liga/${season}/${name}`, leagueParams(keep)), active: name === tournament }))} />
+              <Pills keepScroll label="Torneo" items={info.tournaments.map((name) => ({ label: name, href: href(`/liga/${season}/${name}`, leagueParams(keep)), active: name === tournament }))} />
             </div>
           ) : null}
           {rounds > 0 ? (
-            <div>
+            <div className="w-full">
               <p className="mb-1 text-xs uppercase tracking-wide text-muted">Tabla tras la fecha</p>
               <Pills
+              keepScroll
                 label="Fecha"
                 items={Array.from({ length: rounds }, (_, index) => index + 1).map((value) => ({
                   label: `F${value}`,
@@ -114,14 +115,12 @@ export default async function LigaPage({ params, searchParams }: Props) {
           ) : null}
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Condición</p>
-            <Pills label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
+            <Pills keepScroll label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
           </div>
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Valores</p>
-            <Pills label="Valores" items={VALUES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, valores: key })), active: key === view.valores }))} />
+            <Pills keepScroll label="Valores" items={VALUES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, valores: key })), active: key === view.valores }))} />
           </div>
-        </div>
-        <PointsRace data={pointsRace} season={season} />
       </div>
 
       <LeagueTable table={table} baseHref={base} view={view} />
@@ -131,18 +130,11 @@ export default async function LigaPage({ params, searchParams }: Props) {
         {table.note ? ` ${table.note}` : ""}
       </p>
 
-      {race && race.teams.length > 0 ? (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold">Probabilidad de campeonar</h2>
-          <p className="mb-3 mt-1 max-w-3xl text-sm text-muted">
-            Tras cada partido de cada equipo: puntuación Elo con ventaja de local y de altitud, y 3.000 simulaciones del resto del calendario. El equipo líder va destacado; pasa el mouse por una línea para ver
-            de quién es.
-          </p>
-          <div className="rounded-lg border border-line bg-surface p-4">
-            <TitleChart teams={race.teams} highlightId={leader.team_id} />
-          </div>
-        </section>
-      ) : null}
+      <section aria-label="Gráficos del torneo" className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        {/* la clave solo cambia con la temporada y el torneo: ordenar la tabla o cambiar un filtro no reinicia la animación ni la pestaña elegida */}
+        <PointsRace key={`race-${season}-${tournament}`} data={pointsRace} season={season} />
+        {odds.ok ? <TitleOdds key={`odds-${season}-${tournament}`} data={odds.data} viewed={tournament} viewedRound={tournament === "Acumulada" ? undefined : standings.round_number} /> : null}
+      </section>
     </div>
   );
 }

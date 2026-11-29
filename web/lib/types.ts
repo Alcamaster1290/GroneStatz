@@ -303,6 +303,27 @@ export interface MatchPositionsData {
   away: PositionSide;
 }
 
+export interface OddsTeam {
+  team: { team_id: number; name: string | null; color: string | null; crest: string | null };
+  p: number[];
+  points: number[];
+}
+
+export interface OddsTournament {
+  tournament: string;
+  rounds: number[];
+  last_round: number | null;
+  complete: boolean;
+  split: number | null;
+  teams: OddsTeam[];
+}
+
+export interface TitleOddsData {
+  release_id: string;
+  season: number;
+  tournaments: OddsTournament[];
+}
+
 export interface SimTeam {
   team: Team | null;
   played: number;

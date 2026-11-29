@@ -74,7 +74,7 @@ export default function LeagueTable({ table, baseHref, view }: { table: LeagueTa
     const sorted = view.orden === column.key;
     return (
       <th key={column.key} scope="col" aria-sort={sorted ? (view.dir === "asc" ? "ascending" : "descending") : undefined} className={`px-2 py-2 text-right ${divider ? "border-l border-line" : ""}`}>
-        <Link href={sortHref(column.key)} title={`${column.title}. Pulsa para ordenar.`} className={`inline-flex items-center gap-0.5 whitespace-nowrap hover:text-ink ${sorted ? "text-ink" : ""}`}>
+        <Link href={sortHref(column.key)} scroll={false} title={`${column.title}. Pulsa para ordenar.`} className={`inline-flex items-center gap-0.5 whitespace-nowrap hover:text-ink ${sorted ? "text-ink" : ""}`}>
           {column.label}
           {sorted ? <span aria-hidden>{view.dir === "asc" ? "▲" : "▼"}</span> : null}
         </Link>
