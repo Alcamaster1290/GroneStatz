@@ -120,7 +120,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <StatCard label="Asistencias" value={number(stats.assists)} hint={`${per90(stats.assists)} cada 90`} dim={dim} />
             <StatCard label="xG" value={number(stats.xg, 2)} hint={`${stats.shots} tiros · ${per90(stats.xg)} cada 90`} dim={dim} />
             <StatCard label="Goles − xG" value={`${stats.goals_minus_xg > 0 ? "+" : ""}${number(stats.goals_minus_xg, 2)}`} hint="rinde sobre lo esperado si es positivo" dim={dim} />
-            <StatCard label="Rating" value={number(stats.rating, 2)} hint="promedio de SofaScore" dim={dim} />
+            <StatCard label="Rating" value={number(stats.rating, 2)} hint="promedio por partido" dim={dim} />
             <StatCard label="Tarjetas" value="sin dato" hint="no vienen por jugador; las del equipo están en su página" />
           </section>
 
@@ -149,7 +149,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                 </>
               ) : (
                 <p className="mt-2 text-sm text-muted">
-                  {scouting.missing_reason === "no_role" ? "SofaScore no registró una posición para este jugador, así que no se calcula su perfil." : "Sin estadísticas de scouting en esta temporada."}
+                  {scouting.missing_reason === "no_role" ? "La fuente de datos no registró una posición para este jugador, así que no se calcula su perfil." : "Sin estadísticas de scouting en esta temporada."}
                 </p>
               )}
             </section>
@@ -172,7 +172,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               {heat && heat.total > 0 ? (
                 <Heatmap cells={heat.cells} cols={heat.cols} rows={heat.rows} total={heat.total} matches={heat.matches} caption={`Heatmap de ${player.name} en ${selected}`} />
               ) : (
-                <p className="text-muted">Sin heatmap en esta temporada: SofaScore no lo trae para sus partidos.</p>
+                <p className="text-muted">Sin heatmap en esta temporada: la fuente de datos no lo trae para sus partidos.</p>
               )}
             </div>
           </section>

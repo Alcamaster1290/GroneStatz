@@ -150,10 +150,10 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
 
           <div className="mt-6 max-w-4xl space-y-1 text-xs text-muted">
             <p>
-              Promedio por partido de «Team Stats» de SofaScore; los porcentajes con aciertos e intentos se suman (no se promedian) y el xG es de nuestro modelo. SofaScore omite las estadísticas en cero: se cuentan como 0
+              Promedio por partido de las estadísticas de equipo de la fuente de datos; los porcentajes con aciertos e intentos se suman (no se promedian) y el xG es de nuestro modelo. La fuente omite las estadísticas en cero: se cuentan como 0
               solo en los partidos con estadísticas detalladas. Una cifra con n menor que los partidos del club solo existe en esos partidos. Si menos es mejor (faltas, tarjetas, pérdidas), la barra más corta gana.
             </p>
-            {data!.unavailable.length > 0 ? <p>SofaScore no registró en {view.season}, con estos filtros: {data!.unavailable.join(", ")}.</p> : null}
+            {data!.unavailable.length > 0 ? <p>La fuente no registró en {view.season}, con estos filtros: {data!.unavailable.join(", ")}.</p> : null}
           </div>
         </section>
       )}

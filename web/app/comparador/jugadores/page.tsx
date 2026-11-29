@@ -159,7 +159,7 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
           <PlayerCompareTable data={comparison.data} />
           <p className="mt-3 max-w-4xl text-xs text-muted">
             Percentil frente a los {comparison.data.role_label.toLowerCase()}s de {comparison.data.season} con al menos {number(comparison.data.min_minutes)} minutos (la raya marca el 50); más alto siempre es mejor, incluso donde menos es mejor.
-            Resalta al mejor de cada fila por percentil. Quien no llega a los minutos mínimos aparece con sus cifras y sin percentil. Una métrica que SofaScore no registró en {comparison.data.season} no aparece.
+            Resalta al mejor de cada fila por percentil. Quien no llega a los minutos mínimos aparece con sus cifras y sin percentil. Una métrica que la fuente no registró en {comparison.data.season} no aparece.
           </p>
         </section>
       )}

@@ -98,6 +98,7 @@ def main() -> int:
             "/comparador/clubes", "/comparador/jugadores", "/partidos", "/simulador", "/estado",
         ]
     )
+    names_source: list[str] = []
     seen: set[str] = set()
     visited: dict[str, int] = defaultdict(int)
     reached: dict[str, set[str]] = defaultdict(set)
@@ -118,6 +119,8 @@ def main() -> int:
         if response.status_code != 200:
             broken.append(("semilla o enlace", path, response.status_code))
             continue
+        if re.search(r"sofascore", response.text, re.I):  # la fuente de datos se nombra en el repositorio, no en la página pública
+            names_source.append(path)
         head = {kind_of(target) for target in links(header_of(response.text))}
         if SECTIONS - head:
             no_header.append(f"{path} (falta {', '.join(sorted(SECTIONS - head))})")
@@ -150,6 +153,9 @@ def main() -> int:
     for item in no_header:
         failures += 1
         print(f"FALLA  encabezado sin todas las secciones: {item}")
+    for path in names_source:
+        failures += 1
+        print(f"FALLA  la página pública nombra la fuente de datos: {path}")
     for origin, path, status in broken:
         failures += 1
         print(f"ROTO   {status} {path}  ({origin})")

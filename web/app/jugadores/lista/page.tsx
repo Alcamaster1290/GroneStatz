@@ -91,7 +91,7 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
               {missing === 1 ? "1 jugador marcado no tiene" : `${missing} jugadores marcados no tienen`} estadísticas en {view.season}; prueba con otra temporada.
             </p>
           ) : null}
-          <p className="mt-3 max-w-4xl text-xs text-muted">Un guion es una estadística que SofaScore no registró esa temporada, no un cero. Para ver el perfil por posición de cada uno, entra a su ficha.</p>
+          <p className="mt-3 max-w-4xl text-xs text-muted">Un guion es una estadística que la fuente no registró esa temporada, no un cero. Para ver el perfil por posición de cada uno, entra a su ficha.</p>
         </>
       )}
     </div>

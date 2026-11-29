@@ -125,7 +125,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
 
       <LeagueTable table={table} baseHref={base} view={view} />
       <p className="mt-2 max-w-4xl text-xs text-muted">
-        Estadísticas de equipo de SofaScore; el xG es de nuestro modelo. Los promedios se calculan sobre los partidos que traen estadísticas de equipo (pasa el mouse por una cifra para ver cuántos). Pulsa un
+        Estadísticas de equipo de la fuente de datos; el xG es de nuestro modelo. Los promedios se calculan sobre los partidos que traen estadísticas de equipo (pasa el mouse por una cifra para ver cuántos). Pulsa un
         encabezado para ordenar; la columna # siempre es la posición por puntos.
         {table.note ? ` ${table.note}` : ""}
       </p>

@@ -141,7 +141,7 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
         ) : null}
 
         <p className="mt-3 max-w-4xl text-xs text-muted">
-          Estadísticas por jugador de SofaScore; el xG es de nuestro modelo (sin autogoles ni tandas de penales). Un guion es una estadística que SofaScore no registró esa temporada, no un cero. Por defecto
+          Estadísticas por jugador de la fuente de datos; el xG es de nuestro modelo (sin autogoles ni tandas de penales). Un guion es una estadística que la fuente no registró esa temporada, no un cero. Por defecto
           se listan los jugadores con al menos {players.filters.min_minutes} minutos; con los mismos minutos se calculan los percentiles de la ficha. La edad es a mitad de temporada y la posición es la
           que tuvo más minutos.
           {players.note ? ` ${players.note}` : ""}

@@ -191,7 +191,7 @@ export default async function MatchPage({ params }: Props) {
           <div className="max-w-3xl">
             <DuelLegend home={home} away={away} />
             <MatchStats metrics={headline} label="Estadísticas de la transmisión" />
-            {!stats.detailed ? <p className="mt-2 text-xs text-muted">Este partido solo trae las estadísticas básicas de SofaScore: faltan las atajadas, los pases, los duelos y la defensa.</p> : null}
+            {!stats.detailed ? <p className="mt-2 text-xs text-muted">Este partido solo trae las estadísticas básicas de la fuente de datos: faltan las atajadas, los pases, los duelos y la defensa.</p> : null}
           </div>
         ) : (
           <Empty>Este partido no tiene estadísticas de equipo en el origen.</Empty>
@@ -202,7 +202,7 @@ export default async function MatchPage({ params }: Props) {
         <h2 id="impulso-titulo" className="mb-1 text-lg font-semibold">
           Quién llevó el partido
         </h2>
-        <p className="mb-3 text-sm text-muted">Impulso minuto a minuto según SofaScore: cuánto empujó cada equipo, no los goles.</p>
+        <p className="mb-3 text-sm text-muted">Impulso minuto a minuto según la fuente de datos: cuánto empujó cada equipo, no los goles.</p>
         {momentum ? <MomentumChart data={momentum} home={homeName} away={awayName} /> : <Empty>Este partido no tiene curva de impulso en el origen.</Empty>}
       </section>
 
@@ -243,7 +243,7 @@ export default async function MatchPage({ params }: Props) {
           Todas las estadísticas
         </h2>
         <p className="mb-3 text-sm text-muted">
-          Las de «Team Stats» de SofaScore por grupo y el xG de nuestro modelo. Un guion es que el partido no trae ese dato; SofaScore omite lo que vale cero y aquí se cuenta como 0 solo en los partidos con estadísticas
+          Las estadísticas de equipo de la fuente de datos por grupo y el xG de nuestro modelo. Un guion es que el partido no trae ese dato; La fuente omite lo que vale cero y aquí se cuenta como 0 solo en los partidos con estadísticas
           detalladas. Si menos es mejor (faltas, tarjetas, pérdidas), la barra más corta gana.
         </p>
         {stats ? (

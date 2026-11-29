@@ -152,7 +152,7 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
       ) : null}
 
       <p className="mt-3 max-w-4xl text-xs text-muted">
-        El xG es de nuestro modelo (suma de los tiros de cada equipo); la posesión y los tiros vienen de las estadísticas de equipo de SofaScore y un guion es un partido que no las trae. Los aplazados no tienen marcador; los anulados se
+        El xG es de nuestro modelo (suma de los tiros de cada equipo); la posesión y los tiros vienen de las estadísticas de equipo de la fuente de datos y un guion es un partido que no las trae. Los aplazados no tienen marcador; los anulados se
         muestran atenuados y no cuentan en el resumen. Un partido aplazado figura en la fecha a la que pertenece.
       </p>
     </div>

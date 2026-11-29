@@ -22,7 +22,7 @@ interface Column {
 const SUMMARY: Column[] = [
   { key: "matches", label: "PJ", title: "Partidos con minutos registrados", kind: "int" },
   { key: "minutes", label: "Min", title: "Minutos jugados", kind: "int" },
-  { key: "rating", label: "Nota", title: "Valoración media de SofaScore", kind: "decimal", digits: [2, 2] },
+  { key: "rating", label: "Nota", title: "Valoración media por partido", kind: "decimal", digits: [2, 2] },
 ];
 
 /** Lo que se ve en una transmisión. */
@@ -84,7 +84,7 @@ export default function PlayersTable({ data, view, baseHref, extra = {} }: { dat
       <td
         key={column.key}
         className={`num px-1.5 py-2 text-right ${divider ? "border-l border-line" : ""} ${view.sort === column.key ? "bg-accent/5" : ""} ${missing ? "text-muted" : ""}`}
-        title={missing ? "SofaScore no registró esta estadística en la temporada" : undefined}
+        title={missing ? "La fuente de datos no registró esta estadística en la temporada" : undefined}
       >
         {format(row, column, data.filters.values, data.unavailable)}
       </td>

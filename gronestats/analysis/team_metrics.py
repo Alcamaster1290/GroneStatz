@@ -54,7 +54,7 @@ def _ratio(key: str, label: str, group: str) -> TeamMetric:
 METRICS: tuple[TeamMetric, ...] = (
     TeamMetric("ballPossession", "Posesión", "Resumen", "pct"),
     _count(OWN_XG_KEY, "xG (modelo propio)", "Resumen", zero=False, digits=2),
-    _count("expectedGoals", "xG (SofaScore)", "Resumen", zero=False, digits=2),
+    _count("expectedGoals", "xG (de la fuente)", "Resumen", zero=False, digits=2),
     _count("totalShotsOnGoal", "Tiros", "Resumen"),
     _count("bigChanceCreated", "Ocasiones claras", "Resumen"),
     _count("cornerKicks", "Córners", "Resumen"),

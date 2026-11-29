@@ -98,7 +98,7 @@ export default async function StatusPage() {
                       <td
                         key={kind}
                         className="num px-2 py-2 text-right"
-                        title={`${row.present} de ${row.expected} partidos.${row.missing ? ` Faltan ${row.missing}: ${row.missing_from_source} que SofaScore no tiene, ${row.pending} nunca pedidos, ${row.failed} con error, ${row.blocked} bloqueados.` : ""}`}
+                        title={`${row.present} de ${row.expected} partidos.${row.missing ? ` Faltan ${row.missing}: ${row.missing_from_source} que la fuente no tiene, ${row.pending} nunca pedidos, ${row.failed} con error, ${row.blocked} bloqueados.` : ""}`}
                       >
                         <span className={row.missing === 0 ? "text-win" : share >= 0.9 ? "" : "font-semibold text-loss"}>{(share * 100).toFixed(share === 1 ? 0 : 1).replace(".", ",")} %</span>
                         <span className="ml-1 text-xs text-muted">
@@ -117,7 +117,7 @@ export default async function StatusPage() {
       <section className="mt-10">
         <h2 className="mb-1 text-lg font-semibold">Qué falta y por qué</h2>
         <p className="mb-3 max-w-3xl text-sm text-muted">
-          Cada hueco de cobertura se clasifica con el registro de scrapeo. Si SofaScore respondió 404, el dato no existe en origen y no se puede recuperar. Los demás estados sí son accionables.
+          Cada hueco de cobertura se clasifica con el registro de scrapeo. Si la fuente respondió 404, el dato no existe en origen y no se puede recuperar. Los demás estados sí son accionables.
         </p>
         {status.actionable.length > 0 ? (
           <p className="mb-3 rounded-lg border border-loss/40 bg-loss/10 px-4 py-2 text-sm">
@@ -134,7 +134,7 @@ export default async function StatusPage() {
                 <th scope="col" className="px-3 py-2">Temporada</th>
                 <th scope="col" className="px-2 py-2">Dato</th>
                 <th scope="col" className="px-2 py-2 text-right">Faltan</th>
-                <th scope="col" className="px-2 py-2 text-right" title="SofaScore respondió 404: no existe en origen">SofaScore no lo tiene</th>
+                <th scope="col" className="px-2 py-2 text-right" title="La fuente respondió 404: no existe en origen">La fuente no lo tiene</th>
                 <th scope="col" className="px-2 py-2 text-right">Nunca pedido</th>
                 <th scope="col" className="px-2 py-2 text-right">Con error</th>
                 <th scope="col" className="px-3 py-2 text-right">Bloqueado</th>
