@@ -22,6 +22,7 @@ import pandas as pd
 
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity, load_player_rows
+from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
@@ -30,7 +31,7 @@ from gronestats.web_bundle.validate import validate_bundle
 
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
-INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k"}
+INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round"}
 DECIMAL_COLUMNS = {("match_momentum", "minute")}  # el minuto del impulso es decimal (45,5 y 90,5 son los descuentos), no un entero como en los tiros
 
 
@@ -317,6 +318,30 @@ def build_average_positions(data_dir: Path, seasons: Iterable[int], matches: pd.
     return frame.sort_values(["season", "match_id", "team_id", "player_id"]).reset_index(drop=True)
 
 
+def build_title_odds(matches: pd.DataFrame, venues: pd.DataFrame, standings: pd.DataFrame, analytics_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
+    """Probabilidad de campeonar fecha a fecha de cada torneo y de la acumulada (``analysis.scenario.title_odds``), con los parámetros del Elo del release. Las sanciones
+    oficiales de un torneo terminado (la tabla oficial menos los puntos de los partidos) se aplican en su última fecha, como en las tablas."""
+    path = analytics_dir / "title-race" / "parametros_elo.json"
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    params, sigma = elo_settings({**saved.get("params", {}), "sigma": saved.get("sigma")})
+    frame = scenario_frame(matches, venues)
+    frames = []
+    for season in seasons:
+        mine = frame[frame["season"] == season]
+        if mine.empty:
+            continue
+        sanctions: dict[str, dict[int, int]] = {}
+        for tournament in ("Apertura", "Clausura", "Acumulada"):
+            table = standings[(standings["season"] == season) & (standings["tournament"] == tournament)]
+            group = mine if tournament == "Acumulada" else mine[mine["tour"] == tournament]
+            if table.empty or group.empty or not (group["home_score"].notna() & group["away_score"].notna()).all():
+                continue
+            final = table[table["round_number"] == table["round_number"].max()]
+            sanctions[tournament] = sanctions_from_table(group, {int(row.team_id): int(row.pts) for row in final.itertuples()})
+        frames.append(title_odds(frame, params, season, sigma=sigma, n_sim=int(saved.get("n_sim") or 3000), sanctions=sanctions))
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=list(TABLES["title_odds"].columns))
+
+
 def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """Totales por jugador y temporada, percentiles por rol y jugadores parecidos. ``shots`` trae los tiros de todas las temporadas con ``xg_source``."""
     frames = []
@@ -422,6 +447,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, matches, tables["shot_events"]), "team_match_stats")
     tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, matches, tables["shot_events"]), "team_stat_values")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots))
+    tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, matches), "match_momentum")
     tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, matches), "average_positions")
 

@@ -383,3 +383,36 @@ def test_average_positions_keep_starters_and_subs_without_coordinates_gaps_or_re
     assert (starter["average_x"], starter["points_count"]) == (50.0 + home, 40)  # el repetido (3 toques) no desplaza al de más toques
     assert positions["is_starter"].dtype.name == "boolean"
     assert positions.duplicated(["season", "match_id", "player_id"]).sum() == 0
+
+
+def test_title_odds_cover_each_tournament_and_the_accumulated_table_and_every_round_adds_up_to_one(built) -> None:
+    _, _, release = built
+    odds = _table(release, "title_odds")
+
+    assert set(odds["tournament"]) == {"Apertura", "Clausura", "Acumulada"} and set(odds["season"]) == {2025, 2026}
+    assert odds.groupby(["season", "tournament", "round"])["p_title"].sum().tolist() == pytest.approx([1.0] * odds.groupby(["season", "tournament", "round"]).ngroups)
+    rounds = odds.groupby(["season", "tournament"])["round"].agg(["min", "max"]).to_dict("index")
+    assert rounds[(2026, "Apertura")] == {"min": 0, "max": 3} and rounds[(2026, "Acumulada")] == {"min": 0, "max": 6}  # la acumulada cuenta las fechas del Apertura y las del Clausura
+    assert odds["round"].dtype.name == "Int64" and (odds["p_title"].between(0, 1)).all()
+
+
+def test_title_odds_points_are_the_match_points_and_the_sanction_does_not_touch_them(built) -> None:
+    _, _, release = built
+    odds = _table(release, "title_odds")
+    matches = _table(release, "matches")
+    played = matches[(matches["season"] == 2026) & (matches["tournament"] == "Apertura") & matches["home_score"].notna()]
+    earned: dict[int, int] = {}
+    for row in played.itertuples():
+        home, away = (3, 0) if row.home_score > row.away_score else (1, 1) if row.home_score == row.away_score else (0, 3)
+        earned[row.home_id] = earned.get(row.home_id, 0) + home
+        earned[row.away_id] = earned.get(row.away_id, 0) + away
+    final = odds[(odds["season"] == 2026) & (odds["tournament"] == "Apertura") & (odds["round"] == 3)].set_index("team_id")["points"]
+
+    assert final.to_dict() == earned  # la sanción de -3 del equipo 4 está en la tabla oficial, no en los puntos de los partidos
+
+
+def test_the_manifest_counts_the_title_odds_rows(built) -> None:
+    _, _, release = built
+    manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
+
+    assert manifest["tables"]["title_odds"] == len(_table(release, "title_odds")) > 0

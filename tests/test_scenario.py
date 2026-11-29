@@ -208,3 +208,123 @@ def test_with_something_left_to_simulate_a_tie_on_points_and_goal_difference_is_
     result = simulate_scenario(_tied_state(fixtures), PARAMS, {900: (2, 0)}, n_sim=600)  # el 901 se simula: ya no hay una sola tabla
 
     assert 0.0 < result.p_position[1][1] < 1.0
+
+
+# --- probabilidad fecha a fecha: torneo corto y acumulada --------------------------------------------------------------------
+
+from gronestats.analysis.scenario import combined_state, elo_settings, scenario_frame, title_odds  # noqa: E402
+
+# (fecha, local, visita, goles local, goles visita); el Clausura termina con 6 | 7 | 3 | 4 puntos para los equipos 1 a 4
+CLAUSURA = [(1, 2, 1, 1, 0), (1, 4, 3, 2, 0), (2, 3, 1, 0, 2), (2, 4, 2, 1, 1), (3, 4, 1, 0, 3), (3, 3, 2, 1, 2)]
+
+
+def season_frame(*, clausura=CLAUSURA, apertura=APERTURA) -> pd.DataFrame:
+    base = frame(apertura)
+    rows = []
+    for index, (round_number, home, away, home_goals, away_goals) in enumerate(clausura):
+        rows.append({"season": 2026, "tour": "Clausura", "round_number": round_number, "date": datetime(2026, 8, 1) + timedelta(days=index), "match_id": 300 + index, "home_id": home, "away_id": away,
+                     "home_score": float("nan") if home_goals is None else float(home_goals), "away_score": float("nan") if away_goals is None else float(away_goals), "awarded": False, "altitude_edge": 0.0})
+    return pd.concat([base, pd.DataFrame(rows)], ignore_index=True)
+
+
+def odds(**kwargs) -> pd.DataFrame:
+    return title_odds(season_frame(**{key: kwargs.pop(key) for key in ("clausura", "apertura") if key in kwargs}), PARAMS, 2026, n_sim=400, **kwargs)
+
+
+def at(table: pd.DataFrame, tournament: str, round_number: int, column: str) -> list[float]:
+    return table[(table["tournament"] == tournament) & (table["round"] == round_number)].sort_values("team_id")[column].tolist()
+
+
+def test_the_odds_cover_every_round_of_each_tournament_and_of_the_accumulated_table() -> None:
+    table = odds()
+
+    assert table.groupby("tournament")["round"].agg(["min", "max"]).to_dict("index") == {"Acumulada": {"min": 0, "max": 6}, "Apertura": {"min": 0, "max": 3}, "Clausura": {"min": 0, "max": 3}}
+    assert len(table) == 4 * (4 + 4 + 7) and list(table.columns) == ["season", "tournament", "round", "team_id", "p_title", "points"]
+    assert table.groupby(["tournament", "round"])["p_title"].sum().tolist() == pytest.approx([1.0] * 15)  # en cada fecha el título lo gana alguien
+
+
+def test_the_points_follow_the_tournaments_and_the_accumulated_table_adds_them() -> None:
+    table = odds()
+
+    assert at(table, "Apertura", 3, "points") == [9, 4, 1, 2] and at(table, "Clausura", 3, "points") == [6, 7, 0, 4]
+    assert at(table, "Acumulada", 3, "points") == [9, 4, 1, 2]  # con el Apertura terminado y el Clausura sin empezar
+    assert at(table, "Acumulada", 4, "points") == [9, 7, 1, 5]  # más la primera fecha del Clausura
+    assert at(table, "Acumulada", 6, "points") == [15, 11, 1, 6]
+
+
+def test_the_last_round_of_a_finished_tournament_has_the_champion_with_certainty() -> None:
+    table = odds()
+
+    assert at(table, "Apertura", 3, "p_title") == [1.0, 0.0, 0.0, 0.0]
+    assert at(table, "Clausura", 3, "p_title") == [0.0, 1.0, 0.0, 0.0]
+    assert at(table, "Acumulada", 6, "p_title") == [1.0, 0.0, 0.0, 0.0]  # 15 puntos contra 11
+
+
+def test_a_sanction_only_counts_in_the_last_round_like_in_the_official_tables() -> None:
+    plain, sanctioned = odds(), odds(sanctions={"Apertura": {1: -6}})
+
+    assert at(sanctioned, "Apertura", 3, "p_title") == [0.0, 1.0, 0.0, 0.0]  # 9 − 6 = 3 puntos: el 2, con 4, es campeón
+    before = lambda table: table[(table["tournament"] == "Apertura") & (table["round"] < 3)]  # noqa: E731
+    assert before(plain).equals(before(sanctioned))  # antes de la última fecha nadie sabía de la sanción
+    assert at(sanctioned, "Clausura", 3, "p_title") == at(plain, "Clausura", 3, "p_title")
+
+
+def test_a_tournament_in_progress_stops_at_its_last_round_with_a_score() -> None:
+    running = [row if row[0] < 3 else (row[0], row[1], row[2], None, None) for row in CLAUSURA]
+    table = odds(clausura=running)
+
+    assert table[table["tournament"] == "Clausura"]["round"].max() == 2 and table[table["tournament"] == "Acumulada"]["round"].max() == 5  # 3 del Apertura + 2 del Clausura
+    assert at(table, "Acumulada", 5, "points") == [12, 8, 1, 6]  # el Apertura entero más las dos primeras fechas del Clausura
+    assert sum(at(table, "Clausura", 2, "p_title")) == pytest.approx(1.0)
+
+
+def test_before_the_second_tournament_starts_the_accumulated_table_only_has_the_first_ones_rounds() -> None:
+    unplayed = [(row[0], row[1], row[2], None, None) for row in CLAUSURA]
+    table = odds(clausura=unplayed)
+
+    assert table[table["tournament"] == "Clausura"]["round"].tolist() == [0, 0, 0, 0]  # solo «antes del torneo»
+    assert table[table["tournament"] == "Acumulada"]["round"].max() == 3
+
+
+def test_with_a_single_tournament_there_is_no_accumulated_table() -> None:
+    table = title_odds(frame(), PARAMS, 2026, n_sim=200)
+
+    assert set(table["tournament"]) == {"Apertura"}
+
+
+def test_the_same_inputs_give_the_same_curves() -> None:
+    assert odds().equals(odds())
+
+
+def test_the_accumulated_table_does_not_use_what_happens_later_in_the_year() -> None:
+    first = tournament_state(season_frame(), PARAMS, 2026, "Apertura", 1)
+    second = tournament_state(season_frame(), PARAMS, 2026, "Clausura", 0)  # sus ratings ya traen todo el Apertura
+    state = combined_state(first, second, PARAMS, 1)
+
+    assert state.ratings.tolist() == pytest.approx(first.ratings.tolist())  # en la fecha 1 del Apertura se conoce lo del Apertura hasta la fecha 1 y nada más
+    assert state.ratings.tolist() != pytest.approx(second.ratings.tolist())
+    assert len(state.fixtures) == len(first.fixtures) + len(second.fixtures) == 4 + 6
+
+
+def test_the_scenario_frame_drops_annulled_matches_marks_awards_and_measures_the_altitude_advantage() -> None:
+    matches = pd.DataFrame(
+        [
+            {"season": 2026, "tournament": "Apertura", "round_number": 1, "match_id": 1, "status": None, "home_id": 1, "away_id": 2, "home_score": 1, "away_score": 0, "date": "2026-02-01 15:00:00", "estadio": "Alto", "ciudad": "Cusco"},
+            {"season": 2026, "tournament": "Apertura", "round_number": 2, "match_id": 2, "status": "awarded", "home_id": 2, "away_id": 1, "home_score": 3, "away_score": 0, "date": "2026-02-08 15:00:00", "estadio": "Playa", "ciudad": "Lima"},
+            {"season": 2026, "tournament": "Apertura", "round_number": 3, "match_id": 3, "status": "annulled", "home_id": 1, "away_id": 2, "home_score": 2, "away_score": 2, "date": "2026-02-15 15:00:00", "estadio": "Alto", "ciudad": "Cusco"},
+        ]
+    )
+    venues = pd.DataFrame([{"estadio": "Alto", "ciudad": "Cusco", "altitud_msnm": 3300.0}, {"estadio": "Playa", "ciudad": "Lima", "altitud_msnm": 100.0}])
+    result = scenario_frame(matches, venues).set_index("match_id")
+
+    assert list(result.index) == [1, 2] and result["awarded"].to_dict() == {1: False, 2: True}  # el anulado no cuenta
+    assert result.loc[1, "altitude_edge"] == pytest.approx(3200.0) and result.loc[2, "altitude_edge"] == 0.0  # del nivel del mar a 3.300 m; hacia abajo no hay ventaja
+    assert str(result["date"].dtype).startswith("datetime64") and "tour" in result.columns
+
+
+def test_the_elo_settings_come_from_the_saved_run_and_default_when_missing() -> None:
+    params, sigma = elo_settings({"k": 25, "home": 70, "altitude": 60, "regression": 0.0, "draw_max": 0.32, "initial": 1450, "sigma": 90, "n_sim": 3000})
+    assert (params.k, params.home, params.altitude, params.regression, sigma) == (25, 70, 60, 0.0, 90)
+    default_params, default_sigma = elo_settings(None)
+    assert default_params == EloParams() and default_sigma == 120.0
+    assert elo_settings({"k": 30})[0].k == 30 and elo_settings({"sigma": None})[1] == 120.0

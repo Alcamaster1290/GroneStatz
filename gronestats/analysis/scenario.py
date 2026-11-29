@@ -25,6 +25,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
+from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.title_race import MARGIN_PROBABILITIES, Elo, EloParams, _advantage, _edge, chronological, expected_score, outcome_probabilities
 
 LOW_PERCENTILE, HIGH_PERCENTILE = 10, 90  # rango de puntos finales que se muestra: el 80 % central de las simulaciones
@@ -203,3 +204,119 @@ def simulate_scenario(
         expected_position=scenario_position.mean(axis=0) + 1,
         fixture_probabilities=probabilities,
     )
+
+
+# --- el estado de los partidos y del modelo, a partir de las tablas del bundle ---------------------------------------------
+
+
+def scenario_frame(matches: pd.DataFrame, venues: pd.DataFrame) -> pd.DataFrame:
+    """Los partidos de todas las temporadas como los pide ``tournament_state``: sin anulados, con ``tour``, ``awarded`` y la ventaja de altitud (``title_race.altitude_edge``:
+    metros que el estadio supera a la sede habitual del visitante, la mediana de sus partidos de local). ``matches`` y ``venues`` son las tablas del bundle."""
+    frame = matches[["season", "tournament", "round_number", "match_id", "status", "home_id", "away_id", "home_score", "away_score", "date", "estadio", "ciudad"]].rename(columns={"tournament": "tour"})
+    frame = frame.merge(venues[["estadio", "ciudad", "altitud_msnm"]].drop_duplicates(["estadio", "ciudad"]), on=["estadio", "ciudad"], how="left")
+    frame = frame[~is_annulled(frame["status"])].copy()
+    frame["awarded"] = is_official_award(frame["status"])
+    frame["date"] = pd.to_datetime(frame["date"])
+    venue = frame["altitud_msnm"].astype(float)
+    base = venue.groupby(frame["home_id"]).median()
+    frame["altitude_edge"] = (venue - frame["away_id"].map(base)).clip(lower=0)
+    return frame.drop(columns=["altitud_msnm", "estadio", "ciudad"]).reset_index(drop=True)
+
+
+DEFAULT_SIGMA = 120.0
+
+
+def elo_settings(saved: dict | None) -> tuple[EloParams, float]:
+    """Parámetros del Elo y σ del rating guardados con el release (``model_runs``); lo que falte toma el valor de ``EloParams`` y σ = 120."""
+    saved = saved or {}
+    fields = {name: float(saved[name]) for name in ("k", "home", "altitude", "regression", "draw_max", "initial") if saved.get(name) is not None}
+    return EloParams(**fields), float(saved.get("sigma") or DEFAULT_SIGMA)
+
+
+# --- probabilidad de campeonar fecha a fecha, del torneo corto y del acumulado ------------------------------------------------
+
+SHORT_TOURNAMENTS = ("Apertura", "Clausura")
+
+
+def combined_state(first: TournamentState, second: TournamentState, params: EloParams, season_cut: int) -> TournamentState:
+    """El año como una sola tabla (la acumulada): puntos, diferencia y goles de los dos torneos y los partidos que faltan de ambos. Los ratings son los del estado más
+    reciente (el del segundo torneo si ya empezó, si no el del primero): lo que falta del segundo torneo se simula con la fuerza que se conocía en ese momento."""
+    teams = sorted(set(first.teams) | set(second.teams))
+    index = {team: position for position, team in enumerate(teams)}
+
+    def spread(state: TournamentState, values: np.ndarray, default: float = 0.0) -> np.ndarray:
+        out = np.full(len(teams), default, dtype=float)
+        for position, team in enumerate(state.teams):
+            out[index[team]] = values[position]
+        return out
+
+    latest, other = (second, first) if second.cut_round > 0 else (first, second)
+    ratings = spread(other, other.ratings, params.initial)
+    for position, team in enumerate(latest.teams):
+        ratings[index[team]] = latest.ratings[position]
+    played = spread(first, first.played.astype(float)) + spread(second, second.played.astype(float))
+    return TournamentState(
+        first.season, "Acumulada", season_cut, teams, ratings, spread(first, first.points) + spread(second, second.points), spread(first, first.goal_diff) + spread(second, second.goal_diff),
+        spread(first, first.goals_for) + spread(second, second.goals_for), played.astype(int), first.fixtures + second.fixtures,
+    )
+
+
+def _progress(group: pd.DataFrame) -> tuple[int, int, bool]:
+    """Fecha más avanzada con algún marcador, última fecha del torneo y si ya terminó."""
+    scored = group["home_score"].notna() & group["away_score"].notna()
+    return (int(group.loc[scored, "round_number"].max()) if scored.any() else 0), int(group["round_number"].max()), bool(scored.all())
+
+
+def title_odds(
+    matches: pd.DataFrame, params: EloParams, season: int, *, sigma: float = DEFAULT_SIGMA, n_sim: int = 3000, seed: int = 7, sanctions: dict[str, dict[int, int]] | None = None
+) -> pd.DataFrame:
+    """Probabilidad de campeonar de cada equipo tras cada fecha, del Apertura, del Clausura y de la acumulada (terminar primero entre los dos torneos).
+
+    Una fila por (torneo, fecha, equipo) con ``p_title`` y ``points`` (los de los partidos). Las fechas van de 0 (antes del primer partido) a la última con marcador; la acumulada
+    cuenta las fechas del Apertura y después las del Clausura (con el Apertura ya terminado). Todas las fechas de un torneo usan la misma semilla, de modo que la curva no
+    tiembla por el azar de cada simulación. ``sanctions`` (torneo -> equipo -> puntos) se aplica solo en la última fecha de un torneo terminado, como en las tablas oficiales."""
+    sanctions = sanctions or {}
+    mine = matches[matches["season"] == season]
+    groups = {tour: mine[mine["tour"] == tour] for tour in SHORT_TOURNAMENTS if not mine[mine["tour"] == tour].empty}
+    progress = {tour: _progress(group) for tour, group in groups.items()}
+    states: dict[tuple[str, int], TournamentState] = {}
+
+    def state_of(tour: str, cut: int) -> TournamentState:
+        if (tour, cut) not in states:
+            states[(tour, cut)] = tournament_state(matches, params, season, tour, cut)
+        return states[(tour, cut)]
+
+    rows: list[dict] = []
+
+    def add(label: str, cut: int, state: TournamentState, last: bool) -> None:
+        result = simulate_scenario(state, params, None, n_sim=n_sim, sigma=sigma, seed=seed, sanctions=sanctions.get(label) if last else None)
+        for position, team in enumerate(state.teams):
+            rows.append({"season": season, "tournament": label, "round": cut, "team_id": team, "p_title": float(result.p_title[position]), "points": int(state.points[position])})
+
+    for tour, (done, last_round, complete) in progress.items():
+        for cut in range(done + 1):
+            add(tour, cut, state_of(tour, cut), complete and cut == last_round)
+    if len(groups) == 2:
+        (done_a, last_a, complete_a), (done_c, last_c, complete_c) = progress["Apertura"], progress["Clausura"]
+        frames = done_a if done_c == 0 else last_a + done_c  # Clausura sin empezar: solo las fechas del Apertura
+        for cut in range(frames + 1):
+            first = state_of("Apertura", min(cut, last_a))
+            second = state_of("Clausura", max(0, cut - last_a))
+            add("Acumulada", cut, combined_state(first, second, params, cut), complete_a and complete_c and cut == last_a + last_c)
+    return pd.DataFrame(rows, columns=["season", "tournament", "round", "team_id", "p_title", "points"])
+
+
+def match_points(group: pd.DataFrame) -> dict[int, int]:
+    """Puntos que cada equipo sumó en los partidos con marcador de ``group`` (los de un torneo, o de los dos en la acumulada)."""
+    earned: dict[int, int] = {}
+    for item in group[group["home_score"].notna() & group["away_score"].notna()].itertuples():
+        won_home, won_away = _score_points(int(item.home_score), int(item.away_score))
+        earned[int(item.home_id)] = earned.get(int(item.home_id), 0) + won_home
+        earned[int(item.away_id)] = earned.get(int(item.away_id), 0) + won_away
+    return earned
+
+
+def sanctions_from_table(group: pd.DataFrame, official: dict[int, int]) -> dict[int, int]:
+    """Sanciones de puntos de un torneo terminado: lo que la tabla oficial (``official``: equipo -> puntos) suma o resta frente a los puntos de los partidos."""
+    earned = match_points(group)
+    return {team: points - earned.get(team, 0) for team, points in official.items() if points != earned.get(team, 0)}
