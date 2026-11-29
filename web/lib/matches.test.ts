@@ -1,4 +1,4 @@
-import { catalogHref, matchParams, nextMatchDirection, parseMatchView, resultLabel, statusLabel } from "./matches";
+import { catalogHref, matchHref, matchParams, nextMatchDirection, parseMatchView, resultLabel, statusLabel } from "./matches";
 
 describe("parseMatchView", () => {
   it("sin parámetros usa la temporada dada, todos los partidos y lo más reciente primero", () => {
@@ -59,5 +59,11 @@ describe("etiquetas", () => {
     expect(statusLabel("annulled")).toBe("Anulado");
     expect(statusLabel("awarded")).toBe("Adjudicado");
     expect(statusLabel(null)).toBeNull();
+  });
+});
+
+describe("matchHref", () => {
+  it("lleva la temporada del partido", () => {
+    expect(matchHref(11771608, 2023)).toBe("/partidos/11771608?season=2023");
   });
 });

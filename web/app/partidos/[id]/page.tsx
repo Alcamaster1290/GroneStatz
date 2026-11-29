@@ -13,7 +13,7 @@ import ShotMap from "@/components/ShotMap";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
-import { catalogHref } from "@/lib/matches";
+import { catalogHref, matchHref } from "@/lib/matches";
 import { keepersOf, tvMetrics } from "@/lib/matchView";
 import { simHref } from "@/lib/simulator";
 import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData } from "@/lib/types";
@@ -331,7 +331,7 @@ export default async function MatchPage({ params }: Props) {
             {round.rows.map((other) => (
               <li key={other.match_id}>
                 <Link
-                  href={`/partidos/${other.match_id}`}
+                  href={matchHref(other.match_id, match.season)}
                   aria-current={other.match_id === id ? "page" : undefined}
                   className={`flex items-center justify-between gap-2 rounded-lg border px-3 py-2 text-sm hover:border-accent ${other.match_id === id ? "border-accent bg-accent/10 font-semibold" : "border-line bg-surface"}`}
                 >

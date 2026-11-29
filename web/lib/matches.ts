@@ -83,6 +83,11 @@ export function matchParams(view: MatchView): Params {
   };
 }
 
+/** Pantalla de un partido. Lleva la temporada para que el menú siga en ella (la ruta sola no la dice). */
+export function matchHref(matchId: number, season: number): string {
+  return `/partidos/${matchId}?season=${season}`;
+}
+
 /** Enlace al catálogo con los parámetros que se pasen (los de la URL, en español). Es lo que usan las demás pantallas para llegar a «sus» partidos. */
 export function catalogHref(params: Params): string {
   return href("/partidos", params);

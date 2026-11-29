@@ -1,7 +1,7 @@
 import Link from "next/link";
 import Crest from "@/components/Crest";
 import { formatDate, number, slug } from "@/lib/format";
-import { matchParams, nextMatchDirection, resultLabel, statusLabel, type MatchView } from "@/lib/matches";
+import { matchHref, matchParams, nextMatchDirection, resultLabel, statusLabel, type MatchView } from "@/lib/matches";
 import { href } from "@/lib/query";
 import type { MatchCatalogRow, Pair } from "@/lib/types";
 
@@ -86,7 +86,7 @@ export default function MatchesTable({ rows, view, baseHref, offset }: { rows: M
                   <TeamCell team={row.home} season={row.season} tournament={row.tournament} align="right" />
                 </td>
                 <td className="px-2 py-2 text-center">
-                  <Link href={`/partidos/${row.match_id}`} className="num inline-block min-w-[4.5rem] rounded-md border border-line px-2 py-1 font-bold hover:border-accent hover:text-accent" aria-label={`Ver el partido ${row.home.name} contra ${row.away.name}`}>
+                  <Link href={matchHref(row.match_id, row.season)} className="num inline-block min-w-[4.5rem] rounded-md border border-line px-2 py-1 font-bold hover:border-accent hover:text-accent" aria-label={`Ver el partido ${row.home.name} contra ${row.away.name}`}>
                     {played ? `${row.home_score} – ${row.away_score}` : "vs"}
                   </Link>
                   {label ? <span className="mt-1 block text-xs text-muted">{label}</span> : null}

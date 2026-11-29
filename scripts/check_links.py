@@ -111,6 +111,7 @@ def main() -> int:
     no_header: list[str] = []
     no_active: list[str] = []
     lost_season: list[str] = []
+    no_match_season: list[str] = []
     broken: list[tuple[str, str, int]] = []
     pages = 0
     while queue and pages < MAX_PAGES:
@@ -137,6 +138,9 @@ def main() -> int:
         shown = season_of(path)
         if shown and shown != str(season) and not any(f"season={shown}" in target or f"/liga/{shown}/" in target for target in links(header_of(response.text))):
             lost_season.append(path)  # miras una temporada anterior y el menú te devuelve a la última
+        for target in sorted(links(f"{header_of(response.text)}{main_of(response.text)}")):
+            if re.fullmatch(r"/partidos/\d+", target):
+                no_match_season.append(f"{path} -> {target}")  # sin ?season= el menú de la pantalla del partido vuelve a la última temporada
         for target in sorted(links(main_of(response.text))):
             reached[kind].add(kind_of(target))
             if target not in seen:
@@ -172,6 +176,9 @@ def main() -> int:
     for path in lost_season:
         failures += 1
         print(f"FALLA  el encabezado pierde la temporada que se mira: {path}")
+    for item in sorted(set(no_match_season))[:20]:
+        failures += 1
+        print(f"FALLA  enlace a un partido sin temporada: {item}")
     for path in names_source:
         failures += 1
         print(f"FALLA  la página pública nombra la fuente de datos: {path}")

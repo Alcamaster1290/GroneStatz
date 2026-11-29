@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Crest from "@/components/Crest";
 import { slug } from "@/lib/format";
+import { matchHref } from "@/lib/matches";
 import { barWidth, frameLabel, gainText, leaderAt, moveText, nextFrame, summarize } from "@/lib/race";
 import type { PointsRaceData, RaceTeam } from "@/lib/types";
 
@@ -170,7 +171,7 @@ export default function PointsRace({ data, season }: { data: PointsRaceData; sea
           <>
             {summarize(data, focused, frame)}{" "}
             {focusedGame ? (
-              <Link href={`/partidos/${focusedGame.m}`} className="underline">
+              <Link href={matchHref(focusedGame.m, season)} className="underline">
                 Ver el partido
               </Link>
             ) : null}{" "}

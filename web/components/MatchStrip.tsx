@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Crest from "@/components/Crest";
 import { formatDate, meters, number, pct, shortDate, signedMeters, slug } from "@/lib/format";
+import { matchHref } from "@/lib/matches";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, HIGH_ALTITUDE_DIFF, MID_ALTITUDE_DIFF, RESULT_LABEL } from "@/lib/labels";
 import type { Importance, StripMatch } from "@/lib/types";
 
@@ -153,7 +154,7 @@ export default function MatchStrip({ matches, tournament, season }: { matches: S
               </td>
               <td className="px-2 py-2">
                 {match.result ? (
-                  <Link href={`/partidos/${match.match_id}`} className={`num whitespace-nowrap font-semibold hover:underline ${RESULT_CLASS[match.result]}`} title={RESULT_LABEL[match.result]}>
+                  <Link href={matchHref(match.match_id, season)} className={`num whitespace-nowrap font-semibold hover:underline ${RESULT_CLASS[match.result]}`} title={RESULT_LABEL[match.result]}>
                     {match.result} {match.goals_for}–{match.goals_against}
                   </Link>
                 ) : (
