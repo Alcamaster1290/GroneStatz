@@ -15,6 +15,7 @@
   --loss: #c52a22;
   --pitch: #eef2ec;
   --pitch-line: #b6c0b0;
+  --pitch-stripe: rgba(20, 80, 30, 0.045);
 }
 
 @media (prefers-color-scheme: dark) {
@@ -31,6 +32,7 @@
     --loss: #f85149;
     --pitch: #131a14;
     --pitch-line: #3a4a3c;
+    --pitch-stripe: rgba(255, 255, 255, 0.03);
   }
 }
 

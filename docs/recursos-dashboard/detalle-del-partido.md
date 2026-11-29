@@ -47,3 +47,18 @@ Partidos del catálogo con cada dato (recorrido de los 1.623 partidos, sin error
 - El impulso es el de SofaScore: mide empuje, no ocasiones; no es un modelo propio.
 - No hay posición media de los suplentes en el dibujo (el dashboard de Streamlit tampoco los dibuja).
 - Las tarjetas por jugador y los incidentes (cambios, goles con minuto) siguen fuera: exigen `/event/{id}/incidents`, que no está autorizado.
+
+## Heatmap y posiciones promedio: aspecto e interacción (2026-11-29)
+La orientación no cambia (sigue `coordenadas-y-orientacion.md`); cambia cómo se dibuja y qué se puede hacer.
+
+**Cancha** (`PitchLines.tsx`): franjas de corte del césped (`--pitch-stripe`, definido para tema claro y oscuro), medialunas de las áreas (`penaltyArc`), punto central y arcos de esquina.
+
+**Heatmap del jugador** (`Heatmap.tsx`):
+- Vista **suavizada** (mancha de calor con desenfoque gaussiano recortada a la cancha) o **por celdas** (la cuadrícula tal cual). Escala de transparente a verde azulado, amarillo, naranja y rojo (`heatColor`); la intensidad sigue la raíz de los puntos de la celda.
+- Al pasar el cursor por una celda: zona (tercio y carril), parte de sus toques en esa celda y número de puntos.
+- **Tercios** (defensivo, medio, ofensivo) y **carriles** (derecho, central, izquierdo): barras con su parte de los toques; al pasar el cursor o enfocarlas con el teclado, la franja se resalta en la cancha y el resto se atenúa. Las franjas siguen la cuadrícula (se asigna cada celda por su centro, `zoneOf` y `bandRange`), así lo resaltado es exactamente lo que se cuenta. El carril derecho es el del jugador que ataca hacia la derecha: `y` = 0, abajo del dibujo.
+
+**Posiciones promedio** (`AveragePositions.tsx`):
+- Selector **Los dos / local / visita**, casilla **Forma del equipo** (envolvente convexa de los jugadores de campo, sin el arquero: `convexHull`) y casilla **Apellidos**.
+- Pasar el cursor, enfocar con el teclado o pulsar un jugador (en el dibujo o en la lista de abajo) lo destaca, atenúa al resto y muestra nombre, equipo, camiseta, posición, toques y minutos; pulsar lo fija y pulsarlo otra vez lo suelta.
+- La lista de jugadores bajo el dibujo sirve para encontrar a quien queda tapado en el centro de la cancha.

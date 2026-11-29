@@ -1,4 +1,4 @@
-import { HALF, OPTA, averagePositionToPitch, heatCell, shotToHalfPitch } from "./pitch";
+import { HALF, LANES, OPTA, THIRDS, averagePositionToPitch, bandRange, convexHull, heatCell, heatColor, penaltyArc, shotToHalfPitch, zoneOf, zoneShares } from "./pitch";
 
 describe("shotToHalfPitch", () => {
   it("pone el punto de penal en el centro del ancho y a 11,5 de la línea de gol", () => {
@@ -66,5 +66,88 @@ describe("averagePositionToPitch", () => {
   it("y = 0 queda abajo para el local; la visita, reflejada, lo deja arriba", () => {
     expect(averagePositionToPitch("home", 50, 0, W, H).cy).toBeCloseTo(H);
     expect(averagePositionToPitch("away", 50, 0, W, H).cy).toBeCloseTo(0);
+  });
+});
+
+describe("penaltyArc", () => {
+  it("la medialuna nace en el borde del área y se abre hacia el centro; la del otro arco es su espejo", () => {
+    const left = penaltyArc("left", 525, 340);
+    const right = penaltyArc("right", 525, 340);
+    const edge = (OPTA.box.depth / 100) * 525;
+    expect(left.startsWith(`M ${edge.toFixed(2).replace(/\.?0+$/, "")} `)).toBe(true);
+    expect(left).toMatch(/A 45\.75 45\.75 0 0 1 /);
+    expect(right).toMatch(/A 45\.75 45\.75 0 0 0 /);
+    const [, leftX, leftTop] = left.match(/^M ([\d.]+) ([\d.]+)/) ?? [];
+    const [, rightX, rightTop] = right.match(/^M ([\d.]+) ([\d.]+)/) ?? [];
+    expect(Number(leftX) + Number(rightX)).toBeCloseTo(525);
+    expect(leftTop).toBe(rightTop);
+  });
+});
+
+describe("convexHull", () => {
+  it("deja fuera los puntos interiores", () => {
+    const hull = convexHull([
+      { x: 0, y: 0 },
+      { x: 10, y: 0 },
+      { x: 10, y: 10 },
+      { x: 0, y: 10 },
+      { x: 5, y: 5 },
+    ]);
+    expect(hull).toHaveLength(4);
+    expect(hull.some((point) => point.x === 5 && point.y === 5)).toBe(false);
+  });
+
+  it("con menos de tres puntos devuelve los que hay", () => {
+    expect(convexHull([{ x: 1, y: 1 }])).toHaveLength(1);
+    expect(convexHull([])).toEqual([]);
+  });
+
+  it("puntos en línea recta no forman polígono con área", () => {
+    expect(convexHull([{ x: 0, y: 0 }, { x: 1, y: 1 }, { x: 2, y: 2 }]).length).toBeLessThan(3);
+  });
+});
+
+describe("heatColor", () => {
+  it("sin toques es transparente y con el máximo es rojo casi opaco", () => {
+    expect(heatColor(0).alpha).toBe(0);
+    expect(heatColor(1)).toEqual({ color: "rgb(229, 56, 59)", alpha: 0.95 });
+  });
+
+  it("la opacidad nunca baja al subir la intensidad y los valores fuera de rango se recortan", () => {
+    const alphas = [0, 0.1, 0.25, 0.4, 0.5, 0.7, 0.9, 1].map((t) => heatColor(t).alpha);
+    expect([...alphas].sort((a, b) => a - b)).toEqual(alphas);
+    expect(heatColor(-3)).toEqual(heatColor(0));
+    expect(heatColor(5)).toEqual(heatColor(1));
+  });
+});
+
+describe("zoneOf y zoneShares", () => {
+  it("reparte la cuadrícula en tres tercios (de defensa a ataque) y tres carriles (de derecha a izquierda)", () => {
+    expect(zoneOf(0, 0, 20, 14)).toEqual({ third: 0, lane: 0 });
+    expect(zoneOf(19, 13, 20, 14)).toEqual({ third: 2, lane: 2 });
+    expect(zoneOf(10, 7, 20, 14)).toEqual({ third: 1, lane: 1 });
+    expect(THIRDS).toHaveLength(3);
+    expect(LANES[0]).toBe("Carril derecho");
+  });
+
+  it("las partes suman 1 y sin toques quedan en cero", () => {
+    const shares = zoneShares([{ ix: 0, iy: 0, n: 3 }, { ix: 19, iy: 13, n: 1 }], 20, 14);
+    expect(shares.thirds).toEqual([0.75, 0, 0.25]);
+    expect(shares.lanes).toEqual([0.75, 0, 0.25]);
+    expect(zoneShares([], 20, 14).thirds).toEqual([0, 0, 0]);
+  });
+});
+
+describe("bandRange", () => {
+  it("las tres franjas cubren toda la cuadrícula, parejas en los extremos y sin huecos", () => {
+    expect([0, 1, 2].map((band) => bandRange(band, 20))).toEqual([{ start: 0, end: 7 }, { start: 7, end: 13 }, { start: 13, end: 20 }]);
+    expect([0, 1, 2].map((band) => bandRange(band, 14))).toEqual([{ start: 0, end: 5 }, { start: 5, end: 9 }, { start: 9, end: 14 }]);
+  });
+
+  it("coincide con la franja que zoneOf asigna a cada celda", () => {
+    for (let ix = 0; ix < 20; ix += 1) {
+      const { start, end } = bandRange(zoneOf(ix, 0, 20, 14).third, 20);
+      expect(ix >= start && ix < end).toBe(true);
+    }
   });
 });
