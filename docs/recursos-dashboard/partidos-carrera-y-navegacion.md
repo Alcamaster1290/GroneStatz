@@ -4,7 +4,7 @@ Hecho el **2026-11-28**. Código: `gronestats/api/queries.py` (`points_race`, `m
 
 ## Carrera de puntos (animación sobre la tabla de la liga)
 
-En `/liga/[temporada]/[torneo]`, junto a los filtros y encima de la tabla: barras horizontales con los puntos de cada equipo que suben y bajan de puesto jornada a jornada. ▶ reproduce desde la primera jornada, ❚❚ pausa, ⏮ vuelve al inicio, la velocidad va de 0,5× a 4× y la barra deslizante recorre las jornadas. Un clic en un equipo lo sigue: la frase de abajo cuenta su partido de esa jornada (rival, marcador, puntos, puesto) con enlaces al partido y al equipo. Cada barra muestra los puntos de la jornada (+3, +1, 0), la sanción si cae en ese partido y cuántos puestos subió o bajó. Empieza detenida en la tabla final (así se lee sin JavaScript) y respeta «reducir movimiento».
+En `/liga/[temporada]/[torneo]`, **debajo de la tabla y junto al gráfico de probabilidad de campeonar, en una sola fila** (así ordenar la tabla no mueve lo que se está mirando): barras horizontales con los puntos de cada equipo que suben y bajan de puesto jornada a jornada. ▶ reproduce desde la primera jornada, ❚❚ pausa, ⏮ vuelve al inicio, la velocidad va de 0,5× a 4× y la barra deslizante recorre las jornadas. Un clic en un equipo lo sigue: la frase de abajo cuenta su partido de esa jornada (rival, marcador, puntos, puesto) con enlaces al partido y al equipo. Cada barra muestra los puntos de la jornada (+3, +1, 0), la sanción si cae en ese partido y cuántos puestos subió o bajó. Empieza detenida en la tabla final (así se lee sin JavaScript) y respeta «reducir movimiento».
 
 Qué cuenta como jornada (`GET /v1/seasons/{temporada}/points-race`):
 
