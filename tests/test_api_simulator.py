@@ -164,3 +164,39 @@ def test_a_season_without_matches_is_404(client: TestClient) -> None:
 def test_hypotheses_are_parsed_to_scores_and_blank_entries_are_skipped() -> None:
     assert queries.parse_hypotheses("12:2-1, 13:0-0,,") == {12: (2, 1), 13: (0, 0)}
     assert queries.parse_hypotheses(None) == {} and queries.parse_hypotheses("") == {}
+
+
+# --- probabilidad de campeonar fecha a fecha -------------------------------------------------------------------------------
+
+
+def odds(client: TestClient, season: int = 2026):
+    return client.get(f"/v1/seasons/{season}/title-odds")
+
+
+def test_the_title_odds_come_by_tournament_with_the_accumulated_table_last(client: TestClient) -> None:
+    body = odds(client).json()
+
+    assert [item["tournament"] for item in body["tournaments"]] == ["Apertura", "Clausura", "Acumulada"]
+    apertura, clausura, accumulated = body["tournaments"]
+    assert apertura["rounds"] == [0, 1, 2, 3] and apertura["complete"] is True and apertura["last_round"] == 3 and apertura["split"] is None
+    assert accumulated["rounds"] == [0, 1, 2, 3, 4, 5, 6] and accumulated["split"] == 3 and accumulated["last_round"] == 6  # 3 fechas del Apertura y 3 del Clausura
+    assert clausura["complete"] is False  # el aplazado sin marcador deja el Clausura sin terminar
+
+
+def test_every_team_has_a_probability_and_points_for_every_round_and_each_round_adds_up_to_one(client: TestClient) -> None:
+    for tournament in odds(client).json()["tournaments"]:
+        assert len(tournament["teams"]) == 4
+        for team in tournament["teams"]:
+            assert len(team["p"]) == len(team["points"]) == len(tournament["rounds"]) and set(team["team"]) == {"team_id", "name", "color", "crest"}
+        sums = [sum(team["p"][index] for team in tournament["teams"]) for index in range(len(tournament["rounds"]))]
+        assert sums == pytest.approx([1.0] * len(sums), abs=2e-3)
+
+
+def test_the_teams_are_sorted_by_their_latest_probability(client: TestClient) -> None:
+    for tournament in odds(client).json()["tournaments"]:
+        last = [team["p"][-1] for team in tournament["teams"]]
+        assert last == sorted(last, reverse=True)
+
+
+def test_a_season_without_title_odds_is_404(client: TestClient) -> None:
+    assert odds(client, 1999).status_code == 404

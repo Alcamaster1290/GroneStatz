@@ -211,6 +211,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     ) -> dict[str, Any]:
         return run(queries.compare_clubs, season, a, b, tournament.value, condition.value, side.value)
 
+    @app.get("/v1/seasons/{season}/title-odds")
+    def title_odds(season: int) -> dict[str, Any]:
+        return run(queries.title_odds_series, season)
+
     @app.get("/v1/seasons/{season}/simulator")
     def simulator(
         season: int,
