@@ -12,6 +12,17 @@ def test_classify_slug_lee_liga_temporada_y_fase() -> None:
     assert classify_slug("liga2-2025-fase-1") == ("Liga 2 Peru", 2025, "fase-1")
 
 
+def test_classify_slug_cubre_los_nombres_irregulares_del_sitio() -> None:
+    assert classify_slug("liga-1-2023") == ("Liga 1 Peru", 2023, "general")
+    assert classify_slug("liga-1-2023-clausura") == ("Liga 1 Peru", 2023, "clausura")
+    assert classify_slug("liga1-2025") == ("Liga 1 Peru", 2025, "general")
+    assert classify_slug("liga1-fase-1-2021-") == ("Liga 1 Peru", 2021, "fase-1")
+    assert classify_slug("liga-1-apertura-2020") == ("Liga 1 Peru", 2020, "apertura")
+    assert classify_slug("liga1-2024-Apertura") == ("Liga 1 Peru", 2024, "apertura")
+    assert classify_slug("liga2-2025-fase-grupos") == ("Liga 2 Peru", 2025, "fase-grupos")
+    assert classify_slug("liga2-reducido-2021") == ("Liga 2 Peru", 2021, "reducido")
+
+
 def test_classify_slug_sin_temporada_devuelve_none_en_la_temporada() -> None:
     assert classify_slug("liga3-definiciones") == ("Liga 3 Peru", None, "definiciones")
 

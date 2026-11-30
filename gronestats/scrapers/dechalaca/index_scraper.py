@@ -19,6 +19,19 @@ def _is_target(local: str, visitante: str, teams: tuple[str, ...] | None) -> boo
     return any(team in texto for team in teams)
 
 
+def page_links(html: str, base_url: str) -> list[str]:
+    """Páginas 2, 3... de un índice (`<base>/pagina-N-50`), en orden. Cada página trae 50 partidos."""
+    soup = BeautifulSoup(html, "lxml")
+    prefix = re.escape(base_url.rstrip("/") + "/")
+    pattern = re.compile(rf"^{prefix}pagina-(\d+)-\d+/?$")
+    pages: dict[int, str] = {}
+    for a in soup.find_all("a", href=True):
+        m = pattern.match(a["href"])
+        if m:
+            pages[int(m.group(1))] = a["href"]
+    return [pages[n] for n in sorted(pages)]
+
+
 def parse_index(html: str, *, fase: str, base_url: str, teams: tuple[str, ...] | None = None) -> list[Match]:
     """Extrae los partidos FINALIZADOS de una página índice; con `teams`, solo los de esos equipos."""
     soup = BeautifulSoup(html, "lxml")

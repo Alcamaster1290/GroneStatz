@@ -96,3 +96,49 @@ def test_main_avisa_si_la_competicion_no_esta_en_el_catalogo(tmp_path, monkeypat
 
     assert code == 1
     assert "catálogo" in capsys.readouterr().err
+
+
+def test_discover_recorre_todas_las_paginas_del_indice_y_cada_una_se_pide_una_vez(tmp_path) -> None:
+    comp = _regional()
+    index = (FIXTURES / "index_fase_regional.html").read_text(encoding="utf-8")
+    pedidas: list[str] = []
+
+    def fetch(url, cache_path, **kwargs):  # noqa: ANN001, ANN003
+        pedidas.append(url)
+        return index  # cada página repite el fixture: el recorrido debe terminar y no duplicar partidos
+
+    from unittest import mock
+
+    with mock.patch.object(run, "fetch_html", fetch):
+        todos = run.discover_matches(Competition(comp.league, comp.season, comp.phases, None), comp.layout(tmp_path))
+
+    assert len(pedidas) == len(set(pedidas)) == 6   # la 1 + las páginas 2 a 6
+    assert len(todos) == len({m.match_id for m in todos}) == 50
+
+
+def test_discover_con_limite_no_sigue_pidiendo_paginas(tmp_path) -> None:
+    comp = _regional()
+    index = (FIXTURES / "index_fase_regional.html").read_text(encoding="utf-8")
+    pedidas: list[str] = []
+
+    def fetch(url, cache_path, **kwargs):  # noqa: ANN001, ANN003
+        pedidas.append(url)
+        return index
+
+    from unittest import mock
+
+    with mock.patch.object(run, "fetch_html", fetch):
+        found = run.discover_matches(Competition(comp.league, comp.season, comp.phases, None), comp.layout(tmp_path), limit=2)
+
+    assert len(found) == 2 and len(pedidas) == 1
+
+
+def test_discover_escribe_el_catalogo_candidato_desde_el_menu(tmp_path) -> None:
+    menu = (FIXTURES / "index_fase_regional.html").read_text(encoding="utf-8")
+    from unittest import mock
+
+    with mock.patch.object(run, "fetch_html", lambda *a, **k: menu):
+        count, review = run.discover("https://dechalaca.com/fichas", tmp_path / "cat.csv", min_season=2022)
+
+    assert count > 10 and (tmp_path / "cat.csv").exists()
+    assert [r["slug"] for r in review] == ["liga2-definiciones"]

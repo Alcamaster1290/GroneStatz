@@ -8,11 +8,12 @@ from pathlib import Path
 import requests
 
 from .build_parquets import build_parquets
-from .competitions import BASE, Competition, select
+from .competitions import BASE, CATALOG_PATH, Competition, select
+from .discover import candidate_catalog, parse_menu, write_catalog
 from .fetch import Blocked, Robots, fetch_html
 from .ficha_parser import parse_goals
 from .ficha_sheet import extract_sheet_url, parse_ficha_sheet
-from .index_scraper import parse_index
+from .index_scraper import page_links, parse_index
 from .models import Match
 from .staging import build_match_record, validate_record, write_record
 from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
@@ -40,10 +41,20 @@ def discover_matches(
     """Partidos terminados de cada fase de la competición (con `limit`, solo los primeros N de cada fase)."""
     matches: list[Match] = []
     for phase in comp.phases:
-        cache = layout.raw_dir / "index" / f"{phase.key}.html"
-        html = fetch_html(phase.url, cache, force=force, session=session, robots=robots)
-        found = parse_index(html, fase=phase.key, base_url=phase.url, teams=comp.teams)
-        matches.extend(found[:limit] if limit else found)
+        found: dict[str, Match] = {}
+        pending, seen = [phase.url], set()
+        while pending and not (limit and len(found) >= limit):
+            url = pending.pop(0)
+            if url in seen:
+                continue
+            seen.add(url)
+            name = "" if url == phase.url else "__" + url.rstrip("/").rsplit("/", 1)[-1]
+            html = fetch_html(url, layout.raw_dir / "index" / f"{phase.key}{name}.html", force=force, session=session, robots=robots)
+            for m in parse_index(html, fase=phase.key, base_url=phase.url, teams=comp.teams):
+                found.setdefault(m.match_id, m)
+            # el índice pagina de a 50 y cada página enlaza a las siguientes: se recorren todas (cada una se pide una vez)
+            pending.extend(p for p in page_links(html, phase.url) if p not in seen)
+        matches.extend(list(found.values())[:limit] if limit else found.values())
     return matches
 
 
@@ -136,6 +147,21 @@ def scrape(
     return {"matches": len(matches), "processed": processed}
 
 
+def discover(
+    url: str,
+    out: Path,
+    *,
+    min_season: int = 2020,
+    session: requests.Session | None = None,
+    robots: Robots | None = None,
+) -> tuple[int, list[dict]]:
+    """Lee el menú de una página del sitio y escribe el catálogo candidato (una sola petición)."""
+    html = fetch_html(url, out.parent / "raw" / "fichas_menu.html", force=True, session=session, robots=robots)
+    keep, review = candidate_catalog(parse_menu(html), min_season=min_season)
+    write_catalog(keep, out)
+    return len(keep), review
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Scraper de las fichas de dechalaca (Liga 1, 2 y 3)")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -149,7 +175,24 @@ def main(argv: list[str] | None = None) -> int:
     sc.add_argument("--no-build", action="store_true", help="no construir parquets al final")
     sc.add_argument("--force", action="store_true", help="ignora cache y re-descarga")
 
+    di = sub.add_parser("discover", help="lee el menú de competiciones del sitio y escribe un catálogo candidato")
+    di.add_argument("--url", default=BASE.rstrip("/"), help="página con el menú (por defecto, el índice general de fichas)")
+    di.add_argument("--min-season", type=int, default=2020)
+    di.add_argument("--out", type=Path, default=Path("gronestats/data/dechalaca/catalogo_candidato.csv"))
+
     args = ap.parse_args(argv)
+    if args.command == "discover":
+        session = requests.Session()
+        robots = Robots(BASE, session=session)
+        try:
+            count, review = discover(args.url, args.out, min_season=args.min_season, session=session, robots=robots)
+        except Blocked as err:
+            print(f"El sitio respondió 403 en {err}.", file=sys.stderr)
+            return 2
+        print(f"{count} fases de Liga 1 y 2 desde {args.min_season} -> {args.out}")
+        if review:
+            print("Sin año en el slug (revisar a mano): " + ", ".join(r["slug"] for r in review))
+        print(f"Revisa y copia a {CATALOG_PATH} para usarlo con `scrape`.")
     if args.command == "scrape":
         try:
             comp = select(args.league, args.season, args.catalog)

@@ -48,3 +48,11 @@ def test_parse_index_sin_filtro_devuelve_todos_los_partidos() -> None:
     objetivo = parse_index(html, fase="fase-regional", base_url=BASE_URL, teams=COMP.teams)
     assert len(todos) > len(objetivo) > 0
     assert {m.match_id for m in objetivo} <= {m.match_id for m in todos}
+
+
+def test_page_links_devuelve_las_paginas_siguientes_en_orden() -> None:
+    from gronestats.scrapers.dechalaca.index_scraper import page_links
+
+    pages = page_links(FIXTURE.read_text(encoding="utf-8"), BASE_URL)
+
+    assert [p.rsplit("/", 1)[-1] for p in pages] == [f"pagina-{n}-50" for n in range(2, 7)]

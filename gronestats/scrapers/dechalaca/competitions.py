@@ -10,8 +10,10 @@ from gronestats.data_layout import SeasonDataLayout, repository_root, season_lay
 LEAGUES = {"1": "Liga 1 Peru", "2": "Liga 2 Peru", "3": "Liga 3 Peru"}
 BASE = "https://dechalaca.com/fichas/"
 
-# `liga1-2026-apertura`, `liga-1-2026-definición`, `liga3-definiciones` (esta sin año)
-_SLUG_RE = re.compile(r"^liga-?(?P<n>[123])(?:-(?P<season>20\d{2}))?-(?P<phase>.+)$", re.IGNORECASE)
+# Los slugs del sitio no siguen un patrón único: `liga1-2026-apertura`, `liga-1-2023-clausura`, `liga1-2025`
+# (sin fase), `liga1-fase-1-2021-` (año en medio), `liga-1-apertura-2020`, `liga3-definiciones` (sin año).
+_LEAGUE_RE = re.compile(r"^liga-?(?P<n>[123])(?=-|$)", re.IGNORECASE)
+_YEAR_RE = re.compile(r"(?<!\d)(20\d{2})(?!\d)")
 
 CATALOG_PATH = repository_root() / "docs" / "recursos-dashboard" / "datos-de-apoyo" / "dechalaca_catalogo.csv"
 
@@ -35,11 +37,15 @@ class Competition:
 
 def classify_slug(slug: str) -> tuple[str, int | None, str] | None:
     """(liga, temporada o None, fase) de un slug del índice general; None si no es de Liga 1, 2 o 3."""
-    m = _SLUG_RE.match(slug.strip("/"))
+    s = slug.strip("/").lower()
+    m = _LEAGUE_RE.match(s)
     if not m:
         return None
-    season = int(m.group("season")) if m.group("season") else None
-    return LEAGUES[m.group("n")], season, m.group("phase").lower()
+    rest = s[m.end():]
+    year = _YEAR_RE.search(rest)
+    season = int(year.group(1)) if year else None
+    phase = re.sub(r"-+", "-", _YEAR_RE.sub("", rest)).strip("-")
+    return LEAGUES[m.group("n")], season, phase or "general"
 
 
 def liga3_2025() -> Competition:
