@@ -38,16 +38,15 @@ Reglas de presentación:
 - El % de puntos se redondea a entero con mitades hacia arriba (12,5 → 13).
 - Enlace desde la página de liga («Partidos en altura»). Funciona sin JavaScript salvo el despliegue del detalle.
 
-## Diferencias con el ranking de origen (a documentar)
+## Diferencias con el ranking de origen (resuelto)
 
-El ranking publicado cuenta a cada club de altura como visitante frente a clubes de llano, sin mirar el estadio. Reproduce exacto con los datos de 2026 (los 10 clubes coinciden). Con la altitud real de la sede, 7 de los 10 clubes cambian. Melgar (42 %, 2G-4E-2D), Cienciano (25 %) y ADT (13 %) no cambian. La mayor diferencia es FC Cajamarca: de 8 % a 20 % (1G-3E-6D en 10 partidos).
+El ranking publicado cuenta a cada club de altura como visitante frente a clubes de llano. La primera versión de la pantalla, por la altitud del estadio, daba cifras distintas en 7 de los 10 clubes. La causa estaba en los datos: en 29 partidos (21 de 2026 y 8 de 2025) el maestro traía la sede del equipo visitante, porque el cargador la usaba como último respaldo cuando SofaScore no trae la sede ni para el local. El orden local/visita estaba bien (el Moquegua–Garcilaso del Apertura, fecha 4, se jugó en Moquegua y figuraba en Cusco).
 
-La causa son 11 partidos de 2026 donde el «local» del fixture no juega en su sede: 9 en que Moquegua (4) o Juan Pablo II (5) figuran como locales pero la sede es el estadio del rival de altura (por ejemplo Moquegua «local» en Cusco, a 3.361 m), y 2 en que FC Cajamarca figura de local pero la sede es el estadio del rival de llano (Alianza Atlético en Sullana y Alianza Lima en Lima; en los dos cruces ambos partidos se jugaron en el estadio del rival). No está confirmado si son sedes cedidas o un error de orden local/visita en la fuente. Aquí se respeta la sede de los datos: cada partido cuenta según donde se jugó, y esos 11 no cuentan como «de local» en el efecto altura. La documentación lo explica y deja la lista de esos partidos a la vista.
+Se corrigió el cargador y se agregó `correcciones_sede.csv` (sede habitual del local; sin dato para Juan Pablo II frente a los tres grandes), que el constructor del bundle aplica por `match_id`. Con la sede corregida el ranking por altitud real coincide con el original en los 10 clubes. Detalle en `docs/recursos-dashboard/partidos-en-altura.md`.
 
 ## Fuera de alcance
 
 - Resumen «en altura / en llano» en la página de cada equipo.
-- Corregir el orden local/visita de esos 11 partidos.
 - Cortes de altitud elegibles desde la interfaz (son constantes de la API).
 
 ## Datos

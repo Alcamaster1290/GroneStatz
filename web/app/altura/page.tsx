@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
-import { ALTITUDE_CAUTION, effectText, pctText, playedAwayFromHome, recordText } from "@/lib/altitude";
+import { ALTITUDE_CAUTION, effectText, pctText, recordText } from "@/lib/altitude";
 import { getJson } from "@/lib/api";
 import { formatDate, meters, number, slug } from "@/lib/format";
 import { catalogHref, matchHref, resultLabel } from "@/lib/matches";
@@ -31,35 +31,31 @@ function ClubDetail({ club, report }: { club: AltitudeClub; report: AltitudeRepo
             </tr>
           </thead>
           <tbody>
-            {club.matches.map((match) => {
-              const elsewhere = playedAwayFromHome(match, club, report.cuts);
-              return (
-                <tr key={match.match_id} className="border-t border-line/60 align-top">
-                  <td className="whitespace-nowrap py-1.5 pr-3 text-muted">
-                    {formatDate(match.date)}
-                    <span className="block text-xs">
-                      {match.tournament}
-                      {match.round_number !== null ? ` · F${match.round_number}` : ""}
-                    </span>
-                  </td>
-                  <td className="py-1.5 pr-3">
-                    {match.rival.name}
-                    <span className="block text-xs text-muted">{match.home ? "figura de local" : "de visita"}</span>
-                  </td>
-                  <td className="whitespace-nowrap py-1.5 pr-3">
-                    <Link href={matchHref(match.match_id, report.season)} className="num font-semibold underline hover:text-accent">
-                      {match.gf} – {match.ga}
-                    </Link>
-                    <span className="ml-2 text-xs text-muted">{resultLabel(match.result)}</span>
-                  </td>
-                  <td className="py-1.5 text-xs text-muted">
-                    {match.estadio ?? "sin estadio"}
-                    {match.ciudad ? `, ${match.ciudad}` : ""} · {meters(match.altitude_m)}
-                    {elsewhere ? <span className="block text-ink">Figura de local, pero se jugó fuera de su sede habitual: la fuente no aclara si fue una sede cedida o un local cambiado.</span> : null}
-                  </td>
-                </tr>
-              );
-            })}
+            {club.matches.map((match) => (
+              <tr key={match.match_id} className="border-t border-line/60 align-top">
+                <td className="whitespace-nowrap py-1.5 pr-3 text-muted">
+                  {formatDate(match.date)}
+                  <span className="block text-xs">
+                    {match.tournament}
+                    {match.round_number !== null ? ` · F${match.round_number}` : ""}
+                  </span>
+                </td>
+                <td className="py-1.5 pr-3">
+                  {match.rival.name}
+                  <span className="block text-xs text-muted">{match.home ? "de local" : "de visita"}</span>
+                </td>
+                <td className="whitespace-nowrap py-1.5 pr-3">
+                  <Link href={matchHref(match.match_id, report.season)} className="num font-semibold underline hover:text-accent">
+                    {match.gf} – {match.ga}
+                  </Link>
+                  <span className="ml-2 text-xs text-muted">{resultLabel(match.result)}</span>
+                </td>
+                <td className="py-1.5 text-xs text-muted">
+                  {match.estadio ?? "sin estadio"}
+                  {match.ciudad ? `, ${match.ciudad}` : ""} · {meters(match.altitude_m)}
+                </td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>

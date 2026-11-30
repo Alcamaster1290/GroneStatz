@@ -23,46 +23,24 @@ Cómo rinden los equipos según la altitud del estadio donde se juega: un filtro
 ## Cómo se calcula el ranking
 
 - **% de puntos** = puntos / (3 × partidos jugados en ese contexto). En pantalla se redondea a entero con las mitades hacia arriba (12,5 → 13).
-- **Efecto altura** = % de puntos de local − % de puntos en el contexto, en puntos porcentuales. Positivo: el club saca menos puntos en el llano (o en la altura, para los de llano) que de local. «De local» es ser local por fixture **en una sede del mismo tipo que la habitual**: así los partidos donde el local no jugó en su sede no cuentan como de local. Sin partidos de ese tipo no hay efecto.
+- **Efecto altura** = % de puntos de local − % de puntos en el contexto, en puntos porcentuales. Positivo: el club saca menos puntos en el llano (o en la altura, para los de llano) que de local. «De local» es ser local por fixture **en una sede del mismo tipo que la habitual**: un partido de local jugado en una sede de otro tipo (una sede neutral, por ejemplo) no cuenta como de local. Sin partidos de ese tipo no hay efecto.
 - Un club sin partidos en el contexto no aparece. Orden: % de puntos, luego partidos jugados.
 - No se ajusta por la fuerza del rival: es el balance bruto, y con 6 a 10 partidos por club una diferencia de unos puntos porcentuales puede ser azar. La pantalla siempre muestra los partidos y no pinta veredictos.
 
-## Diferencia con el ranking que motivó la pantalla
+## Corrección de la sede de 29 partidos
 
-El ranking original contaba a cada club de altura como **visitante, según el fixture, frente a clubes de llano**, sin mirar el estadio. Con los datos de 2026 se reproduce exacto (los 10 clubes coinciden). La pantalla usa la sede real, y 7 de los 10 clubes cambian:
+El ranking que motivó la pantalla (clubes de altura con más % de puntos en el llano) contaba cada club de altura como visitante frente a clubes de llano. Al calcularlo por la altitud del estadio salían cifras distintas en 7 de los 10 clubes, y la causa estaba en los datos, no en el ranking:
 
-| Club | Por fixture (original) | Por sede real |
-|---|---|---|
-| Melgar | 42 % · 2G-4E-2D (8) | 42 % · 2G-4E-2D (8) |
-| Cienciano | 25 % · 2G-0E-6D (8) | 25 % · 2G-0E-6D (8) |
-| Deportivo Garcilaso | 21 % · 1G-2E-5D (8) | 22 % · 1G-1E-4D (6) |
-| FC Cajamarca | 8 % · 0G-2E-6D (8) | 20 % · 1G-3E-6D (10) |
-| UTC | 17 % · 1G-1E-6D (8) | 19 % · 1G-1E-5D (7) |
-| ADT | 13 % · 0G-3E-5D (8) | 13 % · 0G-3E-5D (8) |
-| Los Chankas | 25 % · 1G-3E-4D (8) | 11 % · 0G-2E-4D (6) |
-| Cusco FC | 17 % · 1G-1E-6D (8) | 5 % · 0G-1E-6D (7) |
-| Comerciantes Unidos | 13 % · 0G-3E-5D (8) | 10 % · 0G-2E-5D (7) |
-| Sport Huancayo | 4 % · 0G-1E-7D (8) | 6 % · 0G-1E-5D (6) |
+- **El error.** Cuando SofaScore no trae la sede de un partido, `data_loader_unprep.fetch_matches` usaba la sede por defecto del local y, si el local no la tenía, **la del visitante**. FC Cajamarca, CD Moquegua y Juan Pablo II no tienen sede por defecto en la fuente, así que sus partidos de local sin sede salieron en el estadio del rival (por ejemplo, Moquegua–Garcilaso del Apertura, fecha 4, figuraba en Cusco). Ese partido se jugó en el Estadio 25 de Noviembre de Moquegua, con Moquegua de local y 1–0 (verificado en la ficha pública del partido). El orden local/visita estaba bien: lo equivocado era la sede.
+- **Alcance.** 29 partidos: 21 de 2026 (7 de CD Moquegua, 7 de FC Cajamarca y 7 de Juan Pablo II) y 8 de 2025 (todos de Juan Pablo II).
+- **Corrección.** El cargador ya no usa la sede del visitante. Para los partidos ya descargados, el constructor del bundle aplica `datos-de-apoyo/correcciones_sede.csv` por `match_id`: la sede habitual del local (el estadio con 30 % o más de sus partidos de local de la temporada), salvo los cruces de Juan Pablo II con Universitario, Alianza Lima y Sporting Cristal, que quedan **sin dato** (ese club no puede ser local en su estadio ante los tres grandes y la sede real puede ser otra). Son 4 partidos sin dato: 3 de 2025 y 1 de 2026.
+- **Cómo se regenera.** `py -3.11 scripts/generate_venue_corrections.py` (con `--check` solo lista). El archivo se revisa a mano y se versiona; la regla está en `gronestats/web_bundle/venue_fixes.py`.
+- **Sin verificar uno por uno.** Solo comprobé en una fuente pública el Moquegua–Garcilaso; los otros 28 siguen la regla de la sede habitual del local. Si alguno se jugó en otra sede, se corrige editando su fila del CSV (el constructor del bundle tiene la última palabra por `match_id`).
+- **Siguen sin sede 2 partidos de 2026** (Juan Pablo II–Moquegua y FC Cajamarca–Moquegua del Clausura): la fuente no la trae ni para el local ni para el visitante, y no se completan. Con el de Juan Pablo II–Cristal son los 3 «sin altitud de la sede» que avisa la pantalla.
 
-## Los 11 partidos con el local fuera de su sede
+Con la sede corregida el ranking por altitud real **coincide con el original en los 10 clubes** (Melgar 42 %, Cienciano 25 %, Los Chankas 25 %, Garcilaso 21 %, Cusco FC 17 %, UTC 17 %, ADT 13 %, Comerciantes Unidos 13 %, FC Cajamarca 8 %, Sport Huancayo 4 %), con 8 partidos cada uno.
 
-En 11 partidos jugados de 2026 el «local» del fixture aparece en una sede de otro tipo que la suya. La fuente de datos (SofaScore) no aclara si fueron sedes cedidas o si el orden local/visita está cambiado, y no pude confirmarlo en otras fuentes; los datos traen la sede y aquí se respeta. Cada partido cuenta según donde se jugó, y la página los marca («Figura de local, pero se jugó fuera de su sede habitual»). Explican toda la diferencia con el ranking original: ese ranking contó los 9 de llano en sede de altura como partidos «en el llano» y dejó fuera los 2 de FC Cajamarca.
-
-| Local según el fixture | Torneo y fecha | Rival | Sede | Marcador | Partido |
-|---|---|---|---|---|---|
-| CD Moquegua | Apertura F4 | Deportivo Garcilaso | Estadio Inca Garcilaso de la Vega (3.361 m) | 1–0 | 15447031 |
-| CD Moquegua | Apertura F6 | Sport Huancayo | Estadio Huancayo (3.254 m) | 2–1 | 15590544 |
-| CD Moquegua | Apertura F8 | Cusco FC | Estadio Inca Garcilaso de la Vega (3.361 m) | 1–2 | 15655692 |
-| CD Moquegua | Clausura F15 | Los Chankas | Estadio Los Chankas (2.907 m) | 0–0 | 16281148 |
-| Juan Pablo II College | Apertura F7 | Los Chankas | Estadio Los Chankas (2.907 m) | 2–3 | 15607095 |
-| Juan Pablo II College | Apertura F9 | UTC | Estadio Heroes de San Ramon (2.707 m) | 2–1 | 15716001 |
-| Juan Pablo II College | Apertura F11 | Comerciantes Unidos | Estadio Municipal Juan Maldonado Gamarra (2.617 m) | 2–2 | 15885654 |
-| Juan Pablo II College | Clausura F14 | Sport Huancayo | Estadio Huancayo (3.254 m) | 2–0 | 16281146 |
-| Juan Pablo II College | Clausura F17 | Deportivo Garcilaso | Estadio Inca Garcilaso de la Vega (3.361 m) | 2–2 | 16281155 |
-| FC Cajamarca | Apertura F17 | Alianza Lima | Estadio Alejandro Villanueva (144 m) | 1–1 | 16153415 |
-| FC Cajamarca | Clausura F16 | Alianza Atlético | Estadio Campeones del 36 (56 m) | 2–0 | 16281151 |
-
-En los dos cruces de FC Cajamarca (con Alianza Lima y con Alianza Atlético) los dos partidos se jugaron en el estadio del rival. Si el orden local/visita de estos partidos estuviera cambiado en la fuente, cambiarían los resultados de esos clubes en el ranking; no se corrige aquí.
+El Elo con altitud del simulador y la sinergia de compañeros se recalculan con la sede corregida al construir el bundle; la probabilidad de campeonar precalculada (`analytics/title-race`) no se recalculó y puede diferir en milésimas en los partidos corregidos.
 
 ## Límites
 
@@ -75,5 +53,6 @@ En los dos cruces de FC Cajamarca (con Alianza Lima y con Alianza Atlético) los
 
 - `tests/test_altitude.py` (bordes 1.499, 1.500, 1.999 y 2.000 m, nulos, redondeo, ranking y efecto con casos armados a mano), `tests/test_api.py` y `tests/test_api_matches.py` (filtro en la tabla y el catálogo) y `tests/test_api_altitude.py` (el ranking sobre un bundle sintético con sedes propias).
 - `web/lib/altitude.test.ts` y `web/lib/matches.test.ts` (lectura y armado de la URL, textos).
-- Cifras reales contra una consulta directa a los parquet: Melgar 2G-4E-2D (42 %), Cienciano 2G-0E-6D (25 %) y ADT 0G-3E-5D (13 %) coinciden con el ranking original.
+- Cifras reales contra el ranking original: coinciden los 10 clubes de altura (con la sede corregida; ver arriba) y contra una consulta directa a los parquet.
+- `tests/test_venue_fixes.py` y `tests/test_web_bundle.py` (la detección de sedes sospechosas, la corrección y su aplicación al construir el bundle).
 - `scripts/smoke_web.py` recorre la página, el filtro de la tabla y el de partidos.
