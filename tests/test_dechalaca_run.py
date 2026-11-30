@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from gronestats.data_layout import season_layout
+
 from gronestats.scrapers.dechalaca.run import safe_stem
 
 
@@ -142,3 +144,41 @@ def test_discover_escribe_el_catalogo_candidato_desde_el_menu(tmp_path) -> None:
 
     assert count > 10 and (tmp_path / "cat.csv").exists()
     assert [r["slug"] for r in review] == ["liga2-definiciones"]
+
+
+def test_map_managers_escribe_los_tecnicos_y_reemplaza_solo_la_temporada(tmp_path) -> None:
+    import pandas as pd
+
+    bundle = tmp_path / "bundle"
+    bundle.mkdir()
+    pd.DataFrame({"team_id": [10, 20], "name": ["Club A", "Club B"], "full_name": ["Club A", "Club B"]}).to_parquet(bundle / "teams.parquet")
+    pd.DataFrame(
+        {
+            "season": [2026, 2026],
+            "match_id": [1, 2],
+            "status": ["finished", "finished"],
+            "date": pd.to_datetime(["2026-02-01 15:00", "2026-02-08 15:00"]),
+            "home_id": [10, 20],
+            "away_id": [20, 10],
+        }
+    ).to_parquet(bundle / "matches.parquet")
+    layout = season_layout(2026, league="Liga 1 Peru", repo_root=tmp_path)
+    layout.curated_dir.mkdir(parents=True)
+    pd.DataFrame(
+        [{"match_id": "a-b", "fecha": "Domingo 01/02/2026", "local": "Club A", "visitante": "Club B", "dt_local": "Pérez, Juan", "dt_visitante": "Soto, Ana"}]
+    ).to_parquet(layout.curated_dir / "matches.parquet")
+    out = tmp_path / "tecnicos.csv"
+    out.write_text(
+        "season,match_id,team_id,team,manager,manager_display,source_slug\n"
+        "2025,9,10,Club A,Viejo,Viejo,x\n"
+        "2026,99,10,Club A,Borrar,Borrar,x\n",
+        encoding="utf-8",
+    )
+
+    result = run.map_managers("Liga 1 Peru", 2026, repo_root=tmp_path, bundle_dir=bundle, aliases_path=tmp_path / "no.csv", out_path=out, work_dir=tmp_path / "work")
+
+    table = pd.read_csv(out, encoding="utf-8-sig")
+    assert result["cruzadas"] == 1 and result["partidos_con_tecnico"] == 1 and result["partidos_bundle"] == 2
+    assert sorted(table["season"].tolist()) == [2025, 2026, 2026]            # la 2025 se conserva; la 2026 vieja se reemplaza
+    assert set(table[table["season"] == 2026]["manager"]) == {"Pérez, Juan", "Soto, Ana"}
+    assert (tmp_path / "work" / "alias_pendientes.csv").exists()

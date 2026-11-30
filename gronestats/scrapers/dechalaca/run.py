@@ -5,7 +5,10 @@ import csv
 import sys
 from pathlib import Path
 
+import pandas as pd
 import requests
+
+from gronestats.data_layout import repository_root, season_layout
 
 from .build_parquets import build_parquets
 from .competitions import BASE, CATALOG_PATH, Competition, select
@@ -14,6 +17,7 @@ from .fetch import Blocked, Robots, fetch_html
 from .ficha_parser import parse_goals
 from .ficha_sheet import extract_sheet_url, parse_ficha_sheet
 from .index_scraper import page_links, parse_index
+from .mapping import OUTPUT_COLUMNS, bundle_aliases, load_aliases, manager_table, match_to_bundle, norm_team, suggest_aliases
 from .models import Match
 from .staging import build_match_record, validate_record, write_record
 from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
@@ -162,6 +166,68 @@ def discover(
     return len(keep), review
 
 
+SUPPORT_DIR = repository_root() / "docs" / "recursos-dashboard" / "datos-de-apoyo"
+BUNDLE_DIR = repository_root() / "gronestats" / "data" / "Liga 1 Peru" / "web" / "current"
+WORK_DIR = repository_root() / "gronestats" / "data" / "dechalaca"
+
+
+def map_managers(
+    league: str,
+    season: int,
+    *,
+    repo_root: Path | None = None,
+    bundle_dir: Path = BUNDLE_DIR,
+    aliases_path: Path = SUPPORT_DIR / "dechalaca_alias_equipos.csv",
+    out_path: Path = SUPPORT_DIR / "tecnicos_por_partido.csv",
+    work_dir: Path = WORK_DIR,
+) -> dict:
+    """Cruza las fichas curadas de una temporada con los partidos del bundle y escribe los técnicos por partido.
+
+    Reemplaza en `out_path` solo las filas de esa temporada. Lo que no cruza (club sin alias, fecha que no
+    coincide, técnico vacío) va a `work_dir`, nunca se adivina.
+    """
+    layout = season_layout(season, league=league, repo_root=repo_root)
+    curated = pd.read_parquet(layout.curated_dir / "matches.parquet")
+    ficha = curated.rename(columns={"match_id": "slug"})[["slug", "fecha", "local", "visitante", "dt_local", "dt_visitante"]]
+
+    teams = pd.read_parquet(bundle_dir / "teams.parquet")
+    games = pd.read_parquet(bundle_dir / "matches.parquet")
+    games = games[games["season"] == season]
+    aliases = {**bundle_aliases(teams), **load_aliases(aliases_path)}
+
+    rows, unmatched = match_to_bundle(ficha, games, aliases)
+    table, dropped = manager_table(rows, teams, season)
+
+    names = pd.concat([ficha["local"], ficha["visitante"]]).dropna().unique()
+    unknown = [n for n in names if norm_team(n) not in aliases]
+    work_dir.mkdir(parents=True, exist_ok=True)
+    pd.DataFrame(suggest_aliases(unknown, teams), columns=["dechalaca_nombre", "sugerencias"]).to_csv(work_dir / "alias_pendientes.csv", index=False, encoding="utf-8-sig")
+    pd.DataFrame(unmatched).to_csv(work_dir / "tecnicos_sin_pareja.csv", index=False, encoding="utf-8-sig")
+    pd.DataFrame(dropped).to_csv(work_dir / "tecnicos_descartados.csv", index=False, encoding="utf-8-sig")
+
+    if out_path.exists():
+        previous = pd.read_csv(out_path, encoding="utf-8-sig")
+        table = pd.concat([previous[previous["season"] != season], table], ignore_index=True)
+    table = table.sort_values(["season", "match_id", "team_id"]).reset_index(drop=True)[OUTPUT_COLUMNS]
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    table.to_csv(out_path, index=False, encoding="utf-8-sig")
+
+    finished = games[games["status"] == "finished"] if "status" in games else games
+    covered = int(table[table["season"] == season]["match_id"].nunique())
+    result = {
+        "fichas": len(ficha),
+        "cruzadas": len(ficha) - len(unmatched),
+        "sin_pareja": len(unmatched),
+        "alias_pendientes": len(unknown),
+        "partidos_bundle": len(finished),
+        "partidos_con_tecnico": covered,
+    }
+    print(f"{league} {season}: {result['cruzadas']}/{result['fichas']} fichas cruzadas; {covered}/{len(finished)} partidos del bundle con técnico -> {out_path}")
+    if unknown:
+        print(f"{len(unknown)} clubes sin alias: revisa {work_dir / 'alias_pendientes.csv'} y completa dechalaca_alias_equipos.csv")
+    return result
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Scraper de las fichas de dechalaca (Liga 1, 2 y 3)")
     sub = ap.add_subparsers(dest="command", required=True)
@@ -180,7 +246,16 @@ def main(argv: list[str] | None = None) -> int:
     di.add_argument("--min-season", type=int, default=2020)
     di.add_argument("--out", type=Path, default=Path("gronestats/data/dechalaca/catalogo_candidato.csv"))
 
+    mp = sub.add_parser("map", help="cruza las fichas curadas con el bundle y escribe tecnicos_por_partido.csv")
+    mp.add_argument("--league", default="Liga 1 Peru")
+    mp.add_argument("--season", type=int, required=True)
+
     args = ap.parse_args(argv)
+    if args.command == "map":
+        if args.league != "Liga 1 Peru":
+            print("El cruce con el bundle solo existe para Liga 1 Peru.", file=sys.stderr)
+            return 1
+        map_managers(args.league, args.season)
     if args.command == "discover":
         session = requests.Session()
         robots = Robots(BASE, session=session)
