@@ -71,7 +71,11 @@ def parse_fecha_iso(text: object) -> tuple[date | None, bool | None]:
     raw = clean_text(text) or ""
     day = parse_fecha(raw)
     if day is None:
-        return None, None
+        iso = re.fullmatch(r"(\d{4})-(\d{2})-(\d{2})", raw)
+        try:
+            return (date(int(iso.group(1)), int(iso.group(2)), int(iso.group(3))), None) if iso else (None, None)
+        except ValueError:
+            return None, None
     first = fold(raw).split(" ")[0] if raw else ""
     if first not in _WEEKDAYS:
         return day, None

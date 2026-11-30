@@ -22,6 +22,11 @@ from .models import Match
 from .staging import build_match_record, validate_record, write_record
 from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
 
+SUPPORT_DIR = repository_root() / "docs" / "recursos-dashboard" / "datos-de-apoyo"
+BUNDLE_DIR = repository_root() / "gronestats" / "data" / "Liga 1 Peru" / "web" / "current"
+WORK_DIR = repository_root() / "gronestats" / "data" / "dechalaca"
+PLAYER_ALIASES = SUPPORT_DIR / "dechalaca_alias_jugadores.csv"   # variantes de nombre de un mismo jugador, revisadas a mano
+
 
 def _log_row(path: Path, header: list[str], row: list) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -73,6 +78,13 @@ def write_manifest(matches: list[Match], layout) -> Path:
     return manifest
 
 
+def _report(summary: dict, layout) -> None:
+    print(
+        f"Curated: {summary['matches']} partidos, {summary['errors']} errores y {summary['warnings']} avisos de calidad, "
+        f"{summary['players_to_review']} parejas de jugadores por revisar -> {layout.curated_dir}"
+    )
+
+
 def load_manifest(layout) -> list[Match]:
     """Los partidos de la última descarga, desde `matches_manifest.csv` (para reprocesar sin red)."""
     frame = pd.read_csv(layout.raw_dir / "matches_manifest.csv", encoding="utf-8")
@@ -92,9 +104,11 @@ def _adopt_legacy_cache(m: Match, layout) -> None:
 
 
 def _drop_legacy_staging(m: Match, layout) -> None:
-    old = layout.staging_dir / f"{safe_stem(m.match_id)}.json"
-    if old.exists() and old.name != f"{m.stem}.json":
-        old.unlink()
+    """Borra los JSON de versiones anteriores del mismo partido, incluso los que tenían tildes en el nombre."""
+    legacy = safe_stem(m.match_id)
+    for old in layout.staging_dir.glob("*.json"):
+        if old.name != f"{m.stem}.json" and safe_stem(old.stem) == legacy:
+            old.unlink()
 
 
 def process_match(
@@ -128,7 +142,7 @@ def process_match(
     return validate_record(rec)
 
 
-def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True) -> dict:
+def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES) -> dict:
     """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser."""
     layout = season_layout(season, league=league, repo_root=repo_root)
     session = OfflineSession()
@@ -145,7 +159,7 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
             _log_row(layout.raw_dir / "errors.csv", ["match_id", "stage", "error"], [m.match_id, "reparse", repr(err)])
     print(f"{league} {season}: {processed}/{len(matches)} partidos reprocesados desde la caché")
     if build:
-        build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir)
+        _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=player_aliases_path), layout)
     return {"matches": len(matches), "processed": processed}
 
 
@@ -193,8 +207,7 @@ def scrape(
     print(f"Partidos procesados a staging: {processed}/{len(matches)}")
 
     if build:
-        build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir)
-        print(f"Parquets curated escritos en {layout.curated_dir}")
+        _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=PLAYER_ALIASES), layout)
     return {"matches": len(matches), "processed": processed}
 
 
@@ -212,10 +225,6 @@ def discover(
     write_catalog(keep, out)
     return len(keep), review
 
-
-SUPPORT_DIR = repository_root() / "docs" / "recursos-dashboard" / "datos-de-apoyo"
-BUNDLE_DIR = repository_root() / "gronestats" / "data" / "Liga 1 Peru" / "web" / "current"
-WORK_DIR = repository_root() / "gronestats" / "data" / "dechalaca"
 
 
 def map_managers(
