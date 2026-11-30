@@ -272,8 +272,12 @@ def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Matc
         index.setdefault(_norm_name(p["jugador"]), p)
 
     for cells in rows[header + 1:]:
-        # Fin de sección: fila que ya no tiene el patrón de cambios.
+        # Fin de sección: fila que ya no tiene el patrón de cambios...
         if len(cells) < 6:
+            break
+        # ...o la cabecera de la sección siguiente (goles: `MIN Anotador Cuerpo Tipo`). Sin este corte, las
+        # filas de goles se leían como cambios y el anotador quedaba como suplente que "entró" al minuto del gol.
+        if _strip_accents(cells[0]) == "MIN":
             break
         # Bloque izquierdo -> local ; bloque derecho -> visitante.
         blocks = (

@@ -214,3 +214,26 @@ def test_substitutions_are_team_scoped_no_cross_team_leakage() -> None:
     # El Pérez del LOCAL NO debe ser tocado (sin fuga entre equipos).
     # Con el índice plano buggeado este valor sería 63 (colisión).
     assert perez_local[0]["min_sale"] is None
+
+
+def test_los_goleadores_no_se_leen_como_suplentes_en_la_final_con_9_titulares() -> None:
+    """Regresión: la tabla de goles seguía a la de cambios y marcaba como suplentes a quienes anotaron."""
+    sheet = (FIXTURES / "sheet_final_u_b_juventus.html").read_text(encoding="utf-8")
+    match = Match(
+        match_id="final-universitario-b-2-juventus-huamachuco-1",
+        fase="fase-final",
+        url="",
+        local="Universitario B",
+        visitante="Juventus Huamachuco",
+        goles_local=2,
+        goles_visitante=1,
+    )
+
+    lineups = parse_ficha_sheet(sheet, match=match)["lineups"]
+
+    for team in (match.local, match.visitante):
+        assert sum(1 for p in lineups if p["equipo"] == team and p["es_titular"]) == 11
+    urtecho = next(p for p in lineups if p["jugador"] == "Urtecho, Eduardo")
+    assert urtecho["es_titular"] and urtecho["min_entra"] is None and urtecho["min_sale"] == 81
+    osorio = next(p for p in lineups if p["jugador"] == "Osorio, Sebastián")
+    assert not osorio["es_titular"] and osorio["min_entra"] == 46
