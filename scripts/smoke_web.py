@@ -45,7 +45,7 @@ def main() -> int:
         (f"/liga/{season}/Clausura?cond=inventada&orden=magia", ["Efec %", "Pos %"]),  # un filtro inválido cae al valor por defecto
         (f"/liga/{season}/Acumulada", ["Tabla acumulada", "Evolución de los puntos", "Clausura, partido", "Probabilidad de campeonar", "Acumulado"]),
         (f"/liga/{season}/Apertura?fecha=5&orden=shots", ["tabla tras la fecha", "Probabilidad de campeonar", "pulsa el gráfico para elegir la fecha"]),
-        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", "Según la altitud de la sede", "En el llano", "En la altura", leader["name"]]),
+        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", "Según la altitud de la sede", "En el llano", "En la altura", "Según el rival y la importancia", "Según el nivel del rival", "Según la importancia del partido", leader["name"]]),
         (f"/jugadores/{with_photo['player_id']}-x?season={season}", ["Mapa de tiros", "Por temporada", with_photo["name"]]),
         (f"/jugadores/{without_photo['player_id']}-x?season={season}", [without_photo["name"]]),
         (f"/jugadores/{defender['player_id']}-x?season={season}", ["Vallas invictas", "su equipo no recibió gol", "Goles recibidos con él", "Partido a partido", "Vallas", defender["name"]]),

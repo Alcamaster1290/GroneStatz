@@ -7,6 +7,7 @@ import MatchStrip from "@/components/MatchStrip";
 import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import StatCard from "@/components/StatCard";
+import TeamContexts from "@/components/TeamContexts";
 import TitleChart from "@/components/TitleChart";
 import { ALTITUDE_CAUTION, pctText, recordText } from "@/lib/altitude";
 import { getJson } from "@/lib/api";
@@ -59,6 +60,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const last = race?.teams.find((item) => item.team_id === id)?.series.at(-1);
   const query = (value: string) => `?season=${season}&torneo=${value}`;
   const split = tournament ? strip.altitude?.tournaments[tournament] : undefined;
+  const contexts = tournament ? strip.contexts?.tournaments[tournament] : undefined;
   const thousands = (value: number) => number(value, 0).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
   return (
@@ -150,6 +152,18 @@ export default async function TeamPage({ params, searchParams }: Props) {
             </section>
           ) : null}
 
+          {contexts ? (
+            <section className="mt-10" aria-labelledby="contextos">
+              <h2 id="contextos" className="mb-1 text-lg font-semibold">
+                Según el rival y la importancia · {tournament}
+              </h2>
+              <p className="mb-3 max-w-3xl text-sm text-muted">
+                Cómo le fue a {team.name} contra cada nivel de rival (el nivel es fijo por club) y según cuántas derrotas podía permitirse para seguir llegando a los puntos que suele necesitar el campeón.
+              </p>
+              <TeamContexts team={team.name} rivalLevel={contexts.rival_level} importance={contexts.importance} unknownLevel={contexts.unknown_level} unknownImportance={contexts.unknown_importance} />
+            </section>
+          ) : null}
+
           <section className="mt-10">
             <h2 className="mb-3 text-lg font-semibold">Probabilidad de campeonar · {tournament}</h2>
             {race && race.teams.length > 0 ? (
@@ -210,7 +224,6 @@ export default async function TeamPage({ params, searchParams }: Props) {
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 ["Estilo de juego", "Bloques de 5 partidos y tendencias de la figura del equipo."],
-                ["Contextos", "Cómo cambia el equipo según el nivel del rival y la importancia del partido."],
                 ["Compañeros", "Sinergia entre jugadores y posiciones equivalentes entre clubes."],
               ].map(([title, text]) => (
                 <li key={title} className="rounded-lg border border-dashed border-line p-4 text-sm">

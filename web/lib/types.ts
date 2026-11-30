@@ -155,6 +155,16 @@ export interface TeamAltitude {
   tournaments: Record<string, { llano: AltitudeSplit; altura: AltitudeSplit; unknown: number }>;
 }
 
+/** Récord del equipo en un grupo de partidos: un nivel de rival o una banda de importancia (`key`). */
+export interface ContextRow extends AltitudeSplit {
+  key: string;
+}
+
+export interface TeamContexts {
+  /** Por torneo y para los dos juntos («Acumulada»). Los niveles vienen todos, de más a menos exigente; las bandas, solo las que tienen partidos. */
+  tournaments: Record<string, { rival_level: ContextRow[]; importance: ContextRow[]; unknown_level: number; unknown_importance: number }>;
+}
+
 export interface TeamMatches {
   release_id: string;
   team: Team;
@@ -162,6 +172,7 @@ export interface TeamMatches {
   base_altitude_m?: number | null;
   tournaments: Record<string, StripMatch[]>;
   altitude?: TeamAltitude;
+  contexts?: TeamContexts;
   missing_reason?: string;
 }
 
