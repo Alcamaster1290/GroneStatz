@@ -91,3 +91,15 @@ def test_el_mismo_slug_en_fases_distintas_no_se_pisa(tmp_path) -> None:
     a = write_record({"fase": "apertura", "match_id": "a-b"}, tmp_path)
     b = write_record({"fase": "clausura", "match_id": "a-b"}, tmp_path)
     assert a != b and a.exists() and b.exists()
+
+
+def test_validate_avisa_de_cambios_que_no_cuadran_y_de_las_notas_del_parser() -> None:
+    capa2 = _capa2()
+    capa2["lineups"] = [dict(p) for p in capa2["lineups"]]
+    capa2["lineups"][0]["min_entra"] = 60          # una entrada sin la salida correspondiente
+    capa2["notes"] = ["cambio de Boys B: «X» no está en la alineación"]
+
+    issues = validate_record(build_match_record(_match(), static_goals=[], capa2=capa2))
+
+    assert any("cambios que no cuadran" in i for i in issues)
+    assert any("no está en la alineación" in i for i in issues)

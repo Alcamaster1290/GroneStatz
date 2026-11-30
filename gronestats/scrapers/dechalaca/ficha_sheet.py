@@ -30,6 +30,7 @@ Layout de la tabla (verificado sobre el fixture alianza-lima-b-boys-b):
 """
 from __future__ import annotations
 
+import difflib
 import html as _html
 import re
 import unicodedata
@@ -115,7 +116,7 @@ def parse_ficha_sheet(sheet_html: str, *, match: Match) -> dict:
     soup = BeautifulSoup(sheet_html, "lxml")
     table = soup.find("table")
     if table is None:
-        return {"meta": _empty_meta(), "goals": [], "lineups": [], "cards": []}
+        return {"meta": _empty_meta(), "goals": [], "lineups": [], "cards": [], "notes": []}
 
     # Cada fila lleva un gutter con el número de fila como primera celda; lo
     # descartamos para trabajar con las columnas reales de contenido.
@@ -126,11 +127,11 @@ def parse_ficha_sheet(sheet_html: str, *, match: Match) -> dict:
 
     meta = _parse_meta(rows, match)
     lineups = _parse_lineups(rows, match)
-    _apply_substitutions(rows, lineups, match)
+    notes = _apply_substitutions(rows, lineups, match)
     cards = _parse_cards(rows, match)
     goals = _parse_goals(rows, match)
 
-    return {"meta": meta, "goals": goals, "lineups": lineups, "cards": cards}
+    return {"meta": meta, "goals": goals, "lineups": lineups, "cards": cards, "notes": notes}
 
 
 def _empty_meta() -> dict:
@@ -247,7 +248,27 @@ def _find_subs_header(rows: list[list[str]]) -> int | None:
     return None
 
 
-def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Match) -> None:
+_CLOSE_NAME_RATIO = 0.9
+
+
+def _lookup_player(by_name: dict[str, dict], raw: str, equipo: str, notes: list[str]) -> dict | None:
+    """El jugador de la alineación al que se refiere un nombre de la tabla de cambios.
+
+    Primero por nombre normalizado. Si hay una errata en la hoja (`Lucc/a` por `Lucca`), se acepta el único nombre
+    del mismo equipo que se le parece mucho y se anota; si hay dos o ninguno no se adivina y se anota igual."""
+    key = _norm_name(raw)
+    player = by_name.get(key)
+    if player is not None:
+        return player
+    close = difflib.get_close_matches(key, list(by_name), n=2, cutoff=_CLOSE_NAME_RATIO)
+    if len(close) == 1:
+        notes.append(f"cambio de {equipo}: «{raw}» se asoció a «{by_name[close[0]]['jugador']}» por parecido")
+        return by_name[close[0]]
+    notes.append(f"cambio de {equipo}: «{raw}» no está en la alineación")
+    return None
+
+
+def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Match) -> list[str]:
     """Best-effort: mapea min_entra (suplente que "Entra") y min_sale (titular que "Sale").
 
     Layout por fila de cambio (celdas de contenido, sin gutter), un bloque por
@@ -261,9 +282,10 @@ def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Matc
     visitante (ni viceversa), evitando escribir min_entra/min_sale/es_titular en el
     jugador equivocado.
     """
+    notes: list[str] = []
     header = _find_subs_header(rows)
     if header is None:
-        return
+        return notes
 
     by_name_local: dict[str, dict] = {}
     by_name_visitante: dict[str, dict] = {}
@@ -281,25 +303,26 @@ def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Matc
             break
         # Bloque izquierdo -> local ; bloque derecho -> visitante.
         blocks = (
-            (cells[0], cells[1], cells[2], by_name_local),
-            (cells[3], cells[4], cells[5], by_name_visitante),
+            (cells[0], cells[1], cells[2], by_name_local, match.local),
+            (cells[3], cells[4], cells[5], by_name_visitante, match.visitante),
         )
         any_valid = False
-        for minute_raw, entra, sale, by_name in blocks:
+        for minute_raw, entra, sale, by_name, equipo in blocks:
             minute = _to_int_minute(minute_raw)
             if entra and entra != "-":
                 any_valid = True
-                p = by_name.get(_norm_name(entra))
+                p = _lookup_player(by_name, entra, equipo, notes)
                 if p is not None:
                     p["min_entra"] = minute
                     p["es_titular"] = False
             if sale and sale != "-":
                 any_valid = True
-                p = by_name.get(_norm_name(sale))
+                p = _lookup_player(by_name, sale, equipo, notes)
                 if p is not None:
                     p["min_sale"] = minute
         if not any_valid:
             break
+    return notes
 
 
 # --- cards ------------------------------------------------------------------

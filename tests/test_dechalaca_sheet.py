@@ -237,3 +237,18 @@ def test_los_goleadores_no_se_leen_como_suplentes_en_la_final_con_9_titulares() 
     assert urtecho["es_titular"] and urtecho["min_entra"] is None and urtecho["min_sale"] == 81
     osorio = next(p for p in lineups if p["jugador"] == "Osorio, Sebastián")
     assert not osorio["es_titular"] and osorio["min_entra"] == 46
+
+
+def test_una_errata_en_la_tabla_de_cambios_se_asocia_por_parecido_y_queda_anotada() -> None:
+    """Regresión: `Sotelo, Ghian Lucc/a` (hoja) no encontraba a `Sotelo, Ghian Lucca` (alineación) y el cambio se perdía."""
+    sheet = (FIXTURES / "sheet_usd_u_b_errata.html").read_text(encoding="utf-8")
+    match = Match(match_id="union-santo-domingo-universitario-b", fase="fase-regional", url="", local="Unión Santo Domingo", visitante="Universitario B", goles_local=0, goles_visitante=0)
+
+    result = parse_ficha_sheet(sheet, match=match)
+
+    sotelo = next(p for p in result["lineups"] if p["jugador"] == "Sotelo, Ghian Lucca")
+    assert sotelo["min_sale"] is not None
+    assert any("Lucc/a" in n and "por parecido" in n for n in result["notes"])
+    for team in (match.local, match.visitante):
+        propios = [p for p in result["lineups"] if p["equipo"] == team]
+        assert sum(p["min_entra"] is not None for p in propios) == sum(p["min_sale"] is not None for p in propios)

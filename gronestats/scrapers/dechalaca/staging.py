@@ -25,6 +25,8 @@ def build_match_record(match: Match, *, static_goals: list[Goal], capa2: dict) -
         "goals": capa2.get("goals", []),
         "lineups": capa2.get("lineups", []),
         "cards": capa2.get("cards", []),
+        # Avisos del parser de la hoja (p. ej. un nombre de la tabla de cambios que solo se asoció por parecido)
+        "parse_notes": capa2.get("notes", []),
     }
 
 
@@ -44,6 +46,15 @@ def validate_record(rec: dict) -> list[str]:
         ]
         if not (10 <= len(titulares) <= 11):
             issues.append(f"titulares inesperados para {equipo}: {len(titulares)} (esperado ~11)")
+
+    for equipo in (rec["local"], rec["visitante"]):
+        propios = [x for x in rec["lineups"] if x.get("equipo") == equipo]
+        entran = sum(1 for x in propios if x.get("min_entra") is not None)
+        salen = sum(1 for x in propios if x.get("min_sale") is not None)
+        if entran != salen:
+            issues.append(f"cambios que no cuadran para {equipo}: {entran} entradas y {salen} salidas")
+
+    issues.extend(rec.get("parse_notes", []))
 
     nombres_alineacion = {x.get("jugador") for x in rec["lineups"]}
     for g in rec["goals"]:
