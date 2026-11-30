@@ -11,7 +11,7 @@ from fastapi.testclient import TestClient
 
 from gronestats.api.app import create_app
 from gronestats.web_bundle.build import build_web_bundle
-from tests.fixtures.web_inputs import PNG, SEASONS, make_web_inputs
+from tests.fixtures.web_inputs import PNG, SEASONS, _match_rows, make_web_inputs
 
 STARTERS = [11, 21, 31, 41]
 
@@ -135,3 +135,50 @@ def test_scouting_uses_the_latest_season_by_default_and_reports_missing_seasons(
     assert missing["available"] is False and missing["missing_reason"] == "no_data_for_season" and missing["groups"] == []
     assert client.get("/v1/players/999999/scouting").status_code == 404
     assert client.get("/v1/players/11/scouting", params={"season": "x"}).status_code == 422
+
+
+def _expected_clean_sheets(season: int, team: int) -> tuple[int, int]:
+    """Partidos jugados y vallas invictas del equipo en las entradas sintéticas (sin el aplazado ni el anulado)."""
+    rows = [row for row in _match_rows(season) if row["home_score"] is not None and row["status"] != "annulled" and team in (row["home_id"], row["away_id"])]
+    conceded = [row["away_score"] if row["home_id"] == team else row["home_score"] for row in rows]
+    return len(rows), sum(value == 0 for value in conceded)
+
+
+def test_clean_sheets_count_the_matches_where_the_team_conceded_nothing_with_him_on_the_pitch(client: TestClient) -> None:
+    body = client.get("/v1/players/11/clean-sheets", params={"season": 2026}).json()
+    played, clean = _expected_clean_sheets(2026, 1)
+
+    assert played == 6 and 0 < clean < played  # la prueba tiene los dos casos
+    assert body["min_minutes"] == 60 and body["role"] == "F" and body["missing_reason"] is None
+    assert body["summary"]["with"]["matches"] == played and body["summary"]["with"]["clean_sheets"] == clean
+    assert body["summary"]["with"]["share"] == pytest.approx(clean / played)
+    assert body["summary"]["without"]["matches"] == 0 and body["summary"]["without"]["share"] is None and body["summary"]["partial"] == 0  # jugó todos: no hay «sin él»
+    assert len(body["games"]) == played and all(game["stint"] == "with" and game["minutes"] == 90 for game in body["games"])
+    assert [game["date"] for game in body["games"]] == sorted((game["date"] for game in body["games"]), reverse=True)
+    assert sum(game["clean_sheet"] for game in body["games"]) == clean and all(game["clean_sheet"] == (game["goals_against"] == 0) for game in body["games"])
+    assert body["games"][0]["rival"] in {"Beta", "Gama", "Delta"}
+
+
+def test_a_substitute_below_the_minimum_has_partial_games_and_no_clean_sheets(client: TestClient) -> None:
+    body = client.get("/v1/players/12/clean-sheets", params={"season": 2026}).json()
+
+    assert body["summary"]["with"] == {"matches": 0, "clean_sheets": 0, "goals_against": 0, "share": None, "goals_against_per_match": None}
+    assert body["summary"]["partial"] == 6 and all(game["stint"] == "partial" and game["minutes"] == 20 for game in body["games"])
+
+
+def test_clean_sheets_by_season_and_for_the_whole_career(client: TestClient) -> None:
+    career = client.get("/v1/players/11/clean-sheets").json()
+    only = client.get("/v1/players/11/clean-sheets", params={"season": 2025}).json()
+
+    assert [item["season"] for item in career["seasons"]] == [2026, 2025]  # la más reciente primero
+    assert career["summary"]["with"]["matches"] == sum(item["with"]["matches"] for item in career["seasons"])
+    assert career["summary"]["with"]["clean_sheets"] == sum(item["with"]["clean_sheets"] for item in career["seasons"])
+    assert only["summary"]["with"]["matches"] == _expected_clean_sheets(2025, 1)[0] == 5  # el anulado de 2025 no cuenta
+    assert {game["season"] for game in only["games"]} == {2025} and [item["season"] for item in only["seasons"]] == [2026, 2025]
+
+
+def test_clean_sheets_report_unknown_seasons_and_players(client: TestClient) -> None:
+    body = client.get("/v1/players/11/clean-sheets", params={"season": 1999}).json()
+
+    assert body["summary"] is None and body["games"] == [] and body["missing_reason"] == "no_data_for_season"
+    assert client.get("/v1/players/999999/clean-sheets").status_code == 404

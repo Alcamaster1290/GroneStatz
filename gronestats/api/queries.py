@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from gronestats.analysis import altitude as elevation
-from gronestats.analysis.clean_sheets import clean_sheets
+from gronestats.analysis.clean_sheets import CLEAN_SHEET_MIN_MINUTES, clean_sheets, involvement, summarize, team_games
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
@@ -875,6 +875,50 @@ def player_positions(release: Release, player_id: int, season: int | None) -> di
         "release_id": release.release_id, "player_id": player_id, "season": season, "appearances": int(played), "classified": classified, "min_minutes": POSITION_MIN_MINUTES,
         "positions": positions, "main": positions[0]["code"] if positions else None, "missing_reason": None if positions else "no_data",
     }
+
+
+def _clean_sheet_block(block: dict[str, int]) -> dict[str, Any]:
+    matches = block["matches"]
+    return {**block, "share": block["clean_sheets"] / matches if matches else None, "goals_against_per_match": round(block["goals_against"] / matches, 2) if matches else None}
+
+
+def player_clean_sheets(release: Release, player_id: int, season: int | None) -> dict[str, Any]:
+    """Las vallas invictas del jugador (``analysis/clean_sheets.py``): partidos con ``CLEAN_SHEET_MIN_MINUTES`` o más en que su equipo no recibió gol, y cómo le fue al equipo sin él.
+
+    ``season`` ``None`` es toda su carrera. ``summary`` es del alcance pedido; ``seasons`` trae cada temporada (para la tabla de temporadas) y ``games`` los partidos del alcance, del más
+    reciente al más antiguo, con ``stint`` ``with`` (jugó los minutos mínimos), ``partial`` (menos) u ``out`` (no jugó)."""
+    player = _player_row(release, player_id)
+    minutes = release.q("SELECT pm.match_id, pm.team_id, pm.minutesplayed FROM player_match pm WHERE pm.player_id = ? AND pm.minutesplayed > 0", [player_id])
+    base = {"release_id": release.release_id, "player_id": player_id, "season": season, "min_minutes": CLEAN_SHEET_MIN_MINUTES}
+    if minutes.empty:
+        return {**base, "role": _py(player["position"]), "summary": None, "seasons": [], "games": [], "missing_reason": "no_data"}
+    marks = ", ".join("?" for _ in set(minutes["team_id"]))
+    matches = release.q(
+        "SELECT match_id, season, tournament, round_number, date, status, home_id, away_id, home_score, away_score FROM matches "
+        f"WHERE home_id IN ({marks}) OR away_id IN ({marks})",
+        [*sorted({int(value) for value in minutes["team_id"]})] * 2,
+    )
+    matches["date"] = pd.to_datetime(matches["date"])
+    games = team_games(matches)
+    by_season = {int(key): involvement(minutes, frame) for key, frame in games.groupby("season")}
+    kept = {key: frame for key, frame in by_season.items() if not frame.empty}
+    seasons_list = [{"season": key, **{name: (_clean_sheet_block(value) if isinstance(value, dict) else value) for name, value in summarize(frame).items()}} for key, frame in sorted(kept.items(), reverse=True)]
+    chosen = [frame for key, frame in kept.items() if season is None or key == season]
+    if not chosen:
+        return {**base, "role": _py(player["position"]), "summary": None, "seasons": seasons_list, "games": [], "missing_reason": "no_data_for_season"}
+    scope = pd.concat(chosen, ignore_index=True)
+    summary = {name: (_clean_sheet_block(value) if isinstance(value, dict) else value) for name, value in summarize(scope).items()}
+    role = release.q("SELECT role FROM player_season WHERE player_id = ? AND season = ?", [player_id, season]) if season is not None else None
+    items = []
+    for row in records(scope.sort_values(["date", "match_id"], ascending=False)):
+        items.append(
+            {
+                "match_id": int(row["match_id"]), "season": int(row["season"]), "date": _iso(row["date"]), "tournament": row["tournament"], "round_number": _int(row["round_number"]),
+                "rival": (release.team(_int(row["rival_id"])) or {}).get("name"), "home": bool(row["is_home"]), "goals_for": int(row["goals_for"]), "goals_against": int(row["goals_against"]),
+                "minutes": int(row["minutes"]), "stint": row["stint"], "clean_sheet": bool(row["clean_sheet"]),
+            }
+        )
+    return {**base, "role": _py(role.iloc[0]["role"]) if role is not None and not role.empty else _py(player["position"]), "summary": summary, "seasons": seasons_list, "games": items, "missing_reason": None}
 
 
 TEAMMATE_MIN_MATCHES = 5  # partidos juntos (20 minutos o más cada uno) para que la pareja cuente en el orden y los colores
