@@ -17,7 +17,7 @@
 
 ## Hallazgos que condicionan el plan
 
-- **Bug de codificación (ya existe).** `fetch_html` guarda `resp.text`; en los datos de Liga 3 los nombres con tilde salen como `Yer�n`, `V�squez`, `Mois�s`. Hay que decodificar bien (UTF-8 y, si falla, cp1252) y volver a bajar Liga 3 con `--force`. Sin esto no se pueden cruzar nombres de técnicos ni de clubes.
+- **Codificación (corregido tras revisar).** Al principio creí que los datos de Liga 3 tenían las tildes rotas; era la consola. En la caché cruda y en los parquets hay 0 caracteres de reemplazo y los nombres están bien. `fetch_html` decodifica de forma defensiva (UTF-8 y, si falla, cp1252), pero no hace falta volver a bajar Liga 3 por eso.
 - **Identificador del partido.** Hoy es el slug de la URL y los archivos se nombran solo con él. En varias fases o ligas puede repetirse, así que el nombre pasa a `<fase>-<slug>`.
 - **Titulares.** La heurística «los primeros 11 de cada equipo» falló en una final de Liga 3 (9 titulares detectados). Se reemplaza por una regla basada en quién entró, la nota y los minutos de salida, probada con esa misma hoja.
 - **Fechas y nombres.** La fecha del Sheet viene como `Domingo 03/08/2025`; los clubes como `Alianza Lima B`, no como en el bundle. Hace falta parser de fecha y tabla de alias.
@@ -580,7 +580,7 @@ def match_to_bundle(ficha: pd.DataFrame, bundle: pd.DataFrame, aliases: dict[str
 
 **Esta tarea la corre Alvaro; Claude audita.**
 
-- [ ] **Paso 1: regenerar Liga 3 2025** (arregla las tildes; borrar antes `gronestats/data/Liga 3 Peru/2025/{raw,staging,curated}`):
+- [ ] **Paso 1: completar Liga 3 2025** (baja las páginas 2 en adelante de cada índice; la caché existente se reutiliza sin pedirla de nuevo):
 
 ```powershell
 py -3.11 -m gronestats.scrapers.dechalaca.run scrape --league "Liga 3 Peru" --season 2025

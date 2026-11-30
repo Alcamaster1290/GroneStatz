@@ -13,7 +13,7 @@ from gronestats.data_layout import repository_root, season_layout
 from .build_parquets import build_parquets
 from .competitions import BASE, CATALOG_PATH, Competition, select
 from .discover import candidate_catalog, parse_menu, write_catalog
-from .fetch import Blocked, Robots, fetch_html
+from .fetch import Blocked, OfflineSession, Robots, fetch_html
 from .ficha_parser import parse_goals
 from .ficha_sheet import extract_sheet_url, parse_ficha_sheet
 from .index_scraper import page_links, parse_index
@@ -73,6 +73,30 @@ def write_manifest(matches: list[Match], layout) -> Path:
     return manifest
 
 
+def load_manifest(layout) -> list[Match]:
+    """Los partidos de la última descarga, desde `matches_manifest.csv` (para reprocesar sin red)."""
+    frame = pd.read_csv(layout.raw_dir / "matches_manifest.csv", encoding="utf-8")
+    return [
+        Match(r.match_id, r.fase, r.url, r.local, r.visitante, int(r.goles_local), int(r.goles_visitante))
+        for r in frame.itertuples()
+    ]
+
+
+def _adopt_legacy_cache(m: Match, layout) -> None:
+    """Las descargas de la primera versión se nombraban solo con el slug; se renombran a `<fase>-<slug>` en vez de volver a pedirlas."""
+    legacy = safe_stem(m.match_id)
+    for sub in ("fichas", "sheets"):
+        old, new = layout.raw_dir / sub / f"{legacy}.html", layout.raw_dir / sub / f"{m.stem}.html"
+        if old.exists() and not new.exists():
+            old.rename(new)
+
+
+def _drop_legacy_staging(m: Match, layout) -> None:
+    old = layout.staging_dir / f"{safe_stem(m.match_id)}.json"
+    if old.exists() and old.name != f"{m.stem}.json":
+        old.unlink()
+
+
 def process_match(
     m: Match,
     layout,
@@ -86,6 +110,7 @@ def process_match(
     Devuelve la lista de issues de validación (vacía si todo ok).
     """
     stem = m.stem
+    _adopt_legacy_cache(m, layout)
     article_html = fetch_html(m.url, layout.raw_dir / "fichas" / f"{stem}.html", force=force, session=session, robots=robots)
     static_goals = parse_goals(article_html, match_id=m.match_id)
 
@@ -99,7 +124,29 @@ def process_match(
 
     rec = build_match_record(m, static_goals=static_goals, capa2=capa2)
     write_record(rec, layout.staging_dir)
+    _drop_legacy_staging(m, layout)
     return validate_record(rec)
+
+
+def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True) -> dict:
+    """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser."""
+    layout = season_layout(season, league=league, repo_root=repo_root)
+    session = OfflineSession()
+    matches = load_manifest(layout)
+    review = layout.staging_dir / "review_manual.csv"
+    review.unlink(missing_ok=True)
+    processed = 0
+    for m in matches:
+        try:
+            for issue in process_match(m, layout, session=session):
+                _log_row(review, ["match_id", "issue"], [m.match_id, issue])
+            processed += 1
+        except Exception as err:  # noqa: BLE001
+            _log_row(layout.raw_dir / "errors.csv", ["match_id", "stage", "error"], [m.match_id, "reparse", repr(err)])
+    print(f"{league} {season}: {processed}/{len(matches)} partidos reprocesados desde la caché")
+    if build:
+        build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir)
+    return {"matches": len(matches), "processed": processed}
 
 
 def scrape(
@@ -246,11 +293,17 @@ def main(argv: list[str] | None = None) -> int:
     di.add_argument("--min-season", type=int, default=2020)
     di.add_argument("--out", type=Path, default=Path("gronestats/data/dechalaca/catalogo_candidato.csv"))
 
+    rp = sub.add_parser("reparse", help="reprocesa lo ya descargado (sin red) y reconstruye los parquets")
+    rp.add_argument("--league", required=True)
+    rp.add_argument("--season", type=int, required=True)
+
     mp = sub.add_parser("map", help="cruza las fichas curadas con el bundle y escribe tecnicos_por_partido.csv")
     mp.add_argument("--league", default="Liga 1 Peru")
     mp.add_argument("--season", type=int, required=True)
 
     args = ap.parse_args(argv)
+    if args.command == "reparse":
+        reparse(args.league, args.season)
     if args.command == "map":
         if args.league != "Liga 1 Peru":
             print("El cruce con el bundle solo existe para Liga 1 Peru.", file=sys.stderr)

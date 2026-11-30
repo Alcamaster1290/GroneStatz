@@ -182,3 +182,44 @@ def test_map_managers_escribe_los_tecnicos_y_reemplaza_solo_la_temporada(tmp_pat
     assert sorted(table["season"].tolist()) == [2025, 2026, 2026]            # la 2025 se conserva; la 2026 vieja se reemplaza
     assert set(table[table["season"] == 2026]["manager"]) == {"Pérez, Juan", "Soto, Ana"}
     assert (tmp_path / "work" / "alias_pendientes.csv").exists()
+
+
+def test_reparse_reutiliza_la_cache_antigua_sin_red_y_no_deja_duplicados(tmp_path) -> None:
+    import pandas as pd
+
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path)
+    slug = "alianza-lima-b-boys-b"
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    layout.staging_dir.mkdir(parents=True)
+    # descarga de la primera versión: archivos con el nombre del slug a secas
+    (layout.raw_dir / "fichas" / f"{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"{slug}.html").write_text((FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.staging_dir / f"{slug}.json").write_text("{}", encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "fase-regional", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
+          "url": "https://dechalaca.com/fichas/liga3-2025-fase-regional/" + slug}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+
+    result = run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path)
+
+    assert result == {"matches": 1, "processed": 1}
+    assert [p.name for p in layout.staging_dir.glob("*.json")] == [f"fase-regional-{slug}.json"]
+    assert (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").exists()
+    assert not (layout.raw_dir / "fichas" / f"{slug}.html").exists()
+    assert len(pd.read_parquet(layout.curated_dir / "matches.parquet")) == 1
+
+
+def test_reparse_sin_cache_no_sale_a_la_red_y_lo_registra(tmp_path) -> None:
+    import pandas as pd
+
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path)
+    layout.raw_dir.mkdir(parents=True)
+    pd.DataFrame(
+        [{"match_id": "x-y", "fase": "f", "local": "X", "visitante": "Y", "goles_local": 1, "goles_visitante": 0, "url": "https://dechalaca.com/fichas/f/x-y"}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+
+    result = run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, build=False)
+
+    assert result["processed"] == 0
+    assert "CacheMiss" in (layout.raw_dir / "errors.csv").read_text(encoding="utf-8")

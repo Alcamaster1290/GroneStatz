@@ -26,6 +26,17 @@ class RobotsDisallowed(FetchError):
     """El `robots.txt` no permite esa ruta para nuestro User-Agent."""
 
 
+class CacheMiss(FetchError):
+    """Modo sin red: la página no estaba en la caché."""
+
+
+class OfflineSession:
+    """Sesión que nunca sale a la red: con ella, `fetch_html` solo sirve lo que ya está en la caché."""
+
+    def get(self, url: str, **kwargs) -> None:  # noqa: ANN003
+        raise CacheMiss(url)
+
+
 def decode(content: bytes, declared: str | None) -> str:
     """UTF-8 estricto; si no lo es, la codificación declarada o cp1252, para no perder las tildes."""
     try:
