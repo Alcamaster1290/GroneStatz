@@ -278,6 +278,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     def player_heatmap(player_id: int, season: int | None = None) -> dict[str, Any]:
         return run(queries.player_heatmap, player_id, season)
 
+    @app.get("/v1/players/{player_id}/positions")
+    def player_positions(player_id: int, season: int | None = None) -> dict[str, Any]:
+        return run(queries.player_positions, player_id, season)
+
     @app.post("/internal/reload")
     def reload(request: Request):
         host = request.client.host if request.client else ""

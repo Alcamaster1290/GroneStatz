@@ -772,3 +772,23 @@ export interface MatchCatalog {
   summary: MatchSummary;
   rows: MatchCatalogRow[];
 }
+
+export interface PositionCount {
+  code: string;
+  label: string;
+  matches: number;
+  minutes: number;
+  share: number;
+}
+
+export interface PlayerPositions {
+  release_id: string;
+  player_id: number;
+  season: number | null;
+  appearances: number;
+  classified: number;
+  min_minutes: number;
+  positions: PositionCount[];
+  main: string | null;
+  missing_reason: string | null;
+}

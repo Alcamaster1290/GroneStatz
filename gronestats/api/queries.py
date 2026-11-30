@@ -18,6 +18,9 @@ import pandas as pd
 
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
 from gronestats.analysis.player_scouting import metric_values
+from gronestats.analysis.positions import LABELS as POSITION_LABELS
+from gronestats.analysis.positions import MIN_MINUTES as POSITION_MIN_MINUTES
+from gronestats.analysis.positions import standard_position
 from gronestats.analysis.team_metrics import GROUPS as TEAM_GROUPS
 from gronestats.analysis.team_metrics import METRICS as TEAM_METRICS
 from gronestats.analysis.team_metrics import OWN_XG_KEY, TeamMetric
@@ -704,6 +707,47 @@ def player_heatmap(release: Release, player_id: int, season: int | None) -> dict
     return {
         "release_id": release.release_id, "player_id": player_id, "season": season, "cols": HEATMAP_BINS, "rows": HEATMAP_BINS, "total": total, "matches": int(matches),
         "cells": [{"ix": int(row.ix), "iy": int(row.iy), "n": int(row.n)} for row in cells.itertuples()], "missing_reason": None if total else "no_data",
+    }
+
+
+def player_positions(release: Release, player_id: int, season: int | None) -> dict[str, Any]:
+    """Las posiciones estándar en las que jugó, contadas por partido (estimadas con su posición media; ver ``analysis/positions.py``)."""
+    _player_row(release, player_id)
+    condition, params = ("AND ap.season = ?", [player_id, season]) if season is not None else ("", [player_id])
+    played = release.q(f"SELECT COUNT(*) AS n FROM player_match pm WHERE pm.player_id = ? AND pm.minutesplayed > 0 {condition.replace('ap.', 'pm.')}", params).iloc[0]["n"]
+    frame = release.q(
+        "SELECT ap.match_id, ap.team_id, ap.is_starter, COALESCE(ap.position, pm.position) AS letter, ap.average_x AS x, ap.average_y AS y, pm.minutesplayed AS minutes "
+        "FROM average_positions ap JOIN player_match pm ON pm.match_id = ap.match_id AND pm.player_id = ap.player_id "
+        f"WHERE ap.player_id = ? {condition} AND pm.minutesplayed >= {POSITION_MIN_MINUTES} AND ap.average_x IS NOT NULL AND ap.average_y IS NOT NULL",
+        params,
+    )
+    lines: dict[tuple[int, int], list[float]] = {}  # los carriles de los defensas titulares de su equipo, partido a partido
+    if not frame.empty:
+        match_ids = sorted({int(value) for value in frame["match_id"]})
+        defenders = release.q(
+            "SELECT match_id, team_id, average_y AS y FROM average_positions "
+            f"WHERE is_starter AND position = 'D' AND average_y IS NOT NULL AND match_id IN ({','.join('?' * len(match_ids))})",
+            match_ids,
+        )
+        for row in defenders.itertuples():
+            lines.setdefault((int(row.match_id), int(row.team_id)), []).append(float(row.y))
+    counts: dict[str, dict[str, float]] = {}
+    for row in frame.itertuples():
+        line = lines.get((int(row.match_id), int(row.team_id))) if bool(row.is_starter) else None
+        code = standard_position(_py(row.letter), float(row.x), float(row.y), line)
+        if code is None:
+            continue
+        entry = counts.setdefault(code, {"matches": 0, "minutes": 0})
+        entry["matches"] += 1
+        entry["minutes"] += float(row.minutes)
+    classified = int(sum(entry["matches"] for entry in counts.values()))
+    positions = [
+        {"code": code, "label": POSITION_LABELS[code], "matches": int(entry["matches"]), "minutes": int(entry["minutes"]), "share": entry["matches"] / classified}
+        for code, entry in sorted(counts.items(), key=lambda item: (-item[1]["matches"], -item[1]["minutes"], item[0]))
+    ]
+    return {
+        "release_id": release.release_id, "player_id": player_id, "season": season, "appearances": int(played), "classified": classified, "min_minutes": POSITION_MIN_MINUTES,
+        "positions": positions, "main": positions[0]["code"] if positions else None, "missing_reason": None if positions else "no_data",
     }
 
 

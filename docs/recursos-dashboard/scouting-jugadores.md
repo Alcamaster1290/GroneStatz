@@ -53,3 +53,13 @@ Jugadores con al menos 450 minutos por temporada (los grupos de comparación): 2
 - Las tarjetas por jugador siguen sin existir (no vienen en `Player Stats`; ver `plan-datos-faltantes.md`, sección 12).
 - El cálculo vive hoy en el constructor del bundle y lee la capa staging; debe pasar a la fase `build-analytics` del pipeline y a una tabla curated de estadísticas de jugador por partido.
 - La lista corta vive en el navegador (`localStorage`) y viaja en la URL; no hay cuentas.
+
+## Posiciones en la cancha (2026-11-29)
+En el perfil del jugador, una cancha pequeña de referencia (ataque hacia arriba) con las posiciones estándar en las que jugó, contadas **por partido**: «14 partidos como MCO · 13 como DC · 4 como MI». El tamaño del punto es la parte de sus partidos, el borde grueso marca la principal, y se puede ver la temporada o toda su carrera. Endpoint `GET /v1/players/{id}/positions?season=` (sin `season`, toda la carrera); componente `web/components/PositionPitch.tsx`; helpers en `web/lib/positions.ts`.
+
+**Es una estimación.** La fuente solo dice la letra del puesto en cada partido (G, D, M o F); los códigos finos salen de la posición media del jugador en ese partido (`average_positions`) con `gronestats/analysis/positions.py` (pruebas en `tests/test_positions.py` y `tests/test_api_player_positions.py`). Códigos: POR, LD, DFC, LI, MCD, MC, MCO, MD, MI, ED, EI, DC.
+- Se cuentan los partidos con **20 minutos o más** y posición media; el resto queda fuera y la pantalla dice cuántos son («58 de 60 partidos»).
+- **Defensas:** un titular es lateral si es de los dos defensas titulares más abiertos de su línea en ese partido (con una línea de tres, todos son centrales); así un central que juega abierto no pasa por lateral. Un suplente no tiene línea con la que compararse y es lateral solo si juega muy abierto (carril fuera del 26 %).
+- **Medios y delanteros:** el carril (fuera del 32 % por cada banda) los hace interiores (MD, MI) o extremos (ED, EI); por dentro, el mediocampista se separa por la profundidad (MCD bajo 48, MCO desde 60) y el delantero es DC.
+- **Orientación:** `y` = 0 es la derecha del que ataca, la convención verificada con el código de Streamlit (`coordenadas-y-orientacion.md`); el interruptor es `RIGHT_IS_LOW_Y`. Comprobación con jugadores conocidos: Luis Advíncula (lateral derecho) sale LD en 28 de 32 partidos de 2026, y centrales abiertos como Miguel Araujo o Carlos Zambrano salen DFC.
+- **Límite:** no hay un dato de posición fina en la fuente, así que un volante mixto o un extremo que baja mucho puede caer en la posición vecina. El umbral de profundidad del mediocentro es el mismo para todos los equipos, aunque un equipo que juega muy atrás desplaza a sus volantes.

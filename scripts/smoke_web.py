@@ -47,7 +47,7 @@ def main() -> int:
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", leader["name"]]),
         (f"/jugadores/{with_photo['player_id']}-x?season={season}", ["Mapa de tiros", "Por temporada", with_photo["name"]]),
         (f"/jugadores/{without_photo['player_id']}-x?season={season}", [without_photo["name"]]),
-        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Perfil de scouting", "Jugadores parecidos", "similitud", scorer["name"]]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Posiciones en la cancha", "Perfil de scouting", "Jugadores parecidos", "similitud", scorer["name"]]),
         (f"/jugadores?season={season}", ["Líderes de", "Explorar jugadores", "En la transmisión", "Scouting", scorer["name"]]),
         (f"/jugadores?season={season}&valores=por90&orden=xg&min=900", ["Por 90 minutos", "xG"]),
         (f"/jugadores?season={season}&rol=G&orden=saves", ["Atajadas", "ARQ"]),

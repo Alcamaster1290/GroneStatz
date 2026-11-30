@@ -7,6 +7,7 @@ import Heatmap from "@/components/Heatmap";
 import PercentileBars from "@/components/PercentileBars";
 import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
+import PositionPitch from "@/components/PositionPitch";
 import ShotMap from "@/components/ShotMap";
 import SimilarPlayers from "@/components/SimilarPlayers";
 import { ShortlistToggle } from "@/components/Shortlist";
@@ -16,7 +17,7 @@ import { playerCompareHref } from "@/lib/compare";
 import { formatDate, idFromSlug, number, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
-import type { Heatmap as HeatmapData, PlayerProfile, PlayerScouting, PlayerShots } from "@/lib/types";
+import type { Heatmap as HeatmapData, PlayerPositions, PlayerProfile, PlayerScouting, PlayerShots } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: { season?: string } };
 
@@ -36,14 +37,16 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const { player, seasons } = profile;
   const selected = profile.selected_season;
   const stats = profile.season_stats;
-  const [shots, heat, scouting] =
+  const [shots, heat, scouting, seasonPositions, careerPositions] =
     selected !== null
       ? await Promise.all([
           getJson<PlayerShots>(`/v1/players/${id}/shots?season=${selected}`),
           getJson<HeatmapData>(`/v1/players/${id}/heatmap?season=${selected}`),
           getJson<PlayerScouting>(`/v1/players/${id}/scouting?season=${selected}`),
+          getJson<PlayerPositions>(`/v1/players/${id}/positions?season=${selected}`),
+          getJson<PlayerPositions>(`/v1/players/${id}/positions`),
         ])
-      : [null, null, null];
+      : [null, null, null, null, null];
   const color = stats?.team?.color ?? player.team?.color ?? null;
   const dim = stats !== null && stats.matches < SMALL_SAMPLE;
   const per90 = (value: number | null | undefined) => (stats && stats.minutes && value !== null && value !== undefined ? number((value / stats.minutes) * 90, 2) : "—");
@@ -122,6 +125,18 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <StatCard label="Goles − xG" value={`${stats.goals_minus_xg > 0 ? "+" : ""}${number(stats.goals_minus_xg, 2)}`} hint="rinde sobre lo esperado si es positivo" dim={dim} />
             <StatCard label="Rating" value={number(stats.rating, 2)} hint="promedio por partido" dim={dim} />
             <StatCard label="Tarjetas" value="sin dato" hint="no vienen por jugador; las del equipo están en su página" />
+          </section>
+
+          <section className="mt-10" aria-labelledby="posiciones">
+            <h2 id="posiciones" className="mb-1 text-lg font-semibold">
+              Posiciones en la cancha
+            </h2>
+            <p className="mb-3 text-sm text-muted">En qué puesto jugó, contado por partido.</p>
+            {seasonPositions?.positions.length || careerPositions?.positions.length ? (
+              <PositionPitch season={selected!} seasonData={seasonPositions} career={careerPositions} />
+            ) : (
+              <p className="text-muted">Sin posición promedio de {player.name} en esta temporada: la fuente de datos no la trae para sus partidos.</p>
+            )}
           </section>
 
           {scouting ? (
