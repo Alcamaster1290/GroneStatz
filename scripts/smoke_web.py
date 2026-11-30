@@ -65,6 +65,13 @@ def main() -> int:
         (f"/partidos?season={season}&estado=pendientes&orden=xg&dir=asc", ["Partidos · "]),
         (f"/partidos?season={season}&pag=2", ["← Anterior"]),
         (f"/partidos?season=inventada&torneo=Verano&equipo=x&res=mal&orden=magia", ["Partidos · ", "Marcador"]),  # parámetros inválidos caen al valor por defecto
+        (f"/partidos?season={season}&altura=altura", ["Altura de la sede", "Partidos · ", "Marcador"]),
+        (f"/liga/{season}/Apertura?altura=llano", ["Altura de la sede", "Solo partidos en sedes de menos de", "Sin sanciones de puntos"]),
+        (f"/liga/{season}/Clausura?cond=visita&altura=altura", ["Altura de la sede", "Solo partidos en sedes de 2.000 m o más"]),
+        (f"/liga/{season}/Clausura?altura=inventada", ["Efec %", "Altura de la sede"]),  # un filtro inválido cae al valor por defecto
+        (f"/altura?season={season}", ["Partidos en altura", "Clubes de altura en el llano", "Clubes de llano en la altura", "G-E-D", "% de puntos", "Efecto", "sede habitual a"]),
+        (f"/altura?season={season}&torneo=Apertura", ["Partidos en altura", "Clubes de altura en el llano"]),
+        ("/altura?season=inventada&torneo=Verano", ["Partidos en altura", "Clubes de altura en el llano"]),  # parámetros inválidos caen al valor por defecto
         (f"/liga/{season}/Clausura", ["Todos los partidos del Clausura", "Jugadores de", "Comparar a los dos primeros"]),
         (f"/partidos/{first_match['match_id']}", ["Los partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
         ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla
