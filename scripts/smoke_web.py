@@ -32,6 +32,7 @@ def main() -> int:
     scorer, runner_up = top[0], top[1]
     forwards = api.get(f"/v1/seasons/{season}/players", params={"role": "F", "limit": 3}).json()["rows"]
     keeper = api.get(f"/v1/seasons/{season}/players", params={"role": "G", "limit": 1}).json()["rows"][0]
+    defender = api.get(f"/v1/seasons/{season}/players", params={"role": "D", "sort": "minutes", "order": "desc", "limit": 1}).json()["rows"][0]
     second = standings["rows"][1]
     forward_ids = ",".join(str(player["player_id"]) for player in forwards)
     open_fixture = api.get(f"/v1/seasons/{season}/simulator", params={"tournament": "Apertura", "round": 0}).json()["remaining"][0]["match_id"]
@@ -47,6 +48,8 @@ def main() -> int:
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", "Según la altitud de la sede", "En el llano", "En la altura", leader["name"]]),
         (f"/jugadores/{with_photo['player_id']}-x?season={season}", ["Mapa de tiros", "Por temporada", with_photo["name"]]),
         (f"/jugadores/{without_photo['player_id']}-x?season={season}", [without_photo["name"]]),
+        (f"/jugadores/{defender['player_id']}-x?season={season}", ["Vallas invictas", "su equipo no recibió gol", "Goles recibidos con él", "Partido a partido", "Vallas", defender["name"]]),
+        (f"/jugadores/{keeper['player_id']}-x?season={season}", ["Vallas invictas", "su equipo no recibió gol", keeper["name"]]),
         (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Posiciones en la cancha", "Perfil de scouting", "Jugadores parecidos", "similitud", scorer["name"]]),
         (f"/jugadores?season={season}", ["Líderes de", "Ataque y juego", "Defensa y portería", "Quites", "Despejes", "Atajadas", "Vallas invictas", "Explorar jugadores", "En la transmisión", "Scouting", scorer["name"]]),
         (f"/jugadores?season={season}&valores=por90&orden=xg&min=900", ["Por 90 minutos", "xG"]),

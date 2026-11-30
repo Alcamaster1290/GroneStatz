@@ -25,6 +25,18 @@ API: `GET /v1/seasons/{temporada}/players` (índice con filtros), `GET /v1/seaso
 
 Una lista cuya estadística la temporada no registró sale vacía, no con ceros. Comprobado en 2026 contra las listas de la transmisión (Apertura y Clausura): las atajadas (122, 121, 121, 116, 111) y las vallas invictas (14, 13, 12, 10, 9) coinciden, los despejes coinciden salvo uno (233 contra 232 de Agustín Gómez) y los quites difieren en 1 o 2 (96, 86, 86, 79, 73 contra 96, 87, 85, 78, 75): la fuente suma por temporada de otra forma que nuestro detalle por partido. Las vallas invictas dan el mismo ranking con cualquier mínimo de minutos entre 1 y 90.
 
+## Vallas invictas por jugador (2026-11-30)
+
+`GET /v1/players/{id}/clean-sheets?season=` (sin `season`, toda la carrera) y la sección «Vallas invictas» de la ficha, que se muestra solo a arqueros, defensas y mediocampistas (rol de la temporada que se mira; un delantero no la defiende). La cuenta es la de la lista de líderes (módulo `gronestats/analysis/clean_sheets.py`) pero para cualquier puesto: partido jugado y no anulado ni adjudicado, con **60 minutos o más** del jugador en la cancha y el equipo sin gol en contra.
+
+La ficha muestra cuatro cifras y el detalle partido a partido:
+
+- **Vallas invictas** (x de n partidos con 60+ minutos) y **goles recibidos con él** por partido.
+- **Sin él**: lo mismo para los partidos del equipo en que no jugó. Solo cuentan los partidos entre su primer y su último partido con ese equipo en la temporada (no es «sin él» lo anterior a su llegada ni lo posterior a su salida). Los partidos con menos de 60 minutos no son ni con ni sin él y se cuentan aparte. Si el equipo no jugó sin él, no hay comparación y la ficha lo dice.
+- La tabla «Por temporada» suma la columna «Vallas».
+
+Límites: la valla es del equipo, no del jugador (pesan el rival, la sede y el resto de la defensa), y un titular fijo casi no tiene partidos «sin él»: con menos de 5 la cifra se atenúa y se marca «muestra chica». Es una comparación descriptiva, sin veredicto. Con 60 minutos o con otro mínimo entre 1 y 90 el ranking de arqueros de 2026 es el mismo; para los demás puestos no se probó otro mínimo.
+
 ## Reglas del cálculo
 
 - **Fuente.** `Player Stats` de SofaScore (capa staging, 64 estadísticas por jugador y partido) y los tiros con xG propio. Los minutos salen de `player_match` (curated): en 2025 SofaScore no trae los minutos de 1 106 filas con estadísticas completas y esa capa los completa. Con esa corrección, los goles y asistencias suman lo mismo que `player_match` en las cinco temporadas (2026: 845 goles y 571 asistencias).

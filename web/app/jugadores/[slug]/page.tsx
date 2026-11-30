@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
+import CleanSheets from "@/components/CleanSheets";
 import Crest from "@/components/Crest";
 import Heatmap from "@/components/Heatmap";
 import PeerCompare from "@/components/PeerCompare";
@@ -15,13 +16,14 @@ import { ShortlistToggle } from "@/components/Shortlist";
 import StatCard from "@/components/StatCard";
 import Teammates from "@/components/Teammates";
 import { getJson, getJsonSafe } from "@/lib/api";
+import { showsCleanSheets } from "@/lib/cleanSheets";
 import { playerCompareHref } from "@/lib/compare";
 import { formatDate, idFromSlug, number, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
 import type { RawSearch } from "@/lib/players";
 import { parseCompanions } from "@/lib/teammates";
-import type { Heatmap as HeatmapData, PlayerPeers, PlayerPositions, PlayerProfile, PlayersData, PlayerScouting, PlayerShots, PlayerTeammates } from "@/lib/types";
+import type { Heatmap as HeatmapData, PlayerCleanSheets, PlayerPeers, PlayerPositions, PlayerProfile, PlayersData, PlayerScouting, PlayerShots, PlayerTeammates } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: RawSearch & { season?: string } };
 
@@ -43,7 +45,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const stats = profile.season_stats;
   const companions = parseCompanions(searchParams);
   const peersQuery = companions.vs === null ? "" : `&vs=${companions.vs.join(",")}`;
-  const [shots, heat, scouting, seasonPositions, careerPositions, seasonMates, careerMates, peersResult] =
+  const [shots, heat, scouting, seasonPositions, careerPositions, seasonMates, careerMates, peersResult, cleanResult] =
     selected !== null
       ? await Promise.all([
           getJson<PlayerShots>(`/v1/players/${id}/shots?season=${selected}`),
@@ -54,9 +56,14 @@ export default async function PlayerPage({ params, searchParams }: Props) {
           getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates?season=${selected}`),
           getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates`),
           getJsonSafe<PlayerPeers>(`/v1/players/${id}/peers?season=${selected}${peersQuery}`),
+          getJsonSafe<PlayerCleanSheets>(`/v1/players/${id}/clean-sheets?season=${selected}`),
         ])
-      : [null, null, null, null, null, null, null, null];
+      : [null, null, null, null, null, null, null, null, null];
   const peers = peersResult && peersResult.ok ? peersResult.data : null;
+  const clean = cleanResult && cleanResult.ok ? cleanResult.data : null;
+  const cleanRole = clean?.role ?? scouting?.role ?? player.position; // la de la temporada que se mira; la letra del jugador si esa no está
+  const showClean = clean !== null && showsCleanSheets(cleanRole);
+  const cleanBySeason = new Map((clean?.seasons ?? []).map((item) => [item.season, item.with]));
   const [found, fromList] =
     selected !== null && peers?.available && peers.role
       ? await Promise.all([
@@ -189,6 +196,15 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </section>
           ) : null}
 
+          {showClean && clean ? (
+            <section className="mt-10" aria-labelledby="vallas">
+              <h2 id="vallas" className="mb-1 text-lg font-semibold">
+                Vallas invictas {selected}
+              </h2>
+              <CleanSheets data={clean} playerName={player.name} season={selected!} />
+            </section>
+          ) : null}
+
           <section className="mt-10" aria-labelledby="companeros">
             <h2 id="companeros" className="mb-1 text-lg font-semibold">
               Con quién juega
@@ -266,7 +282,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                   <th scope="col" className="px-2 py-2">
                     Equipo
                   </th>
-                  {["PJ", "Min", "G", "A", "xG", "G − xG", "Rating"].map((heading) => (
+                  {["PJ", "Min", "G", "A", "xG", "G − xG", "Rating", ...(showClean ? ["Vallas"] : [])].map((heading) => (
                     <th key={heading} scope="col" className="px-2 py-2 text-right">
                       {heading}
                     </th>
@@ -289,6 +305,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                     <td className="num px-2 py-2 text-right">{number(item.xg, 2)}</td>
                     <td className="num px-2 py-2 text-right">{`${item.goals_minus_xg > 0 ? "+" : ""}${number(item.goals_minus_xg, 2)}`}</td>
                     <td className="num px-2 py-2 text-right">{number(item.rating, 2)}</td>
+                    {showClean ? <td className="num px-2 py-2 text-right">{cleanBySeason.has(item.season) ? cleanBySeason.get(item.season)!.clean_sheets : "—"}</td> : null}
                   </tr>
                 ))}
               </tbody>

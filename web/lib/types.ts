@@ -901,6 +901,48 @@ export interface PlayerPositions {
   missing_reason: string | null;
 }
 
+/** Partidos, vallas invictas y goles recibidos del equipo en un conjunto de partidos del jugador (`/v1/players/{id}/clean-sheets`). */
+export interface CleanSheetBlock {
+  matches: number;
+  clean_sheets: number;
+  goals_against: number;
+  share: number | null;
+  goals_against_per_match: number | null;
+}
+
+export interface CleanSheetSplit {
+  with: CleanSheetBlock;
+  without: CleanSheetBlock;
+  partial: number;
+}
+
+export interface CleanSheetGame {
+  match_id: number;
+  season: number;
+  date: string | null;
+  tournament: string;
+  round_number: number | null;
+  rival: string | null;
+  home: boolean;
+  goals_for: number;
+  goals_against: number;
+  minutes: number;
+  stint: "with" | "partial" | "out";
+  clean_sheet: boolean;
+}
+
+export interface PlayerCleanSheets {
+  release_id: string;
+  player_id: number;
+  season: number | null;
+  min_minutes: number;
+  role: string | null;
+  summary: CleanSheetSplit | null;
+  seasons: (CleanSheetSplit & { season: number })[];
+  games: CleanSheetGame[];
+  missing_reason: string | null;
+}
+
 /** Las llaves de fin de año (`/v1/seasons/{temporada}/final-stage`). */
 export interface FinalLeg {
   number: number;
