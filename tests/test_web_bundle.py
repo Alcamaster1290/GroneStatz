@@ -416,3 +416,17 @@ def test_the_manifest_counts_the_title_odds_rows(built) -> None:
     manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
 
     assert manifest["tables"]["title_odds"] == len(_table(release, "title_odds")) > 0
+
+
+def test_player_pairs_are_teammates_in_both_directions_with_a_career_row(built) -> None:
+    _, _, release = built
+    pairs = _table(release, "player_pairs")
+    players = _table(release, "player_match").drop_duplicates(["season", "player_id"]).set_index(["season", "player_id"])["team_id"]
+
+    assert not pairs.empty and not pairs.duplicated(["season", "player_id", "mate_id"]).any()
+    assert {0, 2025, 2026} <= set(pairs["season"])  # 0 es la carrera
+    seasonal = pairs[pairs["season"] != 0]
+    assert all(players[(season, player)] == players[(season, mate)] for season, player, mate in zip(seasonal["season"], seasonal["player_id"], seasonal["mate_id"]))  # nunca de equipos distintos
+    mirror = pairs.merge(pairs, left_on=["season", "player_id", "mate_id"], right_on=["season", "mate_id", "player_id"], suffixes=("", "_r"))
+    assert len(mirror) == len(pairs) and (mirror["n_with"] == mirror["n_with_r"]).all()  # cada pareja existe en las dos direcciones, con los mismos partidos
+    assert pairs["share_of_player"].dropna().between(0, 1).all() and pairs["heat_overlap"].dropna().between(0, 1).all()

@@ -20,7 +20,8 @@ from dataclasses import dataclass
 # 1.5.0: se añaden match_momentum (impulso por minuto) y average_positions (posición media de cada jugador en el partido) para el detalle del partido. Cambios compatibles: solo añaden.
 # 1.6.0: se añade title_odds (probabilidad de campeonar fecha a fecha del Apertura, el Clausura y la acumulada). Cambios compatibles: solo añaden.
 # 1.7.0: se añade final_matches (los partidos «Grand Final»: llaves de fin de año, con los penales aparte del marcador). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.7.0"
+# 1.8.0: se añade player_pairs (compañeros de equipo: minutos juntos estimados, resultados con y sin, sinergia, zona compartida; ``season`` 0 es la carrera). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.8.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -102,6 +103,16 @@ TABLES: dict[str, TableSpec] = {
     "final_matches": TableSpec(
         ("season", "match_id", "round_number", "status", "home_id", "away_id", "home_score", "away_score", "pens_home", "pens_away", "date", "estadio", "ciudad"),
         ("match_id",),
+    ),
+    # Parejas de compañeros de equipo (una fila por jugador y compañero, en las dos direcciones). ``season`` 0 es toda la carrera. ``n_with`` son los partidos en que los dos jugaron
+    # 20 minutos o más y ``n_one`` los del equipo en que solo uno lo hizo, mientras los dos estaban en el club. ``pae_*`` son los puntos por partido sobre los que el Elo esperaba;
+    # ``synergy`` es su diferencia (juntos menos uno solo) encogida hacia cero con su intervalo del 95 %. Los minutos juntos son una estimación (no hay minuto de los cambios).
+    "player_pairs": TableSpec(
+        (
+            "season", "player_id", "mate_id", "team_id", "n_with", "n_one", "starts_together", "minutes_together", "share_of_player", "share_of_mate", "pts_with", "pts_one", "pae_with", "pae_one",
+            "gd_with", "gd_one", "xgd_with", "xgd_one", "distance_m", "lane_gap_m", "heat_overlap", "synergy", "synergy_low", "synergy_high",
+        ),
+        ("season", "player_id", "mate_id"),
     ),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),

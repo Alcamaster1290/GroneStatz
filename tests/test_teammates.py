@@ -244,3 +244,14 @@ def test_the_xg_difference_of_a_team_is_its_xg_minus_the_rivals() -> None:
 
     assert table.loc[1, "xg_diff"] == pytest.approx(0.6) and table.loc[2, "xg_diff"] == pytest.approx(-0.6)
     assert not math.isnan(table.loc[1, "xg_diff"])
+
+
+def test_two_spells_of_the_pair_in_the_same_season_become_one_row() -> None:
+    results = pd.concat([_results([3, 3, 3], team=1), _results([0, 0, 0], team=2).assign(match_id=[11, 12, 13])], ignore_index=True)
+    app = _app(10, {m: (90, True) for m in (1, 2, 3)}, team=1) + _app(11, {m: (90, True) for m in (1, 2, 3)}, team=1)
+    app += _app(10, {m: (90, True) for m in (11, 12, 13)}, team=2) + _app(11, {m: (90, True) for m in (11, 12, 13)}, team=2)
+
+    table = pair_table(_pieces(app, results), {})
+
+    assert not table.duplicated(["season", "player_id", "mate_id"]).any()
+    assert table[(table["season"] == 2026) & (table["player_id"] == 10)]["n_with"].tolist() == [6]

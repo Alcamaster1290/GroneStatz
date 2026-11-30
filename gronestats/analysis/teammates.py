@@ -248,11 +248,14 @@ def pair_pieces(appearances: pd.DataFrame, results: pd.DataFrame, positions: pd.
 def pair_table(pieces: list[Piece], grids: dict[tuple[int, int], np.ndarray]) -> pd.DataFrame:
     """La tabla de parejas: una fila por jugador, compañero y temporada (las dos direcciones) y otra de carrera (``season`` 0) por cada pareja que coincidió en más de una temporada."""
     rows = []
+    seasons: dict[tuple[int, int, int], list[Piece]] = {}
     careers: dict[tuple[int, int], list[Piece]] = {}
     for piece in pieces:
-        rows.append(summarize([piece], grids))
-        rows.append(summarize([piece], grids, reverse=True))
+        seasons.setdefault((piece.season, piece.player, piece.mate), []).append(piece)  # dos clubes en la misma temporada se suman
         careers.setdefault((piece.player, piece.mate), []).append(piece)
+    for (season, _, _), group in seasons.items():
+        rows.append(summarize(group, grids, season=season))
+        rows.append(summarize(group, grids, reverse=True, season=season))
     for group in careers.values():
         ordered = sorted(group, key=lambda piece: piece.season)
         rows.append(summarize(ordered, grids, season=CAREER))
