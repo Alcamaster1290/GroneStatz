@@ -607,6 +607,8 @@ export interface LeaderRow extends PlayerRef {
 export interface LeaderCategory {
   key: string;
   label: string;
+  /** «ataque» (goles, asistencias, tiros, pases, valoración) o «defensa» (quites, despejes y lo del arquero). */
+  group: "ataque" | "defensa";
   kind: "total" | "media";
   min_minutes: number | null;
   role: string | null;

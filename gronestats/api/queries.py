@@ -18,6 +18,7 @@ import numpy as np
 import pandas as pd
 
 from gronestats.analysis import altitude as elevation
+from gronestats.analysis.clean_sheets import clean_sheets
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
@@ -1010,9 +1011,11 @@ MAX_PAGE = 200
 LEADER_MIN_MINUTES = 900  # para la valoración media: con menos minutos un par de partidos buenos la dispara
 LEADERS = (  # (clave, etiqueta, columna, solo un rol, mínimo de minutos)
     ("goals", "Goles", "goals", None, 0), ("assists", "Asistencias", "assists", None, 0), ("goal_actions", "Goles + asistencias", "goal_actions", None, 0), ("xg", "xG", "xg", None, 0),
-    ("shots_on_target", "Tiros al arco", "shots_on_target", None, 0), ("key_passes", "Pases clave", "key_passes", None, 0), ("saves", "Atajadas", "saves", "G", 0),
-    ("rating", "Valoración media", "rating", None, LEADER_MIN_MINUTES),
+    ("shots_on_target", "Tiros al arco", "shots_on_target", None, 0), ("key_passes", "Pases clave", "key_passes", None, 0), ("rating", "Valoración media", "rating", None, LEADER_MIN_MINUTES),
+    ("tackles", "Quites", "tackles", None, 0), ("clearances", "Despejes", "clearances", None, 0),
+    ("saves", "Atajadas", "saves", "G", 0), ("clean_sheets", "Vallas invictas", "clean_sheets", "G", 0),
 )
+DEFENSE_LEADERS = frozenset({"tackles", "clearances", "saves", "clean_sheets"})  # las listas de defensa y portería; el resto es de ataque y juego
 PLAYER_COLUMNS = ("player_id", "name", "short_name", "photo", "team_id", "role", "age", "height", "matches", "minutes", "rating")
 
 
@@ -1083,11 +1086,13 @@ def players_index(
 
 
 def player_leaders(release: Release, season: int, limit: int) -> dict[str, Any]:
-    """Los primeros de cada lista de televisión: goles, asistencias, xG, tiros al arco, pases clave, atajadas y valoración."""
+    """Los primeros de cada lista de televisión: goles, asistencias, xG, tiros al arco, pases clave y valoración, y los de defensa y portería (quites, despejes, atajadas y vallas invictas)."""
     frame = _season_players(release, season)
     if frame.empty:
         raise NotFound(f"no hay estadísticas de jugadores de {season}")
-    frame = frame.assign(goal_actions=frame["goals"] + frame["assists"])
+    appearances = release.q("SELECT match_id, player_id, team_id, position, minutesplayed FROM player_match WHERE season = ?", [season])
+    matches = release.q("SELECT match_id, home_id, away_id, home_score, away_score, status FROM matches WHERE season = ?", [season])
+    frame = frame.assign(goal_actions=frame["goals"] + frame["assists"], clean_sheets=frame["player_id"].map(clean_sheets(appearances, matches)).fillna(0))
     categories = []
     for key, label, column, only_role, minimum in LEADERS:
         pool = frame[frame["minutes"] >= minimum] if minimum else frame
@@ -1095,7 +1100,7 @@ def player_leaders(release: Release, season: int, limit: int) -> dict[str, Any]:
             pool = pool[pool["role"] == only_role]
         pool = pool[pool[column].notna() & (pool[column] > 0)].sort_values([column, "minutes", "name"], ascending=[False, True, True]).head(limit)
         rows = [{**_player_ref(release, row), "value": round(float(row[column]), 2) if column in ("xg", "rating") else int(row[column]), "matches": _int(row["matches"]), "minutes": _int(row["minutes"])} for row in records(pool)]
-        categories.append({"key": key, "label": label, "kind": "media" if column == "rating" else "total", "min_minutes": minimum or None, "role": only_role, "rows": rows})
+        categories.append({"key": key, "label": label, "group": "defensa" if key in DEFENSE_LEADERS else "ataque", "kind": "media" if column == "rating" else "total", "min_minutes": minimum or None, "role": only_role, "rows": rows})
     return {"release_id": release.release_id, "season": season, "categories": categories}
 
 

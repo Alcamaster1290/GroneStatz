@@ -5,10 +5,17 @@ import { number, slug } from "@/lib/format";
 import type { LeaderCategory } from "@/lib/types";
 
 const DECIMALS: Record<string, number> = { xg: 1, rating: 2 };
+/** Lo que cuenta cada lista cuando no basta «total de la temporada». */
+const HINTS: Record<string, string> = {
+  tackles: "entradas (tackles), total de la temporada",
+  clearances: "total de la temporada",
+  saves: "arqueros, total",
+  clean_sheets: "arqueros: partidos sin recibir gol y con 60 minutos o más",
+};
 
 function Card({ category, season }: { category: LeaderCategory; season: number }) {
   const digits = DECIMALS[category.key] ?? 0;
-  const hint = category.kind === "media" ? `promedio, mín. ${number(category.min_minutes)} min` : category.role === "G" ? "arqueros, total" : "total de la temporada";
+  const hint = category.kind === "media" ? `promedio, mín. ${number(category.min_minutes)} min` : (HINTS[category.key] ?? (category.role === "G" ? "arqueros, total" : "total de la temporada"));
   return (
     <section aria-label={category.label} className="rounded-lg border border-line bg-surface p-4">
       <h3 className="text-sm font-semibold">{category.label}</h3>
@@ -43,13 +50,28 @@ function Card({ category, season }: { category: LeaderCategory; season: number }
   );
 }
 
-/** Las listas de televisión: los primeros de la temporada en goles, asistencias, xG, tiros al arco, pases clave, atajadas y valoración. */
+const GROUPS: [LeaderCategory["group"], string][] = [
+  ["ataque", "Ataque y juego"],
+  ["defensa", "Defensa y portería"],
+];
+
+/** Las listas de televisión: los primeros de la temporada en goles, asistencias, xG, tiros al arco, pases clave y valoración, y en quites, despejes, atajadas y vallas invictas. */
 export default function Leaders({ categories, season }: { categories: LeaderCategory[]; season: number }) {
   return (
-    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
-      {categories.map((category) => (
-        <Card key={category.key} category={category} season={season} />
-      ))}
+    <div className="space-y-5">
+      {GROUPS.map(([group, title]) => {
+        const items = categories.filter((category) => category.group === group);
+        return items.length === 0 ? null : (
+          <div key={group}>
+            <p className="mb-2 text-xs uppercase tracking-wide text-muted">{title}</p>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              {items.map((category) => (
+                <Card key={category.key} category={category} season={season} />
+              ))}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }

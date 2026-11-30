@@ -91,7 +91,10 @@ def test_leaders_are_the_top_of_each_television_list(client: TestClient) -> None
     body = client.get("/v1/seasons/2026/player-leaders", params={"limit": 2}).json()
     lists = {item["key"]: item for item in body["categories"]}
 
-    assert list(lists) == ["goals", "assists", "goal_actions", "xg", "shots_on_target", "key_passes", "saves", "rating"]
+    assert list(lists) == ["goals", "assists", "goal_actions", "xg", "shots_on_target", "key_passes", "rating", "tackles", "clearances", "saves", "clean_sheets"]
+    assert {key for key, item in lists.items() if item["group"] == "defensa"} == {"tackles", "clearances", "saves", "clean_sheets"}  # el resto es de ataque y juego
+    assert all(lists[key]["rows"] == [] for key in ("tackles", "clearances", "clean_sheets"))  # la prueba no trae entradas ni despejes, ni tiene arqueros: listas vacías, no ceros
+    assert lists["clean_sheets"]["role"] == "G" and lists["tackles"]["role"] is None
     assert [(row["player_id"], row["value"]) for row in lists["key_passes"]["rows"]] == [(41, 24), (31, 15)]
     assert [row["player_id"] for row in lists["xg"]["rows"]] == [11, 41] and lists["xg"]["rows"][0]["value"] == pytest.approx(2.4)  # empate a 2,4: gana el nombre
     assert lists["saves"]["rows"] == [] and lists["saves"]["role"] == "G"  # nadie tiene atajadas registradas: lista vacía, no ceros
