@@ -21,10 +21,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from .mapping import parse_fecha
-
 FUZZY_MIN_RATIO = 0.88
 
+_DATE_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
 _WEEKDAYS = {"lunes": 0, "martes": 1, "miercoles": 2, "jueves": 3, "viernes": 4, "sabado": 5, "domingo": 6}
 
 
@@ -62,6 +61,17 @@ def display_name(name: object) -> str | None:
         last, first = (part.strip() for part in text.split(",", 1))
         return f"{first} {last}".strip()
     return text
+
+
+def parse_fecha(text: str | None) -> date | None:
+    """`Domingo 03/08/2025` -> 2025-08-03 (día/mes/año, con o sin el día de la semana)."""
+    m = _DATE_RE.search(text or "")
+    if not m:
+        return None
+    try:
+        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+    except ValueError:
+        return None
 
 
 def parse_fecha_iso(text: object) -> tuple[date | None, bool | None]:

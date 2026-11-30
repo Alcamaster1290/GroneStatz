@@ -9,19 +9,9 @@ from pathlib import Path
 
 import pandas as pd
 
-_DATE_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
-OUTPUT_COLUMNS = ["season", "match_id", "team_id", "team", "manager", "manager_display", "source_slug"]
+from .normalize import parse_fecha, person_key  # noqa: F401  (parse_fecha se reexporta)
 
-
-def parse_fecha(text: str | None) -> date | None:
-    """`Domingo 03/08/2025` -> 2025-08-03 (día/mes/año, con o sin el día de la semana)."""
-    m = _DATE_RE.search(text or "")
-    if not m:
-        return None
-    try:
-        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
-    except ValueError:
-        return None
+OUTPUT_COLUMNS = ["season", "match_id", "team_id", "team", "manager", "manager_key", "manager_display", "source_slug"]
 
 
 def norm_team(name: str | None) -> str:
@@ -104,8 +94,18 @@ def match_to_bundle(
             unmatched.append({**f, "motivo": f"{len(hits)} partidos en el bundle"})
             continue
         match_id = int(hits.iloc[0]["match_id"])
-        for team_id, manager in ((home, f.get("dt_local")), (away, f.get("dt_visitante"))):
-            rows.append({"match_id": match_id, "team_id": team_id, "manager": manager, "slug": f["slug"]})
+        for team_id, side in ((home, "dt_local"), (away, "dt_visitante")):
+            rows.append(
+                {
+                    "match_id": match_id,
+                    "team_id": team_id,
+                    "manager": f.get(side),
+                    # claves y nombre canónico de la normalización de las fichas, si la ficha curada las trae
+                    "manager_key": f.get(f"{side}_key"),
+                    "manager_display": f.get(f"{side}_display"),
+                    "slug": f["slug"],
+                }
+            )
     return rows, unmatched
 
 
@@ -129,7 +129,8 @@ def manager_table(rows: list[dict], teams: pd.DataFrame, season: int) -> tuple[p
                     "team_id": r["team_id"],
                     "team": names.get(r["team_id"]),
                     "manager": manager,
-                    "manager_display": display_name(manager),
+                    "manager_key": r.get("manager_key") or person_key(manager),
+                    "manager_display": r.get("manager_display") or display_name(manager),
                     "source_slug": r["slug"],
                 }
             )

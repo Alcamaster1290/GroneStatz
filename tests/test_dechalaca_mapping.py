@@ -122,6 +122,25 @@ def test_manager_table_descarta_tecnicos_vacios_y_partidos_repetidos() -> None:
     table, dropped = manager_table(rows, TEAMS, 2026)
 
     assert table.to_dict("records") == [
-        {"season": 2026, "match_id": 1, "team_id": 10, "team": "Club A", "manager": "Pérez, Juan", "manager_display": "Juan Pérez", "source_slug": "a"}
+        {"season": 2026, "match_id": 1, "team_id": 10, "team": "Club A", "manager": "Pérez, Juan", "manager_key": "juan perez", "manager_display": "Juan Pérez", "source_slug": "a"}
     ]
     assert [d["motivo"] for d in dropped] == ["técnico vacío", "partido emparejado con dos fichas"]
+
+
+def test_manager_table_usa_la_clave_y_el_nombre_normalizados_de_la_ficha_si_los_trae() -> None:
+    rows = [{"match_id": 1, "team_id": 10, "manager": "Perez, Juan", "manager_key": "juan perez", "manager_display": "Juan Pérez", "slug": "a"}]
+
+    table, _ = manager_table(rows, TEAMS, 2026)
+
+    assert table.iloc[0]["manager_key"] == "juan perez" and table.iloc[0]["manager_display"] == "Juan Pérez"
+
+
+def test_match_to_bundle_arrastra_las_claves_de_tecnico_de_la_ficha() -> None:
+    ficha = _ficha(
+        {"slug": "a", "fecha": "Domingo 01/02/2026", "local": "Club A", "visitante": "Sporting Cristal", "dt_local": "Perez, Juan", "dt_visitante": "Soto, Ana",
+         "dt_local_key": "juan perez", "dt_local_display": "Juan Pérez", "dt_visitante_key": "ana soto", "dt_visitante_display": "Ana Soto"}
+    )
+
+    rows, _ = match_to_bundle(ficha, _bundle(), bundle_aliases(TEAMS))
+
+    assert [(r["manager_key"], r["manager_display"]) for r in rows] == [("juan perez", "Juan Pérez"), ("ana soto", "Ana Soto")]

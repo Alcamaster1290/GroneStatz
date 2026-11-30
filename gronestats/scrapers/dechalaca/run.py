@@ -244,7 +244,9 @@ def map_managers(
     """
     layout = season_layout(season, league=league, repo_root=repo_root)
     curated = pd.read_parquet(layout.curated_dir / "matches.parquet")
-    ficha = curated.rename(columns={"match_id": "slug"})[["slug", "fecha", "local", "visitante", "dt_local", "dt_visitante"]]
+    wanted = ["slug", "fecha", "local", "visitante", "dt_local", "dt_visitante", "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display"]
+    ficha = curated.rename(columns={"match_id": "slug"})
+    ficha = ficha[[c for c in wanted if c in ficha.columns]]
 
     teams = pd.read_parquet(bundle_dir / "teams.parquet")
     games = pd.read_parquet(bundle_dir / "matches.parquet")
