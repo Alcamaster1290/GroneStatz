@@ -105,8 +105,8 @@ Orden de dependencias: 1→2→3→4→5 y 4→6 en paralelo a 5; 7 espera a 5 y
 - **Peso de la tabla y del tiempo de construcción:** unas 7.000 filas por temporada y un solo recorrido por temporada; no cambia el tiempo del build de forma apreciable.
 - **Lo que no se puede prometer:** la red de pases. Queda dicho en la pantalla y en la documentación.
 
-## 8. Decisiones abiertas para ti
+## 8. Decisiones tomadas (2026-11-29)
 
-1. ¿Te sirve que la «química» sea la sinergia estimada (con y sin, corregida por rival) más la zona que comparten, dicho con claridad que no mide pases? Si quieres la red de pases real, hay que ver si la fuente la entrega y si entra en lo autorizado.
-2. ¿Compañeros solo de la temporada elegida o también «toda la carrera juntos» como en Posiciones?
-3. ¿Quieres que los parecidos de la comparación sean los 5 de hoy o que se pueda elegir con quién compararse (los del comparador)?
+1. **Química = sinergia estimada según los resultados**, junto con la zona que comparten. No mide pases y la pantalla lo dice.
+2. **Compañeros de toda la carrera**, con la temporada elegida como alternativa (mismo interruptor que «Posiciones en la cancha»). La tabla `player_pairs` lleva filas por temporada y una fila de carrera (`season = 0`).
+3. **Parecidos:** los 5 de `player_similarity` se muestran primero como **sugeridos**; además se puede elegir a otros jugadores **de la lista corta** o con un **buscador general**. Como el comparador, solo de la misma posición (sus percentiles se calculan frente a su propia posición) y hasta 5 a la vez. El estado va en la URL (`vs=`, `buscar=`, `lista=`), igual que el resto de la web, así funciona sin JavaScript y se puede compartir.
