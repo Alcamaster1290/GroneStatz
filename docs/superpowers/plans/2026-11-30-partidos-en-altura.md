@@ -29,7 +29,7 @@ Cinco commits, uno a uno y probando cada uno (regla del proyecto); empuje a `fea
   - `unknown_matches` (sin altitud) y `cuts`.
 - Ruta en `app.py` (`Tournament`, por defecto Acumulada).
 - Pruebas `tests/test_api_altitude.py` (G-E-D, %, efecto, orden, club sin partidos, sin altitud, torneo, 404/422).
-- Chequeo cruzado con el bundle real: Melgar 2G-4E-2D, 42 %; Cienciano 2G-0E-6D, 25 %; FC Cajamarca 0G-2E-6D, 8 %.
+- Chequeo cruzado con el bundle real: Melgar 2G-4E-2D, 42 %; Cienciano 2G-0E-6D, 25 %; ADT 0G-3E-5D, 13 %. FC Cajamarca da 1G-3E-6D, 20 % (10 partidos), porque 2 partidos de «local» se jugaron en sedes de llano.
 
 ### Commit 3 · Web: filtro en tabla y Partidos
 - `web/lib/altitude.ts` (+ `altitude.test.ts`): `ALTITUDES`, lectura de `altura=` (inválido → `todas`), `pctText` (redondeo mitad arriba), `effectText`, `ALTITUDE_CAUTION`.
@@ -43,7 +43,7 @@ Cinco commits, uno a uno y probando cada uno (regla del proyecto); empuje a `fea
 - Enlace «Partidos en altura» en el `nav` de la página de liga.
 
 ### Commit 5 · Documentación y humo
-- `docs/recursos-dashboard/partidos-en-altura.md`: definiciones, cortes, diferencia con el ranking de origen (7 de 10 clubes cambian), lista de los 12 partidos con «local» de llano en sede de altura, y que la fuente de datos solo se nombra aquí (nunca en páginas públicas); línea en `README.md` del mismo directorio.
+- `docs/recursos-dashboard/partidos-en-altura.md`: definiciones, cortes, diferencia con el ranking de origen (7 de 10 clubes cambian), lista de los 14 partidos con «local» del fixture en la sede del rival (12 de llano en sede de altura y 2 de FC Cajamarca en sede de llano), y que la fuente de datos solo se nombra aquí (nunca en páginas públicas); línea en `README.md` del mismo directorio.
 - `scripts/smoke_web.py`: needles de `/altura?season=…`, `/liga/{season}/Apertura?altura=llano` y `/partidos?season=…&altura=altura`.
 
 ## Archivos críticos
@@ -53,8 +53,8 @@ Cinco commits, uno a uno y probando cada uno (regla del proyecto); empuje a `fea
 1. `PYTHONIOENCODING=utf-8 py -3.11 -m pytest tests -q` (hoy 512 pasan, 2 omitidas).
 2. `cd web && npx jest` (hoy 201) y `npx tsc --noEmit`.
 3. Con la API (8000) y la web (`npm run build && npm run start`, 3000) levantadas: `py -3.11 scripts/smoke_web.py` (hoy 65/65 más los nuevos) y `scripts/check_links.py`.
-4. Cifras reales vía `curl` a `/v1/seasons/2026/altitude` contra la consulta directa a los parquet (Melgar, Cienciano, FC Cajamarca coinciden; los demás cambian por la sede real).
+4. Cifras reales vía `curl` a `/v1/seasons/2026/altitude` contra la consulta directa a los parquet (Melgar, Cienciano y ADT coinciden con el ranking de origen; los otros 7 cambian por la sede real, FC Cajamarca de 8 % a 20 %).
 5. Capturas con Edge headless de `/altura?season=2026`, la liga con `altura=llano` y Partidos con equipo + `altura=llano`. Los clics de `<details>` y de las píldoras quedan sin probar con ratón real si la extensión de Chrome sigue desconectada; se dirá.
 
 ## Fuera de alcance
-Resumen en altura/llano en la página de cada equipo; corregir el orden local/visita de los 12 partidos dudosos; cortes elegibles desde la interfaz.
+Resumen en altura/llano en la página de cada equipo; corregir el orden local/visita de los 14 partidos dudosos; cortes elegibles desde la interfaz.

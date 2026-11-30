@@ -180,6 +180,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     ) -> dict[str, Any]:
         return run(queries.league_table, season, tournament.value if tournament else None, round, condition.value, values.value, sort.value, order.value, altitude.value)
 
+    @app.get("/v1/seasons/{season}/altitude")
+    def altitude_report(season: int, tournament: Tournament = Tournament.acumulada) -> dict[str, Any]:
+        return run(queries.altitude_report, season, tournament.value)
+
     @app.get("/v1/seasons/{season}/players")
     def players(
         season: int,

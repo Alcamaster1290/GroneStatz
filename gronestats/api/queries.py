@@ -415,6 +415,49 @@ def league_table(
     }
 
 
+def altitude_report(release: Release, season: int, tournament: str) -> dict[str, Any]:
+    """Rendimiento según la altitud de la sede: los clubes de altura en el llano y los de llano en la altura, con su récord, % de puntos, efecto altura y partidos.
+
+    La sede habitual de cada club sale de todos sus partidos de local de la temporada (aunque se pida un torneo) para que su clase no cambie de un torneo al otro."""
+    frame = release.q(
+        "SELECT m.match_id, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.estadio, m.ciudad, v.altitud_msnm AS altitude_m "
+        "FROM matches m LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad WHERE m.season = ?",
+        [season],
+    )
+    if frame.empty:
+        raise NotFound(f"no hay partidos de {season}")
+    bases = elevation.home_altitudes(frame)
+    counted = frame["home_score"].notna() & frame["away_score"].notna() & (frame["status"].fillna("").str.lower() != "annulled")
+    played = frame[counted & ((frame["tournament"] == tournament) if tournament != "Acumulada" else True)]
+    shared = ["match_id", "tournament", "round_number", "date", "estadio", "ciudad", "altitude_m"]
+    home = played[shared].assign(team_id=played["home_id"], rival_id=played["away_id"], is_home=True, gf=played["home_score"], ga=played["away_score"])
+    away = played[shared].assign(team_id=played["away_id"], rival_id=played["home_id"], is_home=False, gf=played["away_score"], ga=played["home_score"])
+    sides = pd.concat([home, away], ignore_index=True)
+
+    def team_ref(team_id: Any) -> dict[str, Any]:
+        info = release.team(_int(team_id)) or {}
+        return {key: info.get(key) for key in ("team_id", "name", "color", "crest")}
+
+    def clubs(club_band: str, venue_band: str) -> list[dict[str, Any]]:
+        rows = []
+        for club in elevation.club_rows(sides, bases, club_band, venue_band):
+            matches = [
+                {
+                    "match_id": _int(match["match_id"]), "tournament": match["tournament"], "round_number": _int(match["round_number"]), "date": _iso(match["date"]), "home": bool(match["is_home"]),
+                    "rival": team_ref(match["rival_id"]), "estadio": _py(match["estadio"]), "ciudad": _py(match["ciudad"]), "altitude_m": _py(match["altitude_m"]),
+                    "gf": _int(match["gf"]), "ga": _int(match["ga"]), "result": match["result"],
+                }
+                for match in club["matches"]
+            ]
+            rows.append({**team_ref(club["team_id"]), **{key: club[key] for key in ("base_altitude_m", "played", "wins", "draws", "losses", "points", "pct", "home_played", "home_pct", "effect")}, "matches": matches})
+        return rows
+
+    return {
+        "release_id": release.release_id, "season": season, "tournament": tournament, "cuts": {"llano_max_m": elevation.LLANO_MAX_M, "altura_min_m": elevation.ALTURA_MIN_M},
+        "high_clubs": clubs("altura", "llano"), "low_clubs": clubs("llano", "altura"), "matches_considered": int(len(played)), "unknown_matches": int(played["altitude_m"].isna().sum()),
+    }
+
+
 def _league_note(condition: str, altitude: str, unknown_altitude: int) -> str | None:
     """Aviso al pie de la tabla cuando no es la oficial: sin sanciones, y qué sedes cuentan si se filtró por altura."""
     if condition == "general" and altitude == "todas":

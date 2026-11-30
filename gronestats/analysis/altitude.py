@@ -46,6 +46,52 @@ def cut_text(selected: str) -> str:
     return f"menos de {thousands(LLANO_MAX_M)} m" if selected == "llano" else f"{thousands(ALTURA_MIN_M)} m o más"
 
 
+def home_altitudes(matches: pd.DataFrame) -> pd.Series:
+    """Sede habitual de cada club: la mediana de la altitud de sus partidos de local (``home_id``, ``altitude_m``). Un club sin partidos de local con altitud no tiene."""
+    return matches.groupby("home_id")["altitude_m"].median().dropna()
+
+
+def result_letter(goals_for: float, goals_against: float) -> str:
+    return "G" if goals_for > goals_against else "E" if goals_for == goals_against else "P"
+
+
+def club_rows(sides: pd.DataFrame, bases: pd.Series, club_band: str, venue_band: str) -> list[dict]:
+    """Los clubes de ``club_band`` (por su sede habitual) frente a los partidos que jugaron en sedes de ``venue_band``, del que más puntos saca al que menos.
+
+    ``sides`` trae un partido jugado por fila y por equipo (``match_id``, ``team_id``, ``rival_id``, ``is_home``, ``gf``, ``ga``, ``altitude_m`` y lo que se quiera mostrar del partido).
+    El efecto es el % de puntos de local menos el % en ese contexto, y «de local» es ser local por fixture en una sede del mismo tipo que la habitual: así un «local» de llano que
+    juega en una sede de altura no cuenta como de local. Un club sin partidos en el contexto no aparece.
+    """
+    clubs = {int(team) for team, meters in bases.items() if band(meters) == club_band}
+    mine = sides[sides["team_id"].isin(clubs)]
+    venue = mine["altitude_m"].map(band)
+    rows = []
+    for team, games in mine.groupby("team_id"):
+        context = games[venue.loc[games.index] == venue_band]
+        if context.empty:
+            continue
+        if "date" in context:
+            context = context.sort_values("date")
+        home = games[games["is_home"].astype(bool) & (venue.loc[games.index] == club_band)]
+        record = _record(context)
+        home_record = _record(home)
+        pct, home_pct = points_pct(*record), points_pct(*home_record)
+        rows.append(
+            {
+                "team_id": int(team), "base_altitude_m": float(bases[team]), "played": len(context), "wins": record[0], "draws": record[1], "losses": record[2],
+                "points": 3 * record[0] + record[1], "pct": pct, "home_played": len(home), "home_pct": home_pct,
+                "effect": None if pct is None or home_pct is None else home_pct - pct,
+                "matches": [{**row, "result": result_letter(row["gf"], row["ga"])} for row in context.drop(columns=["team_id"]).to_dict("records")],
+            }
+        )
+    return sorted(rows, key=lambda row: (-row["pct"], -row["played"], row["team_id"]))
+
+
+def _record(games: pd.DataFrame) -> tuple[int, int, int]:
+    wins, draws = int((games["gf"] > games["ga"]).sum()), int((games["gf"] == games["ga"]).sum())
+    return wins, draws, len(games) - wins - draws
+
+
 def points_pct(wins: int, draws: int, losses: int) -> float | None:
     """Puntos obtenidos sobre los posibles (3 por partido), de 0 a 1; ``None`` sin partidos."""
     games = wins + draws + losses
