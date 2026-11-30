@@ -20,6 +20,7 @@ import pandas as pd
 from gronestats.analysis import altitude as elevation
 from gronestats.analysis.clean_sheets import CLEAN_SHEET_MIN_MINUTES, clean_sheets, involvement, summarize, team_games
 from gronestats.analysis.contexts import BANDS, LEVELS, played_games, record, split
+from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
@@ -31,6 +32,7 @@ from gronestats.analysis.teammates import MIN_MINUTES as TEAMMATE_MIN_MINUTES
 from gronestats.analysis.team_metrics import GROUPS as TEAM_GROUPS
 from gronestats.analysis.team_metrics import METRICS as TEAM_METRICS
 from gronestats.analysis.team_metrics import OWN_XG_KEY, TeamMetric
+from gronestats.analysis.style import BLOCK_SIZE, blocks, figure, per_match
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, simulate_scenario, tournament_state
 from gronestats.analysis.title_race import EloParams
 from gronestats.api.store import Release, records
@@ -575,6 +577,61 @@ def _context_splits(grouped: dict[str, list[dict[str, Any]]]) -> dict[str, dict[
             "unknown_level": sum(1 for game in played if level(game) is None), "unknown_importance": sum(1 for game in played if band(game) is None),
         }
     return result
+
+
+STYLE_STATS = ("possession", "shots", "shots_on_target", "passes", "accurate_passes", "fouls", "xg")
+
+
+def team_style(release: Release, team_id: int, season: int, tournament: str) -> dict[str, Any]:
+    """Estilo de juego del equipo en bloques consecutivos de ``BLOCK_SIZE`` partidos del torneo (o de la temporada entera, «Acumulada»); ver ``analysis/style.py``.
+
+    ``overall`` son los promedios de todos los partidos jugados y ``blocks`` los de cada bloque, con su figura. Un partido anulado o adjudicado no cuenta."""
+    team = release.team(team_id)
+    if team is None:
+        raise NotFound(f"no existe el equipo {team_id}")
+    base = {"release_id": release.release_id, "team": team, "season": season, "tournament": tournament, "block_size": BLOCK_SIZE}
+    condition, extra = ("", []) if tournament == "Acumulada" else ("AND tournament = ?", [tournament])
+    frame = release.q(
+        "SELECT match_id, tournament, round_number, date, status, home_id, away_id, home_score, away_score FROM matches "
+        f"WHERE season = ? AND (home_id = ? OR away_id = ?) AND home_score IS NOT NULL AND away_score IS NOT NULL {condition}",
+        [season, team_id, team_id, *extra],
+    )
+    frame = frame[~is_annulled(frame["status"]) & ~is_official_award(frame["status"])]
+    if frame.empty:
+        return {**base, "overall": None, "blocks": [], "missing_reason": "no_data"}
+    ids = [int(value) for value in frame["match_id"]]
+    marks = ", ".join("?" for _ in ids)
+    stats = {
+        (int(row["match_id"]), int(row["team_id"])): {key: _py(row[key]) for key in STYLE_STATS}
+        for row in records(release.q(f"SELECT match_id, team_id, {', '.join(STYLE_STATS)} FROM team_match_stats WHERE match_id IN ({marks})", ids))
+    }
+    ratings = release.q(f"SELECT match_id, player_id, rating, minutesplayed AS minutes FROM player_match WHERE team_id = ? AND match_id IN ({marks})", [team_id, *ids])
+    games = []
+    for row in frame.itertuples():
+        is_home = int(row.home_id) == team_id
+        scored, conceded = (int(row.home_score), int(row.away_score)) if is_home else (int(row.away_score), int(row.home_score))
+        rival_id = int(row.away_id if is_home else row.home_id)
+        own, rival = stats.get((int(row.match_id), team_id)), stats.get((int(row.match_id), rival_id))
+        games.append(
+            {
+                "match_id": int(row.match_id), "date": _iso(row.date), "round_number": _int(row.round_number), "tournament": str(row.tournament), "result": "G" if scored > conceded else "E" if scored == conceded else "P",
+                "goals_for": scored, "goals_against": conceded, "own": own if own and rival else None, "rival": rival if own and rival else None,
+            }
+        )
+    chunks = []
+    for index, block in enumerate(blocks(games), start=1):
+        in_block = {game["match_id"] for game in block}
+        star = figure([{"player_id": int(row.player_id), "rating": _py(row.rating), "minutes": _py(row.minutes)} for row in ratings.itertuples() if int(row.match_id) in in_block])
+        if star is not None:
+            name = release.q("SELECT name, short_name, photo FROM players WHERE player_id = ?", [star["player_id"]])
+            star = {**star, "name": _py(name.iloc[0]["name"]) if not name.empty else None, "photo": Release.photo_url(_py(name.iloc[0]["photo"])) if not name.empty else None}
+        chunks.append(
+            {
+                "index": index, "complete": len(block) == BLOCK_SIZE, "first_round": block[0]["round_number"], "last_round": block[-1]["round_number"], "first_date": block[0]["date"], "last_date": block[-1]["date"],
+                "tournament": block[0]["tournament"] if len({game["tournament"] for game in block}) == 1 else None, "stats": per_match(block), "figure": star,
+            }
+        )
+    return {**base, "overall": per_match(games), "blocks": chunks, "missing_reason": None}
 
 
 def team_title_race(release: Release, team_id: int, season: int, tournament: str | None) -> dict[str, Any]:

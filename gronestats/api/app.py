@@ -262,6 +262,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     def team_title_race(team_id: int, season: int, tournament: Tournament | None = None) -> dict[str, Any]:
         return run(queries.team_title_race, team_id, season, tournament.value if tournament else None)
 
+    @app.get("/v1/teams/{team_id}/seasons/{season}/style")
+    def team_style(team_id: int, season: int, tournament: Tournament = Tournament.clausura) -> dict[str, Any]:
+        return run(queries.team_style, team_id, season, tournament.value)
+
     @app.get("/v1/teams/{team_id}/seasons/{season}/players")
     def team_players(team_id: int, season: int) -> dict[str, Any]:
         return run(queries.team_players, team_id, season)
