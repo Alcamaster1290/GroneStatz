@@ -31,13 +31,21 @@ pip install playwright && playwright install chromium
 ### Comando principal
 
 ```bash
-python -m gronestats.scrapers.dechalaca.run
+# Liga 3 2025 (Alianza Lima B y Universitario B) viene incorporada; el resto sale del catálogo
+# docs/recursos-dashboard/datos-de-apoyo/dechalaca_catalogo.csv
+python -m gronestats.scrapers.dechalaca.run scrape --league "Liga 3 Peru" --season 2025
+python -m gronestats.scrapers.dechalaca.run scrape --league "Liga 1 Peru" --season 2026 --limit 2   # prueba corta
 ```
+
+El scraper usa su propio User-Agent (`GroneStats-research`), pausa de 1,5 s entre peticiones, reintenta con espera creciente ante 429/5xx, respeta el `robots.txt` y se detiene si el sitio responde 403. Sin `--limit`, descarga todas las fichas de la competición; la caché en disco hace que repetir el comando no vuelva a pedir lo ya descargado.
 
 #### Flags disponibles
 
 | Flag | Descripción |
 |---|---|
+| `--league`, `--season` | Competición a descargar (obligatorios). |
+| `--catalog` | Catálogo CSV distinto del versionado. |
+| `--limit N` | Solo los primeros N partidos de cada fase (para probar). |
 | `--layer1-only` | Solo descubre partidos y descarga las fichas HTML estáticas (sin sheets, sin staging, sin parquets). Útil para un primer reconocimiento. |
 | `--no-build` | Ejecuta todo el pipeline hasta staging pero omite la construcción final de parquets. |
 | `--force` | Ignora el caché en disco y re-descarga todo (fichas, sheets e índices). |

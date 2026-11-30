@@ -4,7 +4,6 @@ import re
 
 from bs4 import BeautifulSoup
 
-from .config import TARGET_TEAMS
 from .models import Match
 
 # Texto del anchor: "FINAL: Alianza Lima B 3 - Boys B 0"
@@ -13,13 +12,15 @@ _SCORE_RE = re.compile(
 )
 
 
-def _is_target(local: str, visitante: str) -> bool:
+def _is_target(local: str, visitante: str, teams: tuple[str, ...] | None) -> bool:
+    if teams is None:
+        return True
     texto = f"{local} {visitante}".lower()
-    return any(team in texto for team in TARGET_TEAMS)
+    return any(team in texto for team in teams)
 
 
-def parse_index(html: str, *, fase: str, base_url: str) -> list[Match]:
-    """Extrae los partidos FINALIZADOS de equipos objetivo desde una página índice."""
+def parse_index(html: str, *, fase: str, base_url: str, teams: tuple[str, ...] | None = None) -> list[Match]:
+    """Extrae los partidos FINALIZADOS de una página índice; con `teams`, solo los de esos equipos."""
     soup = BeautifulSoup(html, "lxml")
     prefix = base_url.rstrip("/") + "/"
     seen: dict[str, Match] = {}
@@ -40,7 +41,7 @@ def parse_index(html: str, *, fase: str, base_url: str) -> list[Match]:
 
         local = m.group("local").strip()
         visitante = m.group("visit").strip()
-        if not _is_target(local, visitante):
+        if not _is_target(local, visitante, teams):
             continue
 
         seen[slug] = Match(

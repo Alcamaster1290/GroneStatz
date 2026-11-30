@@ -80,7 +80,14 @@ def test_validate_record_detecta_goleador_fuera_de_alineacion() -> None:
 
 def test_write_record_sanitiza_nombre_de_archivo(tmp_path) -> None:
     from gronestats.scrapers.dechalaca.staging import write_record
-    rec = {"match_id": "universitario-b-pacífico-fc"}
+    rec = {"fase": "fase-final", "match_id": "universitario-b-pacífico-fc"}
     out = write_record(rec, tmp_path)
-    assert out.name == "universitario-b-pacifico-fc.json"  # ascii-safe
+    assert out.name == "fase-final-universitario-b-pacifico-fc.json"  # ascii-safe y con la fase
     assert out.exists()
+
+
+def test_el_mismo_slug_en_fases_distintas_no_se_pisa(tmp_path) -> None:
+    from gronestats.scrapers.dechalaca.staging import write_record
+    a = write_record({"fase": "apertura", "match_id": "a-b"}, tmp_path)
+    b = write_record({"fase": "clausura", "match_id": "a-b"}, tmp_path)
+    assert a != b and a.exists() and b.exists()

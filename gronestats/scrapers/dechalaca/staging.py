@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from .models import Goal, Match, to_dict
-from .util import safe_stem
+from .util import match_stem
 
 
 def build_match_record(match: Match, *, static_goals: list[Goal], capa2: dict) -> dict:
@@ -55,6 +55,6 @@ def validate_record(rec: dict) -> list[str]:
 
 def write_record(rec: dict, staging_dir: Path) -> Path:
     staging_dir.mkdir(parents=True, exist_ok=True)
-    out = staging_dir / f"{safe_stem(rec['match_id'])}.json"
+    out = staging_dir / f"{match_stem(rec.get('fase', ''), rec['match_id'])}.json"
     out.write_text(json.dumps(rec, ensure_ascii=False, indent=2), encoding="utf-8")
     return out

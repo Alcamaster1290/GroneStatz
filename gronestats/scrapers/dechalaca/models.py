@@ -14,6 +14,12 @@ class Match:
     goles_local: int
     goles_visitante: int
 
+    @property
+    def stem(self) -> str:
+        from .util import match_stem
+
+        return match_stem(self.fase, self.match_id)
+
 
 @dataclass(frozen=True)
 class Goal:

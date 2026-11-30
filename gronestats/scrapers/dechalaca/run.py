@@ -2,17 +2,20 @@ from __future__ import annotations
 
 import argparse
 import csv
+import sys
 from pathlib import Path
 
-from . import config
+import requests
+
 from .build_parquets import build_parquets
-from .fetch import fetch_html
+from .competitions import BASE, Competition, select
+from .fetch import Blocked, Robots, fetch_html
 from .ficha_parser import parse_goals
 from .ficha_sheet import extract_sheet_url, parse_ficha_sheet
 from .index_scraper import parse_index
 from .models import Match
 from .staging import build_match_record, validate_record, write_record
-from .util import safe_stem
+from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
 
 
 def _log_row(path: Path, header: list[str], row: list) -> None:
@@ -25,12 +28,22 @@ def _log_row(path: Path, header: list[str], row: list) -> None:
         w.writerow(row)
 
 
-def discover_matches(layout, *, force: bool = False) -> list[Match]:
+def discover_matches(
+    comp: Competition,
+    layout,
+    *,
+    force: bool = False,
+    limit: int | None = None,
+    session: requests.Session | None = None,
+    robots: Robots | None = None,
+) -> list[Match]:
+    """Partidos terminados de cada fase de la competición (con `limit`, solo los primeros N de cada fase)."""
     matches: list[Match] = []
-    for fase, base_url in config.PHASES.items():
-        cache = layout.raw_dir / "index" / f"{fase}.html"
-        html = fetch_html(base_url, cache, force=force)
-        matches.extend(parse_index(html, fase=fase, base_url=base_url))
+    for phase in comp.phases:
+        cache = layout.raw_dir / "index" / f"{phase.key}.html"
+        html = fetch_html(phase.url, cache, force=force, session=session, robots=robots)
+        found = parse_index(html, fase=phase.key, base_url=phase.url, teams=comp.teams)
+        matches.extend(found[:limit] if limit else found)
     return matches
 
 
@@ -45,70 +58,113 @@ def write_manifest(matches: list[Match], layout) -> Path:
     return manifest
 
 
-def process_match(m: Match, layout, *, force: bool = False) -> list[str]:
+def process_match(
+    m: Match,
+    layout,
+    *,
+    force: bool = False,
+    session: requests.Session | None = None,
+    robots: Robots | None = None,
+) -> list[str]:
     """Descarga ficha + sheet, parsea capa1+capa2, valida y escribe staging JSON.
 
     Devuelve la lista de issues de validación (vacía si todo ok).
     """
-    stem = safe_stem(m.match_id)
-    article_html = fetch_html(m.url, layout.raw_dir / "fichas" / f"{stem}.html", force=force)
+    stem = m.stem
+    article_html = fetch_html(m.url, layout.raw_dir / "fichas" / f"{stem}.html", force=force, session=session, robots=robots)
     static_goals = parse_goals(article_html, match_id=m.match_id)
 
     sheet_url = extract_sheet_url(article_html)
     if sheet_url:
-        sheet_html = fetch_html(sheet_url, layout.raw_dir / "sheets" / f"{stem}.html", force=force)
+        sheet_html = fetch_html(sheet_url, layout.raw_dir / "sheets" / f"{stem}.html", force=force, session=session)
         capa2 = parse_ficha_sheet(sheet_html, match=m)
     else:
         capa2 = {"meta": {}, "goals": [], "lineups": [], "cards": []}
-        _log_row(layout.raw_dir / "fallback_needed.csv",
-                 ["match_id", "motivo"], [m.match_id, "sin google sheet embebido"])
+        _log_row(layout.raw_dir / "fallback_needed.csv", ["match_id", "motivo"], [m.match_id, "sin google sheet embebido"])
 
     rec = build_match_record(m, static_goals=static_goals, capa2=capa2)
     write_record(rec, layout.staging_dir)
     return validate_record(rec)
 
 
-def main() -> None:
-    ap = argparse.ArgumentParser(description="Scraper Liga 3 2025 (AL B / U B) desde dechalaca")
-    ap.add_argument("--layer1-only", action="store_true",
-                    help="solo descubrir + descargar fichas estáticas (sin sheets ni staging)")
-    ap.add_argument("--no-build", action="store_true", help="no construir parquets al final")
-    ap.add_argument("--force", action="store_true", help="ignora cache y re-descarga")
-    args = ap.parse_args()
-
-    layout = config.layout()
-    matches = discover_matches(layout, force=args.force)
+def scrape(
+    comp: Competition,
+    *,
+    repo_root: Path | None = None,
+    layer1_only: bool = False,
+    build: bool = True,
+    force: bool = False,
+    limit: int | None = None,
+    session: requests.Session | None = None,
+    robots: Robots | None = None,
+) -> dict:
+    """Corre el flujo completo de una competición. Un `Blocked` (403) lo corta y se propaga."""
+    layout = comp.layout(repo_root)
+    matches = discover_matches(comp, layout, force=force, limit=limit, session=session, robots=robots)
     manifest = write_manifest(matches, layout)
-    print(f"Partidos objetivo descubiertos: {len(matches)} -> {manifest}")
+    print(f"{comp.league} {comp.season}: {len(matches)} partidos descubiertos -> {manifest}")
 
-    if args.layer1_only:
+    errors = layout.raw_dir / "errors.csv"
+    if layer1_only:
         for m in matches:
-            stem = safe_stem(m.match_id)
             try:
-                fetch_html(m.url, layout.raw_dir / "fichas" / f"{stem}.html", force=args.force)
+                fetch_html(m.url, layout.raw_dir / "fichas" / f"{m.stem}.html", force=force, session=session, robots=robots)
+            except Blocked:
+                raise
             except Exception as err:  # noqa: BLE001
-                _log_row(layout.raw_dir / "errors.csv", ["match_id", "stage", "error"],
-                         [m.match_id, "fetch_ficha", repr(err)])
+                _log_row(errors, ["match_id", "stage", "error"], [m.match_id, "fetch_ficha", repr(err)])
         print("Fichas estáticas descargadas (cache en raw/fichas/).")
-        return
+        return {"matches": len(matches), "processed": 0}
 
     review = layout.staging_dir / "review_manual.csv"
     processed = 0
     for m in matches:
         try:
-            issues = process_match(m, layout, force=args.force)
+            issues = process_match(m, layout, force=force, session=session, robots=robots)
             processed += 1
-            for i in issues:
-                _log_row(review, ["match_id", "issue"], [m.match_id, i])
+            for issue in issues:
+                _log_row(review, ["match_id", "issue"], [m.match_id, issue])
+        except Blocked:
+            raise
         except Exception as err:  # noqa: BLE001
-            _log_row(layout.raw_dir / "errors.csv", ["match_id", "stage", "error"],
-                     [m.match_id, "process", repr(err)])
+            _log_row(errors, ["match_id", "stage", "error"], [m.match_id, "process", repr(err)])
     print(f"Partidos procesados a staging: {processed}/{len(matches)}")
 
-    if not args.no_build:
+    if build:
         build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir)
         print(f"Parquets curated escritos en {layout.curated_dir}")
+    return {"matches": len(matches), "processed": processed}
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Scraper de las fichas de dechalaca (Liga 1, 2 y 3)")
+    sub = ap.add_subparsers(dest="command", required=True)
+
+    sc = sub.add_parser("scrape", help="descarga, parsea y cura una competición del catálogo")
+    sc.add_argument("--league", required=True, help='p. ej. "Liga 1 Peru"')
+    sc.add_argument("--season", type=int, required=True)
+    sc.add_argument("--catalog", type=Path, default=None, help="catálogo CSV (por defecto, el versionado en docs/)")
+    sc.add_argument("--limit", type=int, default=None, help="solo los primeros N partidos de cada fase (pruebas)")
+    sc.add_argument("--layer1-only", action="store_true", help="solo descubrir + fichas estáticas")
+    sc.add_argument("--no-build", action="store_true", help="no construir parquets al final")
+    sc.add_argument("--force", action="store_true", help="ignora cache y re-descarga")
+
+    args = ap.parse_args(argv)
+    if args.command == "scrape":
+        try:
+            comp = select(args.league, args.season, args.catalog)
+        except LookupError as err:
+            print(err, file=sys.stderr)
+            return 1
+        session = requests.Session()
+        robots = Robots(BASE, session=session)
+        try:
+            scrape(comp, layer1_only=args.layer1_only, build=not args.no_build, force=args.force, limit=args.limit, session=session, robots=robots)
+        except Blocked as err:
+            print(f"El sitio respondió 403 en {err}. Se detiene el lote; la cache queda intacta, reintenta más tarde.", file=sys.stderr)
+            return 2
+    return 0
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

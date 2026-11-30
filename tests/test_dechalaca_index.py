@@ -3,14 +3,16 @@ from __future__ import annotations
 from pathlib import Path
 
 from gronestats.scrapers.dechalaca.index_scraper import parse_index
-from gronestats.scrapers.dechalaca.config import PHASES
+from gronestats.scrapers.dechalaca.competitions import liga3_2025
 
 FIXTURE = Path("tests/fixtures/dechalaca/index_fase_regional.html")
+COMP = liga3_2025()
+BASE_URL = {p.key: p.url for p in COMP.phases}["fase-regional"]
 
 
 def test_parse_index_encuentra_partido_de_alianza_lima_b() -> None:
     html = FIXTURE.read_text(encoding="utf-8")
-    matches = parse_index(html, fase="fase-regional", base_url=PHASES["fase-regional"])
+    matches = parse_index(html, fase="fase-regional", base_url=BASE_URL, teams=COMP.teams)
 
     by_id = {m.match_id: m for m in matches}
     assert "alianza-lima-b-boys-b" in by_id
@@ -25,7 +27,7 @@ def test_parse_index_encuentra_partido_de_alianza_lima_b() -> None:
 
 def test_parse_index_solo_devuelve_equipos_objetivo() -> None:
     html = FIXTURE.read_text(encoding="utf-8")
-    matches = parse_index(html, fase="fase-regional", base_url=PHASES["fase-regional"])
+    matches = parse_index(html, fase="fase-regional", base_url=BASE_URL, teams=COMP.teams)
 
     assert matches, "debe encontrar al menos un partido objetivo"
     for m in matches:
@@ -35,6 +37,14 @@ def test_parse_index_solo_devuelve_equipos_objetivo() -> None:
 
 def test_parse_index_no_duplica_partidos() -> None:
     html = FIXTURE.read_text(encoding="utf-8")
-    matches = parse_index(html, fase="fase-regional", base_url=PHASES["fase-regional"])
+    matches = parse_index(html, fase="fase-regional", base_url=BASE_URL, teams=COMP.teams)
     ids = [m.match_id for m in matches]
     assert len(ids) == len(set(ids))
+
+
+def test_parse_index_sin_filtro_devuelve_todos_los_partidos() -> None:
+    html = FIXTURE.read_text(encoding="utf-8")
+    todos = parse_index(html, fase="fase-regional", base_url=BASE_URL)
+    objetivo = parse_index(html, fase="fase-regional", base_url=BASE_URL, teams=COMP.teams)
+    assert len(todos) > len(objetivo) > 0
+    assert {m.match_id for m in objetivo} <= {m.match_id for m in todos}
