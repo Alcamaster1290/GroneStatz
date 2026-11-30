@@ -301,6 +301,10 @@ def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Matc
         # filas de goles se leían como cambios y el anotador quedaba como suplente que "entró" al minuto del gol.
         if _strip_accents(cells[0]) == "MIN":
             break
+        # Un cambio siempre trae su minuto (o `-` si ese lado no tuvo): la leyenda `Capitán / La figura / MIN ...`
+        # que sigue en los partidos sin goles no lo trae y no es un cambio.
+        if not any(re.match(r"\d", c) for c in (cells[0], cells[3])):
+            break
         # Bloque izquierdo -> local ; bloque derecho -> visitante.
         blocks = (
             (cells[0], cells[1], cells[2], by_name_local, match.local),

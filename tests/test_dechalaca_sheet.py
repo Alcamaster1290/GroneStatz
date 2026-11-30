@@ -252,3 +252,24 @@ def test_una_errata_en_la_tabla_de_cambios_se_asocia_por_parecido_y_queda_anotad
     for team in (match.local, match.visitante):
         propios = [p for p in result["lineups"] if p["equipo"] == team]
         assert sum(p["min_entra"] is not None for p in propios) == sum(p["min_sale"] is not None for p in propios)
+
+
+def test_la_leyenda_que_sigue_a_los_cambios_en_un_partido_sin_goles_no_se_lee_como_cambio() -> None:
+    """Regresión: «Capitán», «MIN» y «Tarjeta amarilla» llegaban a la búsqueda de jugadores como si fueran nombres."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import _apply_substitutions
+
+    rows = [
+        ["MIN", "Entra", "Sale", "MIN", "Entra", "Sale"],
+        ["46", "Osorio, Sebastián", "Cabanillas, Fabián", "-", "-", "-"],
+        ["", "Capitán", "", "La figura", "MIN", "Tarjeta amarilla", "MIN", "Tarjeta roja"],
+    ]
+    lineups = [
+        {"equipo": "L", "jugador": "Osorio, Sebastián", "es_titular": True, "min_entra": None, "min_sale": None},
+        {"equipo": "L", "jugador": "Cabanillas, Fabián", "es_titular": True, "min_entra": None, "min_sale": None},
+    ]
+    match = Match(match_id="x", fase="f", url="", local="L", visitante="V", goles_local=0, goles_visitante=0)
+
+    notes = _apply_substitutions(rows, lineups, match)
+
+    assert notes == []
+    assert lineups[0]["min_entra"] == 46 and lineups[1]["min_sale"] == 46
