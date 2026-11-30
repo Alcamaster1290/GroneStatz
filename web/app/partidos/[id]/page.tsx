@@ -216,7 +216,7 @@ export default async function MatchPage({ params }: Props) {
               <ShotMap
                 key={String(isHome)}
                 caption={`Tiros de ${(isHome ? home : away).team?.name}`}
-                shots={shots.filter((shot) => shot.is_home === isHome).map((shot) => ({ x: shot.x, y: shot.y, xg: shot.xg, is_goal: shot.is_goal, minute: shot.minute, label: shot.player_name }))}
+                shots={shots.filter((shot) => shot.is_home === isHome).map((shot) => ({ x: shot.x, y: shot.y, xg: shot.xg, is_goal: shot.is_goal, minute: shot.minute, label: shot.player_name, shot_type: shot.shot_type, body_part: shot.body_part, situation: shot.situation }))}
               />
             ))}
           </div>

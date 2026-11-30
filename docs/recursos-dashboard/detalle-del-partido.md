@@ -62,3 +62,12 @@ La orientación no cambia (sigue `coordenadas-y-orientacion.md`); cambia cómo s
 - Selector **Los dos / local / visita**, casilla **Forma del equipo** (envolvente convexa de los jugadores de campo, sin el arquero: `convexHull`) y casilla **Apellidos**.
 - Pasar el cursor, enfocar con el teclado o pulsar un jugador (en el dibujo o en la lista de abajo) lo destaca, atenúa al resto y muestra nombre, equipo, camiseta, posición, toques y minutos; pulsar lo fija y pulsarlo otra vez lo suelta.
 - La lista de jugadores bajo el dibujo sirve para encontrar a quien queda tapado en el centro de la cancha.
+
+## Mapa de tiros: aspecto e interacción (2026-11-29)
+Mismo criterio que el heatmap y las posiciones promedio; el componente es `web/components/ShotMap.tsx` y la lógica pura está en `web/lib/shots.ts` (con pruebas). La orientación no cambia: media cancha ofensiva con el arco arriba, `x` es la distancia a la línea de fondo del arco que se ataca.
+- **Cada resultado se dibuja distinto**, sin depender solo del color: gol lleno con borde oscuro, atajado medio lleno, palo con borde punteado, fuera hueco y bloqueado gris. El tamaño sigue siendo el xG.
+- **Fichas de filtro** de resultado, parte del cuerpo y origen de la jugada (juego abierto, pelota parada, penal), con el conteo de cada valor. Solo aparece una fila si hay al menos dos valores distintos. Los tiros apagados se desvanecen, no desaparecen de golpe. «Mostrar todos» restablece.
+- **Resumen en vivo:** tiros, goles, xG y goles menos xG de lo que se ve.
+- **Detalle de un tiro** (cursor, teclado o pulsar para fijarlo): quién o contra quién, minuto, resultado, xG, parte del cuerpo, cómo empezó la jugada y la distancia aproximada al arco (`x` es el % de los 105 m y `y` el % de los 68 m; el punto penal da unos 12 m, igual que el 11,5 de Opta). Una línea punteada une el tiro con el arco.
+- **Teclado:** una sola parada de tabulador; las flechas recorren los tiros visibles por minuto, Enter fija y Escape suelta.
+- Cancha con franjas de césped y arcos de esquina, como las otras.

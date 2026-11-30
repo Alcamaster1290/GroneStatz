@@ -161,7 +161,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               {shots && shots.shots.length > 0 ? (
                 <ShotMap
                   caption={`Tiros de ${player.name} en ${selected}`}
-                  shots={shots.shots.map((shot) => ({ x: shot.x, y: shot.y, xg: shot.xg, is_goal: shot.is_goal, minute: shot.minute, label: shot.rival ? `vs ${shot.rival}${shot.date ? ` (${formatDate(shot.date)})` : ""}` : null }))}
+                  shots={shots.shots.map((shot) => ({ x: shot.x, y: shot.y, xg: shot.xg, is_goal: shot.is_goal, minute: shot.minute, shot_type: shot.shot_type, body_part: shot.body_part, situation: shot.situation, label: shot.rival ? `vs ${shot.rival}${shot.date ? ` (${formatDate(shot.date)})` : ""}` : null }))}
                 />
               ) : (
                 <p className="text-muted">Sin tiros registrados en esta temporada ({shots?.missing_reason ?? "sin dato"}).</p>
