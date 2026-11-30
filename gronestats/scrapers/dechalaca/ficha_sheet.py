@@ -1,0 +1,386 @@
+"""Capa 2 PRIMARIA: parser de la ficha embebida como Google Sheet publicado.
+
+Cada ficha de dechalaca embebe "La Ficha" completa como una hoja de cálculo de
+Google publicada en HTML (`docs.google.com/spreadsheets/d/e/.../pubhtml`), vía un
+`<iframe>` cuyo `src` está en el HTML ESTÁTICO del artículo. Ese pubhtml devuelve
+un único `<table>` (~44 filas) con TODOS los datos del partido.
+
+Este módulo:
+  1. `extract_sheet_url(article_html)` -> localiza el src del iframe de la hoja.
+  2. `parse_ficha_sheet(sheet_html, match=...)` -> parsea la tabla a un dict.
+
+Es determinista (sin visión en runtime). La vía de visión (`lineup_extractor`)
+es solo un fallback para fichas que no expongan su hoja publicada.
+
+Layout de la tabla (verificado sobre el fixture alianza-lima-b-boys-b):
+  La PRIMERA celda de cada fila es el número de fila del gutter de Google Sheets
+  (1, 2, 3, ...); el contenido real empieza en la celda de índice 1.
+
+  - Cabecera meta: filas con etiquetas EST (estadio), CIU (ciudad), FEC (fecha),
+    HOR (hora), TOR (torneo) en la columna izquierda; ARB (árbitro) y asistentes
+    en la derecha.
+  - Fila de equipos+formaciones: "Alianza Lima B (4-2-3-1)" | "Sport Boys B (...)".
+  - Fila de cabecera de jugadores: `# Jugadores 1A 2A TR Nota` (x2: local | visita).
+  - Filas de jugadores (13 celdas: gutter + 6 local + 6 visita). Por bloque:
+    [dorsal, nombre, 1A(min amarilla 1), 2A(min amarilla 2), TR(min roja), nota].
+    Los primeros ~11 son titulares; el resto, suplentes.
+  - Fila DT: `DT <nombre local> DT <nombre visita>`.
+  - Cabecera de cambios: `MIN Entra Sale` (x2), seguida de las filas de cambios.
+  - Cabecera de goles: `MIN Anotador Cuerpo Tipo` (x2), seguida de los goles.
+"""
+from __future__ import annotations
+
+import html as _html
+import re
+import unicodedata
+from typing import Any
+
+from bs4 import BeautifulSoup
+
+from .models import Match
+
+__all__ = ["extract_sheet_url", "parse_ficha_sheet"]
+
+
+# ---------------------------------------------------------------------------
+# extract_sheet_url
+# ---------------------------------------------------------------------------
+
+def extract_sheet_url(article_html: str) -> str | None:
+    """Devuelve el src del iframe de Google Sheets (pubhtml) o None si no existe.
+
+    Hay otros iframes en la página (radio zeno.fm, Facebook); se elige SOLO el de
+    `docs.google.com/spreadsheets`. El src se devuelve decodificado (`&amp;`->`&`).
+    """
+    soup = BeautifulSoup(article_html, "lxml")
+    for iframe in soup.find_all("iframe"):
+        src = iframe.get("src")
+        if src and "docs.google.com/spreadsheets" in src:
+            return _html.unescape(src)
+    return None
+
+
+# ---------------------------------------------------------------------------
+# helpers
+# ---------------------------------------------------------------------------
+
+def _strip_accents(text: str) -> str:
+    nfkd = unicodedata.normalize("NFKD", text)
+    return "".join(c for c in nfkd if not unicodedata.combining(c)).upper()
+
+
+def _clean(text: str) -> str:
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def _cell_texts(tr: Any) -> list[str]:
+    """Textos de las celdas de una fila. NO expande colspans: cada <td>/<th> = 1 item."""
+    return [_clean(c.get_text()) for c in tr.find_all(["td", "th"])]
+
+
+def _to_int_minute(raw: str | None) -> int | None:
+    """'92+' -> 92, "85'" -> 85, '46' -> 46, '' / '-' -> None."""
+    if not raw:
+        return None
+    m = re.search(r"\d+", raw)
+    return int(m.group()) if m else None
+
+
+def _to_int(raw: str | None) -> int | None:
+    if not raw or raw == "-":
+        return None
+    m = re.fullmatch(r"\d+", raw)
+    return int(m.group()) if m else None
+
+
+def _to_float(raw: str | None) -> float | None:
+    if not raw or raw == "-":
+        return None
+    try:
+        return float(raw.replace(",", "."))
+    except ValueError:
+        return None
+
+
+def _norm_name(name: str) -> str:
+    """Clave de comparación de nombres: sin acentos, sin espacios extra, mayúsculas."""
+    return _strip_accents(_clean(name))
+
+
+# ---------------------------------------------------------------------------
+# parse_ficha_sheet
+# ---------------------------------------------------------------------------
+
+def parse_ficha_sheet(sheet_html: str, *, match: Match) -> dict:
+    soup = BeautifulSoup(sheet_html, "lxml")
+    table = soup.find("table")
+    if table is None:
+        return {"meta": _empty_meta(), "goals": [], "lineups": [], "cards": []}
+
+    # Cada fila lleva un gutter con el número de fila como primera celda; lo
+    # descartamos para trabajar con las columnas reales de contenido.
+    rows: list[list[str]] = []
+    for tr in table.find_all("tr"):
+        cells = _cell_texts(tr)
+        rows.append(cells[1:] if cells else [])
+
+    meta = _parse_meta(rows, match)
+    lineups = _parse_lineups(rows, match)
+    _apply_substitutions(rows, lineups, match)
+    cards = _parse_cards(rows, match)
+    goals = _parse_goals(rows, match)
+
+    return {"meta": meta, "goals": goals, "lineups": lineups, "cards": cards}
+
+
+def _empty_meta() -> dict:
+    return {
+        "fecha": None,
+        "arbitro": None,
+        "estadio": None,
+        "dt_local": None,
+        "dt_visitante": None,
+    }
+
+
+# --- meta -------------------------------------------------------------------
+
+# etiqueta (sin acentos) -> valor está en la celda siguiente de la MISMA fila
+_META_LABELS = {
+    "EST": "estadio",
+    "FEC": "fecha",
+    "ARB": "arbitro",
+}
+
+
+def _parse_meta(rows: list[list[str]], match: Match) -> dict:
+    meta = _empty_meta()
+    for cells in rows:
+        for i, raw in enumerate(cells):
+            label = _strip_accents(raw)
+            key = _META_LABELS.get(label)
+            if key and meta[key] is None and i + 1 < len(cells):
+                value = cells[i + 1]
+                meta[key] = value or None
+        # Fila de DTs: "DT <local> DT <visita>"
+        if cells and _strip_accents(cells[0]) == "DT":
+            dts = [
+                cells[i + 1]
+                for i, raw in enumerate(cells)
+                if _strip_accents(raw) == "DT" and i + 1 < len(cells)
+            ]
+            if dts:
+                meta["dt_local"] = dts[0] or None
+            if len(dts) > 1:
+                meta["dt_visitante"] = dts[1] or None
+    return meta
+
+
+# --- lineups ----------------------------------------------------------------
+
+_MAX_STARTERS = 11
+
+
+def _find_player_header(rows: list[list[str]]) -> int | None:
+    """Índice de la fila de cabecera de jugadores (`# Jugadores 1A 2A TR Nota`)."""
+    for idx, cells in enumerate(rows):
+        norm = [_strip_accents(c) for c in cells]
+        if "JUGADORES" in norm and "NOTA" in norm and "#" in cells:
+            return idx
+    return None
+
+
+def _is_player_row(cells: list[str]) -> bool:
+    """Fila de jugador: 12 columnas de contenido (6 local + 6 visita)."""
+    return len(cells) >= 12
+
+
+def _parse_lineups(rows: list[list[str]], match: Match) -> list[dict]:
+    header = _find_player_header(rows)
+    if header is None:
+        return []
+
+    lineups: list[dict] = []
+    count = {match.local: 0, match.visitante: 0}
+
+    for cells in rows[header + 1:]:
+        if not _is_player_row(cells):
+            # primera fila no-jugador tras la cabecera => fin de la sección
+            break
+        left = cells[0:6]
+        right = cells[6:12]
+        for block, equipo in ((left, match.local), (right, match.visitante)):
+            dorsal_raw, name = block[0], block[1]
+            if not name or name == "-":
+                continue
+            n = count[equipo]
+            count[equipo] = n + 1
+            nota = _to_float(block[5]) if len(block) > 5 else None
+            # es_titular se decide por POSICIÓN de la fila: la hoja lista primero a
+            # los 11 titulares y luego a los suplentes, así que los primeros
+            # `_MAX_STARTERS` de cada equipo se marcan como titulares. Después,
+            # `_apply_substitutions` baja a False a los que entraron desde el banco;
+            # y `validate_record` (que exige 10–11 titulares por equipo) es la red de
+            # seguridad si el orden de la hoja no respetara esta convención.
+            lineups.append(
+                {
+                    "equipo": equipo,
+                    "jugador": name,
+                    "dorsal": _to_int(dorsal_raw),
+                    "posicion": None,  # la hoja no trae posición por jugador
+                    "es_titular": n < _MAX_STARTERS,
+                    "min_entra": None,
+                    "min_sale": None,
+                    "nota": nota,
+                }
+            )
+    return lineups
+
+
+# --- substitutions (min_entra / min_sale) -----------------------------------
+
+def _find_subs_header(rows: list[list[str]]) -> int | None:
+    for idx, cells in enumerate(rows):
+        norm = [_strip_accents(c) for c in cells]
+        if "ENTRA" in norm and "SALE" in norm and "MIN" in norm:
+            return idx
+    return None
+
+
+def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Match) -> None:
+    """Best-effort: mapea min_entra (suplente que "Entra") y min_sale (titular que "Sale").
+
+    Layout por fila de cambio (celdas de contenido, sin gutter), un bloque por
+    equipo: [MIN, Entra(nombre), Sale(nombre)]. El bloque izquierdo es del local y
+    el derecho del visitante, igual que en la sección de jugadores.
+
+    El emparejamiento por nombre normalizado es POR EQUIPO: se construye un índice
+    nombre->jugador para el local y otro para el visitante, y cada bloque se resuelve
+    contra el índice de SU equipo. Así, cuando un mismo apellido/nombre normalizado
+    existe en ambas escuadras, un cambio del local nunca toca a un jugador del
+    visitante (ni viceversa), evitando escribir min_entra/min_sale/es_titular en el
+    jugador equivocado.
+    """
+    header = _find_subs_header(rows)
+    if header is None:
+        return
+
+    by_name_local: dict[str, dict] = {}
+    by_name_visitante: dict[str, dict] = {}
+    for p in lineups:
+        index = by_name_local if p["equipo"] == match.local else by_name_visitante
+        index.setdefault(_norm_name(p["jugador"]), p)
+
+    for cells in rows[header + 1:]:
+        # Fin de sección: fila que ya no tiene el patrón de cambios.
+        if len(cells) < 6:
+            break
+        # Bloque izquierdo -> local ; bloque derecho -> visitante.
+        blocks = (
+            (cells[0], cells[1], cells[2], by_name_local),
+            (cells[3], cells[4], cells[5], by_name_visitante),
+        )
+        any_valid = False
+        for minute_raw, entra, sale, by_name in blocks:
+            minute = _to_int_minute(minute_raw)
+            if entra and entra != "-":
+                any_valid = True
+                p = by_name.get(_norm_name(entra))
+                if p is not None:
+                    p["min_entra"] = minute
+                    p["es_titular"] = False
+            if sale and sale != "-":
+                any_valid = True
+                p = by_name.get(_norm_name(sale))
+                if p is not None:
+                    p["min_sale"] = minute
+        if not any_valid:
+            break
+
+
+# --- cards ------------------------------------------------------------------
+
+def _parse_cards(rows: list[list[str]], match: Match) -> list[dict]:
+    """Tarjetas desde las columnas 1A/2A (amarillas) y TR (roja) de cada jugador."""
+    header = _find_player_header(rows)
+    if header is None:
+        return []
+
+    cards: list[dict] = []
+    for cells in rows[header + 1:]:
+        if not _is_player_row(cells):
+            break
+        left = cells[0:6]
+        right = cells[6:12]
+        for block, equipo in ((left, match.local), (right, match.visitante)):
+            name = block[1]
+            if not name or name == "-":
+                continue
+            # 1A, 2A -> amarillas ; TR -> roja
+            for yellow_raw in (block[2], block[3]):
+                if yellow_raw and yellow_raw != "-":
+                    cards.append(
+                        {
+                            "equipo": equipo,
+                            "jugador": name,
+                            "tipo": "amarilla",
+                            "minuto": _to_int_minute(yellow_raw),
+                        }
+                    )
+            red_raw = block[4]
+            if red_raw and red_raw != "-":
+                cards.append(
+                    {
+                        "equipo": equipo,
+                        "jugador": name,
+                        "tipo": "roja",
+                        "minuto": _to_int_minute(red_raw),
+                    }
+                )
+    return cards
+
+
+# --- goals ------------------------------------------------------------------
+
+def _find_goals_header(rows: list[list[str]]) -> int | None:
+    for idx, cells in enumerate(rows):
+        norm = [_strip_accents(c) for c in cells]
+        if "ANOTADOR" in norm and "MIN" in norm:
+            return idx
+    return None
+
+
+def _parse_goals(rows: list[list[str]], match: Match) -> list[dict]:
+    """Goles: por fila, bloque local [MIN, Anotador, Cuerpo, Tipo] y bloque visita.
+
+    El anotador vacío indica que ese lado no marcó en esa fila.
+    """
+    header = _find_goals_header(rows)
+    if header is None:
+        return []
+
+    goals: list[dict] = []
+    for cells in rows[header + 1:]:
+        if len(cells) < 8:
+            break
+        blocks = (
+            (cells[0], cells[1], match.local),   # MIN, Anotador, equipo
+            (cells[4], cells[5], match.visitante),
+        )
+        row_had_goal = False
+        for minute_raw, scorer, equipo in blocks:
+            minute = _to_int_minute(minute_raw)
+            # Un gol real siempre trae minuto numérico; así se descartan filas
+            # posteriores (leyenda "Capitán / La figura") que no son goles.
+            if scorer and scorer != "-" and minute is not None:
+                row_had_goal = True
+                goals.append(
+                    {
+                        "equipo": equipo,
+                        "jugador": scorer,
+                        "minuto": minute,
+                    }
+                )
+        if not row_had_goal:
+            break
+    return goals

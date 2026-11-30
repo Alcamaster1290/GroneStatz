@@ -1,0 +1,56 @@
+from __future__ import annotations
+
+import re
+
+from bs4 import BeautifulSoup
+
+from .config import TARGET_TEAMS
+from .models import Match
+
+# Texto del anchor: "FINAL: Alianza Lima B 3 - Boys B 0"
+_SCORE_RE = re.compile(
+    r"(?P<local>.+?)\s+(?P<gl>\d+)\s*-\s*(?P<visit>.+?)\s+(?P<gv>\d+)\s*$"
+)
+
+
+def _is_target(local: str, visitante: str) -> bool:
+    texto = f"{local} {visitante}".lower()
+    return any(team in texto for team in TARGET_TEAMS)
+
+
+def parse_index(html: str, *, fase: str, base_url: str) -> list[Match]:
+    """Extrae los partidos FINALIZADOS de equipos objetivo desde una página índice."""
+    soup = BeautifulSoup(html, "lxml")
+    prefix = base_url.rstrip("/") + "/"
+    seen: dict[str, Match] = {}
+
+    for a in soup.find_all("a", href=True):
+        href = a["href"]
+        if not href.startswith(prefix):
+            continue
+        slug = href[len(prefix):].strip("/")
+        if not slug or "/" in slug:  # ignora paginación u otras subrutas
+            continue
+
+        text = " ".join(a.get_text(" ", strip=True).split())
+        text = re.sub(r"^FINAL:\s*", "", text, flags=re.IGNORECASE)
+        m = _SCORE_RE.match(text)
+        if not m:
+            continue  # partido sin marcador (no jugado) u otro anchor
+
+        local = m.group("local").strip()
+        visitante = m.group("visit").strip()
+        if not _is_target(local, visitante):
+            continue
+
+        seen[slug] = Match(
+            match_id=slug,
+            fase=fase,
+            url=href,
+            local=local,
+            visitante=visitante,
+            goles_local=int(m.group("gl")),
+            goles_visitante=int(m.group("gv")),
+        )
+
+    return list(seen.values())

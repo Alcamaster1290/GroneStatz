@@ -1,0 +1,216 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+from gronestats.scrapers.dechalaca.models import Match
+from gronestats.scrapers.dechalaca.ficha_sheet import (
+    extract_sheet_url,
+    parse_ficha_sheet,
+)
+
+FIXTURES = Path(__file__).with_name("fixtures") / "dechalaca"
+ARTICLE = FIXTURES / "ficha_alianza_boys.html"
+SHEET = FIXTURES / "sheet_alianza_boys.html"
+
+MATCH = Match(
+    match_id="alianza-lima-b-boys-b",
+    fase="fase-regional",
+    url="https://dechalaca.com/fichas/liga3-2025-fase-regional/alianza-lima-b-boys-b",
+    local="Alianza Lima B",
+    visitante="Sport Boys B",
+    goles_local=3,
+    goles_visitante=0,
+)
+
+
+def _article() -> str:
+    return ARTICLE.read_text(encoding="utf-8")
+
+
+def _sheet() -> str:
+    return SHEET.read_text(encoding="utf-8")
+
+
+# --- extract_sheet_url -------------------------------------------------------
+
+def test_extract_sheet_url_returns_pubhtml_spreadsheet() -> None:
+    url = extract_sheet_url(_article())
+    assert url is not None
+    assert "docs.google.com/spreadsheets" in url
+    assert "pubhtml" in url
+    # el src decodificado no debe contener entidades HTML
+    assert "&amp;" not in url
+
+
+def test_extract_sheet_url_none_when_absent() -> None:
+    assert extract_sheet_url("<html><body><iframe src='https://zeno.fm/x'></iframe></body></html>") is None
+
+
+# --- meta --------------------------------------------------------------------
+
+def test_meta_arbitro_estadio_fecha_dts() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    meta = data["meta"]
+    assert "Lecca" in (meta["arbitro"] or "")
+    assert "Sotil" in (meta["estadio"] or "")
+    assert "03/08/2025" in (meta["fecha"] or "")
+    assert "Aparicio" in (meta["dt_local"] or "")
+    assert "Vásquez" in (meta["dt_visitante"] or "")
+
+
+# --- goals -------------------------------------------------------------------
+
+def test_goals_exactly_three_all_local() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    goals = data["goals"]
+    assert len(goals) == 3
+    assert all(g["equipo"] == MATCH.local for g in goals)
+    minutos = {g["minuto"] for g in goals}
+    assert {75, 78, 92} <= minutos
+    arrasco = [g for g in goals if "Arrasco" in g["jugador"]]
+    assert len(arrasco) == 1
+    assert arrasco[0]["minuto"] == 78
+
+
+# --- lineups -----------------------------------------------------------------
+
+def test_lineups_starters_counts_per_team() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    lineups = data["lineups"]
+    for equipo in (MATCH.local, MATCH.visitante):
+        starters = [p for p in lineups if p["equipo"] == equipo and p["es_titular"]]
+        assert 10 <= len(starters) <= 11, f"{equipo}: {len(starters)} titulares"
+
+
+def test_lineups_has_arrasco_and_int_dorsal() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    lineups = data["lineups"]
+    arrasco = [p for p in lineups if "Arrasco" in p["jugador"] and p["equipo"] == MATCH.local]
+    assert len(arrasco) == 1
+    assert arrasco[0]["dorsal"] == 10
+    assert arrasco[0]["es_titular"] is True
+    assert any(isinstance(p["dorsal"], int) for p in lineups)
+
+
+def test_lineups_nota_is_float_or_none() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    lineups = data["lineups"]
+    for p in lineups:
+        assert p["nota"] is None or isinstance(p["nota"], float)
+    # al menos un jugador con nota numérica
+    assert any(isinstance(p["nota"], float) for p in lineups)
+
+
+def test_lineups_substitution_minutes_best_effort() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    lineups = data["lineups"]
+    # Gallardo entra al 10' (suplente, Alianza)
+    gallardo = [p for p in lineups if "Gallardo" in p["jugador"]]
+    assert len(gallardo) == 1
+    assert gallardo[0]["es_titular"] is False
+    assert gallardo[0]["min_entra"] == 10
+    # Paz sale al 87' (titular, Alianza)
+    paz = [p for p in lineups if "Paz" in p["jugador"] and p["equipo"] == MATCH.local]
+    assert len(paz) == 1
+    assert paz[0]["es_titular"] is True
+    assert paz[0]["min_sale"] == 87
+
+
+# --- cards -------------------------------------------------------------------
+
+def test_cards_has_red_and_yellows() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    cards = data["cards"]
+    rojas = [c for c in cards if c["tipo"] == "roja"]
+    assert len(rojas) >= 1
+    # Contreras (Sport Boys B) tiene doble amarilla -> roja al 85
+    contreras_roja = [c for c in rojas if "Contreras" in c["jugador"]]
+    assert len(contreras_roja) == 1
+    assert contreras_roja[0]["minuto"] == 85
+    assert contreras_roja[0]["equipo"] == MATCH.visitante
+    # Arrasco (Alianza) tiene amarilla al 78
+    arrasco_am = [
+        c for c in cards
+        if "Arrasco" in c["jugador"] and c["tipo"] == "amarilla"
+    ]
+    assert len(arrasco_am) == 1
+    assert arrasco_am[0]["minuto"] == 78
+    assert arrasco_am[0]["equipo"] == MATCH.local
+
+
+def test_cards_all_tipos_valid() -> None:
+    data = parse_ficha_sheet(_sheet(), match=MATCH)
+    for c in data["cards"]:
+        assert c["tipo"] in ("amarilla", "roja")
+        assert c["minuto"] is None or isinstance(c["minuto"], int)
+
+
+# --- substitutions team-scoping (regression) ---------------------------------
+
+def _row(cells: list[str]) -> str:
+    return "<tr>" + "".join(f"<td>{c}</td>" for c in cells) + "</tr>"
+
+
+def _synthetic_same_surname_sheet() -> str:
+    """Tabla mínima estilo Google Sheets con el MISMO nombre normalizado
+    ("Pérez, Juan") como titular en AMBOS equipos, y un cambio que saca al
+    "Pérez, Juan" SOLO por el lado VISITANTE (bloque derecho).
+
+    Caso discriminante: con un único índice plano nombre->jugador
+    (first-write-wins), "Pérez, Juan" resuelve SIEMPRE al del local (parseado
+    primero), por lo que un cambio del visitante escribiría `min_sale` en el
+    jugador del LOCAL (fuga entre equipos). El matching por equipo lo evita.
+
+    Estructura reflejada del fixture real: primera celda = gutter de la fila;
+    fila de cabecera de jugadores `# Jugadores 1A 2A TR Nota` (x2, local|visita);
+    filas de jugador de 13 celdas (gutter + 6 local + 6 visita); cabecera de
+    cambios `MIN Entra Sale` (x2) y filas de cambio de 7 celdas (gutter + 6).
+    """
+    rows = [
+        # gutter + 6 local + 6 visita
+        _row(["8", "#", "Jugadores", "1A", "2A", "TR", "Nota",
+              "#", "Jugadores", "1A", "2A", "TR", "Nota"]),
+        # Titular local: Pérez, Juan  ||  Titular visita: Pérez, Juan (mismo nombre)
+        _row(["9", "10", "Pérez, Juan", "", "", "", "14",
+              "7", "Pérez, Juan", "", "", "", "13"]),
+        # Un suplente por lado (para que quien entra sea un banco válido)
+        _row(["10", "18", "Gómez, Luis", "", "", "", "",
+              "20", "Silva, Marco", "", "", "", ""]),
+        # Cabecera de cambios: MIN Entra Sale (x2)
+        _row(["30", "MIN", "Entra", "Sale", "MIN", "Entra", "Sale"]),
+        # Cambio SOLO en el lado visitante (bloque derecho): entra Silva,
+        # sale Pérez, Juan al 63'. El lado local no registra ningún cambio.
+        _row(["31", "-", "-", "-", "63", "Silva, Marco", "Pérez, Juan"]),
+    ]
+    return "<html><body><table>" + "".join(rows) + "</table></body></html>"
+
+
+def test_substitutions_are_team_scoped_no_cross_team_leakage() -> None:
+    match = Match(
+        match_id="synthetic-same-surname",
+        fase="fase-regional",
+        url="https://example.test/synthetic",
+        local="Equipo Local",
+        visitante="Equipo Visita",
+        goles_local=0,
+        goles_visitante=0,
+    )
+    data = parse_ficha_sheet(_synthetic_same_surname_sheet(), match=match)
+    lineups = data["lineups"]
+
+    perez_local = [
+        p for p in lineups
+        if p["jugador"] == "Pérez, Juan" and p["equipo"] == match.local
+    ]
+    perez_visita = [
+        p for p in lineups
+        if p["jugador"] == "Pérez, Juan" and p["equipo"] == match.visitante
+    ]
+    assert len(perez_local) == 1
+    assert len(perez_visita) == 1
+
+    # El cambio del lado visitante afecta SOLO al Pérez del visitante.
+    assert perez_visita[0]["min_sale"] == 63
+    # El Pérez del LOCAL NO debe ser tocado (sin fuga entre equipos).
+    # Con el índice plano buggeado este valor sería 63 (colisión).
+    assert perez_local[0]["min_sale"] is None

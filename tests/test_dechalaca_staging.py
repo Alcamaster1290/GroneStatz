@@ -1,0 +1,86 @@
+from __future__ import annotations
+
+from gronestats.scrapers.dechalaca.staging import build_match_record, validate_record
+from gronestats.scrapers.dechalaca.models import Match, Goal
+
+
+def _match() -> Match:
+    return Match(
+        match_id="alianza-lima-b-boys-b",
+        fase="fase-regional",
+        url="https://dechalaca.com/fichas/liga3-2025-fase-regional/alianza-lima-b-boys-b",
+        local="Alianza Lima B",
+        visitante="Boys B",
+        goles_local=3,
+        goles_visitante=0,
+    )
+
+
+def _capa2() -> dict:
+    return {
+        "meta": {"fecha": "2025-05-10", "arbitro": "Juan Pérez",
+                 "estadio": "Estadio X", "dt_local": "DT A", "dt_visitante": "DT B"},
+        "goals": [
+            {"equipo": "Alianza Lima B", "jugador": "J1", "minuto": 75},
+            {"equipo": "Alianza Lima B", "jugador": "J2", "minuto": 78},
+            {"equipo": "Alianza Lima B", "jugador": "J3", "minuto": 88},
+        ],
+        "lineups": [
+            {"equipo": "Alianza Lima B", "jugador": f"J{i}", "dorsal": i,
+             "posicion": "MC", "es_titular": True, "min_entra": None, "min_sale": None}
+            for i in range(1, 12)
+        ] + [
+            {"equipo": "Boys B", "jugador": f"B{i}", "dorsal": i,
+             "posicion": "MC", "es_titular": True, "min_entra": None, "min_sale": None}
+            for i in range(1, 12)
+        ],
+        "cards": [
+            {"equipo": "Boys B", "jugador": "B3", "tipo": "amarilla", "minuto": 60},
+        ],
+    }
+
+
+def test_build_match_record_mezcla_capa1_y_capa2() -> None:
+    rec = build_match_record(_match(), static_goals=[], capa2=_capa2())
+    assert rec["match_id"] == "alianza-lima-b-boys-b"
+    assert rec["goles_local"] == 3
+    assert rec["meta"]["arbitro"] == "Juan Pérez"
+    assert len(rec["lineups"]) == 22
+    assert rec["cards"][0]["tipo"] == "amarilla"
+
+
+def test_validate_record_sin_problemas_devuelve_lista_vacia() -> None:
+    rec = build_match_record(_match(), static_goals=[], capa2=_capa2())
+    assert validate_record(rec) == []
+
+
+def test_validate_record_detecta_marcador_inconsistente() -> None:
+    capa2 = _capa2()
+    capa2["goals"] = capa2["goals"][:1]  # solo 1 gol pero marcador dice 3
+    rec = build_match_record(_match(), static_goals=[], capa2=capa2)
+    issues = validate_record(rec)
+    assert any("marcador" in i.lower() for i in issues)
+
+
+def test_validate_record_detecta_pocos_titulares() -> None:
+    capa2 = _capa2()
+    capa2["lineups"] = [x for x in capa2["lineups"] if x["equipo"] == "Boys B"]  # falta AL B
+    rec = build_match_record(_match(), static_goals=[], capa2=capa2)
+    issues = validate_record(rec)
+    assert any("titular" in i.lower() for i in issues)
+
+
+def test_validate_record_detecta_goleador_fuera_de_alineacion() -> None:
+    capa2 = _capa2()
+    capa2["goals"][0] = {"equipo": "Alianza Lima B", "jugador": "Fantasma", "minuto": 10}
+    rec = build_match_record(_match(), static_goals=[], capa2=capa2)
+    issues = validate_record(rec)
+    assert any("goleador" in i.lower() for i in issues)
+
+
+def test_write_record_sanitiza_nombre_de_archivo(tmp_path) -> None:
+    from gronestats.scrapers.dechalaca.staging import write_record
+    rec = {"match_id": "universitario-b-pacífico-fc"}
+    out = write_record(rec, tmp_path)
+    assert out.name == "universitario-b-pacifico-fc.json"  # ascii-safe
+    assert out.exists()
