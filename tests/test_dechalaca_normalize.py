@@ -1,0 +1,125 @@
+from __future__ import annotations
+
+from collections import Counter
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from gronestats.scrapers.dechalaca.normalize import (
+    attach_player_keys,
+    canonical_spelling,
+    clean_text,
+    display_name,
+    fold,
+    load_player_aliases,
+    parse_fecha_iso,
+    person_key,
+    resolve_people,
+    resolve_players,
+)
+
+
+def test_clean_text_colapsa_espacios_y_trata_el_guion_como_sin_dato() -> None:
+    assert clean_text("  Hugo   Sotil  Yerón ") == "Hugo Sotil Yerón"
+    assert clean_text("-") is None and clean_text("") is None and clean_text(None) is None
+    assert clean_text(float("nan")) is None
+    assert clean_text("Yerón") == "Yerón"  # NFC
+
+
+def test_person_key_ignora_tildes_mayusculas_puntuacion_y_orden() -> None:
+    assert person_key("Gallardo, Giordan") == person_key("Gallardo Giordan") == person_key("Giordan Gallardo")
+    assert person_key("Hernández, Antoni") == person_key("Hernández, Ántoni")
+    assert person_key("De La Cruz, Ángel") == person_key("De la Cruz, Ángel")
+    assert person_key("Torres, Whilder") != person_key("Torres, Wildher")   # letras distintas: no se unen solas
+
+
+def test_display_name_y_fold() -> None:
+    assert display_name("Aparicio, Kenji") == "Kenji Aparicio"
+    assert display_name("Victor Soares") == "Victor Soares"
+    assert fold("  Ñandú-Ruiz ") == "nandu ruiz"
+
+
+def test_parse_fecha_iso_valida_el_dia_de_la_semana() -> None:
+    assert parse_fecha_iso("Domingo 03/08/2025") == (date(2025, 8, 3), True)
+    assert parse_fecha_iso("Lunes 03/08/2025") == (date(2025, 8, 3), False)   # el 3/8/2025 fue domingo
+    assert parse_fecha_iso("Sábado 14/02/2026") == (date(2026, 2, 14), True)
+    assert parse_fecha_iso("14/02/2026") == (date(2026, 2, 14), None)
+    assert parse_fecha_iso("sin fecha") == (None, None)
+
+
+def test_canonical_spelling_prefiere_la_mas_frecuente_y_luego_la_que_lleva_tildes() -> None:
+    assert canonical_spelling(Counter({"Huamán, Édgar": 3, "Huaman, Édgar": 1})) == "Huamán, Édgar"
+    assert canonical_spelling(Counter({"Huaman, Edgar": 2, "Huamán, Édgar": 2})) == "Huamán, Édgar"
+
+
+def _lineups() -> pd.DataFrame:
+    rows = [
+        # misma persona con tildes distintas: se une sola
+        ("m1", "Deportivo Lute", "Huaman, Édgar", 8),
+        ("m2", "Deportivo Lute", "Huamán, Édgar", 8),
+        ("m3", "Deportivo Lute", "Huamán, Édgar", 8),
+        # erratas de letras: solo se sugieren
+        ("m1", "Deportivo Lute", "Torres, Whilder", 9),
+        ("m2", "Deportivo Lute", "Torres, Wildher", 9),
+        # parecidos pero en el mismo partido: son dos personas
+        ("m1", "Universitario B", "Gutiérrez, Edison", 12),
+        ("m1", "Universitario B", "Gutiérrez, Édson", 14),
+        # el mismo nombre en otro club no se mezcla
+        ("m1", "Boys B", "Torres, Whilder", 7),
+    ]
+    return pd.DataFrame(rows, columns=["match_id", "equipo", "jugador", "dorsal"])
+
+
+def test_resolve_players_une_solo_lo_que_difiere_en_tildes() -> None:
+    frame, players, _ = resolve_players(_lineups())
+
+    huaman = frame[frame["jugador"].str.startswith("Huam")]
+    assert huaman["player_key"].nunique() == 1
+    assert set(huaman["jugador_display"]) == {"Édgar Huamán"}
+    lute = players[players["equipo"] == "Deportivo Lute"].set_index("jugador_display")
+    assert lute.loc["Édgar Huamán", "partidos"] == 3
+    # la clave es por club: el mismo nombre en dos clubes son dos jugadores (se distinguen por el par club + clave)
+    torres = frame[frame["jugador"] == "Torres, Whilder"]
+    assert len(torres[["equipo", "player_key"]].drop_duplicates()) == 2
+
+
+def test_resolve_players_sugiere_erratas_pero_no_las_aplica_ni_junta_a_quienes_juegan_juntos() -> None:
+    _, players, review = resolve_players(_lineups())
+
+    assert len(players[players["equipo"] == "Deportivo Lute"]) == 3   # Huamán, Whilder y Wildher
+    pareja = review[review["club"] == "Deportivo Lute"]
+    assert len(pareja) == 1 and bool(pareja.iloc[0]["mismo_dorsal"]) is True
+    assert review[review["club"] == "Universitario B"].empty         # coinciden en m1: personas distintas
+
+
+def test_los_alias_revisados_se_aplican(tmp_path: Path) -> None:
+    csv = tmp_path / "alias.csv"
+    csv.write_text("club,variante,canonico\nDeportivo Lute,\"Torres, Wildher\",\"Torres, Whilder\"\n", encoding="utf-8")
+
+    frame, players, review = resolve_players(_lineups(), aliases=load_player_aliases(csv))
+
+    torres = frame[(frame["equipo"] == "Deportivo Lute") & frame["jugador"].str.startswith("Torres")]
+    assert torres["player_key"].nunique() == 1
+    assert review[review["club"] == "Deportivo Lute"].empty
+    assert load_player_aliases(None) == {} and load_player_aliases(tmp_path / "no.csv") == {}
+
+
+def test_attach_player_keys_usa_la_alineacion_del_mismo_club() -> None:
+    frame, _, _ = resolve_players(_lineups())
+    goals = pd.DataFrame({"match_id": ["m1"], "equipo": ["Deportivo Lute"], "jugador": ["Huaman, Édgar"], "minuto": [10]})
+
+    out = attach_player_keys(goals, frame)
+
+    assert out.loc[0, "jugador_display"] == "Édgar Huamán"
+    assert out.loc[0, "player_key"] == frame[frame["jugador"] == "Huamán, Édgar"].iloc[0]["player_key"]
+
+
+def test_resolve_people_unifica_la_grafia_de_un_tecnico_aunque_cambie_de_club() -> None:
+    names = pd.Series(["Roverano, Gustavo", "Roverano, Gustavo", "Roverano, Gustavó", "Aparicio, Kenji", None])
+
+    mapping = resolve_people(names)
+
+    assert mapping["Roverano, Gustavó"] == mapping["Roverano, Gustavo"]
+    assert mapping["Roverano, Gustavo"][1] == "Gustavo Roverano"
+    assert mapping["Aparicio, Kenji"][1] == "Kenji Aparicio"

@@ -1,0 +1,177 @@
+"""Normalización de lo extraído de las fichas: texto, personas, jugadores y fechas.
+
+Las fichas no traen identificadores: un jugador o un técnico es solo un nombre escrito a mano en una hoja de
+cálculo, con tildes, mayúsculas, orden (`Apellido, Nombre` o `Nombre Apellido`) y erratas que cambian de un partido
+a otro. Este módulo les da una clave estable sin inventar identidades:
+
+* se unen solas las grafías que solo difieren en tildes, mayúsculas, espacios, puntuación u orden de las palabras;
+* las que difieren en letras (`Whilder` / `Wildher` / `Torrres`) NO se unen: se listan para revisar, con el dorsal y
+  los partidos como evidencia, y la decisión queda en una tabla versionada de alias;
+* dos grafías que aparecen en el mismo partido del mismo club son dos personas y nunca se unen.
+"""
+from __future__ import annotations
+
+import csv
+import difflib
+import re
+import unicodedata
+from collections import Counter, defaultdict
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from .mapping import parse_fecha
+
+FUZZY_MIN_RATIO = 0.88
+
+_WEEKDAYS = {"lunes": 0, "martes": 1, "miercoles": 2, "jueves": 3, "viernes": 4, "sabado": 5, "domingo": 6}
+
+
+def clean_text(value: object) -> str | None:
+    """Texto sin espacios de más y en NFC; `None` si queda vacío o es el guion de «sin dato» de la hoja."""
+    if value is None or (isinstance(value, float) and pd.isna(value)):
+        return None
+    text = re.sub(r"\s+", " ", unicodedata.normalize("NFC", str(value))).strip()
+    return None if text in ("", "-") else text
+
+
+def fold(value: object) -> str:
+    """Minúsculas, sin tildes ni puntuación, palabras separadas por un espacio."""
+    base = unicodedata.normalize("NFKD", clean_text(value) or "")
+    base = "".join(c for c in base if not unicodedata.combining(c)).lower()
+    return re.sub(r"[^a-z0-9]+", " ", base).strip()
+
+
+def person_key(name: object) -> str:
+    """Clave de una persona: las palabras del nombre plegadas y ordenadas, así `Gallardo, Giordan`, `Gallardo Giordan` y
+    `Giordan Gallardo` coinciden."""
+    return " ".join(sorted(fold(name).split()))
+
+
+def has_accents(text: str) -> bool:
+    return unicodedata.normalize("NFD", text) != text
+
+
+def display_name(name: object) -> str | None:
+    """`Aparicio, Kenji` -> `Kenji Aparicio`; sin coma se deja como viene."""
+    text = clean_text(name)
+    if text is None:
+        return None
+    if "," in text:
+        last, first = (part.strip() for part in text.split(",", 1))
+        return f"{first} {last}".strip()
+    return text
+
+
+def parse_fecha_iso(text: object) -> tuple[date | None, bool | None]:
+    """(fecha, coincide el día de la semana). `Domingo 03/08/2025` -> (2025-08-03, True).
+
+    El segundo valor es `None` si el texto no trae día de la semana; `False` delata una fecha o un día mal escritos."""
+    raw = clean_text(text) or ""
+    day = parse_fecha(raw)
+    if day is None:
+        return None, None
+    first = fold(raw).split(" ")[0] if raw else ""
+    if first not in _WEEKDAYS:
+        return day, None
+    return day, day.weekday() == _WEEKDAYS[first]
+
+
+def canonical_spelling(variants: Counter) -> str:
+    """La grafía más frecuente; en empate, la que lleva tildes y luego la primera en orden alfabético."""
+    return sorted(variants.items(), key=lambda kv: (-kv[1], not has_accents(kv[0]), kv[0]))[0][0]
+
+
+def load_player_aliases(path: Path | None) -> dict[tuple[str, str], str]:
+    """Alias revisados a mano (`club,variante,canonico`): {(club, clave de la variante): clave canónica}."""
+    if path is None or not Path(path).exists():
+        return {}
+    with Path(path).open(encoding="utf-8-sig", newline="") as fh:
+        return {(fold(r["club"]), person_key(r["variante"])): person_key(r["canonico"]) for r in csv.DictReader(fh) if r.get("canonico")}
+
+
+def resolve_players(
+    lineups: pd.DataFrame,
+    *,
+    aliases: dict[tuple[str, str], str] | None = None,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """Clave y nombre canónico de cada jugador dentro de su club.
+
+    `lineups` trae `match_id, equipo, jugador, dorsal`. Devuelve (`lineups` con `player_key` y `jugador_display`,
+    la tabla de jugadores del club, las parejas por revisar). Las parejas solo se sugieren; no se aplican.
+    """
+    aliases = aliases or {}
+    frame = lineups.copy()
+    frame["player_key"] = [
+        aliases.get((fold(club), key), key) for club, key in zip(frame["equipo"], (person_key(n) for n in frame["jugador"]))
+    ]
+
+    canonical: dict[tuple[str, str], str] = {}
+    for (club, key), group in frame.groupby(["equipo", "player_key"]):
+        canonical[(club, key)] = display_name(canonical_spelling(Counter(group["jugador"])))
+    frame["jugador_display"] = [canonical[(c, k)] for c, k in zip(frame["equipo"], frame["player_key"])]
+
+    players = (
+        frame.groupby(["equipo", "player_key"])
+        .agg(
+            jugador_display=("jugador_display", "first"),
+            variantes=("jugador", lambda s: " | ".join(sorted(set(s)))),
+            dorsales=("dorsal", lambda s: " ".join(str(int(x)) for x in sorted(set(s.dropna())))),
+            partidos=("match_id", "nunique"),
+        )
+        .reset_index()
+    )
+
+    review: list[dict] = []
+    for club, group in players.groupby("equipo"):
+        rows = group.to_dict("records")
+        per_match = frame[frame["equipo"] == club].groupby("match_id")["player_key"].agg(set)
+        for i, a in enumerate(rows):
+            for b in rows[i + 1:]:
+                ratio = difflib.SequenceMatcher(None, a["player_key"], b["player_key"]).ratio()
+                if ratio < FUZZY_MIN_RATIO:
+                    continue
+                if any(a["player_key"] in keys and b["player_key"] in keys for keys in per_match):
+                    continue  # juegan en el mismo partido: son dos personas
+                review.append(
+                    {
+                        "club": club,
+                        "variante_a": a["variantes"],
+                        "variante_b": b["variantes"],
+                        "parecido": round(ratio, 2),
+                        "dorsales_a": a["dorsales"],
+                        "dorsales_b": b["dorsales"],
+                        "partidos_a": a["partidos"],
+                        "partidos_b": b["partidos"],
+                        "mismo_dorsal": bool(set(a["dorsales"].split()) & set(b["dorsales"].split())),
+                    }
+                )
+    columns = ["club", "variante_a", "variante_b", "parecido", "dorsales_a", "dorsales_b", "partidos_a", "partidos_b", "mismo_dorsal"]
+    return frame, players, pd.DataFrame(review, columns=columns)
+
+
+def attach_player_keys(table: pd.DataFrame, lineups: pd.DataFrame) -> pd.DataFrame:
+    """`player_key` y `jugador_display` para goles o tarjetas, buscando al jugador en las alineaciones de su club.
+
+    Si el nombre no está en la alineación del club (no debería pasar: se valida aparte) conserva su propia clave."""
+    lookup: dict[tuple[str, str], tuple[str, str]] = {}
+    for row in lineups.itertuples():
+        lookup.setdefault((row.equipo, person_key(row.jugador)), (row.player_key, row.jugador_display))
+    out = table.copy()
+    keys, displays = [], []
+    for club, name in zip(out["equipo"], out["jugador"]):
+        key, shown = lookup.get((club, person_key(name)), (person_key(name), display_name(name)))
+        keys.append(key)
+        displays.append(shown)
+    out["player_key"], out["jugador_display"] = keys, displays
+    return out
+
+
+def resolve_people(names: pd.Series) -> dict[str, tuple[str, str]]:
+    """Para técnicos (que cambian de club): {nombre tal como viene: (clave, nombre canónico)} con la grafía más frecuente."""
+    by_key: dict[str, Counter] = defaultdict(Counter)
+    for name in names.dropna():
+        by_key[person_key(name)][name] += 1
+    shown = {key: display_name(canonical_spelling(counter)) for key, counter in by_key.items()}
+    return {name: (person_key(name), shown[person_key(name)]) for name in names.dropna().unique()}
