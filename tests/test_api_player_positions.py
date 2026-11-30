@@ -32,7 +32,9 @@ def test_a_player_is_counted_by_match_in_each_standard_position(world) -> None:
     body = world["client"].get("/v1/players/11/positions", params={"season": 2026}).json()
 
     assert body["main"] == "DC" and body["missing_reason"] is None
-    assert body["positions"] == [{"code": "DC", "label": "Delantero centro", "matches": world["with_position"], "minutes": 90 * world["with_position"], "share": 1.0}]
+    assert [{key: value for key, value in item.items() if key != "games"} for item in body["positions"]] == [
+        {"code": "DC", "label": "Delantero centro", "matches": world["with_position"], "minutes": 90 * world["with_position"], "share": 1.0}
+    ]
     assert body["classified"] == world["with_position"] and body["season"] == 2026 and body["min_minutes"] == 20
 
 
@@ -65,3 +67,21 @@ def test_a_season_without_data_says_why_instead_of_returning_zeros(world) -> Non
 
 def test_an_unknown_player_is_a_404(world) -> None:
     assert world["client"].get("/v1/players/987654/positions").status_code == 404
+
+
+def test_each_position_lists_its_matches_newest_first_with_the_opponent_and_the_score(world) -> None:
+    body = world["client"].get("/v1/players/11/positions", params={"season": 2026}).json()
+    games = body["positions"][0]["games"]
+
+    assert len(games) == body["positions"][0]["matches"]
+    assert [game["date"] for game in games] == sorted((game["date"] for game in games), reverse=True)
+    first = games[0]
+    assert first["season"] == 2026 and first["rival"] and first["minutes"] == 90 and first["starter"] is True
+    assert (first["goals_for"] is None) == (first["goals_against"] is None)
+
+
+def test_the_games_of_the_whole_career_come_from_every_season(world) -> None:
+    body = world["client"].get("/v1/players/11/positions").json()
+    games = body["positions"][0]["games"]
+
+    assert len(games) == body["classified"] and len({game["season"] for game in games}) > 1

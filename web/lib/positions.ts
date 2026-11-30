@@ -1,4 +1,4 @@
-import type { PositionCount } from "@/lib/types";
+import type { PositionCount, PositionGame } from "@/lib/types";
 
 /** Cancha de referencia vertical, de 68 × 105 m a razón de 2 por metro: el arco rival arriba y el propio abajo. */
 export const REF_PITCH = { width: 136, height: 210 };
@@ -35,4 +35,16 @@ export function positionsSentence(items: Pick<PositionCount, "code" | "matches">
     .slice(0, limit)
     .map((item, index) => (index === 0 ? `${item.matches} ${item.matches === 1 ? "partido" : "partidos"} como ${item.code}` : `${item.matches} como ${item.code}`))
     .join(" · ");
+}
+
+/** G, E o P desde el punto de vista del jugador; sin marcador (aplazado, anulado), nada. */
+export function gameResult(game: Pick<PositionGame, "goals_for" | "goals_against">): "G" | "E" | "P" | null {
+  if (game.goals_for === null || game.goals_against === null) return null;
+  return game.goals_for > game.goals_against ? "G" : game.goals_for < game.goals_against ? "P" : "E";
+}
+
+/** «Apertura · fecha 3» (o solo «Fecha 3» si el torneo no viene). */
+export function gameRound(game: Pick<PositionGame, "tournament" | "round_number">): string | null {
+  if (game.round_number === null) return game.tournament;
+  return game.tournament ? `${game.tournament} · fecha ${game.round_number}` : `Fecha ${game.round_number}`;
 }

@@ -710,6 +710,38 @@ def player_heatmap(release: Release, player_id: int, season: int | None) -> dict
     }
 
 
+def _position_games(release: Release, played_as: dict[str, list[tuple[int, int, float, bool]]]) -> dict[str, list[dict[str, Any]]]:
+    """Los partidos de cada posición, del más reciente al más antiguo: rival, marcador desde el punto de vista del jugador, minutos y si fue titular."""
+    match_ids = sorted({match_id for rows in played_as.values() for match_id, *_ in rows})
+    info: dict[int, dict[str, Any]] = {}
+    if match_ids:
+        frame = release.q(
+            "SELECT match_id, season, tournament, round_number, date, status, home_id, away_id, home_score, away_score FROM matches "
+            f"WHERE match_id IN ({','.join('?' * len(match_ids))})",
+            match_ids,
+        )
+        info = {int(row["match_id"]): row for row in records(frame)}
+    games: dict[str, list[dict[str, Any]]] = {}
+    for code, rows in played_as.items():
+        items = []
+        for match_id, team_id, minutes, starter in rows:
+            match = info.get(match_id)
+            if match is None:
+                continue
+            home = _int(match["home_id"]) == team_id
+            goals_for, goals_against = (match["home_score"], match["away_score"]) if home else (match["away_score"], match["home_score"])
+            counted = goals_for is not None and goals_against is not None and str(match.get("status") or "").lower() != "annulled"
+            items.append({
+                "match_id": match_id, "season": _int(match["season"]), "date": _iso(match["date"]), "tournament": match["tournament"], "round_number": _int(match["round_number"]),
+                "rival": (release.team(_int(match["away_id"] if home else match["home_id"])) or {}).get("name"), "home": home,
+                "goals_for": int(goals_for) if counted else None, "goals_against": int(goals_against) if counted else None,
+                "minutes": int(minutes), "starter": starter,
+            })
+        items.sort(key=lambda item: (item["date"] or "", item["match_id"]), reverse=True)
+        games[code] = items
+    return games
+
+
 def player_positions(release: Release, player_id: int, season: int | None) -> dict[str, Any]:
     """Las posiciones estándar en las que jugó, contadas por partido (estimadas con su posición media; ver ``analysis/positions.py``)."""
     _player_row(release, player_id)
@@ -732,6 +764,7 @@ def player_positions(release: Release, player_id: int, season: int | None) -> di
         for row in defenders.itertuples():
             lines.setdefault((int(row.match_id), int(row.team_id)), []).append(float(row.y))
     counts: dict[str, dict[str, float]] = {}
+    played_as: dict[str, list[tuple[int, int, float, bool]]] = {}  # por posición: (partido, equipo, minutos, titular)
     for row in frame.itertuples():
         line = lines.get((int(row.match_id), int(row.team_id))) if bool(row.is_starter) else None
         code = standard_position(_py(row.letter), float(row.x), float(row.y), line)
@@ -740,9 +773,11 @@ def player_positions(release: Release, player_id: int, season: int | None) -> di
         entry = counts.setdefault(code, {"matches": 0, "minutes": 0})
         entry["matches"] += 1
         entry["minutes"] += float(row.minutes)
+        played_as.setdefault(code, []).append((int(row.match_id), int(row.team_id), float(row.minutes), bool(row.is_starter)))
     classified = int(sum(entry["matches"] for entry in counts.values()))
+    games = _position_games(release, played_as)
     positions = [
-        {"code": code, "label": POSITION_LABELS[code], "matches": int(entry["matches"]), "minutes": int(entry["minutes"]), "share": entry["matches"] / classified}
+        {"code": code, "label": POSITION_LABELS[code], "matches": int(entry["matches"]), "minutes": int(entry["minutes"]), "share": entry["matches"] / classified, "games": games[code]}
         for code, entry in sorted(counts.items(), key=lambda item: (-item[1]["matches"], -item[1]["minutes"], item[0]))
     ]
     return {

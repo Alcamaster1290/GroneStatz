@@ -1,4 +1,4 @@
-import { SPOTS, SPOT_ORDER, positionsSentence, spotRadius } from "./positions";
+import { SPOTS, SPOT_ORDER, gameResult, gameRound, positionsSentence, spotRadius } from "./positions";
 
 describe("SPOTS", () => {
   it("el lateral derecho queda a la derecha del dibujo y el izquierdo a la izquierda, con el ataque hacia arriba", () => {
@@ -51,5 +51,26 @@ describe("positionsSentence", () => {
     expect(positionsSentence([{ code: "DC", matches: 1 }])).toBe("1 partido como DC");
     expect(positionsSentence([{ code: "A", matches: 4 }, { code: "B", matches: 3 }, { code: "C", matches: 2 }, { code: "D", matches: 1 }])).toBe("4 partidos como A · 3 como B · 2 como C");
     expect(positionsSentence([])).toBe("");
+  });
+});
+
+describe("gameResult", () => {
+  it("gana, empata o pierde según el marcador del jugador", () => {
+    expect(gameResult({ goals_for: 2, goals_against: 0 })).toBe("G");
+    expect(gameResult({ goals_for: 1, goals_against: 1 })).toBe("E");
+    expect(gameResult({ goals_for: 0, goals_against: 3 })).toBe("P");
+  });
+  it("sin marcador no inventa un resultado (el 0-0 sí cuenta)", () => {
+    expect(gameResult({ goals_for: null, goals_against: null })).toBeNull();
+    expect(gameResult({ goals_for: 0, goals_against: 0 })).toBe("E");
+  });
+});
+
+describe("gameRound", () => {
+  it("dice el torneo y la fecha, y se defiende de lo que falte", () => {
+    expect(gameRound({ tournament: "Apertura", round_number: 3 })).toBe("Apertura · fecha 3");
+    expect(gameRound({ tournament: null, round_number: 3 })).toBe("Fecha 3");
+    expect(gameRound({ tournament: "Clausura", round_number: null })).toBe("Clausura");
+    expect(gameRound({ tournament: null, round_number: null })).toBeNull();
   });
 });

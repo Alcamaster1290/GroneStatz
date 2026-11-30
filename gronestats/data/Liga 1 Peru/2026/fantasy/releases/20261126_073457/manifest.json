@@ -1,0 +1,116 @@
+{
+  "run_id": "20261126_073457",
+  "release_id": "20261126_073457",
+  "league": "Liga 1 Peru",
+  "season": 2026,
+  "mode": "full",
+  "publish_target": "fantasy",
+  "dry_run": false,
+  "no_scrape": true,
+  "from_phase": "validate",
+  "to_phase": "publish",
+  "selected_phases": [
+    "validate",
+    "publish"
+  ],
+  "started_at": "2026-11-26T07:34:57.574338+00:00",
+  "status": "completed",
+  "paths": {
+    "season_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026",
+    "raw_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\raw",
+    "staging_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\staging",
+    "curated_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\curated",
+    "warehouse_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse",
+    "warehouse_db_path": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse\\gronestats.duckdb",
+    "dashboard_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard",
+    "dashboard_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\releases\\20261126_073457",
+    "dashboard_current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\current",
+    "fantasy_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy",
+    "fantasy_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\releases\\20261126_073457",
+    "fantasy_current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\current"
+  },
+  "phases": [
+    {
+      "phase": "validate",
+      "started_at": "2026-11-26T07:34:57.574338+00:00",
+      "ended_at": "2026-11-26T07:34:59.178474+00:00",
+      "status": "completed",
+      "details": {
+        "status": "passed",
+        "validated_at": "2026-11-26T07:34:59.162700+00:00",
+        "blocking_errors": [],
+        "warnings": [],
+        "targets": {
+          "warehouse": {
+            "status": "passed",
+            "validated_at": "2026-11-26T07:34:58.048173+00:00",
+            "blocking_errors": [],
+            "warnings": [],
+            "stats": {
+              "row_counts": {
+                "matches_canonical": 306,
+                "teams_canonical": 21,
+                "players_canonical": 543,
+                "player_identity_canonical": 543,
+                "player_match_canonical": 7049,
+                "player_totals_season_canonical": 543,
+                "team_stats_canonical": 21594,
+                "average_positions_canonical": 5461,
+                "heatmap_points_canonical": 0,
+                "shot_events_canonical": 4906,
+                "match_momentum_canonical": 16192
+              }
+            }
+          },
+          "fantasy": {
+            "status": "passed",
+            "validated_at": "2026-11-26T07:34:59.162700+00:00",
+            "blocking_errors": [],
+            "warnings": [],
+            "stats": {
+              "row_counts": {
+                "matches": 306,
+                "teams": 21,
+                "players": 543,
+                "players_fantasy": 543,
+                "player_match": 7049,
+                "player_totals": 543,
+                "player_team": 599,
+                "player_transfer": 72,
+                "team_stats": 21594
+              },
+              "timestamp_span_seconds": 0.08303260803222656
+            }
+          }
+        }
+      }
+    },
+    {
+      "phase": "publish",
+      "started_at": "2026-11-26T07:34:59.178474+00:00",
+      "ended_at": "2026-11-26T07:35:00.299170+00:00",
+      "status": "completed",
+      "details": {
+        "targets": {
+          "fantasy": {
+            "release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\releases\\20261126_073457",
+            "current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\current",
+            "published_tables": [
+              "matches",
+              "teams",
+              "players",
+              "players_fantasy",
+              "player_match",
+              "player_totals",
+              "player_team",
+              "player_transfer",
+              "team_stats"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "artifacts": {},
+  "ended_at": "2026-11-26T07:35:00.299170+00:00"
+}

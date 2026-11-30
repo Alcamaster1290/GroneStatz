@@ -773,12 +773,27 @@ export interface MatchCatalog {
   rows: MatchCatalogRow[];
 }
 
+export interface PositionGame {
+  match_id: number;
+  season: number | null;
+  date: string | null;
+  tournament: string | null;
+  round_number: number | null;
+  rival: string | null;
+  home: boolean;
+  goals_for: number | null;
+  goals_against: number | null;
+  minutes: number;
+  starter: boolean;
+}
+
 export interface PositionCount {
   code: string;
   label: string;
   matches: number;
   minutes: number;
   share: number;
+  games: PositionGame[];
 }
 
 export interface PlayerPositions {
