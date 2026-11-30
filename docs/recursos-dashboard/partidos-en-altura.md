@@ -16,6 +16,7 @@ Cómo rinden los equipos según la altitud del estadio donde se juega: un filtro
 |---|---|
 | Liga: píldoras «Altura de la sede» (`/liga/{temporada}/{torneo}?altura=llano\|altura`) | La tabla cuenta solo los partidos de ese tipo de sede. Se combina con torneo, fecha, local/visitante y los valores. Se calcula desde los partidos, sin sanciones de puntos, y el pie de la tabla lo dice con los cortes y los partidos sin altitud |
 | Partidos: selector «Altura de la sede» (`/partidos?altura=llano\|altura`) | Filtra la lista; con un equipo elegido, el resumen da su balance en ese tipo de sede. Cada fila muestra la altitud de su sede |
+| Página de cada equipo (`/equipos/{id}-{nombre}?season=&torneo=`) | La sección «Según la altitud de la sede» da su % de puntos y su récord en los partidos de llano y de altura del torneo elegido, con un enlace a esos partidos filtrados. La API lo trae en `altitude` de `GET /v1/teams/{id}/seasons/{temporada}/matches` (por torneo y «Acumulada»; los anulados no cuentan) |
 | Página «Altura» (`/altura?season=&torneo=`) | Clubes de altura en el llano y clubes de llano en la altura, con partidos, G-E-D, % de puntos y efecto altura; cada club se despliega con sus partidos (sin JavaScript) |
 | API `GET /v1/seasons/{temporada}/league-table?altitude=` y `/matches?altitude=` | `todas` (por defecto), `llano` o `altura` |
 | API `GET /v1/seasons/{temporada}/altitude?tournament=` | El ranking de la página: `high_clubs`, `low_clubs`, `cuts`, `matches_considered`, `unknown_matches` |

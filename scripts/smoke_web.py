@@ -44,11 +44,11 @@ def main() -> int:
         (f"/liga/{season}/Clausura?cond=inventada&orden=magia", ["Efec %", "Pos %"]),  # un filtro inválido cae al valor por defecto
         (f"/liga/{season}/Acumulada", ["Tabla acumulada", "Evolución de los puntos", "Clausura, partido", "Probabilidad de campeonar", "Acumulado"]),
         (f"/liga/{season}/Apertura?fecha=5&orden=shots", ["tabla tras la fecha", "Probabilidad de campeonar", "pulsa el gráfico para elegir la fecha"]),
-        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", leader["name"]]),
+        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", "Según la altitud de la sede", "En el llano", "En la altura", leader["name"]]),
         (f"/jugadores/{with_photo['player_id']}-x?season={season}", ["Mapa de tiros", "Por temporada", with_photo["name"]]),
         (f"/jugadores/{without_photo['player_id']}-x?season={season}", [without_photo["name"]]),
         (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Posiciones en la cancha", "Perfil de scouting", "Jugadores parecidos", "similitud", scorer["name"]]),
-        (f"/jugadores?season={season}", ["Líderes de", "Explorar jugadores", "En la transmisión", "Scouting", scorer["name"]]),
+        (f"/jugadores?season={season}", ["Líderes de", "Ataque y juego", "Defensa y portería", "Quites", "Despejes", "Atajadas", "Vallas invictas", "Explorar jugadores", "En la transmisión", "Scouting", scorer["name"]]),
         (f"/jugadores?season={season}&valores=por90&orden=xg&min=900", ["Por 90 minutos", "xG"]),
         (f"/jugadores?season={season}&rol=G&orden=saves", ["Atajadas", "ARQ"]),
         (f"/jugadores?season={season}&q={scorer['name'].split()[0]}&min=0", [scorer["name"]]),

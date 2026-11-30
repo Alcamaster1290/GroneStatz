@@ -12,6 +12,19 @@ Hecho el **2026-11-28**. Código: `gronestats/analysis/player_metrics.py` (catá
 
 API: `GET /v1/seasons/{temporada}/players` (índice con filtros), `GET /v1/seasons/{temporada}/player-leaders` (listas de televisión) y `GET /v1/players/{id}/scouting`. Web: `/jugadores`, `/jugadores/lista` y el bloque «Perfil de scouting» de la ficha.
 
+## Líderes de la temporada
+
+`GET /v1/seasons/{temporada}/player-leaders` devuelve las listas de la pantalla «Jugadores» en dos grupos. **Ataque y juego**: goles, asistencias, goles + asistencias, xG, tiros al arco, pases clave y valoración media (900 minutos o más). **Defensa y portería**: quites, despejes, atajadas y vallas invictas. Cada lista trae sus primeros `limit` jugadores y su campo `group` («ataque» o «defensa»).
+
+| Lista | Qué cuenta |
+|---|---|
+| Quites | Entradas totales de la temporada (`tackles`, la estadística `totalTackle` de la fuente), todos los jugadores |
+| Despejes | Despejes totales (`clearances`), todos los jugadores |
+| Atajadas | Atajadas totales (`saves`), solo arqueros |
+| Vallas invictas | Partidos en que el arquero jugó 60 minutos o más como arquero (`position = G`) y su equipo no recibió gol; solo arqueros. Se calcula desde las alineaciones y el marcador (módulo `gronestats/analysis/clean_sheets.py`) porque la fuente no la trae por jugador. No cuentan los partidos anulados ni los adjudicados por la federación |
+
+Una lista cuya estadística la temporada no registró sale vacía, no con ceros. Comprobado en 2026 contra las listas de la transmisión (Apertura y Clausura): las atajadas (122, 121, 121, 116, 111) y las vallas invictas (14, 13, 12, 10, 9) coinciden, los despejes coinciden salvo uno (233 contra 232 de Agustín Gómez) y los quites difieren en 1 o 2 (96, 86, 86, 79, 73 contra 96, 87, 85, 78, 75): la fuente suma por temporada de otra forma que nuestro detalle por partido. Las vallas invictas dan el mismo ranking con cualquier mínimo de minutos entre 1 y 90.
+
 ## Reglas del cálculo
 
 - **Fuente.** `Player Stats` de SofaScore (capa staging, 64 estadísticas por jugador y partido) y los tiros con xG propio. Los minutos salen de `player_match` (curated): en 2025 SofaScore no trae los minutos de 1 106 filas con estadísticas completas y esa capa los completa. Con esa corrección, los goles y asistencias suman lo mismo que `player_match` en las cinco temporadas (2026: 845 goles y 571 asistencias).
