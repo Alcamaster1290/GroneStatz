@@ -1,5 +1,6 @@
 import Link from "next/link";
 import Crest from "@/components/Crest";
+import { altitudeParam } from "@/lib/altitude";
 import { number, pct, slug } from "@/lib/format";
 import { href, nextDirection, type Params } from "@/lib/query";
 import type { LeagueRow, LeagueTableData } from "@/lib/types";
@@ -40,6 +41,8 @@ const STATS: Column[] = [
 export interface LeagueView {
   fecha?: number;
   cond: string;
+  /** Altura de la sede: todas, llano o altura. */
+  altura: string;
   valores: string;
   orden: string;
   dir: "asc" | "desc";
@@ -50,6 +53,7 @@ export function leagueParams(view: LeagueView): Params {
   return {
     fecha: view.fecha,
     cond: view.cond === "general" ? undefined : view.cond,
+    altura: altitudeParam(view.altura),
     valores: view.valores === "promedio" ? undefined : view.valores,
     orden: view.orden === "pts" ? undefined : view.orden,
     dir: view.dir === "desc" ? undefined : view.dir,

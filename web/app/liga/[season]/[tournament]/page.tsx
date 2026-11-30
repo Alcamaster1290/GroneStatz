@@ -6,6 +6,7 @@ import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
 import TitleOdds from "@/components/TitleOdds";
 import { getJson, getJsonSafe } from "@/lib/api";
+import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
@@ -18,7 +19,7 @@ const SORTS = ["pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", 
 
 type Props = {
   params: { season: string; tournament: string };
-  searchParams: { fecha?: string; cond?: string; valores?: string; orden?: string; dir?: string };
+  searchParams: { fecha?: string; cond?: string; altura?: string; valores?: string; orden?: string; dir?: string };
 };
 
 export function generateMetadata({ params }: Props): Metadata {
@@ -34,12 +35,13 @@ export default async function LigaPage({ params, searchParams }: Props) {
   const view: LeagueView = {
     fecha: round,
     cond: CONDITIONS.some(([key]) => key === searchParams.cond) ? (searchParams.cond as string) : "general",
+    altura: parseAltitude(searchParams.altura),
     valores: VALUES.some(([key]) => key === searchParams.valores) ? (searchParams.valores as string) : "promedio",
     orden: SORTS.includes(searchParams.orden ?? "") ? (searchParams.orden as string) : "pts",
     dir: searchParams.dir === "asc" ? "asc" : "desc",
   };
 
-  const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
+  const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
   const [standings, table, { seasons }, pointsRace, odds] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
@@ -116,6 +118,12 @@ export default async function LigaPage({ params, searchParams }: Props) {
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Condición</p>
             <Pills keepScroll label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
+          </div>
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted" title={ALTITUDE_HINT}>
+              Altura de la sede
+            </p>
+            <Pills keepScroll label="Altura de la sede" items={ALTITUDES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, altura: key })), active: key === view.altura }))} />
           </div>
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Valores</p>

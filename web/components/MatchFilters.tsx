@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ALTITUDES, ALTITUDE_HINT } from "@/lib/altitude";
 import type { MatchView } from "@/lib/matches";
 import { href } from "@/lib/query";
 import type { Team } from "@/lib/types";
@@ -69,6 +70,16 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
         </select>
       </label>
       <label className={label}>
+        Altura de la sede
+        <select name="altura" defaultValue={view.alt} className={field} title={ALTITUDE_HINT}>
+          {ALTITUDES.map(([key, name]) => (
+            <option key={key} value={key}>
+              {name}
+            </option>
+          ))}
+        </select>
+      </label>
+      <label className={label}>
         Resultado
         <select name="res" defaultValue={view.res ? resultUrl[view.res] : ""} className={field} title="Del equipo elegido">
           <option value="">Cualquiera</option>
@@ -101,7 +112,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
           Limpiar
         </Link>
       </div>
-      <p className="basis-full text-xs text-muted">La condición, el resultado y «contra» se aplican al equipo elegido.</p>
+      <p className="basis-full text-xs text-muted">La condición, el resultado y «contra» se aplican al equipo elegido. {ALTITUDE_HINT}</p>
     </form>
   );
 }

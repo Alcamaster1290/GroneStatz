@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Crest from "@/components/Crest";
-import { formatDate, number, slug } from "@/lib/format";
+import { formatDate, meters, number, slug } from "@/lib/format";
 import { matchHref, matchParams, nextMatchDirection, resultLabel, statusLabel, type MatchView } from "@/lib/matches";
 import { href } from "@/lib/query";
 import type { MatchCatalogRow, Pair } from "@/lib/types";
@@ -108,7 +108,12 @@ export default function MatchesTable({ rows, view, baseHref, offset }: { rows: M
                 </td>
                 <td className="px-2 py-2 text-xs text-muted">
                   <span className="block">{row.estadio ?? "sin estadio"}</span>
-                  {row.ciudad ? <span className="block">{row.ciudad}</span> : null}
+                  {row.ciudad ? (
+                    <span className="block">
+                      {row.ciudad}
+                      {row.altitude_m !== null && row.altitude_m !== undefined ? ` · ${meters(row.altitude_m)}` : ""}
+                    </span>
+                  ) : null}
                 </td>
               </tr>
             );

@@ -1,3 +1,4 @@
+import { altitudeParam, parseAltitude } from "@/lib/altitude";
 import { first, numberOf, type RawSearch } from "@/lib/players";
 import { href, type Params } from "@/lib/query";
 
@@ -19,6 +20,8 @@ export interface MatchView {
   rival: number | null;
   cond: string;
   res: string | null;
+  /** Altura de la sede: todas, llano o altura. */
+  alt: string;
   state: string;
   q: string;
   from: string;
@@ -53,6 +56,7 @@ export function parseMatchView(search: RawSearch, season: number): MatchView {
     rival: team !== null ? positiveInt(first(search.rival)) : null,
     cond: team !== null && CONDITIONS.includes(first(search.cond) ?? "") ? (first(search.cond) as string) : "general",
     res: team !== null ? (RESULTS[first(search.res) ?? ""] ?? null) : null,
+    alt: parseAltitude(search.altura),
     state: STATES[first(search.estado) ?? ""] ?? "all",
     q: (first(search.q) ?? "").trim().slice(0, 80),
     from: isoDay(first(search.desde)),
@@ -73,6 +77,7 @@ export function matchParams(view: MatchView): Params {
     rival: view.rival ?? undefined,
     cond: view.cond === "general" ? undefined : view.cond,
     res: view.res ? RESULT_URL[view.res] : undefined,
+    altura: altitudeParam(view.alt),
     estado: view.state === "all" ? undefined : STATE_URL[view.state],
     q: view.q || undefined,
     desde: view.from || undefined,

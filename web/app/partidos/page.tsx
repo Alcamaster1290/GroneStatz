@@ -56,6 +56,7 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
   if (view.team !== null) query.set("team_id", String(view.team));
   if (view.rival !== null) query.set("opponent_id", String(view.rival));
   if (view.res) query.set("result", view.res);
+  if (view.alt !== "todas") query.set("altitude", view.alt);
   if (view.q) query.set("q", view.q);
   if (view.from) query.set("date_from", view.from);
   if (view.to) query.set("date_to", view.to);

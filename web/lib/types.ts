@@ -86,6 +86,8 @@ export interface LeagueTableData {
   round_number: number;
   rounds: number;
   condition: LeagueCondition;
+  /** Altura de la sede de los partidos que se cuentan: todas, llano o altura. */
+  altitude: "todas" | "llano" | "altura";
   values: LeagueValues;
   sort: string;
   order: "asc" | "desc";
@@ -757,6 +759,8 @@ export interface MatchCatalogRow {
   away_score: number | null;
   estadio: string | null;
   ciudad: string | null;
+  /** Altitud de la sede en metros; `null` si no la tenemos. */
+  altitude_m: number | null;
   arbitro: string | null;
   xg: Pair<number>;
   possession: Pair<number>;
