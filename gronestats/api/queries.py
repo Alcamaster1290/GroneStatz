@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from gronestats.analysis import altitude as elevation
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
@@ -218,10 +219,10 @@ def _match_result(goals_for: pd.Series, goals_against: pd.Series) -> pd.Series:
 
 def matches_catalog(
     release: Release, season: int, tournament: str | None, round_number: int | None, team_id: int | None, opponent_id: int | None, condition: str, result: str | None,
-    state: str, q: str | None, date_from: str | None, date_to: str | None, sort: str, order: str, limit: int, offset: int,
+    state: str, q: str | None, date_from: str | None, date_to: str | None, sort: str, order: str, limit: int, offset: int, altitude: str = "todas",
 ) -> dict[str, Any]:
-    """Catálogo de partidos de una temporada con filtros (torneo, fecha, equipo y su rival, condición, resultado del equipo, jugados o pendientes, texto y fechas),
-    cada uno con su marcador y lo que se ve en televisión (xG, posesión, tiros), más un resumen del conjunto filtrado."""
+    """Catálogo de partidos de una temporada con filtros (torneo, fecha, equipo y su rival, condición, resultado del equipo, jugados o pendientes, texto, fechas
+    y llano o altura según la altitud de la sede), cada uno con su marcador y lo que se ve en televisión (xG, posesión, tiros), más un resumen del conjunto filtrado."""
     if (condition != "general" or result) and team_id is None:
         raise Invalid("la condición y el resultado son de un equipo: elige primero el equipo")
     try:
@@ -232,8 +233,9 @@ def matches_catalog(
     frame = release.q(
         "SELECT m.match_id, m.season, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.estadio, m.ciudad, m.arbitro, "
         "hx.value AS home_xg, ax.value AS away_xg, hs.possession AS home_possession, a_s.possession AS away_possession, hs.shots AS home_shots, a_s.shots AS away_shots, "
-        "hs.shots_on_target AS home_sot, a_s.shots_on_target AS away_sot "
+        "hs.shots_on_target AS home_sot, a_s.shots_on_target AS away_sot, v.altitud_msnm AS altitude_m "
         "FROM matches m "
+        "LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad "
         "LEFT JOIN team_stat_values hx ON hx.match_id = m.match_id AND hx.team_id = m.home_id AND hx.key = 'xgOwn' "
         "LEFT JOIN team_stat_values ax ON ax.match_id = m.match_id AND ax.team_id = m.away_id AND ax.key = 'xgOwn' "
         "LEFT JOIN team_match_stats hs ON hs.match_id = m.match_id AND hs.team_id = m.home_id "
@@ -259,6 +261,7 @@ def matches_catalog(
             mask &= (is_home & (frame["away_id"] == opponent_id)) | (is_away & (frame["home_id"] == opponent_id))
     elif opponent_id is not None:
         raise Invalid("el rival se elige junto con el equipo")
+    mask &= elevation.mask(frame["altitude_m"], altitude)
     if state == "played":
         mask &= counted
     elif state == "pending":
@@ -299,13 +302,13 @@ def matches_catalog(
             {
                 "match_id": row["match_id"], "season": row["season"], "tournament": row["tournament"], "round_number": row["round_number"], "date": row["date"], "status": row["status"],
                 "home": ref(row["home_id"]), "away": ref(row["away_id"]), "home_score": row["home_score"], "away_score": row["away_score"],
-                "estadio": row["estadio"], "ciudad": row["ciudad"], "arbitro": row["arbitro"], "xg": both("xg"), "possession": both("possession"), "shots": both("shots"), "shots_on_target": both("sot"),
+                "estadio": row["estadio"], "ciudad": row["ciudad"], "altitude_m": row["altitude_m"], "arbitro": row["arbitro"], "xg": both("xg"), "possession": both("possession"), "shots": both("shots"), "shots_on_target": both("sot"),
                 "result": row.get("result"),
             }
         )
     return {
         "release_id": release.release_id, "season": season, "total": int(len(filtered)), "limit": limit, "offset": offset, "summary": summary,
-        "filters": {"tournament": tournament, "round": round_number, "team_id": team_id, "opponent_id": opponent_id, "condition": condition, "result": result, "state": state, "q": q, "date_from": date_from, "date_to": date_to, "sort": sort, "order": order},
+        "filters": {"tournament": tournament, "round": round_number, "team_id": team_id, "opponent_id": opponent_id, "condition": condition, "altitude": altitude, "result": result, "state": state, "q": q, "date_from": date_from, "date_to": date_to, "sort": sort, "order": order},
         "rows": rows,
     }
 
@@ -334,18 +337,24 @@ STAT_COLUMNS = ("xg", "xga", "possession", "shots", "shots_on_target", "corners"
 DECIMAL_STATS = {"xg", "xga", "possession"}  # el resto son conteos: enteros cuando se piden los totales
 
 
-def league_table(release: Release, season: int, tournament: str | None, round_number: int | None, condition: str, values: str, sort: str, order: str) -> dict[str, Any]:
+def league_table(
+    release: Release, season: int, tournament: str | None, round_number: int | None, condition: str, values: str, sort: str, order: str, altitude: str = "todas",
+) -> dict[str, Any]:
     """Tabla de liga con estadísticas de equipo: resultados (los oficiales en «general», con sus sanciones) y, por partido o en total,
-    xG, posesión, tiros, tiros al arco, córners, atajadas, faltas y tarjetas. «local» y «visita» cuentan solo esos partidos y no llevan sanciones."""
+    xG, posesión, tiros, tiros al arco, córners, atajadas, faltas y tarjetas. «local» y «visita», y los partidos de llano o de altura (por la altitud
+    de la sede), cuentan solo esos partidos y no llevan sanciones."""
     official = standings(release, season, tournament, round_number)
     tournament, selected_round = official["tournament"], official["round_number"]
     played = release.q(
-        "SELECT match_id, tournament, round_number, home_id, away_id, home_score, away_score FROM matches "
-        "WHERE season = ? AND home_score IS NOT NULL AND away_score IS NOT NULL AND lower(coalesce(status, '')) <> 'annulled'",
+        "SELECT m.match_id, m.tournament, m.round_number, m.home_id, m.away_id, m.home_score, m.away_score, v.altitud_msnm AS altitude_m FROM matches m "
+        "LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad "
+        "WHERE m.season = ? AND m.home_score IS NOT NULL AND m.away_score IS NOT NULL AND lower(coalesce(m.status, '')) <> 'annulled'",
         [season],
     )
     if tournament != "Acumulada":
         played = played[(played["tournament"] == tournament) & (played["round_number"] <= selected_round)]
+    unknown_altitude = int(played["altitude_m"].isna().sum()) if altitude != "todas" else 0
+    played = played[elevation.mask(played["altitude_m"], altitude)]
     home = pd.DataFrame({"match_id": played["match_id"], "team_id": played["home_id"], "opp_id": played["away_id"], "is_home": True, "gf": played["home_score"], "gc": played["away_score"]})
     away = pd.DataFrame({"match_id": played["match_id"], "team_id": played["away_id"], "opp_id": played["home_id"], "is_home": False, "gf": played["away_score"], "gc": played["home_score"]})
     sides = pd.concat([home, away], ignore_index=True)
@@ -374,7 +383,7 @@ def league_table(release: Release, season: int, tournament: str | None, round_nu
             return float(total) / int(count)  # sumar porcentajes de posesión no tiene sentido: siempre el promedio
         return float(total) if column in DECIMAL_STATS else int(round(total))
 
-    if condition == "general":
+    if condition == "general" and altitude == "todas":
         results = {int(row["team_id"]): {key: row[key] for key in ("pos", "pj", "pts", "gf", "gc", "dg")} for row in official["rows"]}
     else:
         results = {int(team): {"pj": int(row.pj), "pts": int(3 * row.pg + row.pe), "gf": int(row.gf), "gc": int(row.gc), "dg": int(row.gf - row.gc)} for team, row in base.iterrows()}
@@ -400,10 +409,22 @@ def league_table(release: Release, season: int, tournament: str | None, round_nu
     rows.sort(key=lambda item: (item[sort] is None, -(item[sort] or 0) if descending else (item[sort] or 0), item["pos"]))
     return {
         "release_id": release.release_id, "season": season, "tournament": tournament, "round_number": selected_round, "rounds": official["rounds"],
-        "condition": condition, "values": values, "sort": sort, "order": order,
-        "note": None if condition == "general" else "Sin sanciones de puntos: se cuentan solo los partidos jugados de esa condición.",
+        "condition": condition, "altitude": altitude, "values": values, "sort": sort, "order": order,
+        "note": _league_note(condition, altitude, unknown_altitude),
         "rows": rows,
     }
+
+
+def _league_note(condition: str, altitude: str, unknown_altitude: int) -> str | None:
+    """Aviso al pie de la tabla cuando no es la oficial: sin sanciones, y qué sedes cuentan si se filtró por altura."""
+    if condition == "general" and altitude == "todas":
+        return None
+    parts = ["Sin sanciones de puntos: se cuentan solo los partidos jugados de esa condición."]
+    if altitude != "todas":
+        parts.append(f"Solo partidos en sedes de {elevation.cut_text(altitude)}.")
+        if unknown_altitude:
+            parts.append(f"{unknown_altitude} {'partido sin altitud de la sede no cuenta' if unknown_altitude == 1 else 'partidos sin altitud de la sede no cuentan'}.")
+    return " ".join(parts)
 
 
 def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:

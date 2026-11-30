@@ -7,6 +7,8 @@ from pathlib import Path
 import pytest
 from fastapi.testclient import TestClient
 
+from gronestats.analysis import altitude
+from gronestats.api import queries
 from gronestats.api.app import create_app
 from gronestats.web_bundle.build import build_web_bundle
 from gronestats.web_bundle.schema import SCHEMA_VERSION
@@ -275,6 +277,48 @@ def test_league_table_by_condition_counts_only_home_or_away_matches_without_sanc
     assert [row["pos"] for row in local["rows"]] == list(range(1, len(local["rows"]) + 1))
 
 
+def _games_by_team(frame) -> dict[int, int]:
+    counts = frame.groupby("home_id").size().add(frame.groupby("away_id").size(), fill_value=0)
+    return {int(team): int(count) for team, count in counts.items()}
+
+
+def test_league_table_by_altitude_counts_only_the_matches_of_that_band_without_sanctions(client: TestClient, world, monkeypatch: pytest.MonkeyPatch) -> None:
+    # sedes de prueba a 100, 200, 300 y 400 m: con estos cortes Alfa y Beta son llano y Gama es altura (Delta nunca es local)
+    monkeypatch.setattr(altitude, "LLANO_MAX_M", 250)
+    monkeypatch.setattr(altitude, "ALTURA_MIN_M", 300)
+    played = _played(world, "Apertura")
+    for band, homes in (("llano", {1, 2}), ("altura", {3, 4})):
+        body = client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "altitude": band}).json()
+        expected = played[played["home_id"].isin(homes)]
+
+        assert {row["team_id"]: row["pj"] for row in body["rows"]} == _games_by_team(expected)
+        assert body["altitude"] == band and "sin sanciones" in body["note"].lower() and "sedes de" in body["note"]
+        assert [row["pos"] for row in body["rows"]] == list(range(1, len(body["rows"]) + 1))
+    assert "menos de 250 m" in client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "altitude": "llano"}).json()["note"]  # el texto dice los cortes vigentes
+
+
+def test_league_table_altitude_combines_with_condition_and_round_and_todas_is_the_official_table(client: TestClient, world, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(altitude, "LLANO_MAX_M", 250)
+    monkeypatch.setattr(altitude, "ALTURA_MIN_M", 300)
+    played = _played(world, "Apertura")
+    away_in_llano = played[played["home_id"].isin({1, 2})]
+    rows = _by_team(client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "altitude": "llano", "condition": "visita"}))
+    first_round = _by_team(client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "altitude": "llano", "round": 1}))
+    official = client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "altitude": "todas"}).json()
+
+    assert {team: row["pj"] for team, row in rows.items()} == away_in_llano.groupby("away_id").size().to_dict()
+    assert max(row["pj"] for row in first_round.values()) == 1
+    assert official["note"] is None and official["altitude"] == "todas"  # sin filtro sigue la tabla oficial con sanciones
+
+
+def test_the_league_note_says_which_venues_count_and_how_many_matches_without_altitude_were_left_out() -> None:
+    assert queries._league_note("general", "todas", 0) is None
+    assert queries._league_note("local", "todas", 0) == "Sin sanciones de puntos: se cuentan solo los partidos jugados de esa condición."
+    assert queries._league_note("general", "altura", 0).endswith("Solo partidos en sedes de 2.000 m o más.")
+    assert queries._league_note("general", "llano", 1).endswith("Solo partidos en sedes de menos de 1.500 m. 1 partido sin altitud de la sede no cuenta.")
+    assert queries._league_note("visita", "llano", 2).endswith("2 partidos sin altitud de la sede no cuentan.")
+
+
 def test_league_table_sorts_by_any_stat_but_keeps_the_position_by_points(client: TestClient) -> None:
     default = {row["team_id"]: row["pos"] for row in client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura"}).json()["rows"]}
     body = client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "sort": "shots"}).json()
@@ -298,4 +342,5 @@ def test_league_table_after_an_earlier_round_and_for_both_tournaments(client: Te
 def test_league_table_rejects_unknown_options_and_seasons(client: TestClient) -> None:
     assert client.get("/v1/seasons/2026/league-table", params={"condition": "neutral"}).status_code == 422
     assert client.get("/v1/seasons/2026/league-table", params={"sort": "magia"}).status_code == 422
+    assert client.get("/v1/seasons/2026/league-table", params={"altitude": "cielo"}).status_code == 422
     assert client.get("/v1/seasons/1999/league-table").status_code == 404

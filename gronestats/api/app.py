@@ -37,6 +37,12 @@ class Condition(str, Enum):
     visita = "visita"
 
 
+class Altitude(str, Enum):
+    todas = "todas"
+    llano = "llano"  # sede por debajo de LLANO_MAX_M (gronestats.analysis.altitude)
+    altura = "altura"  # sede en ALTURA_MIN_M o más
+
+
 class Values(str, Enum):
     promedio = "promedio"
     total = "total"
@@ -150,10 +156,11 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
         order: Order = Order.desc,
         limit: int = Query(default=40, ge=1, le=queries.MATCH_PAGE),
         offset: int = Query(default=0, ge=0),
+        altitude: Altitude = Query(default=Altitude.todas, description="partidos de llano o de altura según la altitud de la sede"),
     ) -> dict[str, Any]:
         return run(
             queries.matches_catalog, season, tournament.value if tournament else None, round, team_id, opponent_id, condition.value, result.value if result else None, state.value, q, date_from,
-            date_to, sort.value, order.value, limit, offset,
+            date_to, sort.value, order.value, limit, offset, altitude.value,
         )
 
     @app.get("/v1/seasons/{season}/points-race")
@@ -169,8 +176,9 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
         values: Values = Values.promedio,
         sort: SortKey = SortKey.pts,  # type: ignore[assignment]
         order: Order = Order.desc,
+        altitude: Altitude = Query(default=Altitude.todas, description="solo los partidos de llano o de altura según la altitud de la sede (sin sanciones)"),
     ) -> dict[str, Any]:
-        return run(queries.league_table, season, tournament.value if tournament else None, round, condition.value, values.value, sort.value, order.value)
+        return run(queries.league_table, season, tournament.value if tournament else None, round, condition.value, values.value, sort.value, order.value, altitude.value)
 
     @app.get("/v1/seasons/{season}/players")
     def players(

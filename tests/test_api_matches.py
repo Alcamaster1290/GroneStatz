@@ -10,6 +10,7 @@ import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
+from gronestats.analysis import altitude
 from gronestats.api.app import create_app
 from gronestats.web_bundle.build import build_web_bundle
 from tests.fixtures.web_inputs import SEASONS, make_web_inputs
@@ -143,7 +144,32 @@ def test_sorting_and_paging(client: TestClient) -> None:
     assert by_goals == sorted(by_goals, reverse=True)
 
 
+def test_filters_by_the_altitude_of_the_venue(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    # las sedes de prueba están a 100, 200, 300 y 400 m (el equipo 4 nunca es local): con estos cortes, Alfa y Beta juegan en el llano y Gama en la altura
+    monkeypatch.setattr(altitude, "LLANO_MAX_M", 250)
+    monkeypatch.setattr(altitude, "ALTURA_MIN_M", 300)
+    llano, altura = catalog(client, altitude="llano").json(), catalog(client, altitude="altura").json()
+
+    assert catalog(client).json()["total"] == 12 and llano["total"] == 10 and altura["total"] == 2  # los aplazados también tienen sede
+    assert {row["estadio"] for row in altura["rows"]} == {"Estadio Gama"} and {row["altitude_m"] for row in altura["rows"]} == {300}
+    assert all(row["altitude_m"] < 250 for row in llano["rows"]) and llano["filters"]["altitude"] == "llano"
+    assert set(ids(catalog(client, altitude="llano"))).isdisjoint(ids(catalog(client, altitude="altura")))
+
+
+def test_the_altitude_filter_combines_with_the_team_condition_and_the_tournament(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(altitude, "LLANO_MAX_M", 250)
+    monkeypatch.setattr(altitude, "ALTURA_MIN_M", 300)
+    # el equipo 4 siempre es visitante: en la fecha 1 va a Gama (altura) y en las fechas 2 y 3 a Beta y Alfa (llano)
+    assert len(ids(catalog(client, team_id=4, condition="visita", altitude="altura"))) == 2
+    assert len(ids(catalog(client, team_id=4, condition="visita", altitude="llano"))) == 4
+    assert len(ids(catalog(client, team_id=4, condition="visita", altitude="llano", tournament="Apertura"))) == 2
+    assert catalog(client, team_id=4, condition="local", altitude="llano").json()["total"] == 0
+    summary = catalog(client, team_id=4, altitude="altura", state="played").json()["summary"]
+    assert summary["matches"] == 2 and summary["team"]["wins"] + summary["team"]["draws"] + summary["team"]["losses"] == 2
+
+
 def test_the_catalog_rejects_bad_requests(client: TestClient) -> None:
+    assert catalog(client, altitude="cielo").status_code == 422
     assert catalog(client, result="win").status_code == 422  # el resultado es de un equipo
     assert catalog(client, condition="local").status_code == 422
     assert catalog(client, opponent_id=2).status_code == 422
