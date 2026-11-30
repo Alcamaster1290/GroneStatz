@@ -19,7 +19,8 @@ from dataclasses import dataclass
 # 1.4.0: se añade team_stat_values (las estadísticas de equipo de «Team Stats» por partido, en formato largo, para comparar clubes). Cambios compatibles: solo añaden.
 # 1.5.0: se añaden match_momentum (impulso por minuto) y average_positions (posición media de cada jugador en el partido) para el detalle del partido. Cambios compatibles: solo añaden.
 # 1.6.0: se añade title_odds (probabilidad de campeonar fecha a fecha del Apertura, el Clausura y la acumulada). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.6.0"
+# 1.7.0: se añade final_matches (los partidos «Grand Final»: llaves de fin de año, con los penales aparte del marcador). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.7.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -96,6 +97,12 @@ TABLES: dict[str, TableSpec] = {
     # Apertura, Clausura o Acumulada (terminar primero entre los dos torneos; sus fechas cuentan las del Apertura y luego las del Clausura); ``round`` 0 es antes del primer
     # partido y ``points`` son los de los partidos (sin sanciones). Las sanciones oficiales solo cuentan en la última fecha de un torneo terminado.
     "title_odds": TableSpec(("season", "tournament", "round", "team_id", "p_title", "points"), ("season", "tournament", "round", "team_id")),
+    # Partidos «Grand Final» de la fuente: las llaves de fin de año (semifinales y final por el título o, desde 2025, la llave por el subcampeonato). No son parte de ``matches``
+    # (no son de ningún torneo corto). El marcador es el del tiempo reglamentario; ``pens_*`` son los penales de la tanda, si la hubo. ``round_number`` es el de la fuente y no ordena nada.
+    "final_matches": TableSpec(
+        ("season", "match_id", "round_number", "status", "home_id", "away_id", "home_score", "away_score", "pens_home", "pens_away", "date", "estadio", "ciudad"),
+        ("match_id",),
+    ),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
 }

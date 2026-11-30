@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import shutil
 from collections import Counter
 from datetime import datetime
@@ -31,7 +32,7 @@ from gronestats.web_bundle.validate import validate_bundle
 
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
-INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round"}
+INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away"}
 DECIMAL_COLUMNS = {("match_momentum", "minute")}  # el minuto del impulso es decimal (45,5 y 90,5 son los descuentos), no un entero como en los tiros
 
 
@@ -70,6 +71,46 @@ def build_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
         frames.append(matches)
     result = _typed(pd.concat(frames, ignore_index=True), "matches")
     for column in ("status", "estadio", "ciudad", "arbitro"):
+        result[column] = result[column].astype("string")
+    return result.sort_values(["season", "date", "match_id"]).reset_index(drop=True)
+
+
+def _regular_score(text: object) -> tuple[int, int] | None:
+    """«3 - 3» -> (3, 3); lo que no sea un marcador (nulo, «x») no es nada."""
+    match = re.fullmatch(r"\s*(\d+)\s*-\s*(\d+)\s*", str(text)) if text is not None and not pd.isna(text) else None
+    return (int(match.group(1)), int(match.group(2))) if match else None
+
+
+def build_final_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
+    """Los partidos «Grand Final» de cada temporada. En la fuente, un partido que se definió por penales trae el marcador con los penales sumados (7-8) y, en
+    ``resultado_final``, el del tiempo reglamentario (3 - 3): la diferencia son los penales de cada uno. Sin ``resultado_final`` el marcador se toma tal cual."""
+    frames = []
+    for season in seasons:
+        raw = _season_table(data_dir, season, "matches")
+        if raw.empty:
+            continue
+        raw = raw[raw["tournament"].astype(str).str.contains("Grand Final")].copy()
+        if raw.empty:
+            continue
+        raw["season"] = season
+        raw["date"] = parse_match_dates(raw["fecha"])
+        if "status" not in raw.columns:
+            raw["status"] = pd.NA
+        regular = raw["resultado_final"].map(_regular_score) if "resultado_final" in raw.columns else pd.Series([None] * len(raw), index=raw.index)
+        for column, side, position in (("home_score", "home", 0), ("away_score", "away", 1)):
+            total = pd.to_numeric(raw[column], errors="coerce")
+            normal = regular.map(lambda pair, position=position: pair[position] if pair else None)
+            penalties = total - pd.to_numeric(normal, errors="coerce")
+            raw[f"pens_{side}"] = penalties.where(penalties > 0)
+            raw[column] = pd.to_numeric(normal, errors="coerce").where(normal.notna(), total)
+        both = raw["pens_home"].notna() | raw["pens_away"].notna()  # una tanda tiene siempre los dos lados (4 contra 0 también cuenta)
+        raw.loc[both, ["pens_home", "pens_away"]] = raw.loc[both, ["pens_home", "pens_away"]].fillna(0)
+        frames.append(raw)
+    columns = list(TABLES["final_matches"].columns)
+    if not frames:
+        return _typed(pd.DataFrame(columns=columns), "final_matches").astype({"status": "string", "estadio": "string", "ciudad": "string"})
+    result = _typed(pd.concat(frames, ignore_index=True), "final_matches")
+    for column in ("status", "estadio", "ciudad"):
         result[column] = result[column].astype("string")
     return result.sort_values(["season", "date", "match_id"]).reset_index(drop=True)
 
@@ -448,6 +489,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, matches, tables["shot_events"]), "team_stat_values")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
+    tables["final_matches"] = build_final_matches(data_dir, seasons)
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, matches), "match_momentum")
     tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, matches), "average_positions")
 
