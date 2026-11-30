@@ -134,12 +134,34 @@ export interface StripMatch {
   p_title_after: number | null;
 }
 
+/** Récord del equipo en los partidos de llano o de altura (por la altitud de la sede). */
+export interface AltitudeSplit {
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  points: number;
+  /** Puntos obtenidos sobre los posibles, de 0 a 1; `null` sin partidos. */
+  pct: number | null;
+  goals_for: number;
+  goals_against: number;
+}
+
+export interface TeamAltitude {
+  cuts: AltitudeCuts;
+  /** El tipo de su sede habitual; `null` si no tiene partidos de local con altitud. */
+  base_band: "llano" | "altura" | "media" | null;
+  /** Por torneo y para los dos juntos («Acumulada»); `unknown` son los partidos jugados sin altitud de la sede. */
+  tournaments: Record<string, { llano: AltitudeSplit; altura: AltitudeSplit; unknown: number }>;
+}
+
 export interface TeamMatches {
   release_id: string;
   team: Team;
   season: number;
   base_altitude_m?: number | null;
   tournaments: Record<string, StripMatch[]>;
+  altitude?: TeamAltitude;
   missing_reason?: string;
 }
 

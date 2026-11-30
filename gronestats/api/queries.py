@@ -539,7 +539,29 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
                 "p_title_after": after.get(match_id),
             }
         )
-    return {"release_id": release.release_id, "team": team, "season": season, "base_altitude_m": base_altitude, "tournaments": grouped}
+    return {
+        "release_id": release.release_id, "team": team, "season": season, "base_altitude_m": base_altitude, "tournaments": grouped,
+        "altitude": {"cuts": {"llano_max_m": elevation.LLANO_MAX_M, "altura_min_m": elevation.ALTURA_MIN_M}, "base_band": elevation.band(base_altitude), "tournaments": _altitude_splits(grouped)},
+    }
+
+
+def _altitude_splits(grouped: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    """Récord del equipo en los partidos de llano y de altura (por la altitud de la sede) de cada torneo y de los dos juntos («Acumulada»); los anulados no cuentan.
+    ``unknown`` son los partidos jugados sin altitud de la sede, que no entran en ninguno de los dos."""
+    result = {}
+    for name, games in [*grouped.items(), ("Acumulada", [game for rows in grouped.values() for game in rows])]:
+        played = [game for game in games if game["result"] is not None and game["status"] != "annulled"]
+        entry: dict[str, Any] = {"unknown": sum(1 for game in played if game["altitude_m"] is None)}
+        for band in ("llano", "altura"):
+            there = [game for game in played if elevation.band(game["altitude_m"]) == band]
+            wins, draws = sum(1 for game in there if game["result"] == "G"), sum(1 for game in there if game["result"] == "E")
+            losses = len(there) - wins - draws
+            entry[band] = {
+                "played": len(there), "wins": wins, "draws": draws, "losses": losses, "points": 3 * wins + draws, "pct": elevation.points_pct(wins, draws, losses),
+                "goals_for": sum(game["goals_for"] or 0 for game in there), "goals_against": sum(game["goals_against"] or 0 for game in there),
+            }
+        result[name] = entry
+    return result
 
 
 def team_title_race(release: Release, team_id: int, season: int, tournament: str | None) -> dict[str, Any]:

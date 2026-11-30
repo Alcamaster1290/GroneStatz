@@ -89,6 +89,28 @@ def test_team_strip_has_result_rival_altitude_formation_importance_and_probabili
     assert apertura[2]["altitude_m"] == 100
 
 
+def test_team_strip_splits_the_record_by_the_altitude_of_the_venue(client: TestClient, world, monkeypatch: pytest.MonkeyPatch) -> None:
+    # sedes de prueba a 100, 200, 300 y 400 m: con estos cortes Alfa y Beta son llano y Gama es altura; Delta siempre es visitante y no tiene sede habitual
+    monkeypatch.setattr(altitude, "LLANO_MAX_M", 250)
+    monkeypatch.setattr(altitude, "ALTURA_MIN_M", 300)
+    body = client.get("/v1/teams/4/seasons/2026/matches").json()
+    summary = body["altitude"]
+
+    def record(frame) -> tuple[int, int, int]:  # G-E-P de Delta, que siempre es visitante
+        return int((frame["away_score"] > frame["home_score"]).sum()), int((frame["away_score"] == frame["home_score"]).sum()), int((frame["away_score"] < frame["home_score"]).sum())
+
+    for tournament in ("Apertura", "Clausura", "Acumulada"):
+        delta = _played(world, tournament).pipe(lambda frame: frame[frame["away_id"] == 4])
+        for band, homes in (("llano", {1, 2}), ("altura", {3})):
+            there = delta[delta["home_id"].isin(homes)]
+            split = summary["tournaments"][tournament][band]
+            assert (split["wins"], split["draws"], split["losses"]) == record(there) and split["played"] == len(there)
+            assert split["points"] == 3 * split["wins"] + split["draws"] and split["goals_for"] == int(there["away_score"].sum()) and split["goals_against"] == int(there["home_score"].sum())
+            assert split["pct"] == (pytest.approx(split["points"] / (3 * split["played"])) if split["played"] else None)
+    assert summary["cuts"] == {"llano_max_m": 250, "altura_min_m": 300} and summary["base_band"] is None and summary["tournaments"]["Apertura"]["unknown"] == 0
+    assert client.get("/v1/teams/1/seasons/2026/matches").json()["altitude"]["base_band"] == "llano"  # Alfa juega de local a 100 m
+
+
 def test_team_strip_flags_the_declared_formation_that_misses_the_defenders_and_keeps_postponed_matches(client: TestClient) -> None:
     beta = client.get("/v1/teams/2/seasons/2026/matches").json()["tournaments"]
     first = beta["Apertura"][0]

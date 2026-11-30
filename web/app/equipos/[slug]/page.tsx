@@ -8,10 +8,12 @@ import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import StatCard from "@/components/StatCard";
 import TitleChart from "@/components/TitleChart";
+import { ALTITUDE_CAUTION, pctText, recordText } from "@/lib/altitude";
 import { getJson } from "@/lib/api";
 import { idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
+import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
 import type { SeasonInfo, TeamMatches, TeamPlayers, TitleRace } from "@/lib/types";
 
@@ -56,6 +58,8 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const reds = withCards.reduce((sum, match) => sum + (match.red_for ?? 0), 0);
   const last = race?.teams.find((item) => item.team_id === id)?.series.at(-1);
   const query = (value: string) => `?season=${season}&torneo=${value}`;
+  const split = tournament ? strip.altitude?.tournaments[tournament] : undefined;
+  const thousands = (value: number) => number(value, 0).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
 
   return (
     <div>
@@ -106,6 +110,45 @@ export default async function TeamPage({ params, searchParams }: Props) {
             <StatCard label="Prob. título" value={pct(last?.p_title)} hint="tras su último partido" />
             <StatCard label="Puntos" value={String(wins * 3 + draws)} hint="sin sanciones" />
           </section>
+
+          {split ? (
+            <section className="mt-10" aria-labelledby="por-altura">
+              <h2 id="por-altura" className="mb-1 text-lg font-semibold">
+                Según la altitud de la sede · {tournament}
+              </h2>
+              <p className="mb-3 max-w-3xl text-sm text-muted">
+                Cómo le fue a {team.name} por la altitud del estadio donde se jugó: llano es menos de {thousands(strip.altitude?.cuts.llano_max_m ?? 1500)} m y altura, {thousands(strip.altitude?.cuts.altura_min_m ?? 2000)} m o más.
+              </p>
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {([["llano", "En el llano"], ["altura", "En la altura"]] as const).map(([band, label]) => {
+                  const there = split[band];
+                  return (
+                    <div key={band} className={`rounded-lg border border-line bg-surface px-4 py-3 ${there.played === 0 ? "opacity-60" : ""}`}>
+                      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
+                      <p className="num mt-1 text-2xl font-semibold leading-none">{there.played === 0 ? "—" : pctText(there.pct)}</p>
+                      <p className="mt-1 text-xs text-muted">
+                        {there.played === 0 ? "sin partidos" : `${recordText(there)} en ${there.played} ${there.played === 1 ? "partido" : "partidos"} · ${there.points} puntos · goles ${there.goals_for}–${there.goals_against}`}
+                      </p>
+                      {there.played > 0 ? (
+                        <p className="mt-2 text-xs">
+                          <Link href={catalogHref({ season, equipo: team.team_id, torneo: tournament, altura: band })} className="text-muted underline hover:text-ink">
+                            Ver esos partidos
+                          </Link>
+                        </p>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="mt-2 max-w-3xl text-xs text-muted">
+                {ALTITUDE_CAUTION}
+                {split.unknown > 0 ? ` ${split.unknown} ${split.unknown === 1 ? "partido jugado no tiene" : "partidos jugados no tienen"} altitud de la sede y no ${split.unknown === 1 ? "entra" : "entran"} en ninguno de los dos.` : ""}{" "}
+                <Link href={href("/altura", { season, torneo: tournament })} className="underline hover:text-ink">
+                  Ver el ranking de altura
+                </Link>
+              </p>
+            </section>
+          ) : null}
 
           <section className="mt-10">
             <h2 className="mb-3 text-lg font-semibold">Probabilidad de campeonar · {tournament}</h2>
@@ -167,7 +210,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
                 ["Estilo de juego", "Bloques de 5 partidos y tendencias de la figura del equipo."],
-                ["Contextos", "Cómo cambia el equipo según el nivel del rival, la altitud y la importancia del partido."],
+                ["Contextos", "Cómo cambia el equipo según el nivel del rival y la importancia del partido."],
                 ["Compañeros", "Sinergia entre jugadores y posiciones equivalentes entre clubes."],
               ].map(([title, text]) => (
                 <li key={title} className="rounded-lg border border-dashed border-line p-4 text-sm">
