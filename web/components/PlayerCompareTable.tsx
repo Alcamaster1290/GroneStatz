@@ -7,8 +7,8 @@ import type { ComparePlayersData } from "@/lib/types";
 
 const COLORS = ["var(--cmp-1)", "var(--cmp-2)", "var(--cmp-3)", "var(--cmp-4)"];
 
-/** Jugadores de la misma posición lado a lado: por cada métrica, su cifra y su percentil; el mejor de la fila va resaltado. */
-export default function PlayerCompareTable({ data }: { data: ComparePlayersData }) {
+/** Jugadores de la misma posición lado a lado: por cada métrica, su cifra y su percentil; el mejor de la fila va resaltado. `removeHref` cambia a dónde lleva «Quitar» (o lo oculta si devuelve `null`). */
+export default function PlayerCompareTable({ data, removeHref }: { data: ComparePlayersData; removeHref?: (id: number) => string | null }) {
   const ids = data.players.map((player) => player.player_id);
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -41,9 +41,11 @@ export default function PlayerCompareTable({ data }: { data: ComparePlayersData 
                       {number(player.minutes)} min
                       {player.eligible ? "" : " · muestra chica"}
                     </span>
-                    <Link href={playerCompareHref(ids.filter((id) => id !== player.player_id), data.season)} className="text-xs text-muted underline hover:text-ink" aria-label={`Quitar a ${player.name} de la comparación`}>
-                      Quitar
-                    </Link>
+                    {(removeHref ? removeHref(player.player_id) : playerCompareHref(ids.filter((id) => id !== player.player_id), data.season)) ? (
+                      <Link href={(removeHref ? removeHref(player.player_id) : playerCompareHref(ids.filter((id) => id !== player.player_id), data.season))!} className="text-xs text-muted underline hover:text-ink" aria-label={`Quitar a ${player.name} de la comparación`}>
+                        Quitar
+                      </Link>
+                    ) : null}
                   </span>
                 </span>
               </th>

@@ -128,3 +128,14 @@ def test_a_season_without_stats_or_a_badly_written_choice_is_explained(client: T
     assert body["available"] is False and body["missing_reason"] == "no_data_for_season" and body["compared"] == []
     assert peers(client, vs="a,b").status_code == 422
     assert client.get("/v1/players/987654/peers", params={"season": 2026}).status_code == 404
+
+
+def test_better_or_worse_needs_enough_matches_together_and_apart() -> None:
+    from gronestats.api.queries import _synergy_verdict
+
+    wide = {"synergy": 0.5, "synergy_low": 0.1, "synergy_high": 0.9}
+    assert _synergy_verdict({**wide, "n_with": 12, "n_one": 6}) == "better"
+    assert _synergy_verdict({"synergy": -0.5, "synergy_low": -0.9, "synergy_high": -0.1, "n_with": 12, "n_one": 6}) == "worse"
+    assert _synergy_verdict({**wide, "synergy_low": -0.2, "n_with": 12, "n_one": 6}) == "unclear"  # el intervalo cruza el cero
+    assert _synergy_verdict({**wide, "n_with": 2, "n_one": 6}) == "unclear" and _synergy_verdict({**wide, "n_with": 12, "n_one": 2}) == "unclear"
+    assert _synergy_verdict({"synergy": None, "synergy_low": None, "synergy_high": None, "n_with": 31, "n_one": 0}) == "none"

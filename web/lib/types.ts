@@ -881,3 +881,79 @@ export interface FinalStageData {
   ignored?: { tie: string; leg: number }[];
   unassigned?: number[];
 }
+
+/** Compañeros de equipo (`/v1/players/{id}/teammates`): una temporada o toda la carrera (`season` null). */
+export type SynergyVerdict = "better" | "worse" | "unclear" | "none";
+
+export interface Teammate extends PlayerRef {
+  n_with: number;
+  n_one: number;
+  starts_together: number;
+  minutes_together: number;
+  share_of_player: number | null;
+  share_of_mate: number | null;
+  eligible: boolean;
+  pts_with: number | null;
+  pts_one: number | null;
+  pae_with: number | null;
+  pae_one: number | null;
+  gd_with: number | null;
+  gd_one: number | null;
+  xgd_with: number | null;
+  xgd_one: number | null;
+  distance_m: number | null;
+  lane_gap_m: number | null;
+  heat_overlap: number | null;
+  synergy: number | null;
+  synergy_low: number | null;
+  synergy_high: number | null;
+  verdict: SynergyVerdict;
+  pos: { x: number; y: number } | null;
+}
+
+export interface PlayerTeammates {
+  release_id: string;
+  player_id: number;
+  season: number | null;
+  min_matches: number;
+  total: number;
+  own: { x: number; y: number } | null;
+  teammates: Teammate[];
+  missing_reason: string | null;
+}
+
+/** El jugador frente a otros de su posición (`/v1/players/{id}/peers`). */
+export interface PeerHeat {
+  cols: number;
+  rows: number;
+  total: number;
+  matches: number;
+  cells: { ix: number; iy: number; n: number }[];
+}
+
+export interface PeerPlayer extends PlayerRef {
+  is_self: boolean;
+  suggested: boolean;
+  rank: number | null;
+  profile_similarity: number | null;
+  age: number | null;
+  minutes: number | null;
+  heat: PeerHeat;
+  heat_similarity: number | null;
+}
+
+export interface PlayerPeers {
+  release_id: string;
+  player_id: number;
+  season: number;
+  max_peers: number;
+  available: boolean;
+  missing_reason: string | null;
+  role: string | null;
+  role_label?: string;
+  suggested: SimilarPlayer[];
+  compared: PeerPlayer[];
+  rejected: { player_id: number; name: string | null; reason: "unknown" | "no_data_for_season" | "other_role" | "too_many" }[];
+  stats: ComparePlayersData | null;
+  difference: { ix: number; iy: number; d: number }[];
+}

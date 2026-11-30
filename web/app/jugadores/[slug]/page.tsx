@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
 import Heatmap from "@/components/Heatmap";
+import PeerCompare from "@/components/PeerCompare";
 import PercentileBars from "@/components/PercentileBars";
 import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
@@ -12,14 +13,17 @@ import ShotMap from "@/components/ShotMap";
 import SimilarPlayers from "@/components/SimilarPlayers";
 import { ShortlistToggle } from "@/components/Shortlist";
 import StatCard from "@/components/StatCard";
-import { getJson } from "@/lib/api";
+import Teammates from "@/components/Teammates";
+import { getJson, getJsonSafe } from "@/lib/api";
 import { playerCompareHref } from "@/lib/compare";
 import { formatDate, idFromSlug, number, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
-import type { Heatmap as HeatmapData, PlayerPositions, PlayerProfile, PlayerScouting, PlayerShots } from "@/lib/types";
+import type { RawSearch } from "@/lib/players";
+import { parseCompanions } from "@/lib/teammates";
+import type { Heatmap as HeatmapData, PlayerPeers, PlayerPositions, PlayerProfile, PlayersData, PlayerScouting, PlayerShots, PlayerTeammates } from "@/lib/types";
 
-type Props = { params: { slug: string }; searchParams: { season?: string } };
+type Props = { params: { slug: string }; searchParams: RawSearch & { season?: string } };
 
 const SMALL_SAMPLE = 6; // partidos: con menos, la cifra se atenúa y se muestra su n
 
@@ -37,7 +41,9 @@ export default async function PlayerPage({ params, searchParams }: Props) {
   const { player, seasons } = profile;
   const selected = profile.selected_season;
   const stats = profile.season_stats;
-  const [shots, heat, scouting, seasonPositions, careerPositions] =
+  const companions = parseCompanions(searchParams);
+  const peersQuery = companions.vs === null ? "" : `&vs=${companions.vs.join(",")}`;
+  const [shots, heat, scouting, seasonPositions, careerPositions, seasonMates, careerMates, peersResult] =
     selected !== null
       ? await Promise.all([
           getJson<PlayerShots>(`/v1/players/${id}/shots?season=${selected}`),
@@ -45,8 +51,21 @@ export default async function PlayerPage({ params, searchParams }: Props) {
           getJson<PlayerScouting>(`/v1/players/${id}/scouting?season=${selected}`),
           getJson<PlayerPositions>(`/v1/players/${id}/positions?season=${selected}`),
           getJson<PlayerPositions>(`/v1/players/${id}/positions`),
+          getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates?season=${selected}`),
+          getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates`),
+          getJsonSafe<PlayerPeers>(`/v1/players/${id}/peers?season=${selected}${peersQuery}`),
         ])
-      : [null, null, null, null, null];
+      : [null, null, null, null, null, null, null, null];
+  const peers = peersResult && peersResult.ok ? peersResult.data : null;
+  const [found, fromList] =
+    selected !== null && peers?.available && peers.role
+      ? await Promise.all([
+          companions.search
+            ? getJsonSafe<PlayersData>(`/v1/seasons/${selected}/players?q=${encodeURIComponent(companions.search)}&role=${peers.role}&min_minutes=0&sort=minutes&order=desc&limit=8`)
+            : null,
+          companions.list.length > 0 ? getJsonSafe<PlayersData>(`/v1/seasons/${selected}/players?ids=${companions.list.join(",")}&role=${peers.role}&min_minutes=0&sort=minutes&order=desc&limit=50`) : null,
+        ])
+      : [null, null];
   const color = stats?.team?.color ?? player.team?.color ?? null;
   const dim = stats !== null && stats.matches < SMALL_SAMPLE;
   const per90 = (value: number | null | undefined) => (stats && stats.minutes && value !== null && value !== undefined ? number((value / stats.minutes) * 90, 2) : "—");
@@ -170,6 +189,45 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </section>
           ) : null}
 
+          <section className="mt-10" aria-labelledby="companeros">
+            <h2 id="companeros" className="mb-1 text-lg font-semibold">
+              Con quién juega
+            </h2>
+            <p className="mb-3 text-sm text-muted">Sus compañeros de equipo: cuánto coinciden en la cancha, qué zona comparten y cómo le va al equipo cuando juegan juntos.</p>
+            {(seasonMates?.ok && seasonMates.data.teammates.length > 0) || (careerMates?.ok && careerMates.data.teammates.length > 0) ? (
+              <Teammates
+                playerName={player.name}
+                season={selected!}
+                seasonData={seasonMates?.ok ? seasonMates.data : null}
+                career={careerMates?.ok ? careerMates.data : null}
+                initialScope={companions.scope}
+              />
+            ) : (
+              <p className="text-muted">Sin compañeros con minutos en común de {player.name}: la fuente de datos no trae su posición media o jugó pocos partidos.</p>
+            )}
+          </section>
+
+          <section className="mt-10" aria-labelledby="parecidos">
+            <h2 id="parecidos" className="mb-1 text-lg font-semibold">
+              Frente a sus parecidos {selected}
+            </h2>
+            <p className="mb-3 text-sm text-muted">Dónde juega y cómo rinde frente a los jugadores de su posición con el perfil más cercano, o frente a quien elijas.</p>
+            {peers && peers.available ? (
+              <PeerCompare
+                peers={peers}
+                path={playerHref}
+                season={selected!}
+                view={companions}
+                found={found && found.ok ? found.data : null}
+                fromList={fromList && fromList.ok ? fromList.data : null}
+              />
+            ) : (
+              <p className="text-muted">
+                {peers?.missing_reason === "no_role" ? "La fuente de datos no registró una posición para este jugador, así que no se compara." : "Sin estadísticas de scouting en esta temporada para comparar."}
+              </p>
+            )}
+          </section>
+
           <section className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
             <div>
               <h2 className="mb-3 text-lg font-semibold">Mapa de tiros {selected}</h2>
@@ -243,7 +301,6 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         <h2 className="mb-3 text-lg font-semibold">Próximamente</h2>
         <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
           {[
-            ["Compañeros", "Con quién rinde mejor: xGD o diferencia de goles."],
             ["Pases y zonas", "Inicio y fin de pases, take-ons y zonas defensivas."],
           ].map(([title, text]) => (
             <li key={title} className="rounded-lg border border-dashed border-line p-4 text-sm">

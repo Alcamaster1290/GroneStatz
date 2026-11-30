@@ -78,6 +78,9 @@ def main() -> int:
         (f"/comparador/jugadores?season={season}", ["Busca al primer jugador"]),
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Comparar con otro club"]),
         (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Comparar con otro jugador"]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Con quién juega", "compañeros", "Frente a sus parecidos", "Con quién comparar", "Dónde juegan", "Estadísticas por 90", "Buscar por nombre", "De tu lista corta"]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}&vs=-&buscar=a&lista=1,2", ["Con quién comparar", "No hay con quién comparar todavía", "Volver a los sugeridos"]),  # elección vacía, búsqueda y lista
+        (f"/jugadores/{scorer['player_id']}-x?season={season}&vs=x,0,-3&alcance=siempre&lista=zz", ["Con quién juega", "Frente a sus parecidos"]),  # parámetros inválidos caen al valor por defecto
         (f"/partidos/{first_match['match_id']}", ["Tiros y xG", "Formación declarada", "Jugadores"]),
         (f"/partidos/{first_match['match_id']}", ["En la transmisión", "Quién llevó el partido", "Posiciones promedio", "Todas las estadísticas", "Precisión de pases", "Arqueros", "En esta página", "media móvil"]),
         (f"/simulador?season={season}", ["Simulador ·", "Campeón", "Partidos que falta", "Elo con altitud", "Borrar el escenario", "Sin resultados elegidos"]),

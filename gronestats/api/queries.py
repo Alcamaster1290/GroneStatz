@@ -791,15 +791,18 @@ def player_positions(release: Release, player_id: int, season: int | None) -> di
 
 
 TEAMMATE_MIN_MATCHES = 5  # partidos juntos (20 minutos o más cada uno) para que la pareja cuente en el orden y los colores
+TEAMMATE_MIN_APART = 3  # y partidos del equipo con solo uno de los dos para decir «mejor» o «peor»
 TEAMMATE_LIMIT = 40
 MAX_PEERS = 5  # jugadores a los que se compara; con el propio, seis
 
 
 def _synergy_verdict(row: dict[str, Any]) -> str:
-    """«better» o «worse» solo si el intervalo de la sinergia no cruza el cero; «none» si no hay partidos con y sin; «unclear» en el resto."""
+    """«better» o «worse» solo si el intervalo de la sinergia no cruza el cero y hay partidos suficientes con y sin; «none» si no hay con qué comparar; «unclear» en el resto."""
     low, high = row.get("synergy_low"), row.get("synergy_high")
     if row.get("synergy") is None or low is None or high is None:
         return "none"
+    if (_int(row.get("n_with")) or 0) < TEAMMATE_MIN_MATCHES or (_int(row.get("n_one")) or 0) < TEAMMATE_MIN_APART:
+        return "unclear"  # con tan pocos partidos el intervalo puede dejar fuera al cero por azar
     return "better" if low > 0 else "worse" if high < 0 else "unclear"
 
 
