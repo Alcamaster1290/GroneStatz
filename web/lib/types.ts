@@ -821,3 +821,63 @@ export interface PlayerPositions {
   main: string | null;
   missing_reason: string | null;
 }
+
+/** Las llaves de fin de año (`/v1/seasons/{temporada}/final-stage`). */
+export interface FinalLeg {
+  number: number;
+  match_id: number | null;
+  date: string | null;
+  status: string | null;
+  home: Team | null;
+  away: Team | null;
+  score: { home: number; away: number } | null;
+  pens: { home: number; away: number } | null;
+  source: "real" | "hipotesis" | null;
+  pickable: boolean;
+  odds: { p_home: number; p_draw: number; p_away: number } | null;
+}
+
+export interface FinalTie {
+  id: string;
+  stage: string;
+  purpose: "title" | "runner_up";
+  a: Team | null;
+  b: Team | null;
+  a_from: string | null;
+  b_from: string | null;
+  legs: FinalLeg[];
+  winner: Team | null;
+  reason: string | null;
+  advance: { team: Team | null; p: number }[];
+}
+
+export interface FinalTeam {
+  team: Team | null;
+  reason: string;
+  rank: number | null;
+  points: number | null;
+  p_final: number;
+  p_champion: number;
+  p_runner_up: number;
+}
+
+export interface FinalStageData {
+  release_id: string;
+  season: number;
+  status: "ok" | "pending" | "no_rule";
+  detail?: string;
+  state?: "not_started" | "in_progress" | "complete";
+  outcome?: "same_winner" | "playoffs";
+  rules: { winner_top: number; runner_up_playoff: boolean; note: string };
+  finished: Record<string, boolean>;
+  winners?: { Apertura: Team | null; Clausura: Team | null };
+  aggregate?: { team: Team | null; pos: number; pts: number }[];
+  qualified: { team: Team | null; reason: string; rank: number | null; points: number | null }[];
+  champion?: Team | null;
+  ties: FinalTie[];
+  teams: FinalTeam[];
+  model?: { k: number; home: number; altitude: number; draw_max: number; sigma: number; n_sim: number };
+  picks?: number;
+  ignored?: { tie: string; leg: number }[];
+  unassigned?: number[];
+}

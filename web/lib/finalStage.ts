@@ -1,0 +1,82 @@
+import { first, type RawSearch } from "@/lib/players";
+import { href, type Params } from "@/lib/query";
+import { PICKS, PICK_SCORE, type Outcome } from "@/lib/simulator";
+import type { FinalLeg, FinalStageData, FinalTie } from "@/lib/types";
+
+/** Valor de `torneo` en la URL del simulador para las llaves de fin de año. */
+export const FINAL_STAGE = "Llaves";
+export const FINAL_STAGE_LABEL = "Llaves finales";
+
+const PURPOSE: Record<FinalTie["purpose"], string> = { title: "por el título", runner_up: "por el subcampeonato y los cupos a la Libertadores" };
+export const purposeLabel = (tie: Pick<FinalTie, "purpose">): string => PURPOSE[tie.purpose];
+
+/** Hipótesis de la URL: `k_<llave>_<partido>` = L, E o V (por ejemplo `k_semi1_2=L`). Un valor inválido se ignora. */
+export function parseFinalPicks(search: RawSearch): Record<string, Outcome> {
+  const picks: Record<string, Outcome> = {};
+  for (const [key, raw] of Object.entries(search)) {
+    const match = /^k_([a-z]+[0-9]?)_([12])$/.exec(key);
+    const value = first(raw);
+    if (match && value !== undefined && (PICKS as string[]).includes(value)) picks[`${match[1]}.${match[2]}`] = value as Outcome;
+  }
+  return picks;
+}
+
+/** Las hipótesis como las pide la API: `llave.partido:goles-goles` separadas por coma, en orden. */
+export function finalHypotheses(picks: Record<string, Outcome>): string {
+  return Object.entries(picks)
+    .sort((a, b) => a[0].localeCompare(b[0]))
+    .map(([key, pick]) => `${key}:${PICK_SCORE[pick]}`)
+    .join(",");
+}
+
+export function finalApiPath(season: number, picks: Record<string, Outcome>): string {
+  return href(`/v1/seasons/${season}/final-stage`, { h: finalHypotheses(picks) });
+}
+
+export function finalParams(season: number, picks: Record<string, Outcome>): Params {
+  const params: Params = { season, torneo: FINAL_STAGE };
+  for (const [key, pick] of Object.entries(picks)) {
+    const [tie, leg] = key.split(".");
+    params[`k_${tie}_${leg}`] = pick;
+  }
+  return params;
+}
+
+export function finalHref(season: number, picks: Record<string, Outcome> = {}): string {
+  return href("/simulador", finalParams(season, picks));
+}
+
+/** La opción elegida de un partido: solo una hipótesis es una opción; lo demás (real o Elo) es la base. */
+export function legPick(leg: Pick<FinalLeg, "source" | "score">): Outcome | null {
+  if (leg.source !== "hipotesis" || !leg.score) return null;
+  return leg.score.home > leg.score.away ? "L" : leg.score.home === leg.score.away ? "E" : "V";
+}
+
+/** Goles de cada equipo de la llave en los dos partidos, si los dos tienen marcador. */
+export function aggregateGoals(tie: Pick<FinalTie, "a" | "b" | "legs">): { a: number; b: number } | null {
+  if (!tie.a || !tie.b || tie.legs.length === 0 || tie.legs.some((leg) => !leg.score || !leg.home)) return null;
+  let a = 0;
+  let b = 0;
+  for (const leg of tie.legs) {
+    const homeIsA = leg.home!.team_id === tie.a.team_id;
+    a += homeIsA ? leg.score!.home : leg.score!.away;
+    b += homeIsA ? leg.score!.away : leg.score!.home;
+  }
+  return { a, b };
+}
+
+/** «diferencia de gol», «penales (4–5)». */
+export function reasonText(tie: Pick<FinalTie, "reason" | "legs">): string {
+  const last = [...tie.legs].reverse().find((leg) => leg.pens);
+  return tie.reason === "penales" && last?.pens ? `penales (${last.pens.home}–${last.pens.away})` : (tie.reason ?? "");
+}
+
+/** Dónde está la fase final, dicho con palabras. */
+export function stateText(data: Pick<FinalStageData, "status" | "state" | "outcome" | "ties" | "season">): string {
+  if (data.status === "pending") return `Los dos torneos de ${data.season} todavía no terminan: las llaves se arman cuando termine el último.`;
+  if (data.status === "no_rule") return "Las bases no dicen cómo se cruzan los clasificados en este caso.";
+  if (data.outcome === "same_winner") {
+    return data.ties.length > 0 ? "Un solo equipo ganó los dos torneos: es campeón sin jugar. Las llaves son por el subcampeonato." : "Un solo equipo ganó los dos torneos: es campeón sin jugar llaves.";
+  }
+  return data.state === "complete" ? "Fase final terminada." : data.state === "in_progress" ? "Fase final en juego: lo jugado está fijo y lo que falta se simula." : "La fase final todavía no empieza: todo se simula.";
+}

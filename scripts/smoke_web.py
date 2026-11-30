@@ -85,6 +85,9 @@ def main() -> int:
         (f"/simulador?season={season}&torneo=Apertura&fecha=0&m{open_fixture}=V", ["resultado elegido", "cambio frente a la base", "pp"]),
         (f"/simulador?season=inventada&torneo=Verano&fecha=-4&m1=Z", ["Simulador ·", "Campeón"]),  # parámetros inválidos caen al valor por defecto
         (f"/simulador?season={season}&torneo=Apertura&fecha=0&m999={open_fixture}", ["Campeón"]),  # una hipótesis sobre un partido que no es de la lista no rompe la página
+        ("/simulador?season=2022&torneo=Llaves", ["Llaves finales", "Campeón nacional", "Semifinal", "Final", "diferencia de gol", "Real"]),
+        ("/simulador?season=2025&torneo=Llaves", ["Un solo equipo ganó los dos torneos", "Fase 2", "penales (4–5)", "Subcampeón"]),
+        (f"/simulador?season={season}&torneo=Llaves&k_final_1=Z&k_semi1_3=L", ["Llaves finales"]),  # hipótesis inválidas no rompen la página
         (f"/liga/{season}/Clausura", ["Simular lo que queda del Clausura"]),
         (f"/partidos/{first_match['match_id']}", ["Simular el torneo desde antes de este partido"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),

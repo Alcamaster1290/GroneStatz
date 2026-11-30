@@ -38,3 +38,6 @@ La fecha por omisión es la actual si el torneo está en curso, y cuatro fechas 
 - Un resultado elegido vale como un gol de diferencia; para otro marcador hay que usar la API (`h=partido:3-0`).
 - Los equipos nuevos arrancan con rating 1450 (2022 es calentamiento): las probabilidades de 2022 son poco informativas.
 - Cada simulación fija los ratings: no hay «racha» dentro de lo simulado.
+
+## Llaves finales (2026-11-29)
+El selector de torneo tiene una tercera opción, «Llaves finales» (`torneo=Llaves`): quién clasificó a la fase final de fin de año, cada llave con sus partidos y la probabilidad de cada equipo de llegar a la final y de ser campeón. Lo jugado es un hecho, lo que falta se simula con el mismo Elo y se puede elegir 1, X o 2 en cualquier partido con equipos conocidos (`k_<llave>_<partido>=L|E|V`, por ejemplo `k_semi1_2=L`). Reglas por año, fuentes y supuestos: [definicion-del-campeonato.md](definicion-del-campeonato.md). API: `GET /v1/seasons/{temporada}/final-stage`.

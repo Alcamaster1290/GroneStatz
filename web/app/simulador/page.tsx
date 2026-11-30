@@ -3,13 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import AutoSubmit from "@/components/AutoSubmit";
 import Breadcrumb from "@/components/Breadcrumb";
+import FinalStage from "@/components/FinalStage";
 import ScenarioMatches from "@/components/ScenarioMatches";
 import ScenarioTeams from "@/components/ScenarioTeams";
 import { getJson, getJsonSafe } from "@/lib/api";
+import { FINAL_STAGE, FINAL_STAGE_LABEL, finalApiPath, finalHref, parseFinalPicks } from "@/lib/finalStage";
 import { catalogHref } from "@/lib/matches";
-import type { RawSearch } from "@/lib/players";
+import { first, type RawSearch } from "@/lib/players";
 import { SIM_TOURNAMENTS, apiPath, clearScenario, parseSimView, roundLabel, simHref } from "@/lib/simulator";
-import type { SeasonInfo, SimulatorData } from "@/lib/types";
+import type { FinalStageData, SeasonInfo, SimulatorData } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Simulador del torneo" };
 
@@ -26,22 +28,35 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
   const info = seasons.find((item) => item.season === view.season);
   if (!info) notFound();
   const tournaments = SIM_TOURNAMENTS.filter((name) => info.tournaments.includes(name));
+  const finals = first(searchParams.torneo) === FINAL_STAGE && tournaments.length === SIM_TOURNAMENTS.length; // las llaves existen cuando la temporada tiene los dos torneos
   if (!tournaments.includes(view.tournament)) view = { ...view, tournament: latestTournament(info), picks: {} };
   const last = info.rounds[view.tournament];
   if (last !== undefined && view.round !== null && view.round > last) view = { ...view, round: null }; // una fecha de otro torneo no vale en este
-  const result = await getJsonSafe<SimulatorData>(apiPath(view));
-  if (!result.ok && result.status === 404) notFound();
+  const finalPicks = finals ? parseFinalPicks(searchParams) : {};
+  const finalResult = finals ? await getJsonSafe<FinalStageData>(finalApiPath(view.season, finalPicks)) : null;
+  if (finalResult && !finalResult.ok && finalResult.status === 404) notFound();
+  const result = finals ? null : await getJsonSafe<SimulatorData>(apiPath(view));
+  if (result && !result.ok && result.status === 404) notFound();
 
   return (
     <div>
-      <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${view.season}/${view.tournament}` }, { label: "Simulador" }]} />
+      <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${view.season}/${finals ? "Acumulada" : view.tournament}` }, { label: "Simulador" }]} />
       <header className="mb-5">
         <h1 className="text-2xl font-bold tracking-tight">
-          Simulador · {view.tournament} {view.season}
+          Simulador · {finals ? FINAL_STAGE_LABEL : view.tournament} {view.season}
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          ¿Y si ese partido terminaba distinto? Elige el resultado de los partidos que faltan (1 gana el local, X empate, 2 gana la visita) y mira cuánto cambia la probabilidad de campeonar de cada equipo. Lo que no elijas se
-          simula con el Elo.
+          {finals ? (
+            <>
+              Las llaves de fin de año definen al campeón nacional cuando no lo decidieron los dos torneos. Aquí se ve quién clasificó, cada llave con sus partidos y la probabilidad de cada equipo de llegar a la final y ser campeón. Lo ya jugado es un
+              hecho; elige el resultado de un partido (1 gana el local, X empate, 2 gana la visita) para ver qué habría cambiado.
+            </>
+          ) : (
+            <>
+              ¿Y si ese partido terminaba distinto? Elige el resultado de los partidos que faltan (1 gana el local, X empate, 2 gana la visita) y mira cuánto cambia la probabilidad de campeonar de cada equipo. Lo que no elijas se simula con
+              el Elo.
+            </>
+          )}
         </p>
       </header>
 
@@ -59,15 +74,16 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Torneo</span>
-            <select name="torneo" defaultValue={view.tournament} className={field}>
+            <select name="torneo" defaultValue={finals ? FINAL_STAGE : view.tournament} className={field}>
               {tournaments.map((name) => (
                 <option key={name} value={name}>
                   {name}
                 </option>
               ))}
+              {tournaments.length === SIM_TOURNAMENTS.length ? <option value={FINAL_STAGE}>{FINAL_STAGE_LABEL}</option> : null}
             </select>
           </label>
-          {result.ok ? (
+          {result && result.ok ? (
             <label className="text-sm">
               <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Desde</span>
               <select name="fecha" defaultValue={result.data.round} key={`fecha-${result.data.season}-${result.data.tournament}-${result.data.round}`} className={field}>
@@ -79,7 +95,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
               </select>
             </label>
           ) : null}
-          {result.ok && result.data.remaining.some((item) => item.real) ? (
+          {result && result.ok && result.data.remaining.some((item) => item.real) ? (
             <label className="flex items-center gap-2 pb-1.5 text-sm" key={`real-${view.real}`}>
               <input type="checkbox" name="real" value="1" defaultChecked={view.real} className="h-4 w-4 accent-[var(--accent)]" />
               Partir de los resultados reales
@@ -88,22 +104,33 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
           <button type="submit" className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90">
             Simular
           </button>
-          <Link href={simHref(clearScenario(view))} className="pb-1.5 text-sm text-muted underline hover:text-ink">
+          <Link href={finals ? finalHref(view.season) : simHref(clearScenario(view))} className="pb-1.5 text-sm text-muted underline hover:text-ink">
             Borrar el escenario
           </Link>
           <AutoSubmit action="/simulador" />
         </div>
 
-        {!result.ok ? (
+        {finalResult ? (
+          finalResult.ok ? (
+            <FinalStage data={finalResult.data} />
+          ) : (
+            <p role="alert" className="rounded-lg border border-dashed border-loss p-5 text-sm">
+              {finalResult.detail}{" "}
+              <Link href={finalHref(view.season)} className="underline">
+                Quitar los resultados elegidos
+              </Link>
+            </p>
+          )
+        ) : result && !result.ok ? (
           <p role="alert" className="rounded-lg border border-dashed border-loss p-5 text-sm">
             {result.detail}{" "}
             <Link href={simHref({ ...view, round: null, picks: {} })} className="underline">
               Volver a la fecha por omisión
             </Link>
           </p>
-        ) : (
+        ) : result ? (
           <Simulation data={result.data} view={view} />
-        )}
+        ) : null}
       </form>
     </div>
   );
