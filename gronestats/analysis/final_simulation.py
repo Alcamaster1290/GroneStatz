@@ -136,7 +136,7 @@ def simulate_final_stage(
             visitor = np.where(host == a, b, a)
             constant = bool((host == host[0]).all())
             home_team = teams[host[0]] if constant else None
-            away_team = teams[visitor[0]] if constant else None
+            away_team = teams[visitor[0]] if bool((visitor == visitor[0]).all()) else None
             score = (leg_real.home_goals, leg_real.away_goals) if leg_real and leg_real.home_goals is not None and leg_real.away_goals is not None else None
             source = "real" if score is not None else None
             if (spec.tie_id, number) in picks:

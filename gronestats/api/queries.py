@@ -16,6 +16,8 @@ from typing import Any
 
 import pandas as pd
 
+from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
+from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
 from gronestats.analysis.player_scouting import metric_values
 from gronestats.analysis.positions import LABELS as POSITION_LABELS
@@ -1096,7 +1098,7 @@ SIMULATION_RANGE = (500, 20000)
 DEFAULT_SIMULATIONS = 3000
 MAX_GOALS = 15
 RESERVED_ROUNDS = 4  # en un torneo terminado, el simulador arranca cuando faltaban estas fechas
-SIMULATION_TOURNAMENTS = ("Apertura", "Clausura")  # el campeón del año sale de una final que no está en el bundle: aquí solo los torneos cortos
+SIMULATION_TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; las llaves de fin de año tienen su propio cálculo (``final_stage``)
 _SCENARIO_FRAMES: "weakref.WeakKeyDictionary[Release, pd.DataFrame]" = weakref.WeakKeyDictionary()
 
 
@@ -1205,6 +1207,134 @@ def simulator(release: Release, season: int, tournament: str, round_number: int 
         "rounds": {"last": last_round, "default": default_round}, "complete": complete, "real": real,
         "model": {"k": params.k, "home": params.home, "altitude": params.altitude, "draw_max": params.draw_max, "sigma": sigma, "n_sim": n_sim},
         "teams": teams, "remaining": remaining, "hypotheses": len(applied), "fixed": len(fixed), "ignored": ignored,
+    }
+
+
+def parse_leg_picks(text: str | None) -> dict[tuple[str, int], tuple[int, int]]:
+    """``"semi1.2:1-0,final.1:0-0"`` -> {(llave, partido): (goles local, goles visita)}. Un marcador mal escrito o un partido repetido es un error."""
+    result: dict[tuple[str, int], tuple[int, int]] = {}
+    for token in (text or "").split(","):
+        token = token.strip()
+        if not token:
+            continue
+        match = re.fullmatch(r"([a-z]+[0-9]?)\.([12]):(\d{1,2})-(\d{1,2})", token)
+        if match is None:
+            raise Invalid(f"hipótesis mal escrita: «{token}» (se espera llave.partido:goles-goles, por ejemplo semi1.2:1-0)")
+        key, home, away = (match.group(1), int(match.group(2))), int(match.group(3)), int(match.group(4))
+        if max(home, away) > MAX_GOALS:
+            raise Invalid(f"un marcador de más de {MAX_GOALS} goles no es una hipótesis razonable: «{token}»")
+        if key in result:
+            raise Invalid(f"el partido {match.group(2)} de la llave {match.group(1)} tiene dos hipótesis")
+        result[key] = (home, away)
+    return result
+
+
+def _home_altitudes(release: Release) -> dict[int, float]:
+    """Sede habitual de cada equipo (metros): la mediana de la altitud de sus partidos de local, como en el torneo."""
+    frame = release.q("SELECT m.home_id AS team_id, v.altitud_msnm AS metres FROM matches m JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad WHERE v.altitud_msnm IS NOT NULL")
+    return {int(team): float(value) for team, value in frame.groupby("team_id")["metres"].median().items()}
+
+
+def final_stage(release: Release, season: int, picks_text: str | None, n_sim: int) -> dict[str, Any]:
+    """Las llaves de fin de año de una temporada: quién clasificó y por qué, cada llave con sus partidos (los de los datos y los que faltan) y la probabilidad de cada equipo
+    de llegar a la final y de ser campeón, con ``final_simulation``. ``picks_text`` (``llave.partido:goles-goles``) fija el marcador de un partido; con la temporada terminada
+    (o con partidos fijados) la respuesta es un hecho y no una estimación. Si los dos torneos no han terminado todavía, no hay llaves que mostrar."""
+    picks = parse_leg_picks(picks_text)
+    if not SIMULATION_RANGE[0] <= n_sim <= SIMULATION_RANGE[1]:
+        raise Invalid(f"n debe estar entre {SIMULATION_RANGE[0]} y {SIMULATION_RANGE[1]} simulaciones")
+    frame = _scenario_matches(release)
+    mine = frame[frame["season"] == season]
+    if mine.empty:
+        raise NotFound(f"no hay partidos de {season}")
+    rules = rules_for(season)
+    base = {"release_id": release.release_id, "season": season, "rules": {"winner_top": rules.winner_top, "runner_up_playoff": rules.runner_up_playoff, "note": rules.note}}
+    finished = {name: bool((group["home_score"].notna() & group["away_score"].notna()).all()) for name, group in mine.groupby("tour")}
+    if not (finished.get("Apertura") and finished.get("Clausura")):
+        return {**base, "status": "pending", "finished": finished, "ties": [], "teams": [], "qualified": []}
+
+    table = release.q(
+        "SELECT tournament, team_id, pos, pts FROM standings WHERE season = ? AND ((tournament = 'Acumulada' AND round_number = 0) OR (tournament <> 'Acumulada' AND round_number = "
+        "(SELECT max(round_number) FROM standings x WHERE x.season = standings.season AND x.tournament = standings.tournament))) ORDER BY tournament, pos",
+        [season],
+    )
+    winners = {name: int(table[(table["tournament"] == name) & (table["pos"] == 1)]["team_id"].iloc[0]) for name in ("Apertura", "Clausura")}
+    aggregate = table[table["tournament"] == "Acumulada"]
+    order = [int(team) for team in aggregate["team_id"]]
+    rank = {team: place + 1 for place, team in enumerate(order)}
+    points = {int(row.team_id): int(row.pts) for row in aggregate.itertuples()}
+    try:
+        plan = plan_final_stage(season, winners["Apertura"], winners["Clausura"], order)
+    except ValueError as exc:
+        return {**base, "status": "no_rule", "detail": str(exc), "ties": [], "teams": [], "qualified": []}
+
+    legs_by_pair: dict[frozenset[int], list[RealLeg]] = {}
+    played = release.q("SELECT match_id, home_id, away_id, home_score, away_score, pens_home, pens_away, status, date FROM final_matches WHERE season = ? ORDER BY date, match_id", [season])
+    for row in records(played):
+        legs_by_pair.setdefault(frozenset({int(row["home_id"]), int(row["away_id"])}), []).append(
+            RealLeg(int(row["match_id"]), int(row["home_id"]), int(row["away_id"]), _int(row["home_score"]), _int(row["away_score"]), _int(row["pens_home"]), _int(row["pens_away"]), _iso(row["date"]), _py(row["status"]))
+        )
+    params, sigma = _elo_settings(release)
+    last_round = int(mine[mine["tour"] == "Clausura"]["round_number"].max())
+    state = tournament_state(frame, params, season, "Clausura", last_round)
+    ratings = {team: float(rating) for team, rating in zip(state.teams, state.ratings)}
+    result = simulate_final_stage(plan, rank, ratings, _home_altitudes(release), params, sigma, legs_by_pair, picks, n_sim=n_sim)
+
+    seen = {frozenset({tie.team_a, tie.team_b}) for tie in result.ties if tie.team_a is not None and tie.team_b is not None}
+    unassigned = sorted(leg.match_id for pair, legs in legs_by_pair.items() if pair not in seen for leg in legs)
+    stage_of = {tie.spec.tie_id: tie.spec.stage for tie in result.ties}
+
+    def team_ref(team_id: int | None) -> dict[str, Any] | None:
+        return _ref(release, team_id) if team_id is not None else None
+
+    def slot_text(slot: Any) -> str | None:
+        return f"Ganador de la {stage_of[slot.winner_of].lower()}" if slot.winner_of else None
+
+    ties = []
+    for tie in result.ties:
+        ties.append(
+            {
+                "id": tie.spec.tie_id, "stage": tie.spec.stage, "purpose": tie.spec.purpose,
+                "a": team_ref(tie.team_a), "b": team_ref(tie.team_b), "a_from": slot_text(tie.spec.a), "b_from": slot_text(tie.spec.b),
+                "legs": [
+                    {
+                        "number": leg.number, "match_id": leg.match_id, "date": leg.date, "status": leg.status, "home": team_ref(leg.home), "away": team_ref(leg.away),
+                        "score": {"home": leg.score[0], "away": leg.score[1]} if leg.score else None, "pens": {"home": leg.pens[0], "away": leg.pens[1]} if leg.pens else None,
+                        "source": leg.source, "pickable": leg.pickable,
+                        "odds": {"p_home": round(leg.odds[0], 4), "p_draw": round(leg.odds[1], 4), "p_away": round(leg.odds[2], 4)} if leg.odds and leg.score is None else None,
+                    }
+                    for leg in tie.legs
+                ],
+                "winner": team_ref(tie.winner), "reason": tie.reason,
+                "advance": [{"team": team_ref(team), "p": round(p, 4)} for team, p in sorted(tie.advance.items(), key=lambda item: -item[1])],
+            }
+        )
+    listed = [team for team, _ in plan.qualified]
+    teams = [
+        {
+            "team": team_ref(team), "reason": reason, "rank": rank.get(team), "points": points.get(team), "p_final": round(result.finalist.get(team, 0.0), 4),
+            "p_champion": round(result.champion.get(team, 0.0), 4), "p_runner_up": round(result.runner_up.get(team, 0.0), 4),
+        }
+        for team, reason in plan.qualified
+    ]
+    if plan.outcome == "same_winner":  # los que juegan la llave por el subcampeonato no «clasificaron» a la final del título
+        extra = sorted({team for tie in result.ties for team in tie.reach if team not in listed}, key=lambda team: rank.get(team, 99))
+        teams += [
+            {"team": team_ref(team), "reason": f"{rank.get(team)}.º de la acumulada", "rank": rank.get(team), "points": points.get(team), "p_final": 0.0, "p_champion": 0.0, "p_runner_up": round(result.runner_up.get(team, 0.0), 4)}
+            for team in extra
+        ]
+    teams.sort(key=lambda row: (-row["p_champion"], -row["p_runner_up"], row["rank"] or 99))
+    decided = [tie for tie in result.ties if tie.winner is not None]
+    started = any(leg.score is not None for tie in result.ties for leg in tie.legs)
+    state_name = "not_started" if not started and result.ties else "complete" if len(decided) == len(result.ties) else "in_progress"
+    champion = next((team for team, p in result.champion.items() if p >= 0.9999), None)
+    return {
+        **base, "status": "ok", "state": state_name, "outcome": plan.outcome, "finished": finished,
+        "winners": {"Apertura": team_ref(winners["Apertura"]), "Clausura": team_ref(winners["Clausura"])},
+        "aggregate": [{"team": team_ref(team), "pos": rank[team], "pts": points[team]} for team in order[:6]],
+        "qualified": [{"team": team_ref(team), "reason": reason, "rank": rank.get(team), "points": points.get(team)} for team, reason in plan.qualified],
+        "champion": team_ref(champion), "ties": ties, "teams": teams,
+        "model": {"k": params.k, "home": params.home, "altitude": params.altitude, "draw_max": params.draw_max, "sigma": sigma, "n_sim": n_sim},
+        "picks": len(picks) - len(result.ignored), "ignored": [{"tie": key, "leg": number} for key, number in result.ignored], "unassigned": unassigned,
     }
 
 

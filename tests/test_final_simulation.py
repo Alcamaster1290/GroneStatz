@@ -73,7 +73,18 @@ def test_the_first_leg_is_hosted_by_the_worse_placed_team_and_the_second_by_the_
 
     assert [(item.home, item.away) for item in semi.legs] == [(MELGAR, CRISTAL), (CRISTAL, MELGAR)]
     assert semi.legs[0].odds is not None and sum(semi.legs[0].odds) == pytest.approx(1.0)
-    assert tie(result, "final").legs[0].home is None  # todavía no se sabe quién juega
+    final = tie(result, "final")
+    assert final.legs[0].home is None  # todavía no se sabe quién juega
+    assert (final.legs[1].home, final.legs[1].away) == (None, None)  # el rival puede estar mejor ubicado que Alianza: quién hace de local en la vuelta depende de la semifinal
+
+
+def test_a_team_with_a_bye_that_is_first_in_the_table_hosts_the_second_leg_of_the_final_against_anyone() -> None:
+    plan = plan_final_stage(2026, ALIANZA, HUANCAYO, [ALIANZA, UNIVERSITARIO, CRISTAL, CUSCO, MELGAR, HUANCAYO])
+    rank = {ALIANZA: 1, UNIVERSITARIO: 2, HUANCAYO: 6}
+
+    final = tie(run(plan, rank), "final")
+
+    assert (final.legs[0].home, final.legs[0].away) == (None, ALIANZA) and (final.legs[1].home, final.legs[1].away) == (ALIANZA, None)
 
 
 def test_a_picked_result_in_a_known_match_fixes_it_and_opens_the_next_tie_when_the_series_is_decided() -> None:
