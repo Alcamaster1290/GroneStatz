@@ -1,5 +1,5 @@
-import { ODDS_VIEW, favouriteAt, indexAt, initialTab, legendAt, markedRound, nearestIndex, nearestLine, roundLabel, oddsAxis, oddsLine, oddsX, oddsY, tabDescription } from "./odds";
-import type { OddsTeam, OddsTournament } from "./types";
+import { ODDS_VIEW, favouriteAt, fixtureOutcome, nextFixture, indexAt, initialTab, legendAt, markedRound, nearestIndex, nearestLine, roundLabel, oddsAxis, oddsLine, oddsX, oddsY, tabDescription } from "./odds";
+import type { OddsFixture, OddsTeam, OddsTournament, TitleOddsData } from "./types";
 
 const team = (id: number, name: string, p: number[], points: number[]): OddsTeam => ({ team: { team_id: id, name, color: null, crest: null }, p, points });
 const tournament = (teams: OddsTeam[], rounds = [0, 1, 2]): OddsTournament => ({ tournament: "Clausura", rounds, last_round: 2, complete: true, split: null, teams });
@@ -119,5 +119,44 @@ describe("roundLabel", () => {
     const accumulated = { ...tournament([]), tournament: "Acumulada", split: 17 };
     expect(roundLabel(accumulated, 17)).toBe("Apertura, fecha 17");
     expect(roundLabel(accumulated, 20)).toBe("Clausura, fecha 3");
+  });
+});
+
+const fixture = (round: number, extra: Partial<OddsFixture> = {}): OddsFixture => ({ match_id: 100 + round, round, date: "2026-03-01T15:00:00", rival: "Rival", home: true, goals_for: null, goals_against: null, status: null, ...extra });
+const schedule: NonNullable<TitleOddsData["schedule"]> = {
+  Apertura: { "7": [fixture(1, { goals_for: 2, goals_against: 0 }), fixture(2), fixture(4)] },
+  Clausura: { "7": [fixture(1), fixture(2)] },
+};
+const apertura = { ...tournament([]), tournament: "Apertura" };
+const accumulated = { ...tournament([]), tournament: "Acumulada", rounds: [0, 1, 2, 3, 4, 5, 6], split: 4 };
+
+describe("nextFixture", () => {
+  it("es el partido de la fecha siguiente al corte", () => {
+    expect(nextFixture(schedule, apertura, 7, 0)?.fixture.round).toBe(1);
+    expect(nextFixture(schedule, apertura, 7, 1)?.fixture.round).toBe(2);
+  });
+  it("si el equipo descansó la fecha siguiente, es el próximo que le toca", () => {
+    expect(nextFixture(schedule, apertura, 7, 2)).toMatchObject({ cut: 4, fixture: { round: 4 } });
+  });
+  it("tras su último partido de un torneo no hay siguiente", () => {
+    expect(nextFixture(schedule, apertura, 7, 4)).toBeNull();
+  });
+  it("en la acumulada, tras el Apertura sigue el Clausura con las fechas contadas desde el final del Apertura", () => {
+    expect(nextFixture(schedule, accumulated, 7, 4)).toMatchObject({ cut: 5, fixture: { round: 1 } });
+    expect(nextFixture(schedule, accumulated, 7, 5)).toMatchObject({ cut: 6 });
+    expect(nextFixture(schedule, accumulated, 7, 6)).toBeNull();
+  });
+  it("sin calendario o sin ese equipo no inventa nada", () => {
+    expect(nextFixture(undefined, apertura, 7, 0)).toBeNull();
+    expect(nextFixture(schedule, apertura, 99, 0)).toBeNull();
+  });
+});
+
+describe("fixtureOutcome", () => {
+  it("dice el resultado del equipo si se jugó y el estado si no", () => {
+    expect(fixtureOutcome(fixture(1, { goals_for: 3, goals_against: 1 }))).toEqual({ text: "G 3–1", result: "G" });
+    expect(fixtureOutcome(fixture(1, { goals_for: 0, goals_against: 0 }))).toEqual({ text: "E 0–0", result: "E" });
+    expect(fixtureOutcome(fixture(1))).toEqual({ text: "por jugar", result: null });
+    expect(fixtureOutcome(fixture(1, { status: "postponed" }))).toEqual({ text: "aplazado", result: null });
   });
 });

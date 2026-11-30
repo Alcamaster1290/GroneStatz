@@ -1,4 +1,5 @@
-import type { OddsTeam, OddsTournament } from "@/lib/types";
+import { gameResult } from "@/lib/positions";
+import type { OddsFixture, OddsTeam, OddsTournament, TitleOddsData } from "@/lib/types";
 
 export const ODDS_VIEW = { width: 560, height: 280, left: 44, right: 12, top: 12, bottom: 30 } as const;
 
@@ -117,4 +118,33 @@ export function roundLabel(tournament: OddsTournament, round: number): string {
     return round <= tournament.split ? `Apertura, fecha ${round}` : `Clausura, fecha ${round - tournament.split}`;
   }
   return `fecha ${round}`;
+}
+
+export interface NextFixture {
+  fixture: OddsFixture;
+  /** Fecha del partido en la numeración de la pestaña (en la acumulada, las del Clausura siguen a las del Apertura). */
+  cut: number;
+}
+
+/**
+ * El siguiente partido de un equipo tras la fecha `round` de una pestaña: el primero que tiene en una fecha posterior (si una fecha descansó o se aplazó, el siguiente que le toque).
+ * En la acumulada, tras el último partido del Apertura sigue el primero del Clausura. Sin partido posterior (o sin calendario en el bundle) no hay.
+ */
+export function nextFixture(schedule: TitleOddsData["schedule"], tournament: OddsTournament, teamId: number, round: number): NextFixture | null {
+  const parts: [string, number][] = tournament.tournament === "Acumulada" ? [["Apertura", 0], ["Clausura", tournament.split ?? 0]] : [[tournament.tournament, 0]];
+  for (const [name, offset] of parts) {
+    for (const fixture of schedule?.[name]?.[String(teamId)] ?? []) {
+      if (fixture.round !== null && fixture.round + offset > round) return { fixture, cut: fixture.round + offset };
+    }
+  }
+  return null;
+}
+
+/** Cómo va ese partido: el resultado si ya se jugó (visto desde el equipo), «aplazado» o «anulado», o «por jugar». */
+export function fixtureOutcome(fixture: OddsFixture): { text: string; result: "G" | "E" | "P" | null } {
+  const result = gameResult(fixture);
+  if (result) return { text: `${result} ${fixture.goals_for}–${fixture.goals_against}`, result };
+  if (fixture.status === "postponed") return { text: "aplazado", result: null };
+  if (fixture.status === "annulled") return { text: "anulado", result: null };
+  return { text: "por jugar", result: null };
 }

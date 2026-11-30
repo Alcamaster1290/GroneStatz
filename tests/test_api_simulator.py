@@ -198,5 +198,29 @@ def test_the_teams_are_sorted_by_their_latest_probability(client: TestClient) ->
         assert last == sorted(last, reverse=True)
 
 
+def test_the_schedule_lists_each_team_fixtures_by_round_with_the_score_from_its_side(client: TestClient) -> None:
+    body = odds(client).json()
+    schedule = body["schedule"]
+
+    assert set(schedule) == {"Apertura", "Clausura"}
+    for tournament in schedule.values():
+        assert len(tournament) == 4
+        for fixtures in tournament.values():
+            assert [item["round"] for item in fixtures] == sorted(item["round"] for item in fixtures)
+            assert {"match_id", "round", "date", "rival", "home", "goals_for", "goals_against", "status"} <= set(fixtures[0])
+    # cada partido aparece una vez por equipo y con el marcador espejado
+    mirrored: dict[int, list[tuple[int | None, int | None]]] = {}
+    for fixtures in schedule["Apertura"].values():
+        for item in fixtures:
+            mirrored.setdefault(item["match_id"], []).append((item["goals_for"], item["goals_against"]))
+    assert all(len(pairs) == 2 and pairs[0] == pairs[1][::-1] for pairs in mirrored.values())
+
+
+def test_a_postponed_match_stays_in_the_schedule_without_a_score(client: TestClient) -> None:
+    pending = [item for fixtures in odds(client).json()["schedule"]["Clausura"].values() for item in fixtures if item["goals_for"] is None]
+
+    assert pending and all(item["goals_against"] is None for item in pending)
+
+
 def test_a_season_without_title_odds_is_404(client: TestClient) -> None:
     assert odds(client, 1999).status_code == 404

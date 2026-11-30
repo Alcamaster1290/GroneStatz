@@ -1208,9 +1208,39 @@ def simulator(release: Release, season: int, tournament: str, round_number: int 
     }
 
 
+def _title_schedule(release: Release, season: int) -> dict[str, dict[str, list[dict[str, Any]]]]:
+    """Los partidos de cada equipo en el Apertura y en el Clausura, por fecha: es lo que permite decir cuál era su siguiente partido en cualquier corte del gráfico.
+    El marcador (desde el punto de vista del equipo) solo viene si el partido se jugó y no está anulado."""
+    frame = release.q(
+        "SELECT match_id, tournament, round_number, date, status, home_id, away_id, home_score, away_score FROM matches "
+        "WHERE season = ? AND tournament IN ('Apertura', 'Clausura') ORDER BY tournament, round_number, date, match_id",
+        [season],
+    )
+    names: dict[int, str | None] = {}
+
+    def name(team_id: int) -> str | None:
+        if team_id not in names:
+            names[team_id] = (release.team(team_id) or {}).get("name")
+        return names[team_id]
+
+    schedule: dict[str, dict[str, list[dict[str, Any]]]] = {}
+    for row in records(frame):
+        counted = row["home_score"] is not None and row["away_score"] is not None and str(row.get("status") or "").lower() != "annulled"
+        for mine, other, scored, conceded, home in (("home_id", "away_id", "home_score", "away_score", True), ("away_id", "home_id", "away_score", "home_score", False)):
+            team_id = _int(row[mine])
+            if team_id is None or _int(row[other]) is None:
+                continue
+            schedule.setdefault(str(row["tournament"]), {}).setdefault(str(team_id), []).append({
+                "match_id": int(row["match_id"]), "round": _int(row["round_number"]), "date": _iso(row["date"]), "rival": name(int(row[other])), "home": home,
+                "goals_for": int(row[scored]) if counted else None, "goals_against": int(row[conceded]) if counted else None, "status": row.get("status"),
+            })
+    return schedule
+
+
 def title_odds_series(release: Release, season: int) -> dict[str, Any]:
     """Probabilidad de campeonar fecha a fecha de cada equipo en el Apertura, el Clausura y la acumulada (tabla ``title_odds``): por torneo, las fechas y, por equipo, la
-    probabilidad y los puntos en cada una. En la acumulada las fechas del Apertura van primero y ``split`` es la última de ellas. ``complete`` dice si la serie llega al final."""
+    probabilidad y los puntos en cada una. En la acumulada las fechas del Apertura van primero y ``split`` es la última de ellas. ``complete`` dice si la serie llega al final.
+    ``schedule`` trae los partidos de cada equipo por torneo (Apertura y Clausura) para mostrar el siguiente partido en cada corte."""
     rows = release.q("SELECT tournament, round, team_id, p_title, points FROM title_odds WHERE season = ? ORDER BY tournament, round, team_id", [season])
     if rows.empty:
         raise NotFound(f"no hay probabilidades de campeonar de {season}")
@@ -1234,4 +1264,4 @@ def title_odds_series(release: Release, season: int) -> dict[str, Any]:
             teams.append({"team": {key: team.get(key) for key in ("team_id", "name", "color", "crest")}, "p": [round(float(value), 4) for value in group["p_title"]], "points": [int(value) for value in group["points"]]})
         teams.sort(key=lambda row: (-row["p"][-1], -row["points"][-1], row["team"]["name"] or ""))
         tournaments.append({"tournament": name, "rounds": rounds, "last_round": totals.get(name), "complete": finished.get(name, False), "split": totals.get("Apertura") if name == "Acumulada" else None, "teams": teams})
-    return {"release_id": release.release_id, "season": season, "tournaments": tournaments}
+    return {"release_id": release.release_id, "season": season, "tournaments": tournaments, "schedule": _title_schedule(release, season)}

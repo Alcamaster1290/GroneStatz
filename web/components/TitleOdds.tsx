@@ -1,22 +1,24 @@
 "use client";
 
 import { useMemo, useRef, useState } from "react";
-import { pct } from "@/lib/format";
-import { ODDS_VIEW, type LineHit, favouriteAt, initialTab, legendAt, markedRound, nearestIndex, nearestLine, oddsAxis, oddsLine, oddsX, oddsY, roundLabel, tabDescription } from "@/lib/odds";
+import { formatDate, pct } from "@/lib/format";
+import { ODDS_VIEW, type LineHit, favouriteAt, fixtureOutcome, initialTab, legendAt, markedRound, nearestIndex, nextFixture, nearestLine, oddsAxis, oddsLine, oddsX, oddsY, roundLabel, tabDescription } from "@/lib/odds";
 import type { TitleOddsData } from "@/lib/types";
 
 const { width: W, height: H, left, right, bottom } = ODDS_VIEW;
 
 /** Los colores de club oscuros (azul marino, negro) desaparecen sobre fondo oscuro: se mezclan con el color del texto del tema. */
+const RESULT_CLASS = { G: "text-win", E: "text-muted", P: "text-loss" } as const;
 const visible = (color: string | null): string => (color ? `color-mix(in srgb, ${color} 62%, var(--ink))` : "var(--draw)");
 
 /**
  * Probabilidad de campeonar fecha a fecha: pestañas para el Apertura, el Clausura y la acumulada (terminar primero entre los dos torneos). Un equipo se destaca pulsando su nombre;
  * si nadie elige, va destacado el favorito. Al pasar el cursor por una línea se destaca y muestra el equipo, su probabilidad y sus puntos en esa fecha.
- * La fecha del corte se elige pulsando el gráfico o con el deslizador; la leyenda muestra las probabilidades en ese corte. Sin elegir, lee la fecha de la tabla (`viewedRound`)
+ * El cuadro termina con el siguiente partido del equipo tras ese corte (rival, fecha y, si ya se jugó, cómo salió). La fecha del corte se elige pulsando el gráfico o con el deslizador; la leyenda muestra las probabilidades en ese corte. Sin elegir, lee la fecha de la tabla (`viewedRound`)
  * en el torneo que se está viendo y la última fecha en el resto. El estado (pestaña, equipo y corte) vive en el navegador: ordenar la tabla no lo reinicia.
  */
 export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOddsData; viewed: string; viewedRound?: number }) {
+  const schedule = data.schedule;
   const [tab, setTab] = useState(() => initialTab(data.tournaments, viewed));
   const [focus, setFocus] = useState<number | null>(null);
   const [picked, setPicked] = useState<number | null>(null); // fecha del corte elegida en el gráfico
@@ -31,6 +33,8 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
   if (!current) return null;
 
   const hovered = hover ? current.teams.find((item) => item.team.team_id === hover.teamId) : undefined;
+  const upcoming = hovered && hover ? nextFixture(schedule, current, hovered.team.team_id, current.rounds[hover.index]) : null;
+  const upcomingOutcome = upcoming ? fixtureOutcome(upcoming.fixture) : null;
   const highlighted = hovered ? hovered.team.team_id : focus !== null && current.teams.some((item) => item.team.team_id === focus) ? focus : favouriteAt(current, round);
   const last = current.rounds[current.rounds.length - 1];
   const ordered = [...current.teams].sort((a, b) => Number(a.team.team_id === highlighted) - Number(b.team.team_id === highlighted)); // el destacado se dibuja encima
@@ -143,7 +147,7 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
       {hover && hovered ? (
         <div
           role="status"
-          className="pointer-events-none absolute z-10 w-max max-w-[14rem] rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs shadow-md"
+          className="pointer-events-none absolute z-10 w-max max-w-[16rem] rounded-md border border-line bg-surface px-2.5 py-1.5 text-xs shadow-md"
           style={{
             left: `${(oddsX(current.rounds[hover.index], current.rounds) / W) * 100}%`,
             top: `${(oddsY(hovered.p[hover.index], yMax) / H) * 100}%`,
@@ -158,6 +162,22 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
           <p className="num text-muted">
             {hovered.points[hover.index]} pts · {roundLabel(current, current.rounds[hover.index])}
           </p>
+          {upcoming && upcomingOutcome ? (
+            <div className="mt-1 border-t border-line pt-1">
+              <p className="font-semibold">
+                Siguiente: {upcoming.fixture.home ? "vs" : "en"} {upcoming.fixture.rival ?? "rival sin nombre"}
+              </p>
+              <p className="num flex flex-wrap items-baseline justify-between gap-x-2 text-muted">
+                <span>
+                  {roundLabel(current, upcoming.cut)}
+                  {upcoming.fixture.date ? ` · ${formatDate(upcoming.fixture.date)}` : ""}
+                </span>
+                <span className={`font-semibold ${upcomingOutcome.result ? RESULT_CLASS[upcomingOutcome.result] : ""}`}>{upcomingOutcome.text}</span>
+              </p>
+            </div>
+          ) : schedule ? (
+            <p className="mt-1 border-t border-line pt-1 text-muted">Sin más partidos en este torneo</p>
+          ) : null}
         </div>
       ) : null}
       </div>

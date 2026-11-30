@@ -318,10 +318,24 @@ export interface OddsTournament {
   teams: OddsTeam[];
 }
 
+/** Un partido de un equipo en el Apertura o el Clausura; el marcador es el del equipo y falta si no se jugó. */
+export interface OddsFixture {
+  match_id: number;
+  round: number | null;
+  date: string | null;
+  rival: string | null;
+  home: boolean;
+  goals_for: number | null;
+  goals_against: number | null;
+  status: string | null;
+}
+
 export interface TitleOddsData {
   release_id: string;
   season: number;
   tournaments: OddsTournament[];
+  /** Torneo (Apertura o Clausura) → equipo → sus partidos por fecha. */
+  schedule?: Record<string, Record<string, OddsFixture[]>>;
 }
 
 export interface SimTeam {
