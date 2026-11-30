@@ -14,6 +14,7 @@ import weakref
 from datetime import datetime, timedelta
 from typing import Any
 
+import numpy as np
 import pandas as pd
 
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
@@ -23,6 +24,7 @@ from gronestats.analysis.player_scouting import metric_values
 from gronestats.analysis.positions import LABELS as POSITION_LABELS
 from gronestats.analysis.positions import MIN_MINUTES as POSITION_MIN_MINUTES
 from gronestats.analysis.positions import standard_position
+from gronestats.analysis.teammates import MIN_MINUTES as TEAMMATE_MIN_MINUTES
 from gronestats.analysis.team_metrics import GROUPS as TEAM_GROUPS
 from gronestats.analysis.team_metrics import METRICS as TEAM_METRICS
 from gronestats.analysis.team_metrics import OWN_XG_KEY, TeamMetric
@@ -788,6 +790,129 @@ def player_positions(release: Release, player_id: int, season: int | None) -> di
     }
 
 
+TEAMMATE_MIN_MATCHES = 5  # partidos juntos (20 minutos o más cada uno) para que la pareja cuente en el orden y los colores
+TEAMMATE_LIMIT = 40
+MAX_PEERS = 5  # jugadores a los que se compara; con el propio, seis
+
+
+def _synergy_verdict(row: dict[str, Any]) -> str:
+    """«better» o «worse» solo si el intervalo de la sinergia no cruza el cero; «none» si no hay partidos con y sin; «unclear» en el resto."""
+    low, high = row.get("synergy_low"), row.get("synergy_high")
+    if row.get("synergy") is None or low is None or high is None:
+        return "none"
+    return "better" if low > 0 else "worse" if high < 0 else "unclear"
+
+
+def player_teammates(release: Release, player_id: int, season: int | None, limit: int = TEAMMATE_LIMIT) -> dict[str, Any]:
+    """Compañeros de equipo del jugador en una temporada o en toda su carrera (``season`` ``None``), de más a menos minutos juntos (``analysis/teammates.py``): cuánto coinciden,
+    cómo le va al equipo con y sin la pareja (puntos sobre lo esperado por el Elo), la sinergia estimada con su intervalo y la zona que comparten. ``pos`` es la posición media
+    en la cancha (``x`` 0 = arco propio, 100 = arco rival; ``y`` 0 = derecha del que ataca) en ese mismo alcance."""
+    _player_row(release, player_id)
+    scope = 0 if season is None else season
+    rows = release.q(
+        "SELECT pp.*, p.name, p.short_name, p.photo FROM player_pairs pp JOIN players p ON p.player_id = pp.mate_id WHERE pp.player_id = ? AND pp.season = ? ORDER BY pp.minutes_together DESC, pp.n_with DESC, p.name",
+        [player_id, scope],
+    )
+    base = {"release_id": release.release_id, "player_id": player_id, "season": season, "min_matches": TEAMMATE_MIN_MATCHES}
+    if rows.empty:
+        return {**base, "total": 0, "own": None, "teammates": [], "missing_reason": "no_data"}
+    mates = [int(value) for value in rows["mate_id"][:limit]]
+    wanted = [player_id, *mates]
+    marks = ", ".join("?" for _ in wanted)
+    condition, extra = ("AND ap.season = ?", [season]) if season is not None else ("", [])
+    where = release.q(
+        f"SELECT ap.player_id, AVG(ap.average_x) AS x, AVG(ap.average_y) AS y FROM average_positions ap JOIN player_match pm ON pm.match_id = ap.match_id AND pm.player_id = ap.player_id "
+        f"WHERE ap.player_id IN ({marks}) AND pm.minutesplayed >= {TEAMMATE_MIN_MINUTES} AND ap.average_x IS NOT NULL AND ap.average_y IS NOT NULL {condition} GROUP BY ap.player_id",
+        [*wanted, *extra],
+    )
+    position = {int(row.player_id): {"x": round(float(row.x), 1), "y": round(float(row.y), 1)} for row in where.itertuples()}
+    teammates = []
+    for item in records(rows.head(limit)):
+        teammates.append(
+            {
+                **_player_ref(release, {**item, "player_id": item["mate_id"]}),
+                "n_with": _int(item["n_with"]), "n_one": _int(item["n_one"]), "starts_together": _int(item["starts_together"]), "minutes_together": item["minutes_together"],
+                "share_of_player": item["share_of_player"], "share_of_mate": item["share_of_mate"], "eligible": (_int(item["n_with"]) or 0) >= TEAMMATE_MIN_MATCHES,
+                "pts_with": item["pts_with"], "pts_one": item["pts_one"], "pae_with": item["pae_with"], "pae_one": item["pae_one"], "gd_with": item["gd_with"], "gd_one": item["gd_one"],
+                "xgd_with": item["xgd_with"], "xgd_one": item["xgd_one"], "distance_m": item["distance_m"], "lane_gap_m": item["lane_gap_m"], "heat_overlap": item["heat_overlap"],
+                "synergy": item["synergy"], "synergy_low": item["synergy_low"], "synergy_high": item["synergy_high"], "verdict": _synergy_verdict(item), "pos": position.get(int(item["mate_id"])),
+            }
+        )
+    return {**base, "total": int(len(rows)), "own": position.get(player_id), "teammates": teammates, "missing_reason": None}
+
+
+def _peer_grid(release: Release, player_id: int, season: int) -> tuple[np.ndarray, int, int]:
+    """Heatmap del jugador en la temporada como vector de ``HEATMAP_BINS²`` cuadros (``iy`` por fila), su total de puntos y sus partidos."""
+    heat = player_heatmap(release, player_id, season)
+    grid = np.zeros(HEATMAP_BINS * HEATMAP_BINS)
+    for cell in heat["cells"]:
+        grid[cell["iy"] * HEATMAP_BINS + cell["ix"]] = cell["n"]
+    return grid, int(heat["total"]), int(heat["matches"])
+
+
+def player_peers(release: Release, player_id: int, season: int, vs: list[int] | None) -> dict[str, Any]:
+    """El jugador frente a otros de su posición en una temporada: heatmaps (con su similitud y el mapa de diferencia contra el promedio de los demás) y estadísticas por 90 con percentiles.
+
+    ``suggested`` son sus parecidos (``player_similarity``); si ``vs`` no se da, se compara con ellos, y si se da, con esos jugadores (hasta ``MAX_PEERS``). Un jugador sin estadísticas en la
+    temporada o de otra posición no se puede comparar y se informa en ``rejected``."""
+    _player_row(release, player_id)
+    own = release.q("SELECT ps.*, p.name, p.short_name, p.photo FROM player_season ps JOIN players p ON p.player_id = ps.player_id WHERE ps.season = ? AND ps.player_id = ?", [season, player_id])
+    base = {"release_id": release.release_id, "player_id": player_id, "season": season, "max_peers": MAX_PEERS}
+    if own.empty:
+        return {**base, "available": False, "missing_reason": "no_data_for_season", "role": None, "suggested": [], "compared": [], "rejected": [], "stats": None, "difference": []}
+    role = _py(own.iloc[0]["role"])
+    if role is None:
+        return {**base, "available": False, "missing_reason": "no_role", "role": None, "suggested": [], "compared": [], "rejected": [], "stats": None, "difference": []}
+    similar = records(
+        release.q(
+            "SELECT s.rank, s.similarity, s.neighbor_id AS player_id, p.name, p.short_name, p.photo, ps.team_id, ps.role, ps.age, ps.minutes FROM player_similarity s "
+            "JOIN players p ON p.player_id = s.neighbor_id JOIN player_season ps ON ps.player_id = s.neighbor_id AND ps.season = s.season WHERE s.season = ? AND s.player_id = ? ORDER BY s.rank",
+            [season, player_id],
+        )
+    )
+    suggested = [{**_player_ref(release, item), "rank": int(item["rank"]), "similarity": item["similarity"], "age": item["age"], "minutes": _int(item["minutes"])} for item in similar]
+    wanted = [int(item["player_id"]) for item in suggested] if vs is None else list(dict.fromkeys(player_id_ for player_id_ in vs if player_id_ != player_id))
+    chosen: list[int] = []
+    rejected: list[dict[str, Any]] = []
+    for peer in wanted:
+        row = release.q("SELECT ps.role, p.name FROM player_season ps JOIN players p ON p.player_id = ps.player_id WHERE ps.season = ? AND ps.player_id = ?", [season, peer])
+        if row.empty:
+            known = release.q("SELECT name FROM players WHERE player_id = ?", [peer])
+            rejected.append({"player_id": peer, "name": None if known.empty else known.iloc[0]["name"], "reason": "no_data_for_season" if not known.empty else "unknown"})
+        elif _py(row.iloc[0]["role"]) != role:
+            rejected.append({"player_id": peer, "name": row.iloc[0]["name"], "reason": "other_role"})
+        elif len(chosen) >= MAX_PEERS:
+            rejected.append({"player_id": peer, "name": row.iloc[0]["name"], "reason": "too_many"})
+        else:
+            chosen.append(peer)
+    ids = [player_id, *chosen]
+    grids = {identifier: _peer_grid(release, identifier, season) for identifier in ids}
+    own_grid, own_total, _ = grids[player_id]
+    own_share = own_grid / own_total if own_total else own_grid
+    peer_shares = [grids[identifier][0] / grids[identifier][1] for identifier in chosen if grids[identifier][1] > 0]
+    difference: list[dict[str, Any]] = []
+    if own_total and peer_shares:
+        delta = own_share - np.mean(peer_shares, axis=0)
+        difference = [{"ix": int(index % HEATMAP_BINS), "iy": int(index // HEATMAP_BINS), "d": round(float(value), 5)} for index, value in enumerate(delta) if abs(value) >= 0.0005]
+    by_id = {int(item["player_id"]): item for item in suggested}
+    people = records(release.q(f"SELECT p.player_id, p.name, p.short_name, p.photo, ps.team_id, ps.age, ps.minutes FROM players p JOIN player_season ps ON ps.player_id = p.player_id AND ps.season = ? WHERE p.player_id IN ({', '.join('?' for _ in ids)})", [season, *ids]))
+    ref = {int(item["player_id"]): item for item in people}
+    compared = []
+    for identifier in ids:
+        grid, total, matches = grids[identifier]
+        similarity = 1.0 if identifier == player_id and total else (None if not total or not own_total else float(np.dot(own_grid, grid) / (np.linalg.norm(own_grid) * np.linalg.norm(grid))))
+        compared.append(
+            {
+                **_player_ref(release, ref[identifier]), "is_self": identifier == player_id, "suggested": identifier in by_id, "rank": by_id[identifier]["rank"] if identifier in by_id else None,
+                "profile_similarity": by_id[identifier]["similarity"] if identifier in by_id else None, "age": ref[identifier]["age"], "minutes": _int(ref[identifier]["minutes"]),
+                "heat": {"cols": HEATMAP_BINS, "rows": HEATMAP_BINS, "total": total, "matches": matches, "cells": [{"ix": int(i % HEATMAP_BINS), "iy": int(i // HEATMAP_BINS), "n": int(n)} for i, n in enumerate(grid) if n > 0]},
+                "heat_similarity": None if similarity is None else round(similarity, 4),
+            }
+        )
+    stats = _compare_players(release, season, ids, MAX_PEERS + 1) if chosen else None
+    return {**base, "available": True, "missing_reason": None, "role": role, "role_label": ROLES[role], "suggested": suggested, "compared": compared, "rejected": rejected, "stats": stats, "difference": difference}
+
+
 INDEX_COUNTS = ("goals", "assists", "xg", "shots", "shots_on_target", "key_passes", "dribbles_won", "passes", "tackles", "interceptions", "aerials_won", "saves")
 INDEX_RATES = ("pass_pct", "duel_pct")
 PLAYER_SORTS = ("name", "age", "matches", "minutes", "rating", *INDEX_COUNTS, *INDEX_RATES)
@@ -1016,10 +1141,14 @@ def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tourn
 
 def compare_players(release: Release, season: int, ids: list[int]) -> dict[str, Any]:
     """De dos a cuatro jugadores de la misma posición y temporada, lado a lado: cifras por 90 del perfil de su posición y el percentil de cada uno."""
+    return _compare_players(release, season, ids, MAX_COMPARED_PLAYERS)
+
+
+def _compare_players(release: Release, season: int, ids: list[int], maximum: int) -> dict[str, Any]:
     if len(set(ids)) != len(ids):
         raise Invalid("un jugador no se puede comparar consigo mismo")
-    if not 2 <= len(ids) <= MAX_COMPARED_PLAYERS:
-        raise Invalid(f"compara de 2 a {MAX_COMPARED_PLAYERS} jugadores")
+    if not 2 <= len(ids) <= maximum:
+        raise Invalid(f"compara de 2 a {maximum} jugadores")
     marks = ", ".join("?" for _ in ids)
     found = release.q(f"SELECT ps.*, p.name, p.short_name, p.photo FROM player_season ps JOIN players p ON p.player_id = ps.player_id WHERE ps.season = ? AND ps.player_id IN ({marks})", [season, *ids])
     absent = [player_id for player_id in ids if player_id not in set(found["player_id"])]

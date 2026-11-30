@@ -286,6 +286,22 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     def player_heatmap(player_id: int, season: int | None = None) -> dict[str, Any]:
         return run(queries.player_heatmap, player_id, season)
 
+    @app.get("/v1/players/{player_id}/teammates")
+    def player_teammates(player_id: int, season: int | None = None, limit: int = Query(default=queries.TEAMMATE_LIMIT, ge=1, le=100)) -> dict[str, Any]:
+        return run(queries.player_teammates, player_id, season, limit)
+
+    @app.get("/v1/players/{player_id}/peers")
+    def player_peers(
+        player_id: int,
+        season: int,
+        vs: str | None = Query(default=None, max_length=200, description="ids de jugador separados por coma con quienes comparar; por omisión, sus parecidos"),
+    ) -> dict[str, Any]:
+        try:
+            wanted = [int(token) for token in vs.split(",") if token.strip()] if vs is not None else None
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="vs debe ser una lista de números separados por coma") from exc
+        return run(queries.player_peers, player_id, season, wanted)
+
     @app.get("/v1/players/{player_id}/positions")
     def player_positions(player_id: int, season: int | None = None) -> dict[str, Any]:
         return run(queries.player_positions, player_id, season)
