@@ -19,6 +19,7 @@ import pandas as pd
 
 from gronestats.analysis import altitude as elevation
 from gronestats.analysis.clean_sheets import CLEAN_SHEET_MIN_MINUTES, clean_sheets, involvement, summarize, team_games
+from gronestats.analysis.contexts import BANDS, LEVELS, played_games, record, split
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
@@ -543,6 +544,7 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
     return {
         "release_id": release.release_id, "team": team, "season": season, "base_altitude_m": base_altitude, "tournaments": grouped,
         "altitude": {"cuts": {"llano_max_m": elevation.LLANO_MAX_M, "altura_min_m": elevation.ALTURA_MIN_M}, "base_band": elevation.band(base_altitude), "tournaments": _altitude_splits(grouped)},
+        "contexts": {"tournaments": _context_splits(grouped)},
     }
 
 
@@ -551,17 +553,27 @@ def _altitude_splits(grouped: dict[str, list[dict[str, Any]]]) -> dict[str, dict
     ``unknown`` son los partidos jugados sin altitud de la sede, que no entran en ninguno de los dos."""
     result = {}
     for name, games in [*grouped.items(), ("Acumulada", [game for rows in grouped.values() for game in rows])]:
-        played = [game for game in games if game["result"] is not None and game["status"] != "annulled"]
+        played = played_games(games)
         entry: dict[str, Any] = {"unknown": sum(1 for game in played if game["altitude_m"] is None)}
         for band in ("llano", "altura"):
-            there = [game for game in played if elevation.band(game["altitude_m"]) == band]
-            wins, draws = sum(1 for game in there if game["result"] == "G"), sum(1 for game in there if game["result"] == "E")
-            losses = len(there) - wins - draws
-            entry[band] = {
-                "played": len(there), "wins": wins, "draws": draws, "losses": losses, "points": 3 * wins + draws, "pct": elevation.points_pct(wins, draws, losses),
-                "goals_for": sum(game["goals_for"] or 0 for game in there), "goals_against": sum(game["goals_against"] or 0 for game in there),
-            }
+            entry[band] = record([game for game in played if elevation.band(game["altitude_m"]) == band])
         result[name] = entry
+    return result
+
+
+def _context_splits(grouped: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
+    """Récord del equipo por nivel del rival y por importancia del partido para él, en cada torneo y en los dos juntos («Acumulada»), sin los partidos anulados.
+    ``unknown_level`` y ``unknown_importance`` son los partidos jugados sin ese dato, que no entran en ningún grupo; las bandas de importancia sin partidos no se listan."""
+    result = {}
+    for name, games in [*grouped.items(), ("Acumulada", [game for rows in grouped.values() for game in rows])]:
+        played = played_games(games)
+        level = lambda game: (game["rival"] or {}).get("level")  # noqa: E731
+        band = lambda game: (game["importance"] or {}).get("band_name")  # noqa: E731
+        by_band = [row for row in split(played, band, BANDS) if row["played"]]
+        result[name] = {
+            "rival_level": split(played, level, LEVELS), "importance": by_band,
+            "unknown_level": sum(1 for game in played if level(game) is None), "unknown_importance": sum(1 for game in played if band(game) is None),
+        }
     return result
 
 

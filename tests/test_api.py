@@ -111,6 +111,26 @@ def test_team_strip_splits_the_record_by_the_altitude_of_the_venue(client: TestC
     assert client.get("/v1/teams/1/seasons/2026/matches").json()["altitude"]["base_band"] == "llano"  # Alfa juega de local a 100 m
 
 
+def test_team_strip_splits_the_record_by_rival_level_and_importance(client: TestClient) -> None:
+    body = client.get("/v1/teams/1/seasons/2026/matches").json()  # rivales de Alfa: Beta (Competitivo), Gama (Promedio) y Delta (Descenso, por el CSV de niveles faltantes)
+    contexts = body["contexts"]["tournaments"]
+
+    assert set(contexts) == {"Apertura", "Clausura", "Acumulada"}
+    for tournament in ("Apertura", "Clausura", "Acumulada"):
+        games = [game for name, rows in body["tournaments"].items() for game in rows if (tournament == "Acumulada" or name == tournament) and game["result"] and game["status"] != "annulled"]
+        levels = contexts[tournament]["rival_level"]
+        assert [row["key"] for row in levels] == ["Candidato", "Competitivo", "Promedio", "Descenso"]  # de más a menos exigente, también los que no tienen partidos
+        for row in levels:
+            there = [game for game in games if game["rival"]["level"] == row["key"]]
+            assert (row["played"], row["wins"], row["draws"], row["losses"]) == (len(there), *(sum(game["result"] == result for game in there) for result in "GEP"))
+            assert row["goals_for"] == sum(game["goals_for"] for game in there) and row["goals_against"] == sum(game["goals_against"] for game in there)
+            assert row["pct"] == (pytest.approx(row["points"] / (3 * row["played"])) if row["played"] else None)
+        assert {row["key"]: row["played"] > 0 for row in levels} == {"Candidato": False, "Competitivo": True, "Promedio": True, "Descenso": True}  # Alfa no se enfrenta a sí mismo
+        assert contexts[tournament]["unknown_level"] == 0 and sum(row["played"] for row in levels) == len(games)
+        assert [(row["key"], row["played"]) for row in contexts[tournament]["importance"]] == [("Baja", len(games))]  # la prueba pone todos los partidos en la banda Baja
+        assert contexts[tournament]["unknown_importance"] == 0
+
+
 def test_team_strip_flags_the_declared_formation_that_misses_the_defenders_and_keeps_postponed_matches(client: TestClient) -> None:
     beta = client.get("/v1/teams/2/seasons/2026/matches").json()["tournaments"]
     first = beta["Apertura"][0]
