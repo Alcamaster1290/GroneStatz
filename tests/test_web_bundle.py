@@ -104,6 +104,23 @@ def test_matches_only_keep_the_two_short_tournaments_with_a_parsed_date(built) -
     assert matches["date"].notna().all() and str(matches["date"].dtype).startswith("datetime64")
 
 
+def test_the_venue_corrections_of_the_reference_folder_replace_the_venue_of_those_matches(tmp_path: Path) -> None:
+    inputs = make_web_inputs(tmp_path / "inputs")
+    pd.DataFrame(
+        [
+            {"season": 2026, "match_id": 2026010, "home": "Alfa", "away": "Beta", "estadio_fuente": "Estadio Alfa", "ciudad_fuente": "Ciudad Alfa", "estadio": "Estadio Beta", "ciudad": "Ciudad Beta", "regla": "prueba"},
+            {"season": 2026, "match_id": 2026011, "home": "Gama", "away": "Delta", "estadio_fuente": "Estadio Gama", "ciudad_fuente": "Ciudad Gama", "estadio": None, "ciudad": None, "regla": "sin dato"},
+        ]
+    ).to_csv(inputs.analytics_dir / "correcciones_sede.csv", index=False, encoding="utf-8-sig")
+    release = build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, tmp_path / "web", seasons=SEASONS, images_dir=inputs.images_dir)
+    matches = _table(release, "matches").set_index("match_id")
+
+    assert (matches.loc[2026010, "estadio"], matches.loc[2026010, "ciudad"]) == ("Estadio Beta", "Ciudad Beta")
+    assert pd.isna(matches.loc[2026011, "estadio"]) and pd.isna(matches.loc[2026011, "ciudad"])
+    assert matches.loc[2026020, "estadio"] == "Estadio Alfa" and matches.loc[2025010, "estadio"] == "Estadio Alfa"  # el resto no cambia
+    assert validate_bundle(release) == []
+
+
 def test_team_level_is_completed_from_the_reference_even_if_a_season_lacks_it(built) -> None:
     _, _, release = built
     teams = _table(release, "teams").set_index("team_id")

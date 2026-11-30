@@ -224,7 +224,8 @@ def fetch_matches(liga: str, year: str) -> pd.DataFrame:
         md = sofascore.get_match_dict(match_id)
         ht = md.get("homeTeam", {}) or {}
         at = md.get("awayTeam", {}) or {}
-        venue_dict = md.get("venue") or ht.get("venue") or at.get("venue") or {}
+        # Sin sede del evento, la habitual del local; nunca la del visitante (un partido de local no se juega en el estadio del rival: ver web_bundle/venue_fixes.py)
+        venue_dict = md.get("venue") or ht.get("venue") or {}
 
         hs = md.get("homeScore", {}) or {}
         as_ = md.get("awayScore", {}) or {}

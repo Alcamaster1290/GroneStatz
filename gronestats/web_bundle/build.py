@@ -30,7 +30,9 @@ from gronestats.analysis.teammates import heat_grids, pair_pieces, pair_table, t
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
 from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES, TOURNAMENTS
 from gronestats.web_bundle.validate import validate_bundle
+from gronestats.web_bundle.venue_fixes import apply_corrections, load_corrections
 
+VENUE_CORRECTIONS_FILE = "correcciones_sede.csv"  # en la carpeta de referencia, junto a la altitud de las sedes
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
 INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together"}
@@ -480,7 +482,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     release = out_dir / "releases" / release_id
     release.mkdir(parents=True, exist_ok=True)
 
-    matches = build_matches(data_dir, seasons)
+    matches = apply_corrections(build_matches(data_dir, seasons), load_corrections(reference_dir / VENUE_CORRECTIONS_FILE))  # sede de los partidos que el maestro trae con la del visitante
     adjustments = load_adjustments(data_dir / ADJUSTMENTS_FILE)
     xg_shots = pd.read_parquet(analytics_dir / "xg-prototipo" / "xg_tiros.parquet").rename(columns={"time": "minute"})
     xg_shots = xg_shots[xg_shots["season"].isin(seasons)].assign(is_home=lambda f: f["is_home"].astype(bool), is_goal=lambda f: f["is_goal"].astype(bool))
