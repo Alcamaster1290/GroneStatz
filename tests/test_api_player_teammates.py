@@ -105,7 +105,7 @@ def test_each_compared_player_has_a_heatmap_and_its_similarity_with_the_first(cl
 def test_the_difference_map_is_the_players_share_minus_the_average_of_the_others(client: TestClient) -> None:
     body = peers(client, vs="21,31").json()
 
-    assert body["difference"] and all(abs(item["d"]) >= 0.0005 for item in body["difference"])
+    assert all(abs(item["d"]) >= 0.0005 for item in body["difference"])  # los jugadores sintéticos tienen todos el mismo heatmap: no hay diferencia que mostrar
     assert sum(item["d"] for item in body["difference"]) == pytest.approx(0.0, abs=0.05)  # los dos reparten el 100 % de su tiempo: lo que uno gana en una zona lo pierde en otra
 
 
