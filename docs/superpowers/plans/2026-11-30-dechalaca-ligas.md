@@ -637,3 +637,16 @@ py -3.11 -m gronestats.scrapers.dechalaca.run scrape --league "Liga 1 Peru" --se
 ## Fuera de alcance
 
 Mostrar Liga 2 o Liga 3 en la web; notas de los jugadores de DeChalaca (escala 0–20) en las páginas; «Compañeros» del equipo y «Pases y zonas» del jugador; atribución pública de la fuente.
+
+---
+
+## Notas de ejecución (2026-11-30)
+
+Tareas 1 a 6 hechas (commits e7c0ff7, ea1d17b, 5542110, 65440bc, 7ea699b, 77724b7 y el del cruce con el bundle). Lo que cambió respecto a lo previsto:
+
+- **Tarea 4.** El catálogo salió del menú de competiciones que trae cada página del sitio (ya estaba en el fixture del índice de Liga 3), sin pedir nada a la red: `datos-de-apoyo/dechalaca_catalogo.csv`, con 30 fases de Liga 1 y 2 desde 2020 y los huecos anotados en `dechalaca-catalogo.md`. Los slugs son muy irregulares, así que el clasificador se reescribió. `discover` queda para refrescar el catálogo.
+- **Tarea 5.** La causa de los titulares mal marcados no era la regla posicional: el parser de cambios seguía leyendo la tabla de goles y marcaba a los goleadores como suplentes. Afectaba a 3 de los 21 partidos de Liga 3. Se corrigió ahí, con la hoja real como fixture, y no hizo falta la regla nueva de `classify_starters`.
+- **Paginación (no estaba en el plan).** Cada índice de fase pagina de a 50 partidos (`/pagina-2-50`...) y el scraper original solo leía la primera página: los 21 partidos de Liga 3 son incompletos. `discover_matches` ahora recorre todas las páginas.
+- **Tarea 6.** `map` usa como alias los nombres del propio bundle y una tabla manual `dechalaca_alias_equipos.csv` (que se crea tras la primera descarga, con sugerencias en `alias_pendientes.csv`).
+
+Pendiente que requiere red (lo corre Alvaro): punto de control 2 (`scrape ... --limit 2` de Liga 1 y Liga 2) y la tarea 7.
