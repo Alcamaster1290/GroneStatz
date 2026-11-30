@@ -1,0 +1,19 @@
+# Catálogo de competiciones de DeChalaca
+
+`datos-de-apoyo/dechalaca_catalogo.csv` lista las fases (liga, temporada, fase, URL del índice) que el scraper `gronestats/scrapers/dechalaca` puede descargar con `run scrape --league ... --season ...`. Las columnas son `league, season, phase, url, teams` (`teams` vacío = todos los equipos).
+
+## De dónde salió
+
+Del menú de competiciones que trae cada página de fichas del sitio (se guardó con la página de índice de Liga 3 usada como fixture de pruebas, `tests/fixtures/dechalaca/index_fase_regional.html`). No se pidió nada nuevo a la red para armarlo. `run discover` vuelve a leer ese menú desde el índice general y escribe un catálogo candidato para comparar.
+
+## Cómo se nombran las fases
+
+Los slugs del sitio no siguen un patrón único, así que la clave de fase sale de lo que queda al quitar «ligaN» y el año: `liga-1-2023-clausura` → `clausura`; `liga1-2025` y `liga-1-2023`, que no traen fase, quedan como `general` (por el contexto parecen el Apertura, pero el nombre no lo dice y no se asume). La clave solo etiqueta los archivos; el cruce con el bundle es por fecha y equipos.
+
+## Huecos por confirmar
+
+- Liga 1 2026 `definiciones`, Liga 1 2022 y 2024 `definiciones`: no aparecen con prefijo «liga» en el menú guardado (hay `definiciones-2022` y `revalidacion-2022` sin prefijo). Se confirman con `discover`.
+- `liga2-definiciones`: el slug no trae año; no se incluyó.
+- Liga 3 queda fuera del catálogo: su única competición (2025) está incorporada en el código con el filtro de Alianza Lima B y Universitario B.
+- `liga1-2024-Apertura` y `liga1-2024-apertura` son la misma fase con otra capitalización; se usa la minúscula.
+- Los índices de fase paginan de a 50 partidos (`/pagina-2-50`, ...): el scraper recorre todas las páginas. La primera versión (Liga 3) solo leía la página 1, así que sus 21 partidos son incompletos y conviene volver a descargar esa competición.
