@@ -42,12 +42,12 @@ Reglas de presentación:
 
 El ranking publicado cuenta a cada club de altura como visitante frente a clubes de llano, sin mirar el estadio. Reproduce exacto con los datos de 2026 (los 10 clubes coinciden). Con la altitud real de la sede, 7 de los 10 clubes cambian. Melgar (42 %, 2G-4E-2D), Cienciano (25 %) y ADT (13 %) no cambian. La mayor diferencia es FC Cajamarca: de 8 % a 20 % (1G-3E-6D en 10 partidos).
 
-La causa son 14 partidos de 2026 donde el «local» del fixture no juega en su sede: 12 en que Moquegua o Juan Pablo II figuran como locales pero la sede es el estadio del rival de altura (por ejemplo Moquegua «local» en Cusco, a 3.361 m), y 2 en que FC Cajamarca figura de local pero la sede es el estadio del rival de llano (Alianza Atlético en Sullana y Alianza Lima en Lima; en los dos cruces ambos partidos se jugaron en el estadio del rival). No está confirmado si son sedes cedidas o un error de orden local/visita en la fuente. Aquí se respeta la sede de los datos: cada partido cuenta según donde se jugó, y esos 14 no cuentan como «de local» en el efecto altura. La documentación lo explica y deja la lista de esos partidos a la vista.
+La causa son 11 partidos de 2026 donde el «local» del fixture no juega en su sede: 9 en que Moquegua (4) o Juan Pablo II (5) figuran como locales pero la sede es el estadio del rival de altura (por ejemplo Moquegua «local» en Cusco, a 3.361 m), y 2 en que FC Cajamarca figura de local pero la sede es el estadio del rival de llano (Alianza Atlético en Sullana y Alianza Lima en Lima; en los dos cruces ambos partidos se jugaron en el estadio del rival). No está confirmado si son sedes cedidas o un error de orden local/visita en la fuente. Aquí se respeta la sede de los datos: cada partido cuenta según donde se jugó, y esos 11 no cuentan como «de local» en el efecto altura. La documentación lo explica y deja la lista de esos partidos a la vista.
 
 ## Fuera de alcance
 
 - Resumen «en altura / en llano» en la página de cada equipo.
-- Corregir el orden local/visita de esos 14 partidos.
+- Corregir el orden local/visita de esos 11 partidos.
 - Cortes de altitud elegibles desde la interfaz (son constantes de la API).
 
 ## Datos

@@ -43,7 +43,7 @@ Cinco commits, uno a uno y probando cada uno (regla del proyecto); empuje a `fea
 - Enlace «Partidos en altura» en el `nav` de la página de liga.
 
 ### Commit 5 · Documentación y humo
-- `docs/recursos-dashboard/partidos-en-altura.md`: definiciones, cortes, diferencia con el ranking de origen (7 de 10 clubes cambian), lista de los 14 partidos con «local» del fixture en la sede del rival (12 de llano en sede de altura y 2 de FC Cajamarca en sede de llano), y que la fuente de datos solo se nombra aquí (nunca en páginas públicas); línea en `README.md` del mismo directorio.
+- `docs/recursos-dashboard/partidos-en-altura.md`: definiciones, cortes, diferencia con el ranking de origen (7 de 10 clubes cambian), lista de los 11 partidos con «local» del fixture en la sede del rival (9 de llano en sede de altura y 2 de FC Cajamarca en sede de llano), y que la fuente de datos solo se nombra aquí (nunca en páginas públicas); línea en `README.md` del mismo directorio.
 - `scripts/smoke_web.py`: needles de `/altura?season=…`, `/liga/{season}/Apertura?altura=llano` y `/partidos?season=…&altura=altura`.
 
 ## Archivos críticos
@@ -57,4 +57,4 @@ Cinco commits, uno a uno y probando cada uno (regla del proyecto); empuje a `fea
 5. Capturas con Edge headless de `/altura?season=2026`, la liga con `altura=llano` y Partidos con equipo + `altura=llano`. Los clics de `<details>` y de las píldoras quedan sin probar con ratón real si la extensión de Chrome sigue desconectada; se dirá.
 
 ## Fuera de alcance
-Resumen en altura/llano en la página de cada equipo; corregir el orden local/visita de los 14 partidos dudosos; cortes elegibles desde la interfaz.
+Resumen en altura/llano en la página de cada equipo; corregir el orden local/visita de los 11 partidos dudosos; cortes elegibles desde la interfaz.

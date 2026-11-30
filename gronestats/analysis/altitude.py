@@ -100,4 +100,4 @@ def points_pct(wins: int, draws: int, losses: int) -> float | None:
 
 def round_pct(value: float) -> int:
     """Porcentaje entero con las mitades hacia arriba (12,5 → 13), no hacia el par como ``round``."""
-    return int(math.floor(value * 100 + 0.5))
+    return int(math.floor(value * 100 + 0.5 + 1e-9))

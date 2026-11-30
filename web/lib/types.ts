@@ -791,6 +791,57 @@ export interface MatchCatalog {
   rows: MatchCatalogRow[];
 }
 
+/** Los cortes de altitud con que la API clasifica las sedes: llano por debajo de `llano_max_m`, altura desde `altura_min_m`. */
+export interface AltitudeCuts {
+  llano_max_m: number;
+  altura_min_m: number;
+}
+
+export interface AltitudeMatch {
+  match_id: number;
+  tournament: string;
+  round_number: number | null;
+  date: string | null;
+  /** El club figura de local en el fixture (no siempre es la sede donde se jugó). */
+  home: boolean;
+  rival: PlayerTeamRef;
+  estadio: string | null;
+  ciudad: string | null;
+  altitude_m: number | null;
+  gf: number | null;
+  ga: number | null;
+  result: "G" | "E" | "P";
+}
+
+export interface AltitudeClub extends PlayerTeamRef {
+  /** Sede habitual: la mediana de la altitud de sus partidos de local. */
+  base_altitude_m: number;
+  played: number;
+  wins: number;
+  draws: number;
+  losses: number;
+  points: number;
+  /** Puntos obtenidos sobre los posibles, de 0 a 1. */
+  pct: number | null;
+  /** Partidos de local en una sede del mismo tipo que su sede habitual. */
+  home_played: number;
+  home_pct: number | null;
+  /** % de puntos de local menos el % en el contexto: positivo si saca menos allí. */
+  effect: number | null;
+  matches: AltitudeMatch[];
+}
+
+export interface AltitudeReport {
+  release_id: string;
+  season: number;
+  tournament: string;
+  cuts: AltitudeCuts;
+  high_clubs: AltitudeClub[];
+  low_clubs: AltitudeClub[];
+  matches_considered: number;
+  unknown_matches: number;
+}
+
 export interface PositionGame {
   match_id: number;
   season: number | null;

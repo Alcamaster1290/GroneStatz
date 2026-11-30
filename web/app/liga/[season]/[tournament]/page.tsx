@@ -74,6 +74,9 @@ export default async function LigaPage({ params, searchParams }: Props) {
           <Link href={`/jugadores?season=${season}`} className="text-muted underline hover:text-ink">
             Jugadores de {season}
           </Link>
+          <Link href={href("/altura", { season, torneo: tournament === "Acumulada" ? undefined : tournament })} className="text-muted underline hover:text-ink">
+            Partidos en altura
+          </Link>
           <Link
             href={simHref({ season, tournament: tournament === "Acumulada" ? "Clausura" : tournament, round: tournament === "Acumulada" || round === undefined || !Number.isInteger(round) ? null : round, real: false, picks: {} })}
             className="text-muted underline hover:text-ink"
