@@ -8,6 +8,7 @@ import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import StatCard from "@/components/StatCard";
 import TeamContexts from "@/components/TeamContexts";
+import TeamStyle from "@/components/TeamStyle";
 import TitleChart from "@/components/TitleChart";
 import { ALTITUDE_CAUTION, pctText, recordText } from "@/lib/altitude";
 import { getJson } from "@/lib/api";
@@ -16,7 +17,7 @@ import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/label
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
-import type { SeasonInfo, TeamMatches, TeamPlayers, TitleRace } from "@/lib/types";
+import type { SeasonInfo, TeamMatches, TeamPlayers, TeamStyle as TeamStyleData, TitleRace } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: { season?: string; torneo?: string } };
 
@@ -44,7 +45,9 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const team = strip.team;
   const tournaments = Object.keys(strip.tournaments);
   const tournament = searchParams.torneo && tournaments.includes(searchParams.torneo) ? searchParams.torneo : tournaments.includes("Clausura") ? "Clausura" : tournaments[0];
-  const race = tournament ? await getJson<TitleRace>(`/v1/teams/${id}/seasons/${season}/title-race?tournament=${tournament}`) : null;
+  const [race, style] = tournament
+    ? await Promise.all([getJson<TitleRace>(`/v1/teams/${id}/seasons/${season}/title-race?tournament=${tournament}`), getJson<TeamStyleData>(`/v1/teams/${id}/seasons/${season}/style?tournament=${tournament}`)])
+    : [null, null];
   const matches = tournament ? strip.tournaments[tournament] : [];
   const played = matches.filter((match) => match.result !== null && match.status !== "annulled"); // un partido anulado no cuenta en ninguna tabla
   const wins = played.filter((match) => match.result === "G").length;
@@ -164,6 +167,16 @@ export default async function TeamPage({ params, searchParams }: Props) {
             </section>
           ) : null}
 
+          {style && style.blocks.length > 0 ? (
+            <section className="mt-10" aria-labelledby="estilo">
+              <h2 id="estilo" className="mb-1 text-lg font-semibold">
+                Estilo de juego · {tournament}
+              </h2>
+              <p className="mb-3 max-w-3xl text-sm text-muted">Cómo juega {team.name} y cómo cambia de un tramo del torneo a otro, en bloques de cinco partidos.</p>
+              <TeamStyle data={style} season={season} />
+            </section>
+          ) : null}
+
           <section className="mt-10">
             <h2 className="mb-3 text-lg font-semibold">Probabilidad de campeonar · {tournament}</h2>
             {race && race.teams.length > 0 ? (
@@ -223,7 +236,6 @@ export default async function TeamPage({ params, searchParams }: Props) {
             <h2 className="mb-3 text-lg font-semibold">Próximamente</h2>
             <ul className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               {[
-                ["Estilo de juego", "Bloques de 5 partidos y tendencias de la figura del equipo."],
                 ["Compañeros", "Sinergia entre jugadores y posiciones equivalentes entre clubes."],
               ].map(([title, text]) => (
                 <li key={title} className="rounded-lg border border-dashed border-line p-4 text-sm">

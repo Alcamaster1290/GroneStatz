@@ -155,6 +155,49 @@ export interface TeamAltitude {
   tournaments: Record<string, { llano: AltitudeSplit; altura: AltitudeSplit; unknown: number }>;
 }
 
+/** Promedios por partido de un conjunto de partidos del equipo (`/v1/teams/{id}/seasons/{temporada}/style`). Los de equipo salen solo de los partidos con estadísticas (`with_stats`). */
+export interface StyleStats {
+  matches: number;
+  with_stats: number;
+  points: number;
+  points_per_match: number | null;
+  goals_for: number | null;
+  goals_against: number | null;
+  xg_for: number | null;
+  xg_against: number | null;
+  possession: number | null;
+  shots_for: number | null;
+  shots_against: number | null;
+  shots_on_target_for: number | null;
+  /** Precisos sobre pases, de 0 a 1. */
+  pass_pct: number | null;
+  fouls: number | null;
+}
+
+export interface StyleBlock {
+  index: number;
+  complete: boolean;
+  first_round: number | null;
+  last_round: number | null;
+  first_date: string | null;
+  last_date: string | null;
+  /** El torneo del bloque, o `null` si cruza de Apertura a Clausura. */
+  tournament: string | null;
+  stats: StyleStats;
+  figure: { player_id: number; name: string | null; photo: string | null; rating: number; matches: number } | null;
+}
+
+export interface TeamStyle {
+  release_id: string;
+  team: Team;
+  season: number;
+  tournament: string;
+  block_size: number;
+  overall: StyleStats | null;
+  blocks: StyleBlock[];
+  missing_reason: string | null;
+}
+
 /** Récord del equipo en un grupo de partidos: un nivel de rival o una banda de importancia (`key`). */
 export interface ContextRow extends AltitudeSplit {
   key: string;
