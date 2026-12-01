@@ -26,6 +26,7 @@ SUPPORT_DIR = repository_root() / "docs" / "recursos-dashboard" / "datos-de-apoy
 BUNDLE_DIR = repository_root() / "gronestats" / "data" / "Liga 1 Peru" / "web" / "current"
 WORK_DIR = repository_root() / "gronestats" / "data" / "dechalaca"
 PLAYER_ALIASES = SUPPORT_DIR / "dechalaca_alias_jugadores.csv"   # variantes de nombre de un mismo jugador, revisadas a mano
+SHEET_UNAVAILABLE_STATUS = (401, 404, 410)   # «la hoja no existe o no está publicada»; un 500 puede ser pasajero y sigue siendo un error del partido
 UNASSIGNED_DORSALS = SUPPORT_DIR / "dechalaca_dorsales_sin_asignar.csv"   # dorsales que se dejan vacíos a mano (dos personas con el mismo dorsal)
 
 
@@ -135,8 +136,17 @@ def process_match(
     capa2 = None
     if sheet_url:
         sheet_cache = layout.raw_dir / "sheets" / f"{stem}.html"
-        sheet_html = fetch_html(sheet_url, sheet_cache, force=force, session=session)
-        if has_sheet_table(sheet_html):
+        try:
+            sheet_html = fetch_html(sheet_url, sheet_cache, force=force, session=session)
+        except requests.HTTPError as err:
+            status = getattr(err.response, "status_code", None)
+            if status not in SHEET_UNAVAILABLE_STATUS:
+                raise
+            sheet_html = None   # la hoja no está publicada: el partido se conserva con su marcador y los goles del artículo
+            motivo = f"hoja no disponible (HTTP {status})"
+        if sheet_html is None:
+            pass
+        elif has_sheet_table(sheet_html):
             capa2 = parse_ficha_sheet(sheet_html, match=m, row_headers=has_row_headers(sheet_html))
         else:
             # lo que devolvió Google no es la hoja: no queda en caché (el próximo intento la pide de nuevo) pero se guarda aparte para inspeccionarla
@@ -156,13 +166,19 @@ def process_match(
 
 
 def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES,
-            unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS) -> dict:
-    """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser."""
+            unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS, catalog: Path | None = None, rediscover: bool = False) -> dict:
+    """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser.
+
+    Con `rediscover` la lista de partidos se reconstruye antes desde los índices en caché (también sin red), para aplicar a lo ya descargado
+    un arreglo de cómo se leen los índices."""
     layout = season_layout(season, league=league, repo_root=repo_root).dechalaca
     session = OfflineSession()
+    if rediscover:
+        write_manifest(discover_matches(select(league, season, catalog), layout, session=session, robots=None), layout)
     matches = load_manifest(layout)
     review = layout.staging_dir / "review_manual.csv"
     review.unlink(missing_ok=True)
+    (layout.raw_dir / "errors.csv").unlink(missing_ok=True)
     (layout.raw_dir / "fallback_needed.csv").unlink(missing_ok=True)   # describe el estado de esta corrida, no el de las anteriores
     processed = 0
     for m in matches:
@@ -197,6 +213,7 @@ def scrape(
     print(f"{comp.league} {comp.season}: {len(matches)} partidos descubiertos -> {manifest}")
 
     errors = layout.raw_dir / "errors.csv"
+    errors.unlink(missing_ok=True)   # describe la última corrida: un error ya resuelto no debe seguir apareciendo
     if layer1_only:
         for m in matches:
             try:
@@ -325,6 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     rp = sub.add_parser("reparse", help="reprocesa lo ya descargado (sin red) y reconstruye los parquets")
     rp.add_argument("--league", required=True)
     rp.add_argument("--season", type=int, required=True)
+    rp.add_argument("--rediscover", action="store_true", help="reconstruye antes la lista de partidos desde los índices en caché (sin red)")
 
     mp = sub.add_parser("map", help="cruza las fichas curadas con el bundle y escribe tecnicos_por_partido.csv")
     mp.add_argument("--league", default="Liga 1 Peru")
@@ -332,7 +350,7 @@ def main(argv: list[str] | None = None) -> int:
 
     args = ap.parse_args(argv)
     if args.command == "reparse":
-        reparse(args.league, args.season)
+        reparse(args.league, args.season, rediscover=args.rediscover)
     if args.command == "map":
         if args.league != "Liga 1 Peru":
             print("El cruce con el bundle solo existe para Liga 1 Peru.", file=sys.stderr)

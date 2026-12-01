@@ -409,3 +409,104 @@ def test_el_manifiesto_conserva_los_partidos_de_oficio_y_uno_antiguo_sin_esa_col
     antiguo = "match_id,fase,local,visitante,goles_local,goles_visitante,url" + chr(10) + "c,fase-regional,L,V,1,1,u3" + chr(10)
     (layout.raw_dir / "matches_manifest.csv").write_text(antiguo, encoding="utf-8")
     assert [m.walkover for m in run.load_manifest(layout)] == [False]
+
+
+def test_scrape_reinicia_el_registro_de_errores_de_las_corridas_anteriores(tmp_path, monkeypatch) -> None:
+    """`errors.csv` describe la última corrida: un error ya resuelto (p. ej. el 404 de una URL corregida) no debe seguir apareciendo."""
+    comp = _regional()
+    layout = comp.layout(tmp_path)
+    layout.raw_dir.mkdir(parents=True)
+    (layout.raw_dir / "errors.csv").write_text("match_id,stage,error" + chr(10) + "viejo,process,HTTPError(404)" + chr(10), encoding="utf-8")
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url))
+
+    run.scrape(comp, repo_root=tmp_path, limit=1, build=False)
+
+    assert not (layout.raw_dir / "errors.csv").exists()
+
+
+def test_reparse_reinicia_el_registro_de_errores_de_las_corridas_anteriores(tmp_path) -> None:
+    import pandas as pd
+
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    slug = "alianza-lima-b-boys-b"
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text((FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "fase-regional", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
+          "url": "https://dechalaca.com/fichas/liga3-2025-fase-regional/" + slug}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    (layout.raw_dir / "errors.csv").write_text("match_id,stage,error" + chr(10) + "viejo,process,HTTPError(404)" + chr(10), encoding="utf-8")
+
+    run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, build=False)
+
+    assert not (layout.raw_dir / "errors.csv").exists()
+
+
+def test_reparse_con_rediscover_reconstruye_el_manifiesto_desde_los_indices_en_cache_sin_red(tmp_path) -> None:
+    """Sirve para aplicar a lo ya descargado un arreglo de cómo se leen los índices (prefijos, partidos de oficio)."""
+    import pandas as pd
+
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    base = "https://dechalaca.com/fichas/liga3-2025-fase-regional"
+    (layout.raw_dir / "index").mkdir(parents=True)
+    (layout.raw_dir / "index" / "fase-regional.html").write_text(
+        f'<a href="{base}/alianza-lima-b-boys-b">WALK OVER: Alianza Lima B 0 - Boys B 3</a>', encoding="utf-8")
+    pd.DataFrame(   # manifiesto de una descarga anterior al arreglo: el prefijo pegado al club y sin la columna walkover
+        [{"match_id": "alianza-lima-b-boys-b", "fase": "fase-regional", "local": "WALK OVER: Alianza Lima B", "visitante": "Boys B",
+          "goles_local": 0, "goles_visitante": 3, "url": base + "/alianza-lima-b-boys-b"}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    catalogo = tmp_path / "catalogo.csv"
+    catalogo.write_text("league,season,phase,url,teams" + chr(10) + f"Liga 3 Peru,2025,fase-regional,{base}," + chr(10), encoding="utf-8")
+
+    run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, build=False, catalog=catalogo, rediscover=True)
+
+    (m,) = run.load_manifest(layout)
+    assert (m.local, m.visitante, m.walkover) == ("Alianza Lima B", "Boys B", True)
+
+
+def _error_http(codigo: int):
+    import requests
+
+    respuesta = requests.Response()
+    respuesta.status_code = codigo
+    return requests.HTTPError(f"{codigo} Client Error", response=respuesta)
+
+
+def test_una_hoja_no_publicada_no_descarta_el_partido_y_se_registra_como_no_disponible(tmp_path, monkeypatch) -> None:
+    """Regresión: ayacucho-binacional (Liga 2 2024) devuelve 401 en su hoja y el partido entero quedaba fuera de los datos."""
+    comp = _regional()
+    layout = comp.layout(tmp_path)
+    base = _fake_fetch(comp.phases[0].url)
+
+    def fetch(url, cache_path, **kwargs):  # noqa: ANN001, ANN003
+        if "docs.google.com" in url:
+            raise _error_http(401)
+        return base(url, cache_path, **kwargs)
+
+    monkeypatch.setattr(run, "fetch_html", fetch)
+
+    result = run.scrape(comp, repo_root=tmp_path, limit=1, build=False)
+
+    assert result["processed"] == 1 and len(list(layout.staging_dir.glob("fase-regional-*.json"))) == 1
+    assert "hoja no disponible (HTTP 401)" in (layout.raw_dir / "fallback_needed.csv").read_text(encoding="utf-8")
+    assert not (layout.raw_dir / "errors.csv").exists()
+
+
+def test_un_error_de_servidor_en_la_hoja_sigue_siendo_un_error_del_partido(tmp_path, monkeypatch) -> None:
+    """Solo 401, 404 y 410 son «la hoja no existe»; un 500 puede ser pasajero y no debe esconderse como si faltara."""
+    comp = _regional()
+    layout = comp.layout(tmp_path)
+    base = _fake_fetch(comp.phases[0].url)
+
+    def fetch(url, cache_path, **kwargs):  # noqa: ANN001, ANN003
+        if "docs.google.com" in url:
+            raise _error_http(500)
+        return base(url, cache_path, **kwargs)
+
+    monkeypatch.setattr(run, "fetch_html", fetch)
+
+    result = run.scrape(comp, repo_root=tmp_path, limit=1, build=False)
+
+    assert result["processed"] == 0 and (layout.raw_dir / "errors.csv").exists()
