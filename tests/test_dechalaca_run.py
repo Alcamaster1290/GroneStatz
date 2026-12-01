@@ -395,3 +395,17 @@ def test_reparse_pasa_la_temporada_al_reporte_de_calidad(tmp_path) -> None:
 
     report = pd.read_csv(layout.curated_dir / "quality_report.csv", encoding="utf-8-sig")
     assert "fecha_fuera_de_temporada" in set(report["check"])
+
+
+def test_el_manifiesto_conserva_los_partidos_de_oficio_y_uno_antiguo_sin_esa_columna_se_lee(tmp_path) -> None:
+    from gronestats.scrapers.dechalaca.models import Match
+
+    layout = season_layout(2026, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    matches = [Match("a", "fase-regional", "u1", "L", "V", 0, 3, walkover=True), Match("b", "fase-regional", "u2", "L", "V", 1, 0)]
+
+    run.write_manifest(matches, layout)
+
+    assert [m.walkover for m in run.load_manifest(layout)] == [True, False]
+    antiguo = "match_id,fase,local,visitante,goles_local,goles_visitante,url" + chr(10) + "c,fase-regional,L,V,1,1,u3" + chr(10)
+    (layout.raw_dir / "matches_manifest.csv").write_text(antiguo, encoding="utf-8")
+    assert [m.walkover for m in run.load_manifest(layout)] == [False]

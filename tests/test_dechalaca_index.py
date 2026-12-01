@@ -56,3 +56,28 @@ def test_page_links_devuelve_las_paginas_siguientes_en_orden() -> None:
     pages = page_links(FIXTURE.read_text(encoding="utf-8"), BASE_URL)
 
     assert [p.rsplit("/", 1)[-1] for p in pages] == [f"pagina-{n}-50" for n in range(2, 7)]
+
+
+def test_parse_index_quita_el_prefijo_walk_over_del_club_y_marca_el_partido() -> None:
+    """Regresión: «WALK OVER: Corazón de León» quedaba como un club distinto de Corazón de León."""
+    base = "https://dechalaca.com/fichas/liga3-2026-fase-regional"
+    html = (
+        f'<a href="{base}/corazon-de-leon-sporting-company">WALK OVER: Corazón de León 0 - Sporting Company 3</a>'
+        f'<a href="{base}/alianza-lima-b-boys-b">FINAL: Alianza Lima B 3 - Boys B 0</a>'
+    )
+
+    matches = {m.match_id: m for m in parse_index(html, fase="fase-regional", base_url=base)}
+
+    wo, normal = matches["corazon-de-leon-sporting-company"], matches["alianza-lima-b-boys-b"]
+    assert (wo.local, wo.visitante, wo.goles_local, wo.goles_visitante, wo.walkover) == ("Corazón de León", "Sporting Company", 0, 3, True)
+    assert normal.walkover is False
+
+
+def test_parse_index_quita_tambien_el_prefijo_finalizado() -> None:
+    """Regresión: «FINALIZADO: Patriotas FC» quedaba como un club distinto de Patriotas FC."""
+    base = "https://dechalaca.com/fichas/liga3-2025-fase-regional"
+    html = f'<a href="{base}/patriotas-fc-huaral">FINALIZADO: Patriotas FC 1 - Huaral 1</a>'
+
+    (m,) = parse_index(html, fase="fase-regional", base_url=base)
+
+    assert (m.local, m.visitante, m.walkover) == ("Patriotas FC", "Huaral", False)

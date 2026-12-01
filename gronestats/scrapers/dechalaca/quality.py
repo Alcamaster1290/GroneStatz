@@ -29,6 +29,8 @@ def audit(matches: pd.DataFrame, goals: pd.DataFrame, lineups: pd.DataFrame, car
     # 2. los goles de cada equipo cuadran con el marcador (no solo la suma)
     per_team = goals.groupby(["match_uid", "equipo"]).size()
     for m in matches.itertuples():
+        if getattr(m, "walkover", False):
+            continue   # resuelto de oficio: el marcador es administrativo y no hay goles que listar
         for team, expected in ((m.local, m.goles_local), (m.visitante, m.goles_visitante)):
             got = int(per_team.get((m.match_uid, team), 0))
             if got != expected:

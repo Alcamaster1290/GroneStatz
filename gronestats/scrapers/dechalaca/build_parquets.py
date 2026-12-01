@@ -20,7 +20,7 @@ from .util import match_stem
 
 _MATCH_COLS = ["match_id", "fase", "fecha", "local", "visitante",
                "goles_local", "goles_visitante", "arbitro", "estadio",
-               "dt_local", "dt_visitante", "url"]
+               "dt_local", "dt_visitante", "url", "walkover"]
 _MATCH_EXTRA = ["match_uid", "fecha_iso", "dia_semana_ok", "match_key",
                 "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display"]
 _UID = "match_uid"  # fase + slug: el slug solo puede repetirse entre fases o ligas, esto no
@@ -96,7 +96,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
             "goles_local": r["goles_local"], "goles_visitante": r["goles_visitante"],
             "arbitro": meta.get("arbitro"), "estadio": meta.get("estadio"),
             "dt_local": meta.get("dt_local"), "dt_visitante": meta.get("dt_visitante"),
-            "url": r["url"],
+            "url": r["url"], "walkover": bool(r.get("walkover", False)),
         })
         for g in r.get("goals", []):
             own = bool(g.get("es_autogol"))

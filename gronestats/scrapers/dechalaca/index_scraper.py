@@ -47,7 +47,10 @@ def parse_index(html: str, *, fase: str, base_url: str, teams: tuple[str, ...] |
             continue
 
         text = " ".join(a.get_text(" ", strip=True).split())
-        text = re.sub(r"^FINAL:\s*", "", text, flags=re.IGNORECASE)
+        text = re.sub(r"^(?:FINAL|FINALIZADO):\s*", "", text, flags=re.IGNORECASE)
+        walkover = text.upper().startswith("WALK OVER:")
+        if walkover:
+            text = text[len("WALK OVER:"):].strip()
         m = _SCORE_RE.match(text)
         if not m:
             continue  # partido sin marcador (no jugado) u otro anchor
@@ -65,6 +68,7 @@ def parse_index(html: str, *, fase: str, base_url: str, teams: tuple[str, ...] |
             visitante=visitante,
             goles_local=int(m.group("gl")),
             goles_visitante=int(m.group("gv")),
+            walkover=walkover,
         )
 
     return list(seen.values())

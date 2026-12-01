@@ -17,6 +17,7 @@ def build_match_record(match: Match, *, static_goals: list[Goal], capa2: dict) -
         "visitante": match.visitante,
         "goles_local": match.goles_local,
         "goles_visitante": match.goles_visitante,
+        "walkover": match.walkover,
         # Audit trail Capa-1: goles tal como aparecen en el artículo estático.
         # Conservado para cotejo manual contra `goals` (Capa-2); NO se valida
         # automáticamente porque los formatos de nombre difieren entre fuentes.

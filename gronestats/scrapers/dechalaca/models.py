@@ -13,6 +13,7 @@ class Match:
     visitante: str
     goles_local: int
     goles_visitante: int
+    walkover: bool = False  # resuelto de oficio («WALK OVER:» en el índice): el marcador es administrativo y no trae goles
 
     @property
     def stem(self) -> str:

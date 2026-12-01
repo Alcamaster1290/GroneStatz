@@ -103,3 +103,10 @@ def test_validate_avisa_de_cambios_que_no_cuadran_y_de_las_notas_del_parser() ->
 
     assert any("cambios que no cuadran" in i for i in issues)
     assert any("no está en la alineación" in i for i in issues)
+
+
+def test_el_registro_del_partido_conserva_si_se_resolvio_de_oficio() -> None:
+    from dataclasses import replace
+
+    assert build_match_record(replace(_match(), walkover=True), static_goals=[], capa2={})["walkover"] is True
+    assert build_match_record(_match(), static_goals=[], capa2={})["walkover"] is False

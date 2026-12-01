@@ -73,9 +73,9 @@ def write_manifest(matches: list[Match], layout) -> Path:
     manifest.parent.mkdir(parents=True, exist_ok=True)
     with manifest.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["match_id", "fase", "local", "visitante", "goles_local", "goles_visitante", "url"])
+        w.writerow(["match_id", "fase", "local", "visitante", "goles_local", "goles_visitante", "url", "walkover"])
         for m in matches:
-            w.writerow([m.match_id, m.fase, m.local, m.visitante, m.goles_local, m.goles_visitante, m.url])
+            w.writerow([m.match_id, m.fase, m.local, m.visitante, m.goles_local, m.goles_visitante, m.url, m.walkover])
     return manifest
 
 
@@ -89,9 +89,10 @@ def _report(summary: dict, layout) -> None:
 def load_manifest(layout) -> list[Match]:
     """Los partidos de la última descarga, desde `matches_manifest.csv` (para reprocesar sin red)."""
     frame = pd.read_csv(layout.raw_dir / "matches_manifest.csv", encoding="utf-8")
+    walkover = frame["walkover"].fillna(False).astype(bool) if "walkover" in frame.columns else pd.Series(False, index=frame.index)   # los manifiestos antiguos no la traen
     return [
-        Match(r.match_id, r.fase, r.url, r.local, r.visitante, int(r.goles_local), int(r.goles_visitante))
-        for r in frame.itertuples()
+        Match(r.match_id, r.fase, r.url, r.local, r.visitante, int(r.goles_local), int(r.goles_visitante), bool(w))
+        for r, w in zip(frame.itertuples(), walkover)
     ]
 
 

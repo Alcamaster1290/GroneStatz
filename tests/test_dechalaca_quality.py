@@ -263,3 +263,12 @@ def test_sin_temporada_no_se_comprueba_la_ventana_de_fechas(tmp_path: Path) -> N
     report = pd.read_csv(curated / "quality_report.csv", encoding="utf-8-sig")
 
     assert "fecha_fuera_de_temporada" not in set(report["check"])
+
+
+def test_un_partido_resuelto_de_oficio_no_tiene_por_que_traer_los_goles_del_marcador(tmp_path: Path) -> None:
+    sin_marca = _record("a", "Domingo 03/08/2025", "Club L", "Club V", 0, 3)
+    de_oficio = _record("b", "Domingo 10/08/2025", "Club L", "Club W", 0, 3, walkover=True)
+    _, report, curated = _build(tmp_path, sin_marca, de_oficio)
+
+    assert set(report[report["check"] == "goles_vs_marcador"]["match_uid"]) == {"fase-regional-a"}   # solo el partido sin marca de oficio
+    assert pd.read_parquet(curated / "matches.parquet").set_index("match_id")["walkover"].to_dict() == {"a": False, "b": True}
