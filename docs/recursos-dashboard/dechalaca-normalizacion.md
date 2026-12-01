@@ -21,7 +21,7 @@ Las fichas no traen identificadores: un jugador, un técnico o un partido es tex
 ## Comprobaciones (`quality_report.csv`)
 
 Error: equipo que no juega ese partido; goles por equipo distintos del marcador (no solo la suma); goleador o tarjeta de alguien que no está en la alineación del mismo equipo; titulares fuera de 10–11; el mismo jugador dos veces; minutos mayores de 130 o entrada posterior a la salida; nota fuera de 0–20; más de dos amarillas; fecha ilegible; partido repetido en dos fichas; un técnico dirigiendo a dos clubes el mismo día.
-Aviso: 10 titulares; cambios cuyas entradas y salidas no cuadran; dorsal repetido en el equipo; día de la semana que no coincide con la fecha; partido sin técnico.
+Aviso: 10 titulares; cambios cuyas entradas y salidas no cuadran; dorsal repetido en el equipo; día de la semana que no coincide con la fecha; fecha fuera de la temporada (del 1 de enero de la temporada al 31 de marzo del año siguiente: delata una ficha mal etiquetada en el índice, como los dos partidos de mayo de 2026 que dechalaca lista en «Liga1 2025 - Definiciones»); partido sin técnico.
 
 ## Cosas que la auditoría encontró en Liga 3 2025
 

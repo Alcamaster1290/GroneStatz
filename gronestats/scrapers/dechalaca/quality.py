@@ -16,7 +16,7 @@ def _row(severity: str, check: str, match_uid: str, detail: str) -> dict:
     return {"severity": severity, "check": check, "match_uid": match_uid, "detail": detail}
 
 
-def audit(matches: pd.DataFrame, goals: pd.DataFrame, lineups: pd.DataFrame, cards: pd.DataFrame) -> pd.DataFrame:
+def audit(matches: pd.DataFrame, goals: pd.DataFrame, lineups: pd.DataFrame, cards: pd.DataFrame, *, season: int | None = None) -> pd.DataFrame:
     out: list[dict] = []
     teams = {r.match_uid: (r.local, r.visitante) for r in matches.itertuples()}
 
@@ -69,8 +69,12 @@ def audit(matches: pd.DataFrame, goals: pd.DataFrame, lineups: pd.DataFrame, car
     for m in matches.itertuples():
         if pd.isna(m.fecha_iso):
             out.append(_row("error", "fecha", m.match_uid, f"fecha ilegible: «{m.fecha}»"))
-        elif m.dia_semana_ok is False:
+            continue
+        if m.dia_semana_ok is False:
             out.append(_row("warn", "dia_de_la_semana", m.match_uid, f"«{m.fecha}» no coincide con el día de la semana"))
+        # una ficha de otra temporada metida en el índice (p. ej. dos partidos de mayo de 2026 en «Liga1 2025 - Definiciones»); marzo del año siguiente cubre lo que se alarga
+        if season is not None and not f"{season}-01-01" <= m.fecha_iso <= f"{season + 1}-03-31":
+            out.append(_row("warn", "fecha_fuera_de_temporada", m.match_uid, f"«{m.fecha}» no es de la temporada {season}: ¿ficha mal etiquetada en el índice?"))
     for key, same in matches.groupby("match_key"):
         if len(same) > 1:
             out.append(_row("error", "partido_duplicado", ", ".join(same["match_uid"]), f"mismo partido en {len(same)} fichas: {key}"))

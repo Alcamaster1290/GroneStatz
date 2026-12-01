@@ -77,7 +77,8 @@ def _coaches(matches: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path: Path | None = None, unassigned_dorsals_path: Path | None = None) -> dict:
+def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path: Path | None = None, unassigned_dorsals_path: Path | None = None,
+                  season: int | None = None) -> dict:
     """Staging JSON -> parquets curados con claves normalizadas, tablas de jugadores y técnicos y reporte de calidad.
 
     Las columnas originales se conservan tal cual; lo normalizado va en columnas nuevas. Devuelve un resumen."""
@@ -129,7 +130,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
         df_cards = attach_player_keys(df_cards, df_lineups)
 
     coaches = _coaches(df_matches)
-    report = audit(df_matches, df_goals, df_lineups, df_cards)
+    report = audit(df_matches, df_goals, df_lineups, df_cards, season=season)
 
     df_matches[[_UID] + _MATCH_COLS + [c for c in _MATCH_EXTRA if c != _UID]].to_parquet(curated_dir / "matches.parquet", index=False)
     df_goals.to_parquet(curated_dir / "goals.parquet", index=False)

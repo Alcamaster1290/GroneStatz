@@ -174,7 +174,7 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     print(f"{league} {season}: {processed}/{len(matches)} partidos reprocesados desde la caché")
     if build:
         _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=player_aliases_path,
-                               unassigned_dorsals_path=unassigned_dorsals_path), layout)
+                               unassigned_dorsals_path=unassigned_dorsals_path, season=season), layout)
     return {"matches": len(matches), "processed": processed}
 
 
@@ -224,7 +224,7 @@ def scrape(
 
     if build:
         _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=PLAYER_ALIASES,
-                               unassigned_dorsals_path=UNASSIGNED_DORSALS), layout)
+                               unassigned_dorsals_path=UNASSIGNED_DORSALS, season=comp.season), layout)
     return {"matches": len(matches), "processed": processed}
 
 

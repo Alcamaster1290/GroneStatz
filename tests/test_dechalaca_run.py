@@ -362,3 +362,36 @@ def test_una_ficha_antigua_se_descarga_por_la_ruta_sin_encabezados_y_da_el_mismo
     assert pedidas == ["https://docs.google.com/spreadsheets/d/KEY123/pubhtml/sheet?headers=false&gid=0"]
     assert normal["lineups"] and normal["goals"]
     assert {k: antigua[k] for k in ("meta", "goals", "lineups", "cards")} == {k: normal[k] for k in ("meta", "goals", "lineups", "cards")}
+
+
+def test_scrape_pasa_la_temporada_al_reporte_de_calidad(tmp_path, monkeypatch) -> None:
+    base = _regional()
+    comp = Competition(base.league, 2020, base.phases, base.teams)     # las fichas de prueba son de 2025: no caben en la temporada 2020
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url))
+
+    run.scrape(comp, repo_root=tmp_path, limit=1)
+
+    import pandas as pd
+
+    report = pd.read_csv(comp.layout(tmp_path).curated_dir / "quality_report.csv", encoding="utf-8-sig")
+    assert "fecha_fuera_de_temporada" in set(report["check"])
+
+
+def test_reparse_pasa_la_temporada_al_reporte_de_calidad(tmp_path) -> None:
+    import pandas as pd
+
+    layout = season_layout(2020, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    slug = "alianza-lima-b-boys-b"
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text((FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "fase-regional", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
+          "url": "https://dechalaca.com/fichas/liga3-2025-fase-regional/" + slug}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+
+    run.reparse("Liga 3 Peru", 2020, repo_root=tmp_path)
+
+    report = pd.read_csv(layout.curated_dir / "quality_report.csv", encoding="utf-8-sig")
+    assert "fecha_fuera_de_temporada" in set(report["check"])

@@ -241,3 +241,25 @@ def test_solo_se_vacia_el_dorsal_indicado_porque_un_jugador_puede_llevar_otro_en
 
     deza = pd.read_parquet(curated / "lineups.parquet").query("jugador == 'Deza, Patrick'").sort_values("match_uid")
     assert deza["dorsal"].isna().tolist() == [True, False] and deza["dorsal"].iloc[1] == 7
+
+
+def test_un_partido_fuera_de_la_ventana_de_la_temporada_se_avisa_pero_no_uno_de_enero_o_febrero(tmp_path: Path) -> None:
+    """Regresión: «Liga1 2025 - Definiciones» trae dos partidos de mayo de 2026 mal etiquetados."""
+    a = _record("a", "Domingo 11/01/2026", "Club L", "Club V", 0, 0)      # se alarga a enero: normal
+    b = _record("b", "Sábado 02/05/2026", "Club L", "Club W", 0, 0)       # no es de la temporada 2025
+    _, curated = _build_two_matches(tmp_path, a, b, season=2025)
+
+    report = pd.read_csv(curated / "quality_report.csv", encoding="utf-8-sig")
+    fuera = report[report["check"] == "fecha_fuera_de_temporada"]
+
+    assert fuera["match_uid"].tolist() == ["fase-regional-b"] and fuera.iloc[0]["severity"] == "warn"
+
+
+def test_sin_temporada_no_se_comprueba_la_ventana_de_fechas(tmp_path: Path) -> None:
+    a = _record("a", "Domingo 03/08/2025", "Club L", "Club V", 0, 0)
+    b = _record("b", "Sábado 02/05/2026", "Club L", "Club W", 0, 0)
+    _, curated = _build_two_matches(tmp_path, a, b)
+
+    report = pd.read_csv(curated / "quality_report.csv", encoding="utf-8-sig")
+
+    assert "fecha_fuera_de_temporada" not in set(report["check"])
