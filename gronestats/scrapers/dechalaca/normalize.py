@@ -105,6 +105,24 @@ def load_player_aliases(path: Path | None) -> dict[tuple[str, str], str]:
         return {(fold(r["club"]), person_key(r["variante"])): person_key(r["canonico"]) for r in csv.DictReader(fh) if r.get("canonico")}
 
 
+def load_unassigned_dorsals(path: Path | None) -> set[tuple[str, str, int]]:
+    """Dorsales que se dejan vacíos a mano (`club,jugador,dorsal`): {(club, clave del jugador, dorsal)}."""
+    if path is None or not Path(path).exists():
+        return set()
+    with Path(path).open(encoding="utf-8-sig", newline="") as fh:
+        return {(fold(r["club"]), person_key(r["jugador"]), int(r["dorsal"])) for r in csv.DictReader(fh) if r.get("dorsal")}
+
+
+def unassign_dorsals(lineups: pd.DataFrame, unassigned: set[tuple[str, str, int]]) -> pd.DataFrame:
+    """Vacía el dorsal indicado de cada jugador, solo en las filas donde lo lleva. El jugador y el resto de sus datos se conservan."""
+    if not unassigned:
+        return lineups
+    out = lineups.copy()
+    rows = [(fold(club), person_key(name), dorsal) in unassigned for club, name, dorsal in zip(out["equipo"], out["jugador"], out["dorsal"])]
+    out.loc[rows, "dorsal"] = float("nan")
+    return out
+
+
 def resolve_players(
     lineups: pd.DataFrame,
     *,
@@ -123,7 +141,9 @@ def resolve_players(
 
     canonical: dict[tuple[str, str], str] = {}
     for (club, key), group in frame.groupby(["equipo", "player_key"]):
-        canonical[(club, key)] = display_name(canonical_spelling(Counter(group["jugador"])))
+        spellings = Counter(group["jugador"])
+        own = Counter({name: n for name, n in spellings.items() if person_key(name) == key})   # las grafías del canónico; el resto son alias
+        canonical[(club, key)] = display_name(canonical_spelling(own or spellings))
     frame["jugador_display"] = [canonical[(c, k)] for c, k in zip(frame["equipo"], frame["player_key"])]
 
     players = (

@@ -26,6 +26,7 @@ SUPPORT_DIR = repository_root() / "docs" / "recursos-dashboard" / "datos-de-apoy
 BUNDLE_DIR = repository_root() / "gronestats" / "data" / "Liga 1 Peru" / "web" / "current"
 WORK_DIR = repository_root() / "gronestats" / "data" / "dechalaca"
 PLAYER_ALIASES = SUPPORT_DIR / "dechalaca_alias_jugadores.csv"   # variantes de nombre de un mismo jugador, revisadas a mano
+UNASSIGNED_DORSALS = SUPPORT_DIR / "dechalaca_dorsales_sin_asignar.csv"   # dorsales que se dejan vacíos a mano (dos personas con el mismo dorsal)
 
 
 def _log_row(path: Path, header: list[str], row: list) -> None:
@@ -142,7 +143,8 @@ def process_match(
     return validate_record(rec)
 
 
-def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES) -> dict:
+def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES,
+            unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS) -> dict:
     """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser."""
     layout = season_layout(season, league=league, repo_root=repo_root)
     session = OfflineSession()
@@ -159,7 +161,8 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
             _log_row(layout.raw_dir / "errors.csv", ["match_id", "stage", "error"], [m.match_id, "reparse", repr(err)])
     print(f"{league} {season}: {processed}/{len(matches)} partidos reprocesados desde la caché")
     if build:
-        _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=player_aliases_path), layout)
+        _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=player_aliases_path,
+                               unassigned_dorsals_path=unassigned_dorsals_path), layout)
     return {"matches": len(matches), "processed": processed}
 
 
@@ -207,7 +210,8 @@ def scrape(
     print(f"Partidos procesados a staging: {processed}/{len(matches)}")
 
     if build:
-        _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=PLAYER_ALIASES), layout)
+        _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=PLAYER_ALIASES,
+                               unassigned_dorsals_path=UNASSIGNED_DORSALS), layout)
     return {"matches": len(matches), "processed": processed}
 
 

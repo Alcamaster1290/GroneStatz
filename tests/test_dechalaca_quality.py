@@ -202,3 +202,42 @@ def test_el_autogol_queda_marcado_y_su_jugador_se_resuelve_en_el_club_rival(tmp_
     assert goals["es_autogol"].tolist() == [True, False]
     assert goals["equipo_jugador"].tolist() == ["Club V", "Club L"]
     assert goals.loc[0, "jugador_display"] == "Juan Pérez"
+
+
+def _build_two_matches(tmp_path: Path, a: dict, b: dict, **kwargs) -> tuple[dict, Path]:
+    staging, curated = tmp_path / "staging", tmp_path / "curated"
+    staging.mkdir()
+    for rec in (a, b):
+        (staging / f"{rec['match_id']}.json").write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    return build_parquets(staging_dir=staging, curated_dir=curated, **kwargs), curated
+
+
+def test_un_dorsal_sin_asignar_se_vacia_sin_borrar_al_jugador_ni_al_que_conserva_el_dorsal(tmp_path: Path) -> None:
+    a = _record("a", "Domingo 03/08/2025", "Club L", "Club V", 0, 0)
+    b = _record("b", "Domingo 10/08/2025", "Club L", "Club W", 0, 0)
+    a["lineups"][0].update(jugador="Deza, Patrick", dorsal=22)       # dos personas distintas con el mismo dorsal en el club
+    b["lineups"][0].update(jugador="Meza, Patrick", dorsal=22)
+    sin_asignar = tmp_path / "sin_asignar.csv"
+    sin_asignar.write_text('club,jugador,dorsal,evidencia\nClub L,"Deza, Patrick",22,0 minutos en la temporada\n', encoding="utf-8")
+
+    _, curated = _build_two_matches(tmp_path, a, b, unassigned_dorsals_path=sin_asignar)
+
+    lineups = pd.read_parquet(curated / "lineups.parquet")
+    assert lineups[lineups["jugador"] == "Deza, Patrick"]["dorsal"].isna().all()
+    assert (lineups[lineups["jugador"] == "Meza, Patrick"]["dorsal"] == 22).all()
+    players = pd.read_parquet(curated / "players.parquet").set_index("variantes")
+    assert players.loc["Deza, Patrick", "dorsales"] == "" and players.loc["Meza, Patrick", "dorsales"] == "22"
+
+
+def test_solo_se_vacia_el_dorsal_indicado_porque_un_jugador_puede_llevar_otro_en_otro_partido(tmp_path: Path) -> None:
+    a = _record("a", "Domingo 03/08/2025", "Club L", "Club V", 0, 0)
+    b = _record("b", "Domingo 10/08/2025", "Club L", "Club W", 0, 0)
+    a["lineups"][0].update(jugador="Deza, Patrick", dorsal=22)
+    b["lineups"][0].update(jugador="Deza, Patrick", dorsal=7)
+    sin_asignar = tmp_path / "sin_asignar.csv"
+    sin_asignar.write_text('club,jugador,dorsal,evidencia\nClub L,"Deza, Patrick",22,x\n', encoding="utf-8")
+
+    _, curated = _build_two_matches(tmp_path, a, b, unassigned_dorsals_path=sin_asignar)
+
+    deza = pd.read_parquet(curated / "lineups.parquet").query("jugador == 'Deza, Patrick'").sort_values("match_uid")
+    assert deza["dorsal"].isna().tolist() == [True, False] and deza["dorsal"].iloc[1] == 7

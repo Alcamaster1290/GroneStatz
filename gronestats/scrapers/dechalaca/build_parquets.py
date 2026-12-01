@@ -9,9 +9,11 @@ from .normalize import (
     attach_player_keys,
     fold,
     load_player_aliases,
+    load_unassigned_dorsals,
     parse_fecha_iso,
     resolve_people,
     resolve_players,
+    unassign_dorsals,
 )
 from .quality import audit
 from .util import match_stem
@@ -75,7 +77,7 @@ def _coaches(matches: pd.DataFrame) -> pd.DataFrame:
     )
 
 
-def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path: Path | None = None) -> dict:
+def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path: Path | None = None, unassigned_dorsals_path: Path | None = None) -> dict:
     """Staging JSON -> parquets curados con claves normalizadas, tablas de jugadores y técnicos y reporte de calidad.
 
     Las columnas originales se conservan tal cual; lo normalizado va en columnas nuevas. Devuelve un resumen."""
@@ -114,6 +116,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
     for frame, columns in ((df_lineups, ("dorsal", "min_entra", "min_sale", "nota")), (df_goals, ("minuto",)), (df_cards, ("minuto",))):
         for col in columns:
             frame[col] = pd.to_numeric(frame[col], errors="coerce")
+    df_lineups = unassign_dorsals(df_lineups, load_unassigned_dorsals(unassigned_dorsals_path))
 
     if df_lineups.empty:
         for frame in (df_lineups, df_goals, df_cards):

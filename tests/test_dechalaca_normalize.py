@@ -123,3 +123,26 @@ def test_resolve_people_unifica_la_grafia_de_un_tecnico_aunque_cambie_de_club() 
     assert mapping["Roverano, Gustavó"] == mapping["Roverano, Gustavo"]
     assert mapping["Roverano, Gustavo"][1] == "Gustavo Roverano"
     assert mapping["Aparicio, Kenji"][1] == "Kenji Aparicio"
+
+
+def test_los_dorsales_sin_asignar_se_leen_sin_importar_tildes_ni_orden_y_sin_archivo_no_hay_ninguno(tmp_path: Path) -> None:
+    from gronestats.scrapers.dechalaca.normalize import load_unassigned_dorsals
+
+    csv = tmp_path / "sin_asignar.csv"
+    csv.write_text('club,jugador,dorsal,evidencia\nCentro Social Pariacoto,"Patrick Déza",22,0 minutos\n', encoding="utf-8")
+
+    assert load_unassigned_dorsals(csv) == {("centro social pariacoto", "deza patrick", 22)}
+    assert load_unassigned_dorsals(None) == set() and load_unassigned_dorsals(tmp_path / "no.csv") == set()
+
+
+def test_el_nombre_que_se_muestra_respeta_la_grafia_canonica_del_alias_aunque_empaten_los_partidos(tmp_path: Path) -> None:
+    lineups = pd.DataFrame({
+        "match_id": ["m1", "m2"], "equipo": ["Huaral", "Huaral"],
+        "jugador": ["Uriarte, Roimer", "Uriarte, Roiner"], "dorsal": [18, 18],
+    })
+    csv = tmp_path / "alias.csv"
+    csv.write_text('club,variante,canonico\nHuaral,"Uriarte, Roimer","Uriarte, Roiner"\n', encoding="utf-8")
+
+    _, players, _ = resolve_players(lineups, aliases=load_player_aliases(csv))
+
+    assert players["jugador_display"].tolist() == ["Roiner Uriarte"]   # sin el alias, el desempate alfabético daría Roimer
