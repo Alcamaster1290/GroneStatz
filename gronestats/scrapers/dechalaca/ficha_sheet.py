@@ -40,7 +40,9 @@ from bs4 import BeautifulSoup
 
 from .models import Match
 
-__all__ = ["extract_sheet_url", "parse_ficha_sheet"]
+__all__ = ["extract_sheet_url", "has_row_headers", "has_sheet_table", "parse_ficha_sheet"]
+
+_LEGACY_SHEET_KEY_RE = re.compile(r"docs\.google\.com/spreadsheet/pub\?(?:[^#]*?&)?key=([\w-]+)")
 
 
 # ---------------------------------------------------------------------------
@@ -50,15 +52,32 @@ __all__ = ["extract_sheet_url", "parse_ficha_sheet"]
 def extract_sheet_url(article_html: str) -> str | None:
     """Devuelve el src del iframe de Google Sheets (pubhtml) o None si no existe.
 
-    Hay otros iframes en la página (radio zeno.fm, Facebook); se elige SOLO el de
-    `docs.google.com/spreadsheets`. El src se devuelve decodificado (`&amp;`->`&`).
+    Hay otros iframes en la página (radio zeno.fm, Facebook); se elige SOLO el de Google Sheets: el formato
+    actual `docs.google.com/spreadsheets/d/e/.../pubhtml` o el antiguo `docs.google.com/spreadsheet/pub?key=`
+    de las fichas anteriores a 2025. Ese enlace hoy sirve un visor con JavaScript y sin tabla, que pide la hoja a
+    `docs.google.com/spreadsheets/d/<clave>/pubhtml/sheet?headers=false&gid=0`: se devuelve esa ruta (la tabla
+    llega sin la columna de números de fila; ver `has_row_headers`).
+    El src se devuelve decodificado (`&amp;`->`&`).
     """
     soup = BeautifulSoup(article_html, "lxml")
     for iframe in soup.find_all("iframe"):
-        src = iframe.get("src")
-        if src and "docs.google.com/spreadsheets" in src:
-            return _html.unescape(src)
+        src = _html.unescape(iframe.get("src") or "")
+        legacy = _LEGACY_SHEET_KEY_RE.search(src)
+        if legacy:
+            return f"https://docs.google.com/spreadsheets/d/{legacy.group(1)}/pubhtml/sheet?headers=false&gid=0"
+        if "docs.google.com/spreadsheets" in src:
+            return src
     return None
+
+
+def has_row_headers(sheet_html: str) -> bool:
+    """¿Cada fila empieza con su número (la columna `row-headers-background` de la hoja publicada)? La ruta `headers=false` no la trae."""
+    return BeautifulSoup(sheet_html, "lxml").find("th", class_="row-headers-background") is not None
+
+
+def has_sheet_table(sheet_html: str) -> bool:
+    """¿Es una hoja publicada en HTML? Otras páginas de Google (el visor de Drive) no traen ninguna `<table>`."""
+    return BeautifulSoup(sheet_html, "lxml").find("table") is not None
 
 
 # ---------------------------------------------------------------------------
@@ -112,7 +131,8 @@ def _norm_name(name: str) -> str:
 # parse_ficha_sheet
 # ---------------------------------------------------------------------------
 
-def parse_ficha_sheet(sheet_html: str, *, match: Match) -> dict:
+def parse_ficha_sheet(sheet_html: str, *, match: Match, row_headers: bool = True) -> dict:
+    """`row_headers=False` si la tabla no trae la columna con el número de fila (ruta `pubhtml/sheet?headers=false`)."""
     soup = BeautifulSoup(sheet_html, "lxml")
     table = soup.find("table")
     if table is None:
@@ -123,7 +143,7 @@ def parse_ficha_sheet(sheet_html: str, *, match: Match) -> dict:
     rows: list[list[str]] = []
     for tr in table.find_all("tr"):
         cells = _cell_texts(tr)
-        rows.append(cells[1:] if cells else [])
+        rows.append(cells[1:] if cells and row_headers else cells)
 
     meta = _parse_meta(rows, match)
     lineups = _parse_lineups(rows, match)

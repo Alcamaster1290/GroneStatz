@@ -260,3 +260,105 @@ def test_scrape_no_toca_los_archivos_del_pipeline_de_sofascore_de_la_misma_tempo
     assert [p.name for p in sofascore.curated_dir.iterdir()] == ["matches.parquet"]
     assert not sofascore.raw_dir.exists() and not sofascore.staging_dir.exists()
     assert (sofascore.dechalaca.curated_dir / "matches.parquet").exists()
+
+
+def test_reparse_reinicia_el_registro_de_partidos_sin_hoja(tmp_path) -> None:
+    """`fallback_needed.csv` describe el estado actual: una fila vieja no debe sobrevivir a una corrida en la que el partido ya tiene hoja."""
+    import pandas as pd
+
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    slug = "alianza-lima-b-boys-b"
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text((FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "fase-regional", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
+          "url": "https://dechalaca.com/fichas/liga3-2025-fase-regional/" + slug}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    (layout.raw_dir / "fallback_needed.csv").write_text(f"match_id,motivo\n{slug},sin google sheet embebido\n", encoding="utf-8")
+
+    run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, build=False)
+
+    assert not (layout.raw_dir / "fallback_needed.csv").exists()
+
+
+def test_scrape_reinicia_el_registro_de_partidos_sin_hoja(tmp_path, monkeypatch) -> None:
+    comp = _regional()
+    layout = comp.layout(tmp_path)
+    layout.raw_dir.mkdir(parents=True)
+    (layout.raw_dir / "fallback_needed.csv").write_text("match_id,motivo\nviejo,sin google sheet embebido\n", encoding="utf-8")
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url))
+
+    run.scrape(comp, repo_root=tmp_path, limit=1, build=False)
+
+    assert not (layout.raw_dir / "fallback_needed.csv").exists()
+
+
+def test_una_pagina_de_google_sin_tabla_no_se_toma_por_la_hoja_ni_se_deja_en_cache(tmp_path, monkeypatch) -> None:
+    """Regresión: el visor de Drive (sin `<table>`) se guardaba como hoja y el partido salía sin datos y sin aviso."""
+    comp = _regional()
+    layout = comp.layout(tmp_path)
+    base = _fake_fetch(comp.phases[0].url)
+
+    def fetch(url, cache_path, **kwargs):  # noqa: ANN001, ANN003
+        if "docs.google.com" in url:
+            cache_path.parent.mkdir(parents=True, exist_ok=True)
+            cache_path.write_text("<html><title>Ficha - Google Drive</title><body></body></html>", encoding="utf-8")
+            return cache_path.read_text(encoding="utf-8")
+        return base(url, cache_path, **kwargs)
+
+    monkeypatch.setattr(run, "fetch_html", fetch)
+
+    run.scrape(comp, repo_root=tmp_path, limit=1, build=False)
+
+    assert "hoja sin tabla" in (layout.raw_dir / "fallback_needed.csv").read_text(encoding="utf-8")
+    assert list((layout.raw_dir / "sheets").glob("*.html")) == []                 # no queda como caché...
+    rechazadas = list((layout.raw_dir / "sheets_rechazadas").glob("*.html"))      # ...pero se guarda aparte para poder inspeccionarla
+    assert len(rechazadas) == 1 and "Google Drive" in rechazadas[0].read_text(encoding="utf-8")
+
+
+def test_una_ficha_antigua_se_descarga_por_la_ruta_sin_encabezados_y_da_el_mismo_registro(tmp_path, monkeypatch) -> None:
+    import json
+
+    from bs4 import BeautifulSoup
+
+    comp = _regional()
+    index_url = comp.phases[0].url
+    ficha = (FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8")
+    sheet = (FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8")
+
+    soup = BeautifulSoup(ficha, "lxml")
+    for iframe in soup.find_all("iframe"):
+        if "docs.google.com" in iframe.get("src", ""):
+            iframe["src"] = "https://docs.google.com/spreadsheet/pub?key=KEY123"
+    ficha_antigua = str(soup)
+
+    sheet_soup = BeautifulSoup(sheet, "lxml")                       # lo que sirve `headers=false`: sin fila de letras ni columna de números
+    for tr in sheet_soup.find_all("tr"):
+        cells = tr.find_all(["td", "th"])
+        if cells and all(c.name == "th" for c in cells):
+            tr.decompose()
+        elif cells and cells[0].name == "th":
+            cells[0].decompose()
+    sheet_sin_encabezados = str(sheet_soup)
+    pedidas: list[str] = []
+
+    def fetch_antiguo(url, cache_path, **kwargs):  # noqa: ANN001, ANN003
+        if url == index_url:
+            return (FIXTURES / "index_fase_regional.html").read_text(encoding="utf-8")
+        if "docs.google.com" in url:
+            pedidas.append(url)
+            return sheet_sin_encabezados
+        return ficha_antigua
+
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(index_url))
+    run.scrape(comp, repo_root=tmp_path / "normal", limit=1, build=False)
+    monkeypatch.setattr(run, "fetch_html", fetch_antiguo)
+    run.scrape(comp, repo_root=tmp_path / "antigua", limit=1, build=False)
+
+    normal = json.loads(next(comp.layout(tmp_path / "normal").staging_dir.glob("fase-regional-*.json")).read_text(encoding="utf-8"))
+    antigua = json.loads(next(comp.layout(tmp_path / "antigua").staging_dir.glob("fase-regional-*.json")).read_text(encoding="utf-8"))
+    assert pedidas == ["https://docs.google.com/spreadsheets/d/KEY123/pubhtml/sheet?headers=false&gid=0"]
+    assert normal["lineups"] and normal["goals"]
+    assert {k: antigua[k] for k in ("meta", "goals", "lineups", "cards")} == {k: normal[k] for k in ("meta", "goals", "lineups", "cards")}

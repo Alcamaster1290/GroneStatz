@@ -15,7 +15,7 @@ from .competitions import BASE, CATALOG_PATH, Competition, select
 from .discover import candidate_catalog, parse_menu, write_catalog
 from .fetch import Blocked, OfflineSession, Robots, fetch_html
 from .ficha_parser import parse_goals
-from .ficha_sheet import extract_sheet_url, parse_ficha_sheet
+from .ficha_sheet import extract_sheet_url, has_row_headers, has_sheet_table, parse_ficha_sheet
 from .index_scraper import page_links, parse_index
 from .mapping import OUTPUT_COLUMNS, bundle_aliases, load_aliases, manager_table, match_to_bundle, norm_team, suggest_aliases
 from .models import Match
@@ -130,12 +130,23 @@ def process_match(
     static_goals = parse_goals(article_html, match_id=m.match_id)
 
     sheet_url = extract_sheet_url(article_html)
+    motivo = "sin google sheet embebido"
+    capa2 = None
     if sheet_url:
-        sheet_html = fetch_html(sheet_url, layout.raw_dir / "sheets" / f"{stem}.html", force=force, session=session)
-        capa2 = parse_ficha_sheet(sheet_html, match=m)
-    else:
+        sheet_cache = layout.raw_dir / "sheets" / f"{stem}.html"
+        sheet_html = fetch_html(sheet_url, sheet_cache, force=force, session=session)
+        if has_sheet_table(sheet_html):
+            capa2 = parse_ficha_sheet(sheet_html, match=m, row_headers=has_row_headers(sheet_html))
+        else:
+            # lo que devolvió Google no es la hoja: no queda en caché (el próximo intento la pide de nuevo) pero se guarda aparte para inspeccionarla
+            rechazada = layout.raw_dir / "sheets_rechazadas" / f"{stem}.html"
+            rechazada.parent.mkdir(parents=True, exist_ok=True)
+            rechazada.write_text(sheet_html, encoding="utf-8")
+            sheet_cache.unlink(missing_ok=True)
+            motivo = "hoja sin tabla"
+    if capa2 is None:
         capa2 = {"meta": {}, "goals": [], "lineups": [], "cards": []}
-        _log_row(layout.raw_dir / "fallback_needed.csv", ["match_id", "motivo"], [m.match_id, "sin google sheet embebido"])
+        _log_row(layout.raw_dir / "fallback_needed.csv", ["match_id", "motivo"], [m.match_id, motivo])
 
     rec = build_match_record(m, static_goals=static_goals, capa2=capa2)
     write_record(rec, layout.staging_dir)
@@ -151,6 +162,7 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     matches = load_manifest(layout)
     review = layout.staging_dir / "review_manual.csv"
     review.unlink(missing_ok=True)
+    (layout.raw_dir / "fallback_needed.csv").unlink(missing_ok=True)   # describe el estado de esta corrida, no el de las anteriores
     processed = 0
     for m in matches:
         try:
@@ -196,6 +208,7 @@ def scrape(
         return {"matches": len(matches), "processed": 0}
 
     review = layout.staging_dir / "review_manual.csv"
+    (layout.raw_dir / "fallback_needed.csv").unlink(missing_ok=True)   # describe el estado de esta corrida, no el de las anteriores
     processed = 0
     for m in matches:
         try:

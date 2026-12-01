@@ -142,6 +142,8 @@ gronestats/data/Liga 3 Peru/2025/dechalaca/
 
 El artículo estático de dechalaca publica los datos completos a través de una hoja de cálculo de Google Sheets embebida en la ficha.
 
+Las fichas anteriores a 2025 embeben la hoja con un enlace antiguo (`docs.google.com/spreadsheet/pub?key=<clave>`), que hoy sirve un visor con JavaScript y no la tabla; `extract_sheet_url` lo convierte a `docs.google.com/spreadsheets/d/<clave>/pubhtml`. Si Google devuelve una página sin `<table>`, el partido se registra en `raw/fallback_needed.csv` con el motivo `hoja sin tabla` y esa página no se guarda en la caché.
+
 **Vía primaria (STRUCTURED_DOM):** `ficha_sheet.py` extrae la URL del iframe `pubhtml` del artículo HTML (sin navegador, solo `requests` + `BeautifulSoup`) y luego parsea la tabla HTML de esa hoja para obtener metadatos, goles, alineaciones y tarjetas.
 
 **Fallback (Playwright + visión):** para las fichas raras que no tienen hoja publicada, `lineup_extractor.py` lanza Playwright para renderizar la página y toma un screenshot; los datos se extraen desde la imagen mediante visión. Estos partidos se registran en `raw/fallback_needed.csv`. En la última corrida completa, **el fallback no fue necesario**: los 21 partidos tenían hoja publicada.

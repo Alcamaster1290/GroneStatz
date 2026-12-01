@@ -46,6 +46,20 @@ def test_extract_sheet_url_none_when_absent() -> None:
     assert extract_sheet_url("<html><body><iframe src='https://zeno.fm/x'></iframe></body></html>") is None
 
 
+def test_extract_sheet_url_convierte_el_formato_antiguo_de_las_fichas_anteriores_a_2025_a_la_ruta_de_la_hoja() -> None:
+    """Regresión: las fichas de 2020-2024 embeben `docs.google.com/spreadsheet/pub?key=` (sin «s»), que hoy sirve un visor con JavaScript y la hoja se pide a `pubhtml/sheet`."""
+    legacy = "https://docs.google.com/spreadsheet/pub?key=1ujr-CsLOmfAA0T-Z3Yqe5pJimIw55vuUp-yWx6jeoPc"
+    html = f"<html><body><iframe src='https://zeno.fm/player/x'></iframe><iframe src='{legacy}'></iframe></body></html>"
+
+    assert extract_sheet_url(html) == "https://docs.google.com/spreadsheets/d/1ujr-CsLOmfAA0T-Z3Yqe5pJimIw55vuUp-yWx6jeoPc/pubhtml/sheet?headers=false&gid=0"
+
+
+def test_extract_sheet_url_encuentra_la_clave_antigua_aunque_no_sea_el_primer_parametro() -> None:
+    html = "<iframe src='https://docs.google.com/spreadsheet/pub?hl=es&amp;key=AbC-123_x&amp;output=html'></iframe>"
+
+    assert extract_sheet_url(html) == "https://docs.google.com/spreadsheets/d/AbC-123_x/pubhtml/sheet?headers=false&gid=0"
+
+
 # --- meta --------------------------------------------------------------------
 
 def test_meta_arbitro_estadio_fecha_dts() -> None:
@@ -334,3 +348,24 @@ def test_con_dos_jugadores_del_mismo_apellido_no_se_adivina_a_cual_se_refiere_el
 
     assert lineups[0]["min_sale"] is None and lineups[1]["min_sale"] is None
     assert any("Guzmán, Luis" in n and "no está en la alineación" in n for n in notes)
+
+
+def test_una_tabla_sin_columna_de_numeros_de_fila_se_parsea_con_row_headers_false() -> None:
+    """La ruta `pubhtml/sheet?headers=false` (fichas anteriores a 2025) no trae la columna con el número de fila."""
+    rows = [
+        _row(["MIN", "Anotador", "Cuerpo", "Tipo", "MIN", "Anotador", "Cuerpo", "Tipo"]),
+        _row(["35", "Ortiz, Marcos", "Izquierda", "Autogol", "7", "Contreras, Manuel", "Cabeza", "Jugada"]),
+    ]
+    sheet = "<table>" + "".join(rows) + "</table>"
+    match = Match(match_id="x", fase="f", url="", local="Alianza Lima B", visitante="Huaral", goles_local=1, goles_visitante=1)
+
+    goals = parse_ficha_sheet(sheet, match=match, row_headers=False)["goals"]
+
+    assert [(g["equipo"], g["jugador"], g["minuto"]) for g in goals] == [("Alianza Lima B", "Ortiz, Marcos", 35), ("Huaral", "Contreras, Manuel", 7)]
+
+
+def test_se_detecta_si_la_tabla_trae_la_columna_de_numeros_de_fila() -> None:
+    from gronestats.scrapers.dechalaca.ficha_sheet import has_row_headers
+
+    assert has_row_headers(_sheet()) is True                                   # hoja publicada de 2025: cada fila empieza con su número
+    assert has_row_headers("<table><tr><td>MIN</td><td>Entra</td></tr></table>") is False
