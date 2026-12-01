@@ -65,7 +65,7 @@ def display_name(name: object) -> str | None:
 
 def parse_fecha(text: str | None) -> date | None:
     """`Domingo 03/08/2025` -> 2025-08-03 (día/mes/año, con o sin el día de la semana)."""
-    m = _DATE_RE.search(text or "")
+    m = _DATE_RE.search((text or "").replace("//", "/"))   # una errata de la hoja: «29/08//2026»
     if not m:
         return None
     try:

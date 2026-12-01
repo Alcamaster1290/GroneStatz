@@ -146,3 +146,8 @@ def test_el_nombre_que_se_muestra_respeta_la_grafia_canonica_del_alias_aunque_em
     _, players, _ = resolve_players(lineups, aliases=load_player_aliases(csv))
 
     assert players["jugador_display"].tolist() == ["Roiner Uriarte"]   # sin el alias, el desempate alfabético daría Roimer
+
+
+def test_parse_fecha_iso_tolera_la_barra_doble_de_una_errata_de_la_hoja() -> None:
+    """Regresión: «Sábado 29/08//2026» (4 partidos de Liga 2 2026) salía como fecha ilegible."""
+    assert parse_fecha_iso("Sábado 29/08//2026") == (date(2026, 8, 29), True)
