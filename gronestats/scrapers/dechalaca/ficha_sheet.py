@@ -61,7 +61,7 @@ def extract_sheet_url(article_html: str) -> str | None:
     """
     soup = BeautifulSoup(article_html, "lxml")
     for iframe in soup.find_all("iframe"):
-        src = _html.unescape(iframe.get("src") or "")
+        src = "".join(_html.unescape(iframe.get("src") or "").split())   # algunas fichas parten la clave con saltos de línea y Google responde 404
         legacy = _LEGACY_SHEET_KEY_RE.search(src)
         if legacy:
             return f"https://docs.google.com/spreadsheets/d/{legacy.group(1)}/pubhtml/sheet?headers=false&gid=0"
@@ -150,8 +150,31 @@ def parse_ficha_sheet(sheet_html: str, *, match: Match, row_headers: bool = True
     notes = _apply_substitutions(rows, lineups, match)
     cards = _parse_cards(rows, match)
     goals = _parse_goals(rows, match)
+    notes += _resolve_scorers(goals, lineups, match)
 
     return {"meta": meta, "goals": goals, "lineups": lineups, "cards": cards, "notes": notes}
+
+
+def _resolve_scorers(goals: list[dict], lineups: list[dict], match: Match) -> list[str]:
+    """Reescribe al goleador con la grafía de la alineación cuando su nombre solo difiere por una errata.
+
+    Se busca en la alineación del club del anotador (el rival, si es autogol) y solo se acepta un único nombre muy parecido
+    (`_CLOSE_NAME_RATIO`); si hay dos o ninguno el nombre se deja como está y el control de calidad lo señala. Cada cambio se anota."""
+    notes: list[str] = []
+    pools: dict[str, dict[str, str]] = {}
+    for p in lineups:
+        pools.setdefault(p["equipo"], {})[_norm_name(p["jugador"])] = p["jugador"]
+    for goal in goals:
+        club = (match.visitante if goal["equipo"] == match.local else match.local) if goal.get("es_autogol") else goal["equipo"]
+        pool = pools.get(club, {})
+        key = _norm_name(goal["jugador"])
+        if key in pool:
+            continue
+        close = difflib.get_close_matches(key, list(pool), n=2, cutoff=_CLOSE_NAME_RATIO)
+        if len(close) == 1:
+            notes.append(f"gol de {club}: «{goal['jugador']}» se asoció a «{pool[close[0]]}» por parecido")
+            goal["jugador"] = pool[close[0]]
+    return notes
 
 
 def _empty_meta() -> dict:
@@ -434,16 +457,17 @@ def _parse_goals(rows: list[list[str]], match: Match) -> list[dict]:
     for cells in rows[header + 1:]:
         if len(cells) < 8:
             break
+        # La leyenda que sigue a los goles («Capitán | | La figura | MIN | Tarjeta amarilla…») no es un gol, aunque a veces traiga un número suelto en MIN.
+        if _strip_accents(cells[1]) == "CAPITAN" or _strip_accents(cells[3]) == "LA FIGURA":
+            break
         blocks = (
             (cells[0], cells[1], cells[3], match.local),   # MIN, Anotador, Tipo, equipo
             (cells[4], cells[5], cells[7], match.visitante),
         )
         row_had_goal = False
         for minute_raw, scorer, tipo, equipo in blocks:
-            minute = _to_int_minute(minute_raw)
-            # Un gol real siempre trae minuto numérico; así se descartan filas
-            # posteriores (leyenda "Capitán / La figura") que no son goles.
-            if scorer and scorer != "-" and minute is not None:
+            minute = _to_int_minute(minute_raw)   # None si el autor dejó el minuto vacío: sigue siendo un gol
+            if scorer and scorer != "-":
                 row_had_goal = True
                 goals.append(
                     {

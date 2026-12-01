@@ -369,3 +369,97 @@ def test_se_detecta_si_la_tabla_trae_la_columna_de_numeros_de_fila() -> None:
 
     assert has_row_headers(_sheet()) is True                                   # hoja publicada de 2025: cada fila empieza con su número
     assert has_row_headers("<table><tr><td>MIN</td><td>Entra</td></tr></table>") is False
+
+
+def test_una_url_de_hoja_con_saltos_de_linea_dentro_de_la_clave_se_limpia() -> None:
+    """Regresión: la ficha asa-fc-ad-tahuishco trae `…JlU` + dos saltos de línea + `/pubhtml…` y Google respondía 404."""
+    cortada = "https://docs.google.com/spreadsheets/d/e/2PACX-1vQsbSk" + chr(10) + chr(10) + "/pubhtml?widget=false&headers=false"
+    html = '<html><body><iframe src="' + cortada + '"></iframe></body></html>'
+
+    assert extract_sheet_url(html) == "https://docs.google.com/spreadsheets/d/e/2PACX-1vQsbSk/pubhtml?widget=false&headers=false"
+
+
+def _tabla_de_goles(*filas: list[str]) -> str:
+    cabecera = _row(["40", "MIN", "Anotador", "Cuerpo", "Tipo", "MIN", "Anotador", "Cuerpo", "Tipo"])
+    return "<html><body><table>" + cabecera + "".join(_row(f) for f in filas) + "</table></body></html>"
+
+
+def _partido_goles() -> Match:
+    return Match(match_id="x", fase="f", url="", local="Juventud Cautivo", visitante="Stein", goles_local=2, goles_visitante=1)
+
+
+def test_un_gol_sin_minuto_en_la_hoja_sigue_siendo_un_gol() -> None:
+    """Regresión: Juventud Cautivo 7-1 Stein listaba sus 8 goles con la celda de minuto vacía y el parser los descartaba."""
+    sheet = _tabla_de_goles(
+        ["41", "", "Sosa, Derbi", "Cabeza", "Jugada", "", "Navarro, Gino", "Derecha", "Penal"],
+        ["42", "", "Arellano, Erick", "Izquierda", "Jugada", "", "", "", ""],
+    )
+
+    goals = parse_ficha_sheet(sheet, match=_partido_goles())["goals"]
+
+    assert [(g["equipo"], g["jugador"], g["minuto"]) for g in goals] == [
+        ("Juventud Cautivo", "Sosa, Derbi", None), ("Stein", "Navarro, Gino", None), ("Juventud Cautivo", "Arellano, Erick", None),
+    ]
+
+
+def test_la_leyenda_que_sigue_a_los_goles_no_se_lee_como_gol_aunque_traiga_un_numero_suelto() -> None:
+    """Regresión: en Alianza Lima B - Amazon Callao la fila «3 | Capitán | | La figura» se contaba como un segundo gol."""
+    sheet = _tabla_de_goles(
+        ["41", "3", "Muñoz, Mathias", "Derecha", "Jugada", "", "", "", ""],
+        ["42", "3", "Capitán", "", "La figura", "MIN", "Tarjeta amarilla", "MIN", "Tarjeta roja"],
+        ["43", "20 Genial / 19 Excelente / 18-17 Muy bien", "", "", "", "", "", "", ""],
+    )
+
+    goals = parse_ficha_sheet(sheet, match=_partido_goles())["goals"]
+
+    assert [g["jugador"] for g in goals] == ["Muñoz, Mathias"]
+
+
+def _hoja_con_alineaciones_y_goles(goles: list[list[str]]) -> str:
+    filas = [
+        _row(["8", "#", "Jugadores", "1A", "2A", "TR", "Nota", "#", "Jugadores", "1A", "2A", "TR", "Nota"]),
+        _row(["9", "9", "Herrera, Reiser", "", "", "", "", "7", "Velásquez, Kevin", "", "", "", ""]),
+        _row(["10", "5", "Bravo, Aldair", "", "", "", "", "3", "Medina, Andrés", "", "", "", ""]),
+        _row(["11", "6", "Medina, Wildens", "", "", "", "", "4", "Medina, Wildems", "", "", "", ""]),
+        _row(["40", "MIN", "Anotador", "Cuerpo", "Tipo", "MIN", "Anotador", "Cuerpo", "Tipo"]),
+    ] + [_row(g) for g in goles]
+    return "<html><body><table>" + "".join(filas) + "</table></body></html>"
+
+
+def test_un_goleador_con_errata_se_asocia_por_parecido_a_la_alineacion_de_su_equipo_y_queda_anotado() -> None:
+    """Regresión: `Herrrera, Reiser` (gol) y `Herrera, Reiser` (alineación) eran dos personas y el gol salía como error."""
+    match = Match(match_id="x", fase="f", url="", local="AD Tahuishco", visitante="Ucayali FC", goles_local=1, goles_visitante=0)
+    sheet = _hoja_con_alineaciones_y_goles([["41", "25", "Herrrera, Reiser", "Derecha", "Jugada", "", "", "", ""]])
+
+    result = parse_ficha_sheet(sheet, match=match)
+
+    assert result["goals"][0]["jugador"] == "Herrera, Reiser"
+    assert any("Herrrera, Reiser" in n and "Herrera, Reiser" in n and "por parecido" in n for n in result["notes"])
+
+
+def test_un_autogol_con_errata_se_busca_en_la_alineacion_del_club_rival() -> None:
+    match = Match(match_id="x", fase="f", url="", local="AD Tahuishco", visitante="Ucayali FC", goles_local=1, goles_visitante=0)
+    sheet = _hoja_con_alineaciones_y_goles([["41", "25", "Velasquez, Kevinn", "Derecha", "Autogol", "", "", "", ""]])   # lo metió un jugador del visitante
+
+    goal = parse_ficha_sheet(sheet, match=match)["goals"][0]
+
+    assert goal["equipo"] == "AD Tahuishco" and goal["es_autogol"] is True and goal["jugador"] == "Velásquez, Kevin"
+
+
+def test_un_goleador_ambiguo_o_sin_parecido_no_se_reescribe() -> None:
+    """Dos jugadores del mismo equipo a una letra del goleador (`Wildens` y `Wildans` frente a `Wildins`): no se adivina."""
+    match = Match(match_id="x", fase="f", url="", local="AD Tahuishco", visitante="Ucayali FC", goles_local=2, goles_visitante=0)
+    filas = [
+        _row(["8", "#", "Jugadores", "1A", "2A", "TR", "Nota", "#", "Jugadores", "1A", "2A", "TR", "Nota"]),
+        _row(["9", "6", "Medina, Wildens", "", "", "", "", "7", "Soto, Ana", "", "", "", ""]),
+        _row(["10", "8", "Medina, Wildans", "", "", "", "", "3", "Ruiz, Leo", "", "", "", ""]),
+        _row(["40", "MIN", "Anotador", "Cuerpo", "Tipo", "MIN", "Anotador", "Cuerpo", "Tipo"]),
+        _row(["41", "25", "Medina, Wildins", "Derecha", "Jugada", "", "", "", ""]),      # a una letra de dos
+        _row(["42", "30", "Pérez, Roberto", "Derecha", "Jugada", "", "", "", ""]),       # no se parece a nadie
+    ]
+    sheet = "<html><body><table>" + "".join(filas) + "</table></body></html>"
+
+    result = parse_ficha_sheet(sheet, match=match)
+
+    assert [g["jugador"] for g in result["goals"]] == ["Medina, Wildins", "Pérez, Roberto"]
+    assert not any("gol de" in n for n in result["notes"])
