@@ -20,16 +20,20 @@ def _is_target(local: str, visitante: str, teams: tuple[str, ...] | None) -> boo
 
 
 def page_links(html: str, base_url: str) -> list[str]:
-    """Páginas 2, 3... de un índice (`<base>/pagina-N-50`), en orden. Cada página trae 50 partidos."""
+    """Páginas 2, 3... de un índice (`<carpeta>/pagina-N-50`, o `pagina-N` de a 10), en orden.
+
+    El sitio no es regular: enlaza `liga1-2024-Apertura/...` y el catálogo guarda `...-apertura` (mayúsculas), el Apertura de 2023 pagina sin el sufijo de tamaño y el de 2025
+    pagina por la carpeta general (`liga1-2025/pagina-2-50`), donde están el resto de sus fichas. Se siguen los paginadores de la carpeta de la fase o de su carpeta general
+    (la de la competición sin fase), nunca los de otra competición."""
     soup = BeautifulSoup(html, "lxml")
-    prefix = re.escape(base_url.rstrip("/") + "/")
-    pattern = re.compile(rf"^{prefix}pagina-(\d+)-\d+/?$")
-    pages: dict[int, str] = {}
+    root, _, folder = base_url.rstrip("/").rpartition("/")
+    pattern = re.compile(rf"^{re.escape(root)}/(?P<folder>[^/]+)/pagina-(?P<n>\d+)(?:-\d+)?/?$", re.IGNORECASE)
+    pages: dict[str, int] = {}
     for a in soup.find_all("a", href=True):
         m = pattern.match(a["href"])
-        if m:
-            pages[int(m.group(1))] = a["href"]
-    return [pages[n] for n in sorted(pages)]
+        if m and (folder.lower() == m["folder"].lower() or folder.lower().startswith(m["folder"].lower() + "-")):
+            pages[a["href"]] = int(m["n"])
+    return sorted(pages, key=lambda href: (pages[href], href))
 
 
 def parse_index(html: str, *, fase: str, base_url: str, teams: tuple[str, ...] | None = None) -> list[Match]:

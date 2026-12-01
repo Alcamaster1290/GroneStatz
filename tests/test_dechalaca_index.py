@@ -58,6 +58,48 @@ def test_page_links_devuelve_las_paginas_siguientes_en_orden() -> None:
     assert [p.rsplit("/", 1)[-1] for p in pages] == [f"pagina-{n}-50" for n in range(2, 7)]
 
 
+def test_page_links_ignora_las_mayusculas_del_slug() -> None:
+    """Regresión: Liga 1 2024 enlaza `liga1-2024-Apertura/pagina-2-50` y el catálogo dice `liga1-2024-apertura`; se perdían las páginas 2 a 4."""
+    from gronestats.scrapers.dechalaca.index_scraper import page_links
+
+    html = "".join(f'<a href="https://dechalaca.com/fichas/liga1-2024-Apertura/pagina-{n}-50">{n}</a>' for n in (2, 3, 4))
+
+    pages = page_links(html, "https://dechalaca.com/fichas/liga1-2024-apertura")
+
+    assert pages == [f"https://dechalaca.com/fichas/liga1-2024-Apertura/pagina-{n}-50" for n in (2, 3, 4)]
+
+
+def test_page_links_sigue_un_paginador_sin_sufijo_de_tamano() -> None:
+    """Regresión: el índice de Liga 1 2023 Apertura enlaza `pagina-2` ... `pagina-18` (de a 10 partidos), no `pagina-2-50`; solo se leía la primera página."""
+    from gronestats.scrapers.dechalaca.index_scraper import page_links
+
+    html = "".join(f'<a href="https://dechalaca.com/fichas/liga1-2023-Apertura/pagina-{n}">{n}</a>' for n in (18, 2, 10))
+
+    pages = page_links(html, "https://dechalaca.com/fichas/liga1-2023-apertura")
+
+    assert [p.rsplit("/", 1)[-1] for p in pages] == ["pagina-2", "pagina-10", "pagina-18"]
+
+
+def test_page_links_sigue_el_paginador_de_la_carpeta_general_de_la_competicion() -> None:
+    """Regresión: el índice de Liga 1 2025 Apertura pagina con `liga1-2025/pagina-2-50` (la carpeta general), y ahí están el resto de sus fichas."""
+    from gronestats.scrapers.dechalaca.index_scraper import page_links
+
+    html = "".join(f'<a href="https://dechalaca.com/fichas/liga1-2025/pagina-{n}-50">{n}</a>' for n in (2, 3, 4))
+
+    pages = page_links(html, "https://dechalaca.com/fichas/liga1-2025-apertura")
+
+    assert [p.rsplit("/", 1)[-1] for p in pages] == ["pagina-2-50", "pagina-3-50", "pagina-4-50"]
+
+
+def test_page_links_no_sigue_paginadores_de_otras_competiciones() -> None:
+    from gronestats.scrapers.dechalaca.index_scraper import page_links
+
+    otros = ("liga2-2025-fase-grupos", "liga1-2026", "liga1-20250", "liga1-2025-clausura")
+    html = "".join(f'<a href="https://dechalaca.com/fichas/{folder}/pagina-2-50">2</a>' for folder in otros)
+
+    assert page_links(html, "https://dechalaca.com/fichas/liga1-2025-apertura") == []
+
+
 def test_parse_index_quita_el_prefijo_walk_over_del_club_y_marca_el_partido() -> None:
     """Regresión: «WALK OVER: Corazón de León» quedaba como un club distinto de Corazón de León."""
     base = "https://dechalaca.com/fichas/liga3-2026-fase-regional"
