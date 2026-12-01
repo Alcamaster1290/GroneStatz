@@ -273,3 +273,64 @@ def test_la_leyenda_que_sigue_a_los_cambios_en_un_partido_sin_goles_no_se_lee_co
 
     assert notes == []
     assert lineups[0]["min_entra"] == 46 and lineups[1]["min_sale"] == 46
+
+
+def test_un_autogol_se_marca_y_queda_acreditado_al_equipo_beneficiado() -> None:
+    """La hoja lista el autogol en el bloque del equipo al que se le acredita, con «Autogol» en la columna Tipo."""
+    rows = [
+        _row(["40", "MIN", "Anotador", "Cuerpo", "Tipo", "MIN", "Anotador", "Cuerpo", "Tipo"]),
+        _row(["41", "35", "Ortiz, Marcos", "Izquierda", "Autogol", "7", "Contreras, Manuel", "Cabeza", "Jugada"]),
+        _row(["42", "48", "Gironda, Ángelo", "Derecha", "Jugada", "-", "-", "-", "-"]),
+    ]
+    sheet = "<html><body><table>" + "".join(rows) + "</table></body></html>"
+    match = Match(match_id="x", fase="f", url="", local="Alianza Lima B", visitante="Huaral", goles_local=2, goles_visitante=1)
+
+    goals = parse_ficha_sheet(sheet, match=match)["goals"]
+
+    assert goals == [
+        {"equipo": "Alianza Lima B", "jugador": "Ortiz, Marcos", "minuto": 35, "es_autogol": True},
+        {"equipo": "Huaral", "jugador": "Contreras, Manuel", "minuto": 7, "es_autogol": False},
+        {"equipo": "Alianza Lima B", "jugador": "Gironda, Ángelo", "minuto": 48, "es_autogol": False},
+    ]
+
+
+def _jugador(name: str, *, titular: bool) -> dict:
+    return {"equipo": "L", "jugador": name, "es_titular": titular, "min_entra": None, "min_sale": None}
+
+
+def _aplicar_cambio(lineups: list[dict], *, entra: str, sale: str) -> list[str]:
+    """Aplica un único cambio al minuto 90 del local (`L`) y devuelve las notas del parser."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import _apply_substitutions
+
+    rows = [["MIN", "Entra", "Sale", "MIN", "Entra", "Sale"], ["90", entra, sale, "-", "-", "-"]]
+    match = Match(match_id="x", fase="f", url="", local="L", visitante="V", goles_local=0, goles_visitante=0)
+    return _apply_substitutions(rows, lineups, match)
+
+
+def test_un_nombre_de_pila_distinto_en_la_tabla_de_cambios_se_asocia_por_apellido_unico_y_queda_anotado() -> None:
+    """Regresión: `Mejía, Hiroshi` (cambios) y `Mejía, Yamil` (alineación) son la misma persona y el cambio se perdía."""
+    lineups = [_jugador("Mejía, Yamil", titular=True), _jugador("Sifuentes, José", titular=False)]
+
+    notes = _aplicar_cambio(lineups, entra="Sifuentes, José", sale="Mejía, Hiroshi")
+
+    assert lineups[0]["min_sale"] == 90 and lineups[1]["min_entra"] == 90
+    assert len(notes) == 1 and "Hiroshi" in notes[0] and "Yamil" in notes[0] and "por apellido" in notes[0]
+
+
+def test_el_respaldo_por_apellido_no_convierte_a_un_titular_en_el_que_entra() -> None:
+    """Quien entra no puede ser un titular: `Guzmán, Piero` no está en la alineación y `Guzmán, Rafael` juega desde el inicio."""
+    lineups = [_jugador("Guzmán, Rafael", titular=True), _jugador("Sifuentes, José", titular=True)]
+
+    notes = _aplicar_cambio(lineups, entra="Guzmán, Piero", sale="Sifuentes, José")
+
+    assert lineups[0]["es_titular"] is True and lineups[0]["min_entra"] is None
+    assert any("Guzmán, Piero" in n and "no está en la alineación" in n for n in notes)
+
+
+def test_con_dos_jugadores_del_mismo_apellido_no_se_adivina_a_cual_se_refiere_el_cambio() -> None:
+    lineups = [_jugador("Guzmán, Rafael", titular=True), _jugador("Guzmán, Piero", titular=True), _jugador("Sifuentes, José", titular=False)]
+
+    notes = _aplicar_cambio(lineups, entra="Sifuentes, José", sale="Guzmán, Luis")
+
+    assert lineups[0]["min_sale"] is None and lineups[1]["min_sale"] is None
+    assert any("Guzmán, Luis" in n and "no está en la alineación" in n for n in notes)

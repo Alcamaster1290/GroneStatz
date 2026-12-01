@@ -22,7 +22,7 @@ _MATCH_COLS = ["match_id", "fase", "fecha", "local", "visitante",
 _MATCH_EXTRA = ["match_uid", "fecha_iso", "dia_semana_ok", "match_key",
                 "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display"]
 _UID = "match_uid"  # fase + slug: el slug solo puede repetirse entre fases o ligas, esto no
-_GOAL_COLS = ["match_id", "equipo", "jugador", "minuto"]
+_GOAL_COLS = ["match_id", "equipo", "jugador", "minuto", "es_autogol", "equipo_jugador"]  # `equipo` = a quién se acredita; `equipo_jugador` = club del anotador
 _LINEUP_COLS = ["match_id", "equipo", "jugador", "dorsal", "posicion",
                 "es_titular", "min_entra", "min_sale", "nota"]
 _CARD_COLS = ["match_id", "equipo", "jugador", "tipo", "minuto"]
@@ -96,7 +96,10 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
             "url": r["url"],
         })
         for g in r.get("goals", []):
-            goals.append({"match_uid": uid, "match_id": r["match_id"], **{k: g.get(k) for k in ("equipo", "jugador", "minuto")}})
+            own = bool(g.get("es_autogol"))
+            rival = r["visitante"] if g.get("equipo") == r["local"] else r["local"]
+            goals.append({"match_uid": uid, "match_id": r["match_id"], **{k: g.get(k) for k in ("equipo", "jugador", "minuto")},
+                          "es_autogol": own, "equipo_jugador": rival if own else g.get("equipo")})
         for l in r.get("lineups", []):
             lineups.append({"match_uid": uid, "match_id": r["match_id"], **{k: l.get(k) for k in
                             ("equipo", "jugador", "dorsal", "posicion", "es_titular", "min_entra", "min_sale", "nota")}})
@@ -119,7 +122,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
         players, review = pd.DataFrame(columns=_PLAYER_COLS), pd.DataFrame()
     else:
         df_lineups, players, review = resolve_players(df_lineups, aliases=load_player_aliases(player_aliases_path))
-        df_goals = attach_player_keys(df_goals, df_lineups)
+        df_goals = attach_player_keys(df_goals, df_lineups, club_col="equipo_jugador")
         df_cards = attach_player_keys(df_cards, df_lineups)
 
     coaches = _coaches(df_matches)

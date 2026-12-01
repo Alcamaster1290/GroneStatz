@@ -171,3 +171,34 @@ def test_los_alias_revisados_unen_variantes_con_letras_distintas_en_el_parquet(t
     assert con["players_to_review"] == 0
     players = pd.read_parquet(curated / "players.parquet")
     assert players[players["equipo"] == "Club L"]["variantes"].str.contains("Jugadro").sum() == 1   # una sola ficha de jugador con ambas grafías
+
+
+def test_un_autogol_se_valida_contra_la_alineacion_del_club_rival(tmp_path: Path) -> None:
+    # el gol se acredita al local, pero lo metió un jugador del visitante: es un autogol y no hay error
+    goal = {"equipo": "Club L", "jugador": "V0, Jugador", "minuto": 10, "es_autogol": True}
+    summary, report, _ = _build(tmp_path, _record("a", "Domingo 03/08/2025", "Club L", "Club V", 1, 0, goals=[goal]))
+
+    assert report.empty and summary["errors"] == 0
+
+
+def test_un_autogol_de_alguien_que_no_juega_en_el_rival_sigue_siendo_error(tmp_path: Path) -> None:
+    goal = {"equipo": "Club L", "jugador": "Z, Z", "minuto": 10, "es_autogol": True}
+    _, report, _ = _build(tmp_path, _record("a", "Domingo 03/08/2025", "Club L", "Club V", 1, 0, goals=[goal]))
+
+    assert "jugador_fuera_de_alineacion" in _checks(report)
+
+
+def test_el_autogol_queda_marcado_y_su_jugador_se_resuelve_en_el_club_rival(tmp_path: Path) -> None:
+    rec = _record("a", "Domingo 03/08/2025", "Club L", "Club V", 2, 0)
+    rec["lineups"][-1].update(jugador="Pérez, Juan")                  # el último del visitante, con tilde en la alineación
+    rec["goals"] = [
+        {"equipo": "Club L", "jugador": "Perez, Juan", "minuto": 10, "es_autogol": True},   # sin tilde: solo se resuelve buscándolo en el rival
+        {"equipo": "Club L", "jugador": "L0, Jugador", "minuto": 20},                       # staging antiguo: sin la clave `es_autogol`
+    ]
+    _, _, curated = _build(tmp_path, rec)
+
+    goals = pd.read_parquet(curated / "goals.parquet").sort_values("minuto").reset_index(drop=True)
+
+    assert goals["es_autogol"].tolist() == [True, False]
+    assert goals["equipo_jugador"].tolist() == ["Club V", "Club L"]
+    assert goals.loc[0, "jugador_display"] == "Juan Pérez"

@@ -251,11 +251,13 @@ def _find_subs_header(rows: list[list[str]]) -> int | None:
 _CLOSE_NAME_RATIO = 0.9
 
 
-def _lookup_player(by_name: dict[str, dict], raw: str, equipo: str, notes: list[str]) -> dict | None:
+def _lookup_player(by_name: dict[str, dict], raw: str, equipo: str, notes: list[str], *, entering: bool) -> dict | None:
     """El jugador de la alineación al que se refiere un nombre de la tabla de cambios.
 
     Primero por nombre normalizado. Si hay una errata en la hoja (`Lucc/a` por `Lucca`), se acepta el único nombre
-    del mismo equipo que se le parece mucho y se anota; si hay dos o ninguno no se adivina y se anota igual."""
+    del mismo equipo que se le parece mucho y se anota. Si el nombre de pila no coincide (`Mejía, Hiroshi` por
+    `Mejía, Yamil`), se acepta al único jugador del equipo con ese apellido, si puede hacer ese cambio, y se anota;
+    si hay dos o ninguno no se adivina y se anota igual."""
     key = _norm_name(raw)
     player = by_name.get(key)
     if player is not None:
@@ -264,8 +266,25 @@ def _lookup_player(by_name: dict[str, dict], raw: str, equipo: str, notes: list[
     if len(close) == 1:
         notes.append(f"cambio de {equipo}: «{raw}» se asoció a «{by_name[close[0]]['jugador']}» por parecido")
         return by_name[close[0]]
+    surname = _surname(raw)
+    same_surname = [p for p in by_name.values() if surname and _surname(p["jugador"]) == surname]
+    if len(same_surname) == 1 and _can_take_the_change(same_surname[0], entering=entering):
+        notes.append(f"cambio de {equipo}: «{raw}» se asoció a «{same_surname[0]['jugador']}» por apellido")
+        return same_surname[0]
     notes.append(f"cambio de {equipo}: «{raw}» no está en la alineación")
     return None
+
+
+def _can_take_the_change(player: dict, *, entering: bool) -> bool:
+    """Quien entra viene del banco y aún no había entrado; quien sale aún no había salido."""
+    if entering:
+        return not player["es_titular"] and player["min_entra"] is None
+    return player["min_sale"] is None
+
+
+def _surname(name: str) -> str:
+    """Apellido normalizado de `Apellido, Nombre`; vacío si el nombre no trae coma."""
+    return _norm_name(name.split(",", 1)[0]) if "," in name else ""
 
 
 def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Match) -> list[str]:
@@ -315,13 +334,13 @@ def _apply_substitutions(rows: list[list[str]], lineups: list[dict], match: Matc
             minute = _to_int_minute(minute_raw)
             if entra and entra != "-":
                 any_valid = True
-                p = _lookup_player(by_name, entra, equipo, notes)
+                p = _lookup_player(by_name, entra, equipo, notes, entering=True)
                 if p is not None:
                     p["min_entra"] = minute
                     p["es_titular"] = False
             if sale and sale != "-":
                 any_valid = True
-                p = _lookup_player(by_name, sale, equipo, notes)
+                p = _lookup_player(by_name, sale, equipo, notes, entering=False)
                 if p is not None:
                     p["min_sale"] = minute
         if not any_valid:
@@ -384,7 +403,8 @@ def _find_goals_header(rows: list[list[str]]) -> int | None:
 def _parse_goals(rows: list[list[str]], match: Match) -> list[dict]:
     """Goles: por fila, bloque local [MIN, Anotador, Cuerpo, Tipo] y bloque visita.
 
-    El anotador vacío indica que ese lado no marcó en esa fila.
+    El anotador vacío indica que ese lado no marcó en esa fila. El bloque es el del equipo al que se le acredita el
+    gol: en un autogol (`Tipo` = «Autogol») el anotador juega en el club rival.
     """
     header = _find_goals_header(rows)
     if header is None:
@@ -395,11 +415,11 @@ def _parse_goals(rows: list[list[str]], match: Match) -> list[dict]:
         if len(cells) < 8:
             break
         blocks = (
-            (cells[0], cells[1], match.local),   # MIN, Anotador, equipo
-            (cells[4], cells[5], match.visitante),
+            (cells[0], cells[1], cells[3], match.local),   # MIN, Anotador, Tipo, equipo
+            (cells[4], cells[5], cells[7], match.visitante),
         )
         row_had_goal = False
-        for minute_raw, scorer, equipo in blocks:
+        for minute_raw, scorer, tipo, equipo in blocks:
             minute = _to_int_minute(minute_raw)
             # Un gol real siempre trae minuto numérico; así se descartan filas
             # posteriores (leyenda "Capitán / La figura") que no son goles.
@@ -410,6 +430,7 @@ def _parse_goals(rows: list[list[str]], match: Match) -> list[dict]:
                         "equipo": equipo,
                         "jugador": scorer,
                         "minuto": minute,
+                        "es_autogol": _strip_accents(tipo) == "AUTOGOL",
                     }
                 )
         if not row_had_goal:

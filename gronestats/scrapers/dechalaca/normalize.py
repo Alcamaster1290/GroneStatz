@@ -165,16 +165,17 @@ def resolve_players(
     return frame, players, pd.DataFrame(review, columns=columns)
 
 
-def attach_player_keys(table: pd.DataFrame, lineups: pd.DataFrame) -> pd.DataFrame:
+def attach_player_keys(table: pd.DataFrame, lineups: pd.DataFrame, *, club_col: str = "equipo") -> pd.DataFrame:
     """`player_key` y `jugador_display` para goles o tarjetas, buscando al jugador en las alineaciones de su club.
 
+    `club_col` es la columna con el club del jugador (en un autogol no es el equipo al que se acredita el gol).
     Si el nombre no está en la alineación del club (no debería pasar: se valida aparte) conserva su propia clave."""
     lookup: dict[tuple[str, str], tuple[str, str]] = {}
     for row in lineups.itertuples():
         lookup.setdefault((row.equipo, person_key(row.jugador)), (row.player_key, row.jugador_display))
     out = table.copy()
     keys, displays = [], []
-    for club, name in zip(out["equipo"], out["jugador"]):
+    for club, name in zip(out[club_col], out["jugador"]):
         key, shown = lookup.get((club, person_key(name)), (person_key(name), display_name(name)))
         keys.append(key)
         displays.append(shown)

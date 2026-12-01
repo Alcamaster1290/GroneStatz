@@ -36,10 +36,12 @@ def audit(matches: pd.DataFrame, goals: pd.DataFrame, lineups: pd.DataFrame, car
 
     # 3. goleadores y tarjetas pertenecen a la alineación del MISMO equipo
     roster = set(zip(lineups["match_uid"], lineups["equipo"], lineups["player_key"]))
+    # (en un autogol el jugador es del club rival: `equipo_jugador`; las tarjetas no la traen)
     for name, table in (("gol", goals), ("tarjeta", cards)):
         for r in table.itertuples():
-            if (r.match_uid, r.equipo, r.player_key) not in roster:
-                out.append(_row("error", "jugador_fuera_de_alineacion", r.match_uid, f"{name} de {r.jugador} ({r.equipo})"))
+            club = getattr(r, "equipo_jugador", r.equipo)
+            if (r.match_uid, club, r.player_key) not in roster:
+                out.append(_row("error", "jugador_fuera_de_alineacion", r.match_uid, f"{name} de {r.jugador} ({club})"))
 
     # 4. titulares, cambios, dorsales, minutos y notas
     for (match_uid, team), group in lineups.groupby(["match_uid", "equipo"]):
