@@ -92,3 +92,8 @@ def test_el_catalogo_versionado_no_repite_fases_ni_urls_y_todas_son_de_dechalaca
     keys = [(r["league"], r["season"], r["phase"]) for r in rows]
     assert len(keys) == len(set(keys)) and len({r["url"] for r in rows}) == len(rows)
     assert all(r["url"].startswith(BASE) for r in rows)
+
+
+def test_el_catalogo_versionado_trae_las_definiciones_de_liga_1_de_2021_y_2022() -> None:
+    for season in (2021, 2022):
+        assert "definiciones" in [p.key for p in select("Liga 1 Peru", season, None).phases]

@@ -12,7 +12,7 @@ Los slugs del sitio no siguen un patrón único, así que la clave de fase sale 
 
 ## Huecos por confirmar
 
-- Liga 1 2022 y 2024 `definiciones`: no aparecen con prefijo «liga» en el menú guardado (hay `definiciones-2022` y `revalidacion-2022` sin prefijo). Se confirman con `discover`. Liga 1 2026 `definicion` (`liga-1-2026-definición`, con tilde en el enlace), Liga 2 2026 `fase-final` y `definiciones` salen de los menús de los índices descargados después.
+- Liga 1 `definiciones` de 2021 y 2022 (`definiciones-2021`, `definiciones-2022`): el menú las lista sin prefijo «liga» y se añadieron al catálogo sin poder confirmar la liga desde el menú; el primer `scrape --limit 2` lo confirma (en 2022 deben salir Melgar, Sporting Cristal y Alianza Lima). Las `revalidacion-2021` y `revalidacion-2022` no se añadieron: no son de la definición del campeonato. 2024 no tiene llaves (campeón sin jugar). Liga 1 2026 `definicion` (`liga-1-2026-definición`, con tilde en el enlace), Liga 2 2026 `fase-final` y `definiciones` salen de los menús de los índices descargados después.
 - `liga2-definiciones`: el slug no trae año; no se incluyó.
 - Liga 3: el menú solo lista 2025 y 2026 (no hay temporadas anteriores). `liga3-definiciones` no trae año en el slug; sus partidos son de octubre de 2025, así que va en 2025 (la de 2026 es `liga3-2026-definiciones-`). Desde 2026-12-01 Liga 3 sale del catálogo con **todos** los equipos; el filtro de Alianza Lima B y Universitario B (`liga3_2025()`) ya no se usa para descargar.
 - `liga1-2024-Apertura` y `liga1-2024-apertura` son la misma fase con otra capitalización; se usa la minúscula.
