@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import csv
 from pathlib import Path
 
-from gronestats.scrapers.dechalaca.competitions import classify_slug, liga3_2025, load_catalog, select
+from gronestats.scrapers.dechalaca.competitions import BASE, CATALOG_PATH, classify_slug, liga3_2025, load_catalog, select
 
 
 def test_classify_slug_lee_liga_temporada_y_fase() -> None:
@@ -57,16 +58,37 @@ def test_load_catalog_agrupa_las_fases_por_competicion(tmp_path: Path) -> None:
     assert comps[1].teams == ("equipo x", "equipo y")
 
 
-def test_select_usa_liga3_sin_catalogo_y_falla_si_no_existe(tmp_path: Path, monkeypatch) -> None:
+def test_select_falla_sin_catalogo_o_si_la_competicion_no_esta_y_lee_el_que_se_le_pasa(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setattr("gronestats.scrapers.dechalaca.competitions.CATALOG_PATH", tmp_path / "no_existe.csv")
-    assert select("Liga 3 Peru", 2025, None).teams is not None
-    try:
-        select("Liga 1 Peru", 2026, None)
-    except LookupError as err:
-        assert "catálogo" in str(err)
-    else:  # pragma: no cover
-        raise AssertionError("debía fallar sin catálogo")
+    for league, season in (("Liga 1 Peru", 2026), ("Liga 3 Peru", 2025)):   # Liga 3 ya no viene incorporada: sale del catálogo
+        try:
+            select(league, season, None)
+        except LookupError as err:
+            assert "catálogo" in str(err)
+        else:  # pragma: no cover
+            raise AssertionError("debía fallar sin catálogo")
 
-    csv = tmp_path / "cat.csv"
-    csv.write_text("league,season,phase,url,teams\nLiga 1 Peru,2026,apertura,https://x/a,\n", encoding="utf-8")
-    assert select("Liga 1 Peru", 2026, csv).phases[0].key == "apertura"
+    csv_path = tmp_path / "cat.csv"
+    csv_path.write_text("league,season,phase,url,teams\nLiga 1 Peru,2026,apertura,https://x/a,\n", encoding="utf-8")
+    assert select("Liga 1 Peru", 2026, csv_path).phases[0].key == "apertura"
+
+
+def test_el_catalogo_versionado_trae_liga_3_completa_para_2025_y_2026() -> None:
+    for season in (2025, 2026):
+        comp = select("Liga 3 Peru", season, None)
+        assert comp.teams is None   # todos los equipos, no solo Alianza Lima B y Universitario B
+        assert [p.key for p in comp.phases] == ["fase-regional", "fase-final", "definiciones"]
+
+
+def test_el_catalogo_versionado_trae_las_fases_de_2026_que_faltaban() -> None:
+    assert {"apertura", "clausura", "definicion"} <= {p.key for p in select("Liga 1 Peru", 2026, None).phases}
+    assert {"fase-regional", "fase-final", "definiciones"} <= {p.key for p in select("Liga 2 Peru", 2026, None).phases}
+
+
+def test_el_catalogo_versionado_no_repite_fases_ni_urls_y_todas_son_de_dechalaca() -> None:
+    with CATALOG_PATH.open(encoding="utf-8-sig", newline="") as fh:
+        rows = list(csv.DictReader(fh))
+
+    keys = [(r["league"], r["season"], r["phase"]) for r in rows]
+    assert len(keys) == len(set(keys)) and len({r["url"] for r in rows}) == len(rows)
+    assert all(r["url"].startswith(BASE) for r in rows)

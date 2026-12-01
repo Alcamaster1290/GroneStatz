@@ -29,8 +29,14 @@ def test_el_menu_no_incluye_fichas_ni_paginas_de_indice_ni_otras_copas() -> None
 
 def test_catalogo_candidato_corta_por_temporada_y_aparta_las_que_no_tienen_anio() -> None:
     keep, review = candidate_catalog(_rows(), min_season=2022)
-    assert keep and all(r["season"] >= 2022 and r["league"] != "Liga 3 Peru" for r in keep)
-    assert [r["slug"] for r in review] == ["liga2-definiciones"]
+    assert keep and all(r["season"] >= 2022 for r in keep)
+    assert {r["slug"] for r in review} == {"liga2-definiciones", "liga3-definiciones"}
+
+
+def test_el_catalogo_candidato_incluye_liga_3() -> None:
+    keep, _ = candidate_catalog(_rows(), min_season=2022)
+
+    assert {("Liga 3 Peru", 2025, "fase-final"), ("Liga 3 Peru", 2026, "fase-regional")} <= {(r["league"], r["season"], r["phase"]) for r in keep}
 
 
 def test_el_catalogo_escrito_se_puede_cargar(tmp_path: Path) -> None:

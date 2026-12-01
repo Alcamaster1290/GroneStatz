@@ -7,7 +7,7 @@ from bs4 import BeautifulSoup
 
 from .competitions import BASE, classify_slug
 
-LIGAS_CON_CATALOGO = ("Liga 1 Peru", "Liga 2 Peru")
+LIGAS_CON_CATALOGO = ("Liga 1 Peru", "Liga 2 Peru", "Liga 3 Peru")
 
 
 def parse_menu(html: str) -> list[dict]:

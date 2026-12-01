@@ -332,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
         except Blocked as err:
             print(f"El sitio respondió 403 en {err}.", file=sys.stderr)
             return 2
-        print(f"{count} fases de Liga 1 y 2 desde {args.min_season} -> {args.out}")
+        print(f"{count} fases de Liga 1, 2 y 3 desde {args.min_season} -> {args.out}")
         if review:
             print("Sin año en el slug (revisar a mano): " + ", ".join(r["slug"] for r in review))
         print(f"Revisa y copia a {CATALOG_PATH} para usarlo con `scrape`.")

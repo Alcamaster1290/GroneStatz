@@ -31,8 +31,8 @@ pip install playwright && playwright install chromium
 ### Comando principal
 
 ```bash
-# Liga 3 2025 (Alianza Lima B y Universitario B) viene incorporada; el resto sale del catálogo
-# docs/recursos-dashboard/datos-de-apoyo/dechalaca_catalogo.csv
+# Toda competición sale del catálogo docs/recursos-dashboard/datos-de-apoyo/dechalaca_catalogo.csv
+# (Liga 1 y 2: 2020-2026; Liga 3: 2025 y 2026; todos los equipos)
 python -m gronestats.scrapers.dechalaca.run scrape --league "Liga 3 Peru" --season 2025
 python -m gronestats.scrapers.dechalaca.run scrape --league "Liga 1 Peru" --season 2026 --limit 2   # prueba corta
 ```
@@ -57,7 +57,7 @@ El scraper usa su propio User-Agent (`GroneStats-research`), pausa de 1,5 s entr
 Los archivos se escriben bajo `gronestats/data/<liga>/<temporada>/dechalaca/` (p. ej. `gronestats/data/Liga 3 Peru/2025/dechalaca/`), en una carpeta propia: en Liga 1 la carpeta de la temporada ya es del pipeline de SofaScore, que usa los mismos nombres (`curated/matches.parquet`, `curated/players.parquet`) y se pisarían.
 
 ```
-gronestats/data/Liga 3 Peru/2025/
+gronestats/data/Liga 3 Peru/2025/dechalaca/
 ├── raw/
 │   ├── index/
 │   │   ├── fase-regional.html       # HTML del índice (cacheado)

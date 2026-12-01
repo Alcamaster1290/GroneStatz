@@ -143,7 +143,7 @@ def test_discover_escribe_el_catalogo_candidato_desde_el_menu(tmp_path) -> None:
         count, review = run.discover("https://dechalaca.com/fichas", tmp_path / "cat.csv", min_season=2022)
 
     assert count > 10 and (tmp_path / "cat.csv").exists()
-    assert [r["slug"] for r in review] == ["liga2-definiciones"]
+    assert {r["slug"] for r in review} == {"liga2-definiciones", "liga3-definiciones"}
 
 
 def test_map_managers_escribe_los_tecnicos_y_reemplaza_solo_la_temporada(tmp_path) -> None:

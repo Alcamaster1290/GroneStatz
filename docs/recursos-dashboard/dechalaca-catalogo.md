@@ -12,8 +12,8 @@ Los slugs del sitio no siguen un patrón único, así que la clave de fase sale 
 
 ## Huecos por confirmar
 
-- Liga 1 2026 `definiciones`, Liga 1 2022 y 2024 `definiciones`: no aparecen con prefijo «liga» en el menú guardado (hay `definiciones-2022` y `revalidacion-2022` sin prefijo). Se confirman con `discover`.
+- Liga 1 2022 y 2024 `definiciones`: no aparecen con prefijo «liga» en el menú guardado (hay `definiciones-2022` y `revalidacion-2022` sin prefijo). Se confirman con `discover`. Liga 1 2026 `definicion` (`liga-1-2026-definición`, con tilde en el enlace), Liga 2 2026 `fase-final` y `definiciones` salen de los menús de los índices descargados después.
 - `liga2-definiciones`: el slug no trae año; no se incluyó.
-- Liga 3 queda fuera del catálogo: su única competición (2025) está incorporada en el código con el filtro de Alianza Lima B y Universitario B.
+- Liga 3: el menú solo lista 2025 y 2026 (no hay temporadas anteriores). `liga3-definiciones` no trae año en el slug; sus partidos son de octubre de 2025, así que va en 2025 (la de 2026 es `liga3-2026-definiciones-`). Desde 2026-12-01 Liga 3 sale del catálogo con **todos** los equipos; el filtro de Alianza Lima B y Universitario B (`liga3_2025()`) ya no se usa para descargar.
 - `liga1-2024-Apertura` y `liga1-2024-apertura` son la misma fase con otra capitalización; se usa la minúscula.
-- Los índices de fase paginan de a 50 partidos (`/pagina-2-50`, ...): el scraper recorre todas las páginas. La primera versión (Liga 3) solo leía la página 1, así que sus 21 partidos son incompletos y conviene volver a descargar esa competición.
+- Los índices de fase paginan de a 50 partidos (`/pagina-2-50`, ...): el scraper recorre todas las páginas. La primera versión (Liga 3) solo leía la página 1; ya se recorren todas (Liga 3 2025: 286 partidos en la fase regional, 47 en la final y 12 en definiciones).

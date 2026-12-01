@@ -49,7 +49,9 @@ def classify_slug(slug: str) -> tuple[str, int | None, str] | None:
 
 
 def liga3_2025() -> Competition:
-    """La competición con la que nació el scraper: Alianza Lima B y Universitario B."""
+    """La competición con la que nació el scraper: Liga 3 2025 solo con Alianza Lima B y Universitario B.
+
+    Ya no se usa para descargar (la liga completa sale del catálogo); queda como ejemplo con filtro de equipos para las pruebas."""
     return Competition(
         league="Liga 3 Peru",
         season=2025,
@@ -76,9 +78,7 @@ def load_catalog(path: Path) -> list[Competition]:
 
 
 def select(league: str, season: int, catalog: Path | None) -> Competition:
-    """La competición pedida: Liga 3 2025 viene incorporada; el resto sale del catálogo revisado."""
-    if catalog is None and (league, season) == (liga3_2025().league, liga3_2025().season):
-        return liga3_2025()
+    """La competición pedida, tal como la trae el catálogo revisado (el versionado si no se pasa otro)."""
     path = catalog or CATALOG_PATH
     if not path.exists():
         raise LookupError(f"No hay catálogo en {path}: corre `discover` y revisa el catálogo antes de descargar {league} {season}.")
