@@ -151,3 +151,19 @@ def test_el_nombre_que_se_muestra_respeta_la_grafia_canonica_del_alias_aunque_em
 def test_parse_fecha_iso_tolera_la_barra_doble_de_una_errata_de_la_hoja() -> None:
     """Regresión: «Sábado 29/08//2026» (4 partidos de Liga 2 2026) salía como fecha ilegible."""
     assert parse_fecha_iso("Sábado 29/08//2026") == (date(2026, 8, 29), True)
+
+
+def test_los_marcadores_verificados_se_leen_por_liga_y_temporada(tmp_path: Path) -> None:
+    from gronestats.scrapers.dechalaca.normalize import load_score_overrides
+
+    csv = tmp_path / "marcadores.csv"
+    csv.write_text(
+        "league,season,match_uid,goles_local,goles_visitante,evidencia" + chr(10)
+        + "Liga 2 Peru,2025,fase-regional-cantolao-santos-fc,1,2,Wikipedia" + chr(10)
+        + "Liga 2 Peru,2026,fase-final-cantolao-binacional,8,0,Wikipedia" + chr(10),
+        encoding="utf-8",
+    )
+
+    assert load_score_overrides(csv, "Liga 2 Peru", 2025) == {"fase-regional-cantolao-santos-fc": (1, 2)}
+    assert load_score_overrides(csv, "Liga 3 Peru", 2025) == {}
+    assert load_score_overrides(None, "Liga 2 Peru", 2025) == {} and load_score_overrides(tmp_path / "no.csv", "Liga 2 Peru", 2025) == {}

@@ -31,10 +31,17 @@ def audit(matches: pd.DataFrame, goals: pd.DataFrame, lineups: pd.DataFrame, car
     for m in matches.itertuples():
         if getattr(m, "walkover", False):
             continue   # resuelto de oficio: el marcador es administrativo y no hay goles que listar
+        # el titular puede estar equivocado (Cantolao-Santos FC decía 2-1 y la hoja, el artículo y Wikipedia dicen 1-2): si el artículo cuenta lo mismo que la hoja, el error lo dice.
+        # Solo ayuda a interpretar un error que ya existe: los artículos son demasiado irregulares para avisar por sí solos (en la práctica casi todos los desacuerdos eran del artículo).
+        listed = (int(per_team.get((m.match_uid, m.local), 0)), int(per_team.get((m.match_uid, m.visitante), 0)))
+        article = (getattr(m, "articulo_goles_local", pd.NA), getattr(m, "articulo_goles_visitante", pd.NA))
+        hint = ""
+        if not any(pd.isna(x) for x in article) and tuple(int(x) for x in article) == listed != (m.goles_local, m.goles_visitante):
+            hint = f" (el artículo cuenta {listed[0]}-{listed[1]}, igual que la hoja: el titular podría estar equivocado)"
         for team, expected in ((m.local, m.goles_local), (m.visitante, m.goles_visitante)):
             got = int(per_team.get((m.match_uid, team), 0))
             if got != expected:
-                out.append(_row("error", "goles_vs_marcador", m.match_uid, f"{team}: marcador {expected}, goles listados {got}"))
+                out.append(_row("error", "goles_vs_marcador", m.match_uid, f"{team}: marcador {expected}, goles listados {got}{hint}"))
 
     # 3. goleadores y tarjetas pertenecen a la alineación del MISMO equipo
     roster = set(zip(lineups["match_uid"], lineups["equipo"], lineups["player_key"]))

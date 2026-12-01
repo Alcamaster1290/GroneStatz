@@ -20,7 +20,7 @@ from .util import match_stem
 
 _MATCH_COLS = ["match_id", "fase", "fecha", "local", "visitante",
                "goles_local", "goles_visitante", "arbitro", "estadio",
-               "dt_local", "dt_visitante", "url", "walkover"]
+               "dt_local", "dt_visitante", "url", "walkover", "articulo_goles_local", "articulo_goles_visitante"]
 _MATCH_EXTRA = ["match_uid", "fecha_iso", "dia_semana_ok", "match_key",
                 "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display"]
 _UID = "match_uid"  # fase + slug: el slug solo puede repetirse entre fases o ligas, esto no
@@ -97,6 +97,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
             "arbitro": meta.get("arbitro"), "estadio": meta.get("estadio"),
             "dt_local": meta.get("dt_local"), "dt_visitante": meta.get("dt_visitante"),
             "url": r["url"], "walkover": bool(r.get("walkover", False)),
+            "articulo_goles_local": (r.get("articulo_goles") or [None, None])[0], "articulo_goles_visitante": (r.get("articulo_goles") or [None, None])[1],
         })
         for g in r.get("goals", []):
             own = bool(g.get("es_autogol"))
@@ -110,6 +111,8 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
             cards.append({"match_uid": uid, "match_id": r["match_id"], **{k: c.get(k) for k in ("equipo", "jugador", "tipo", "minuto")}})
 
     df_matches = _enrich_matches(pd.DataFrame(matches, columns=[_UID] + _MATCH_COLS))
+    for col in ("articulo_goles_local", "articulo_goles_visitante"):   # goles que cuenta el artículo; vacío si no se pudo atribuir
+        df_matches[col] = pd.to_numeric(df_matches[col], errors="coerce").astype("Int64")
     df_lineups = pd.DataFrame(lineups, columns=[_UID] + _LINEUP_COLS)
     df_goals = pd.DataFrame(goals, columns=[_UID] + _GOAL_COLS)
     df_cards = pd.DataFrame(cards, columns=[_UID] + _CARD_COLS)

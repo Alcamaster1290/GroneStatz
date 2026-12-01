@@ -272,3 +272,19 @@ def test_un_partido_resuelto_de_oficio_no_tiene_por_que_traer_los_goles_del_marc
 
     assert set(report[report["check"] == "goles_vs_marcador"]["match_uid"]) == {"fase-regional-a"}   # solo el partido sin marca de oficio
     assert pd.read_parquet(curated / "matches.parquet").set_index("match_id")["walkover"].to_dict() == {"a": False, "b": True}
+
+
+def test_un_titular_equivocado_se_senala_cuando_el_articulo_cuenta_lo_mismo_que_la_hoja(tmp_path: Path) -> None:
+    """Cantolao-Santos FC: titular 2-1, pero la hoja y el artículo dan 1-2. El error de goles ya existía; ahora dice dónde mirar."""
+    hoja_1_2 = [{"equipo": "Club L", "jugador": "L0, Jugador", "minuto": 10}, {"equipo": "Club V", "jugador": "V0, Jugador", "minuto": 20},
+                {"equipo": "Club V", "jugador": "V1, Jugador", "minuto": 30}]
+    a = _record("a", "Domingo 03/08/2025", "Club L", "Club V", 2, 1, goals=hoja_1_2, articulo_goles=[1, 2])    # artículo y hoja coinciden contra el titular
+    b = _record("b", "Domingo 10/08/2025", "Club L", "Club W", 2, 1, goals=hoja_1_2, articulo_goles=[0, 3])    # el artículo no coincide con la hoja
+    c = _record("c", "Domingo 17/08/2025", "Club L", "Club X", 2, 1, goals=hoja_1_2)                           # sin dato del artículo
+    _, report, _ = _build(tmp_path, a, b, c)
+
+    errores = report[report["check"] == "goles_vs_marcador"]
+    pistas = {uid: "titular podría estar equivocado" in " ".join(g["detail"]) for uid, g in errores.groupby("match_uid")}
+    assert pistas == {"fase-regional-a": True, "fase-regional-b": False, "fase-regional-c": False}
+    assert "el artículo cuenta 1-2, igual que la hoja" in " ".join(errores[errores["match_uid"] == "fase-regional-a"]["detail"])
+    assert "marcador_vs_articulo" not in set(report["check"])   # solo ayuda a interpretar un error que ya existe: no crea avisos nuevos

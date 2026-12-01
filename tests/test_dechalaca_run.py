@@ -510,3 +510,68 @@ def test_un_error_de_servidor_en_la_hoja_sigue_siendo_un_error_del_partido(tmp_p
     result = run.scrape(comp, repo_root=tmp_path, limit=1, build=False)
 
     assert result["processed"] == 0 and (layout.raw_dir / "errors.csv").exists()
+
+
+def _primer_partido_del_indice(comp) -> str:
+    from gronestats.scrapers.dechalaca.index_scraper import parse_index
+
+    html = (FIXTURES / "index_fase_regional.html").read_text(encoding="utf-8")
+    return parse_index(html, fase=comp.phases[0].key, base_url=comp.phases[0].url, teams=comp.teams)[0].stem
+
+
+def test_un_marcador_verificado_corrige_el_del_indice_en_el_staging_y_en_los_parquets(tmp_path, monkeypatch) -> None:
+    import json
+
+    import pandas as pd
+
+    comp = _regional()
+    uid = _primer_partido_del_indice(comp)
+    csv = tmp_path / "marcadores.csv"
+    csv.write_text("league,season,match_uid,goles_local,goles_visitante,evidencia" + chr(10) + f"Liga 3 Peru,2025,{uid},1,2,Wikipedia" + chr(10), encoding="utf-8")
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url))
+    layout = comp.layout(tmp_path)
+
+    run.scrape(comp, repo_root=tmp_path, limit=1, score_overrides_path=csv)
+
+    rec = json.loads((layout.staging_dir / f"{uid}.json").read_text(encoding="utf-8"))
+    assert (rec["goles_local"], rec["goles_visitante"]) == (1, 2)
+    assert any("marcador corregido" in n for n in rec["parse_notes"])
+    curated = pd.read_parquet(layout.curated_dir / "matches.parquet")
+    assert (int(curated.iloc[0]["goles_local"]), int(curated.iloc[0]["goles_visitante"])) == (1, 2)
+
+
+def test_reparse_tambien_aplica_los_marcadores_verificados(tmp_path) -> None:
+    import json
+
+    import pandas as pd
+
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    slug = "alianza-lima-b-boys-b"
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text((FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "fase-regional", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
+          "url": "https://dechalaca.com/fichas/liga3-2025-fase-regional/" + slug}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    csv = tmp_path / "marcadores.csv"
+    csv.write_text("league,season,match_uid,goles_local,goles_visitante,evidencia" + chr(10) + f"Liga 3 Peru,2025,fase-regional-{slug},1,2,Wikipedia" + chr(10), encoding="utf-8")
+
+    run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, build=False, score_overrides_path=csv)
+
+    rec = json.loads((layout.staging_dir / f"fase-regional-{slug}.json").read_text(encoding="utf-8"))
+    assert (rec["goles_local"], rec["goles_visitante"]) == (1, 2)
+
+
+def test_el_staging_guarda_los_goles_que_cuenta_el_articulo(tmp_path, monkeypatch) -> None:
+    import json
+
+    comp = _regional()
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url))   # la misma ficha de prueba para todos los partidos del índice
+    layout = comp.layout(tmp_path)
+
+    run.scrape(comp, repo_root=tmp_path, build=False)
+
+    rec = json.loads((layout.staging_dir / "fase-regional-alianza-lima-b-boys-b.json").read_text(encoding="utf-8"))
+    assert rec["articulo_goles"] == [3, 0]   # «Braidy Paz, Mauricio Arrasco y Said Peralta (Alianza Lima B)»; Boys B sin goles

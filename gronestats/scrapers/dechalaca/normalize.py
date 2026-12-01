@@ -105,6 +105,18 @@ def load_player_aliases(path: Path | None) -> dict[tuple[str, str], str]:
         return {(fold(r["club"]), person_key(r["variante"])): person_key(r["canonico"]) for r in csv.DictReader(fh) if r.get("canonico")}
 
 
+def load_score_overrides(path: Path | None, league: str, season: int) -> dict[str, tuple[int, int]]:
+    """Marcadores verificados a mano (`league,season,match_uid,goles_local,goles_visitante,evidencia`) de una competición: {match_uid: (goles_local, goles_visitante)}."""
+    if path is None or not Path(path).exists():
+        return {}
+    with Path(path).open(encoding="utf-8-sig", newline="") as fh:
+        return {
+            r["match_uid"]: (int(r["goles_local"]), int(r["goles_visitante"]))
+            for r in csv.DictReader(fh)
+            if r.get("match_uid") and r["league"] == league and int(r["season"]) == season
+        }
+
+
 def load_unassigned_dorsals(path: Path | None) -> set[tuple[str, str, int]]:
     """Dorsales que se dejan vacíos a mano (`club,jugador,dorsal`): {(club, clave del jugador, dorsal)}."""
     if path is None or not Path(path).exists():

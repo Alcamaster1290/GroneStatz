@@ -3,6 +3,7 @@ from __future__ import annotations
 import argparse
 import csv
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 import pandas as pd
@@ -14,11 +15,12 @@ from .build_parquets import build_parquets
 from .competitions import BASE, CATALOG_PATH, Competition, select
 from .discover import candidate_catalog, parse_menu, write_catalog
 from .fetch import Blocked, OfflineSession, Robots, fetch_html
-from .ficha_parser import parse_goals
+from .ficha_parser import parse_article_score, parse_goals
 from .ficha_sheet import extract_sheet_url, has_row_headers, has_sheet_table, parse_ficha_sheet
 from .index_scraper import page_links, parse_index
 from .mapping import OUTPUT_COLUMNS, bundle_aliases, load_aliases, manager_table, match_to_bundle, norm_team, suggest_aliases
 from .models import Match
+from .normalize import load_score_overrides
 from .staging import build_match_record, validate_record, write_record
 from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
 
@@ -27,6 +29,7 @@ BUNDLE_DIR = repository_root() / "gronestats" / "data" / "Liga 1 Peru" / "web" /
 WORK_DIR = repository_root() / "gronestats" / "data" / "dechalaca"
 PLAYER_ALIASES = SUPPORT_DIR / "dechalaca_alias_jugadores.csv"   # variantes de nombre de un mismo jugador, revisadas a mano
 SHEET_UNAVAILABLE_STATUS = (401, 404, 410)   # «la hoja no existe o no está publicada»; un 500 puede ser pasajero y sigue siendo un error del partido
+SCORE_OVERRIDES = SUPPORT_DIR / "dechalaca_marcadores_corregidos.csv"   # marcadores verificados con otra fuente cuando el titular de la ficha está equivocado
 UNASSIGNED_DORSALS = SUPPORT_DIR / "dechalaca_dorsales_sin_asignar.csv"   # dorsales que se dejan vacíos a mano (dos personas con el mismo dorsal)
 
 
@@ -121,12 +124,17 @@ def process_match(
     force: bool = False,
     session: requests.Session | None = None,
     robots: Robots | None = None,
+    score_overrides: dict[str, tuple[int, int]] | None = None,
 ) -> list[str]:
     """Descarga ficha + sheet, parsea capa1+capa2, valida y escribe staging JSON.
 
+    `score_overrides` ({match_uid: (goles_local, goles_visitante)}) sustituye el marcador del índice cuando se verificó otro con una fuente distinta.
     Devuelve la lista de issues de validación (vacía si todo ok).
     """
     stem = m.stem
+    indice = (m.goles_local, m.goles_visitante)
+    if score_overrides and stem in score_overrides:
+        m = replace(m, goles_local=score_overrides[stem][0], goles_visitante=score_overrides[stem][1])
     _adopt_legacy_cache(m, layout)
     article_html = fetch_html(m.url, layout.raw_dir / "fichas" / f"{stem}.html", force=force, session=session, robots=robots)
     static_goals = parse_goals(article_html, match_id=m.match_id)
@@ -159,20 +167,26 @@ def process_match(
         capa2 = {"meta": {}, "goals": [], "lineups": [], "cards": []}
         _log_row(layout.raw_dir / "fallback_needed.csv", ["match_id", "motivo"], [m.match_id, motivo])
 
+    if indice != (m.goles_local, m.goles_visitante):
+        capa2.setdefault("notes", []).append(f"marcador corregido: el índice decía {indice[0]}-{indice[1]} y se usa {m.goles_local}-{m.goles_visitante} (dechalaca_marcadores_corregidos.csv)")
     rec = build_match_record(m, static_goals=static_goals, capa2=capa2)
+    article = parse_article_score(article_html, local=m.local, visitante=m.visitante)
+    rec["articulo_goles"] = list(article) if article else None   # segunda fuente del marcador: se contrasta en el reporte de calidad
     write_record(rec, layout.staging_dir)
     _drop_legacy_staging(m, layout)
     return validate_record(rec)
 
 
 def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES,
-            unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS, catalog: Path | None = None, rediscover: bool = False) -> dict:
+            unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS, catalog: Path | None = None, rediscover: bool = False,
+            score_overrides_path: Path | None = SCORE_OVERRIDES) -> dict:
     """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser.
 
     Con `rediscover` la lista de partidos se reconstruye antes desde los índices en caché (también sin red), para aplicar a lo ya descargado
     un arreglo de cómo se leen los índices."""
     layout = season_layout(season, league=league, repo_root=repo_root).dechalaca
     session = OfflineSession()
+    score_overrides = load_score_overrides(score_overrides_path, league, season)
     if rediscover:
         write_manifest(discover_matches(select(league, season, catalog), layout, session=session, robots=None), layout)
     matches = load_manifest(layout)
@@ -183,7 +197,7 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     processed = 0
     for m in matches:
         try:
-            for issue in process_match(m, layout, session=session):
+            for issue in process_match(m, layout, session=session, score_overrides=score_overrides):
                 _log_row(review, ["match_id", "issue"], [m.match_id, issue])
             processed += 1
         except Exception as err:  # noqa: BLE001
@@ -205,9 +219,11 @@ def scrape(
     limit: int | None = None,
     session: requests.Session | None = None,
     robots: Robots | None = None,
+    score_overrides_path: Path | None = SCORE_OVERRIDES,
 ) -> dict:
     """Corre el flujo completo de una competición. Un `Blocked` (403) lo corta y se propaga."""
     layout = comp.layout(repo_root)
+    score_overrides = load_score_overrides(score_overrides_path, comp.league, comp.season)
     matches = discover_matches(comp, layout, force=force, limit=limit, session=session, robots=robots)
     manifest = write_manifest(matches, layout)
     print(f"{comp.league} {comp.season}: {len(matches)} partidos descubiertos -> {manifest}")
@@ -230,7 +246,7 @@ def scrape(
     processed = 0
     for m in matches:
         try:
-            issues = process_match(m, layout, force=force, session=session, robots=robots)
+            issues = process_match(m, layout, force=force, session=session, robots=robots, score_overrides=score_overrides)
             processed += 1
             for issue in issues:
                 _log_row(review, ["match_id", "issue"], [m.match_id, issue])
