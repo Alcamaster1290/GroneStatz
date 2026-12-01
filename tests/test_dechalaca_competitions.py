@@ -94,6 +94,18 @@ def test_el_catalogo_versionado_no_repite_fases_ni_urls_y_todas_son_de_dechalaca
     assert all(r["url"].startswith(BASE) for r in rows)
 
 
+def test_el_catalogo_versionado_trae_el_apertura_de_liga_1_de_2023_y_2025() -> None:
+    """Regresión: el menú del sitio no enlaza esas dos fases, pero el índice general sí enlaza sus fichas (147 y 194 enlaces)."""
+    for season in (2023, 2025):
+        phases = {p.key: p.url for p in select("Liga 1 Peru", season, None).phases}
+        assert phases["apertura"] == f"{BASE}liga1-{season}-apertura"
+
+
+def test_el_catalogo_versionado_no_baja_dos_veces_el_apertura_de_liga_1_2023() -> None:
+    """Regresión: la carpeta `liga-1-2023` (general) lista 25 partidos de febrero que también están en `liga1-2023-apertura`, con el mismo contenido: bajar las dos los duplica."""
+    assert "general" not in [p.key for p in select("Liga 1 Peru", 2023, None).phases]
+
+
 def test_el_catalogo_versionado_trae_las_definiciones_de_liga_1_de_2021_y_2022() -> None:
     for season in (2021, 2022):
         assert "definiciones" in [p.key for p in select("Liga 1 Peru", season, None).phases]
