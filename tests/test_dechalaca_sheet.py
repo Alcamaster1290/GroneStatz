@@ -402,6 +402,23 @@ def test_un_gol_sin_minuto_en_la_hoja_sigue_siendo_un_gol() -> None:
     ]
 
 
+def test_una_fila_de_goles_con_celdas_vacias_de_mas_no_pierde_el_gol_ni_corta_la_lista() -> None:
+    """Regresión: en Cienciano 1-2 Cusco y UTC 2-6 Melgar una fila de goles llega con 10 celdas (dos vacías de más entre los bloques): el gol de la visita se leía vacío
+    y, como la fila parecía sin goles, se descartaba la lista entera desde ahí (en el 2-6 faltaban dos goles)."""
+    sheet = _tabla_de_goles(
+        ["39", "71", "Hohberg, Alejandro", "Derecha", "Jugada", "37", "Tévez, Juan Manuel", "Izquierda", "Jugada"],
+        ["40", "", "", "", "", "", "", "43", "Tévez, Juan Manuel", "Derecha", "Jugada"],
+        ["41", "", "", "", "", "85", "Colitto, Lucas", "Derecha", "Jugada"],
+    )
+    match = Match(match_id="x", fase="f", url="", local="Cienciano", visitante="Cusco", goles_local=1, goles_visitante=3)
+
+    goals = parse_ficha_sheet(sheet, match=match)["goals"]
+
+    assert [(g["equipo"], g["jugador"], g["minuto"]) for g in goals] == [
+        ("Cienciano", "Hohberg, Alejandro", 71), ("Cusco", "Tévez, Juan Manuel", 37), ("Cusco", "Tévez, Juan Manuel", 43), ("Cusco", "Colitto, Lucas", 85),
+    ]
+
+
 def test_la_leyenda_que_sigue_a_los_goles_no_se_lee_como_gol_aunque_traiga_un_numero_suelto() -> None:
     """Regresión: en Alianza Lima B - Amazon Callao la fila «3 | Capitán | | La figura» se contaba como un segundo gol."""
     sheet = _tabla_de_goles(

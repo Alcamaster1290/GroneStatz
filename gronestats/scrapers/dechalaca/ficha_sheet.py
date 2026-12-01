@@ -460,6 +460,8 @@ def _parse_goals(rows: list[list[str]], match: Match) -> list[dict]:
         # La leyenda que sigue a los goles («Capitán | | La figura | MIN | Tarjeta amarilla…») no es un gol, aunque a veces traiga un número suelto en MIN.
         if _strip_accents(cells[1]) == "CAPITAN" or _strip_accents(cells[3]) == "LA FIGURA":
             break
+        if len(cells) > 8 and not any(cells[4:-4]):
+            cells = cells[:4] + cells[-4:]   # alguna fila llega con celdas vacías de más entre los dos bloques y el de la visita queda desplazado
         blocks = (
             (cells[0], cells[1], cells[3], match.local),   # MIN, Anotador, Tipo, equipo
             (cells[4], cells[5], cells[7], match.visitante),
