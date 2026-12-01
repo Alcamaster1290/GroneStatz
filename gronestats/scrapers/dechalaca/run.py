@@ -146,7 +146,7 @@ def process_match(
 def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES,
             unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS) -> dict:
     """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser."""
-    layout = season_layout(season, league=league, repo_root=repo_root)
+    layout = season_layout(season, league=league, repo_root=repo_root).dechalaca
     session = OfflineSession()
     matches = load_manifest(layout)
     review = layout.staging_dir / "review_manual.csv"
@@ -246,7 +246,7 @@ def map_managers(
     Reemplaza en `out_path` solo las filas de esa temporada. Lo que no cruza (club sin alias, fecha que no
     coincide, técnico vacío) va a `work_dir`, nunca se adivina.
     """
-    layout = season_layout(season, league=league, repo_root=repo_root)
+    layout = season_layout(season, league=league, repo_root=repo_root).dechalaca
     curated = pd.read_parquet(layout.curated_dir / "matches.parquet")
     wanted = ["slug", "fecha", "local", "visitante", "dt_local", "dt_visitante", "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display"]
     ficha = curated.rename(columns={"match_id": "slug"})

@@ -5,7 +5,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from gronestats.data_layout import SeasonDataLayout, repository_root, season_layout
+from gronestats.data_layout import SourceDataLayout, repository_root, season_layout
 
 LEAGUES = {"1": "Liga 1 Peru", "2": "Liga 2 Peru", "3": "Liga 3 Peru"}
 BASE = "https://dechalaca.com/fichas/"
@@ -31,8 +31,8 @@ class Competition:
     phases: tuple[Phase, ...]
     teams: tuple[str, ...] | None = None   # None = todos los equipos; si no, subcadenas en minúscula
 
-    def layout(self, repo_root: Path | None = None) -> SeasonDataLayout:
-        return season_layout(self.season, league=self.league, repo_root=repo_root)
+    def layout(self, repo_root: Path | None = None) -> SourceDataLayout:
+        return season_layout(self.season, league=self.league, repo_root=repo_root).dechalaca
 
 
 def classify_slug(slug: str) -> tuple[str, int | None, str] | None:

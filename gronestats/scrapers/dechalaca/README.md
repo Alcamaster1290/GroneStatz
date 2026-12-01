@@ -54,7 +54,7 @@ El scraper usa su propio User-Agent (`GroneStats-research`), pausa de 1,5 s entr
 
 ## Estructura de salida
 
-Los archivos se escriben bajo `gronestats/data/Liga 3 Peru/2025/`:
+Los archivos se escriben bajo `gronestats/data/<liga>/<temporada>/dechalaca/` (p. ej. `gronestats/data/Liga 3 Peru/2025/dechalaca/`), en una carpeta propia: en Liga 1 la carpeta de la temporada ya es del pipeline de SofaScore, que usa los mismos nombres (`curated/matches.parquet`, `curated/players.parquet`) y se pisarían.
 
 ```
 gronestats/data/Liga 3 Peru/2025/

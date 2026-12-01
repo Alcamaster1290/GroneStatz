@@ -2,7 +2,7 @@
 
 Las fichas no traen identificadores: un jugador, un técnico o un partido es texto escrito a mano en una hoja de cálculo. Después de parsear cada ficha, `build_parquets` (con `normalize.py` y `quality.py`) les da claves estables y comprueba que las tablas se relacionen bien. Se corre sola con `scrape` y `reparse`; `reparse` vuelve a procesar lo ya descargado **sin red**.
 
-## Qué se escribe (en `gronestats/data/<liga>/<temporada>/curated/`, fuera de git)
+## Qué se escribe (en `gronestats/data/<liga>/<temporada>/dechalaca/curated/`, fuera de git)
 
 | Archivo | Contenido |
 |---|---|

@@ -76,7 +76,7 @@ def test_scrape_de_una_competicion_sin_filtro_de_equipos_trae_todo_el_indice(tmp
     assert result["matches"] > len(run.parse_index(
         (FIXTURES / "index_fase_regional.html").read_text(encoding="utf-8"),
         fase="x", base_url=comp.phases[0].url, teams=liga3_2025().teams))
-    assert comp.layout(tmp_path).raw_dir.parts[-3] == "Liga 2 Peru"
+    assert comp.layout(tmp_path).raw_dir.parts[-4:] == ("Liga 2 Peru", "2025", "dechalaca", "raw")
 
 
 def test_un_403_corta_el_lote_y_se_propaga(tmp_path, monkeypatch) -> None:
@@ -162,7 +162,7 @@ def test_map_managers_escribe_los_tecnicos_y_reemplaza_solo_la_temporada(tmp_pat
             "away_id": [20, 10],
         }
     ).to_parquet(bundle / "matches.parquet")
-    layout = season_layout(2026, league="Liga 1 Peru", repo_root=tmp_path)
+    layout = season_layout(2026, league="Liga 1 Peru", repo_root=tmp_path).dechalaca
     layout.curated_dir.mkdir(parents=True)
     pd.DataFrame(
         [{"match_id": "a-b", "fecha": "Domingo 01/02/2026", "local": "Club A", "visitante": "Club B", "dt_local": "Pérez, Juan", "dt_visitante": "Soto, Ana"}]
@@ -187,7 +187,7 @@ def test_map_managers_escribe_los_tecnicos_y_reemplaza_solo_la_temporada(tmp_pat
 def test_reparse_reutiliza_la_cache_antigua_sin_red_y_no_deja_duplicados(tmp_path) -> None:
     import pandas as pd
 
-    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path)
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
     slug = "alianza-lima-b-boys-b"
     (layout.raw_dir / "fichas").mkdir(parents=True)
     (layout.raw_dir / "sheets").mkdir(parents=True)
@@ -213,7 +213,7 @@ def test_reparse_reutiliza_la_cache_antigua_sin_red_y_no_deja_duplicados(tmp_pat
 def test_reparse_sin_cache_no_sale_a_la_red_y_lo_registra(tmp_path) -> None:
     import pandas as pd
 
-    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path)
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
     layout.raw_dir.mkdir(parents=True)
     pd.DataFrame(
         [{"match_id": "x-y", "fase": "f", "local": "X", "visitante": "Y", "goles_local": 1, "goles_visitante": 0, "url": "https://dechalaca.com/fichas/f/x-y"}]
@@ -228,7 +228,7 @@ def test_reparse_sin_cache_no_sale_a_la_red_y_lo_registra(tmp_path) -> None:
 def test_reparse_borra_el_json_heredado_aunque_su_nombre_llevara_tildes(tmp_path) -> None:
     import pandas as pd
 
-    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path)
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
     slug = "alianza-lima-b-boys-b"
     (layout.raw_dir / "fichas").mkdir(parents=True)
     (layout.raw_dir / "sheets").mkdir(parents=True)
@@ -244,3 +244,19 @@ def test_reparse_borra_el_json_heredado_aunque_su_nombre_llevara_tildes(tmp_path
 
     assert [p.name for p in layout.staging_dir.glob("*.json")] == [f"fase-regional-{slug}.json"]
     assert len(pd.read_parquet(layout.curated_dir / "matches.parquet")) == 1
+
+
+def test_scrape_no_toca_los_archivos_del_pipeline_de_sofascore_de_la_misma_temporada(tmp_path, monkeypatch) -> None:
+    """Regresión: `curated/matches.parquet` y `players.parquet` son del pipeline de SofaScore y dechalaca los pisaba."""
+    comp = _regional()
+    sofascore = season_layout(comp.season, league=comp.league, repo_root=tmp_path)
+    sofascore.curated_dir.mkdir(parents=True)
+    (sofascore.curated_dir / "matches.parquet").write_bytes(b"sofascore")
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url))
+
+    run.scrape(comp, repo_root=tmp_path, limit=1)
+
+    assert (sofascore.curated_dir / "matches.parquet").read_bytes() == b"sofascore"
+    assert [p.name for p in sofascore.curated_dir.iterdir()] == ["matches.parquet"]
+    assert not sofascore.raw_dir.exists() and not sofascore.staging_dir.exists()
+    assert (sofascore.dechalaca.curated_dir / "matches.parquet").exists()
