@@ -1,0 +1,109 @@
+"""Contrato del bundle de competiciones: Liga 2 y Liga 3, con datos de dechalaca.
+
+Es un bundle aparte del de Liga 1 (``schema.py``): dechalaca trae resultados, goles, alineaciones con nota 0-20, tarjetas y técnicos,
+pero no ids de SofaScore, xG, tiros ni heatmaps. El constructor (``competitions_build``) lo escribe, ``competitions_validate`` lo
+comprueba y la API lo lee. Un cambio de versión mayor rompe a la API: ella rechaza un release con otra versión mayor y sigue sirviendo el anterior.
+
+Reglas del contrato:
+- Las fechas son texto ISO ``AAAA-MM-DD``: dechalaca no trae hora de partido.
+- ``group_key`` y no ``group``: GROUP es palabra reservada de SQL y DuckDB no deja usarla como columna sin comillas.
+- ``match_id`` es un id interno (hash de liga, temporada y ``match_key``) que sirve para unir tablas; la URL pública usa ``slug``.
+- Un dato ausente va como nulo (``Int64``, ``string``, ``boolean``); la web lo muestra como «sin dato en origen», nunca como 0.
+"""
+
+from __future__ import annotations
+
+from .schema import TableSpec
+
+# 1.0.0: primera versión (Liga 2 2023-2026 y Liga 3 2025-2026).
+COMPETITIONS_SCHEMA_VERSION = "1.0.0"
+
+LIGAS = {"liga-2": "Liga 2 Peru", "liga-3": "Liga 3 Peru"}   # slug público -> carpeta de datos
+LIGA_NAMES = {"liga-2": "Liga 2", "liga-3": "Liga 3"}
+DEFAULT_SEASONS = {"liga-2": (2023, 2024, 2025, 2026), "liga-3": (2025, 2026)}   # Liga 2 2020-2022 tienen otros formatos y finales sin fase confirmada
+
+# Nombre visible de cada fase de dechalaca; un slug que no esté aquí se humaniza y el constructor avisa.
+PHASE_NAMES = {
+    "general": "Fase regular",
+    "fase-1": "Fase 1",
+    "fase-2": "Fase 2",
+    "apertura": "Torneo Apertura",
+    "clausura": "Torneo Clausura",
+    "fase-zonal": "Fase regional",
+    "fase-regional": "Fase regional",
+    "fase-grupos": "Fase de grupos",
+    "fase-final": "Fase final",
+    "reducido": "Play-offs",
+    "definiciones": "Play-offs",
+    "liguilla": "Liguilla final",
+}
+
+# Colores de club sin escudo: oscuros, para que el texto blanco del monograma se lea.
+PALETTE = (
+    "#b91c1c", "#9a3412", "#854d0e", "#3f6212", "#166534", "#115e59", "#155e75", "#1d4ed8",
+    "#4338ca", "#6d28d9", "#a21caf", "#be185d", "#475569", "#57534e",
+)
+
+# Columnas que el constructor lee de `gronestats/data/<liga>/<temporada>/dechalaca/curated/`.
+SOURCE_COLUMNS = {
+    "matches": (
+        "match_uid", "match_id", "fase", "fecha", "local", "visitante", "goles_local", "goles_visitante", "arbitro", "estadio", "dt_local", "dt_visitante", "url", "walkover",
+        "fecha_iso", "dia_semana_ok", "match_key", "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display",
+    ),
+    "goals": ("match_uid", "equipo", "jugador", "minuto", "es_autogol", "equipo_jugador", "player_key", "jugador_display"),
+    "lineups": ("match_uid", "equipo", "jugador", "dorsal", "es_titular", "min_entra", "min_sale", "nota", "player_key", "jugador_display"),
+    "cards": ("match_uid", "equipo", "jugador", "tipo", "minuto", "player_key", "jugador_display"),
+    "coaches": ("coach_key", "coach_display"),
+}
+
+# (tabla, clave única, {columna: tipo}). El orden de las columnas es el del parquet.
+_S, _I, _B, _F = "string", "Int64", "boolean", "float64"
+_TABLES: tuple[tuple[str, tuple[str, ...], dict[str, str]], ...] = (
+    ("competitions", ("liga", "season"), {"liga": _S, "season": _I, "name": _S, "n_clubs": _I, "n_matches": _I, "n_with_sheet": _I, "data_as_of": _S}),
+    ("phases", ("liga", "season", "phase"), {"liga": _S, "season": _I, "phase": _S, "name": _S, "ordinal": _I, "n_matches": _I, "first_date": _S, "last_date": _S}),
+    (
+        "groups", ("liga", "season", "phase", "group_key"),
+        {"liga": _S, "season": _I, "phase": _S, "group_key": _S, "name": _S, "kind": _S, "legs": _I, "ordinal": _I, "n_clubs": _I, "n_matches": _I, "n_expected": _I},
+    ),
+    ("group_teams", ("liga", "season", "phase", "group_key", "club_key"), {"liga": _S, "season": _I, "phase": _S, "group_key": _S, "club_key": _S}),
+    ("teams", ("club_key",), {"club_key": _S, "name": _S, "color": _S}),
+    (
+        "matches", ("match_id",),
+        {
+            "match_id": _I, "slug": _S, "liga": _S, "season": _I, "phase": _S, "group_key": _S, "match_key": _S, "date": _S, "home_key": _S, "away_key": _S,
+            "home_score": _I, "away_score": _I, "walkover": _B, "has_sheet": _B, "date_ok": _B, "venue": _S, "referee": _S, "source_id": _S, "source_url": _S,
+        },
+    ),
+    (
+        "goals", ("match_id", "seq"),
+        {"match_id": _I, "seq": _I, "club_key": _S, "scorer_club_key": _S, "player_key": _S, "player": _S, "minute": _I, "own_goal": _B},
+    ),
+    (
+        "lineups", ("match_id", "club_key", "player_key"),
+        {
+            "match_id": _I, "club_key": _S, "player_key": _S, "player": _S, "shirt": _I, "starter": _B, "played": _B,
+            "minute_in": _I, "minute_out": _I, "minutes": _I, "rating": _F,
+        },
+    ),
+    ("cards", ("match_id", "seq"), {"match_id": _I, "seq": _I, "club_key": _S, "player_key": _S, "player": _S, "kind": _S, "minute": _I}),
+    ("coaches", ("coach_key",), {"coach_key": _S, "name": _S}),
+    ("coach_matches", ("match_id", "club_key"), {"match_id": _I, "club_key": _S, "coach_key": _S}),
+    (
+        "standings", ("liga", "season", "phase", "group_key", "club_key"),
+        {
+            "liga": _S, "season": _I, "phase": _S, "group_key": _S, "club_key": _S, "pos": _I, "pj": _I, "pg": _I, "pe": _I, "pp": _I,
+            "gf": _I, "gc": _I, "dg": _I, "pts": _I, "adj_pts": _I, "adj_note": _S,
+        },
+    ),
+    (
+        "known_gaps", (),
+        {
+            "liga": _S, "season": _I, "phase": _S, "group_key": _S, "kind": _S, "category": _S, "home_key": _S, "away_key": _S,
+            "match_id": _I, "scope": _S, "reason": _S, "source": _S,
+        },
+    ),
+    ("release_log", ("release_id",), {"release_id": _S, "built_at": _S, "matches": _I, "data_as_of": _S}),
+)
+
+COLUMN_TYPES: dict[str, dict[str, str]] = {name: types for name, _, types in _TABLES}
+COMPETITION_TABLES: dict[str, TableSpec] = {name: TableSpec(tuple(types), key) for name, key, types in _TABLES}
