@@ -17,10 +17,10 @@ from .discover import candidate_catalog, parse_menu, write_catalog
 from .fetch import Blocked, OfflineSession, Robots, fetch_html
 from .ficha_parser import parse_article_score, parse_goals
 from .ficha_sheet import extract_sheet_url, has_row_headers, has_sheet_table, parse_ficha_sheet
-from .index_scraper import page_links, parse_index
+from .index_scraper import page_links, parse_index, parse_other_folders
 from .mapping import OUTPUT_COLUMNS, bundle_aliases, load_aliases, manager_table, match_to_bundle, norm_team, suggest_aliases
 from .models import Match
-from .normalize import load_score_overrides
+from .normalize import canonical_club, fold, load_club_aliases, load_score_overrides
 from .staging import build_match_record, validate_record, write_record
 from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
 
@@ -31,6 +31,7 @@ PLAYER_ALIASES = SUPPORT_DIR / "dechalaca_alias_jugadores.csv"   # variantes de 
 SHEET_UNAVAILABLE_STATUS = (401, 404, 410)   # «la hoja no existe o no está publicada»; un 500 puede ser pasajero y sigue siendo un error del partido
 SCORE_OVERRIDES = SUPPORT_DIR / "dechalaca_marcadores_corregidos.csv"   # marcadores verificados con otra fuente cuando el titular de la ficha está equivocado
 UNASSIGNED_DORSALS = SUPPORT_DIR / "dechalaca_dorsales_sin_asignar.csv"   # dorsales que se dejan vacíos a mano (dos personas con el mismo dorsal)
+CLUB_ALIASES = SUPPORT_DIR / "dechalaca_alias_clubes.csv"   # un mismo club escrito de varias formas por el sitio (Liga 2 y 3), normalizado a mano
 
 
 def _log_row(path: Path, header: list[str], row: list) -> None:
@@ -51,9 +52,14 @@ def discover_matches(
     limit: int | None = None,
     session: requests.Session | None = None,
     robots: Robots | None = None,
+    club_aliases: dict[str, str] | None = None,
 ) -> list[Match]:
-    """Partidos terminados de cada fase de la competición (con `limit`, solo los primeros N de cada fase)."""
-    matches: list[Match] = []
+    """Partidos terminados de cada fase de la competición (con `limit`, solo los primeros N de cada fase).
+
+    Además de las fichas de la carpeta de cada fase, suma las que el índice lista pero que el sitio archivó bajo otra competición (`parse_other_folders`), cuando sus dos
+    clubes juegan esta competición (se reconocen con `club_aliases`, que unifica las grafías) y ninguna fase las trae ya en su propia carpeta. Con `limit` no se suman."""
+    found_by_phase: dict[str, dict[str, Match]] = {}
+    other_folders: list[Match] = []
     for phase in comp.phases:
         found: dict[str, Match] = {}
         pending, seen = [phase.url], set()
@@ -66,8 +72,25 @@ def discover_matches(
             html = fetch_html(url, layout.raw_dir / "index" / f"{phase.key}{name}.html", force=force, session=session, robots=robots)
             for m in parse_index(html, fase=phase.key, base_url=phase.url, teams=comp.teams):
                 found.setdefault(m.match_id, m)
+            other_folders.extend(parse_other_folders(html, fase=phase.key, base_url=phase.url, teams=comp.teams))
             # el índice pagina de a 50 y cada página enlaza a las siguientes: se recorren todas (cada una se pide una vez)
             pending.extend(p for p in page_links(html, phase.url) if p not in seen)
+        found_by_phase[phase.key] = found
+    if not limit:
+        aliases = club_aliases or {}
+        club = lambda name: fold(canonical_club(name, aliases))  # noqa: E731
+        known = {club(n) for found in found_by_phase.values() for m in found.values() for n in (m.local, m.visitante)}
+        urls = {m.url for found in found_by_phase.values() for m in found.values()}
+        for m in other_folders:
+            if m.url in urls or club(m.local) not in known or club(m.visitante) not in known:
+                continue
+            urls.add(m.url)
+            found = found_by_phase[m.fase]
+            # el slug puede coincidir con el de otro partido de la fase (mismo local y visitante en otra vuelta): se antepone la carpeta de la ficha
+            match_id = m.match_id if m.match_id not in found else f"{m.url.rsplit('/', 2)[1]}-{m.match_id}"
+            found[match_id] = replace(m, match_id=match_id)
+    matches: list[Match] = []
+    for found in found_by_phase.values():
         matches.extend(list(found.values())[:limit] if limit else found.values())
     return matches
 
@@ -179,7 +202,7 @@ def process_match(
 
 def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES,
             unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS, catalog: Path | None = None, rediscover: bool = False,
-            score_overrides_path: Path | None = SCORE_OVERRIDES) -> dict:
+            score_overrides_path: Path | None = SCORE_OVERRIDES, club_aliases_path: Path | None = CLUB_ALIASES) -> dict:
     """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser.
 
     Con `rediscover` la lista de partidos se reconstruye antes desde los índices en caché (también sin red), para aplicar a lo ya descargado
@@ -187,8 +210,9 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     layout = season_layout(season, league=league, repo_root=repo_root).dechalaca
     session = OfflineSession()
     score_overrides = load_score_overrides(score_overrides_path, league, season)
+    club_aliases = load_club_aliases(club_aliases_path, league)
     if rediscover:
-        write_manifest(discover_matches(select(league, season, catalog), layout, session=session, robots=None), layout)
+        write_manifest(discover_matches(select(league, season, catalog), layout, session=session, robots=None, club_aliases=club_aliases), layout)
     matches = load_manifest(layout)
     review = layout.staging_dir / "review_manual.csv"
     review.unlink(missing_ok=True)
@@ -205,7 +229,8 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     print(f"{league} {season}: {processed}/{len(matches)} partidos reprocesados desde la caché")
     if build:
         _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=player_aliases_path,
-                               unassigned_dorsals_path=unassigned_dorsals_path, season=season), layout)
+                               unassigned_dorsals_path=unassigned_dorsals_path, season=season,
+                               club_aliases=club_aliases), layout)
     return {"matches": len(matches), "processed": processed}
 
 
@@ -220,11 +245,13 @@ def scrape(
     session: requests.Session | None = None,
     robots: Robots | None = None,
     score_overrides_path: Path | None = SCORE_OVERRIDES,
+    club_aliases_path: Path | None = CLUB_ALIASES,
 ) -> dict:
     """Corre el flujo completo de una competición. Un `Blocked` (403) lo corta y se propaga."""
     layout = comp.layout(repo_root)
     score_overrides = load_score_overrides(score_overrides_path, comp.league, comp.season)
-    matches = discover_matches(comp, layout, force=force, limit=limit, session=session, robots=robots)
+    club_aliases = load_club_aliases(club_aliases_path, comp.league)
+    matches = discover_matches(comp, layout, force=force, limit=limit, session=session, robots=robots, club_aliases=club_aliases)
     manifest = write_manifest(matches, layout)
     print(f"{comp.league} {comp.season}: {len(matches)} partidos descubiertos -> {manifest}")
 
@@ -258,7 +285,8 @@ def scrape(
 
     if build:
         _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=PLAYER_ALIASES,
-                               unassigned_dorsals_path=UNASSIGNED_DORSALS, season=comp.season), layout)
+                               unassigned_dorsals_path=UNASSIGNED_DORSALS, season=comp.season,
+                               club_aliases=club_aliases), layout)
     return {"matches": len(matches), "processed": processed}
 
 

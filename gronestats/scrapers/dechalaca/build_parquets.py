@@ -7,6 +7,7 @@ import pandas as pd
 
 from .normalize import (
     attach_player_keys,
+    canonical_club,
     fold,
     load_player_aliases,
     load_unassigned_dorsals,
@@ -36,6 +37,19 @@ _COACH_COLS = ["coach_key", "coach_display", "variantes", "clubes", "partidos", 
 def _load_records(staging_dir: Path) -> list[dict]:
     return [json.loads(p.read_text(encoding="utf-8"))
             for p in sorted(staging_dir.glob("*.json"))]
+
+
+def _with_canonical_clubs(rec: dict, aliases: dict[str, str]) -> dict:
+    """El registro con el nombre normalizado de cada club (partido, goles, alineaciones y tarjetas); el staging conserva lo que escribió el sitio."""
+    if not aliases:
+        return rec
+    fix = lambda name: canonical_club(name, aliases)  # noqa: E731
+    return {
+        **rec,
+        "local": fix(rec["local"]),
+        "visitante": fix(rec["visitante"]),
+        **{key: [{**row, "equipo": fix(row.get("equipo"))} for row in rec.get(key, [])] for key in ("goals", "lineups", "cards")},
+    }
 
 
 def _enrich_matches(matches: pd.DataFrame) -> pd.DataFrame:
@@ -78,12 +92,13 @@ def _coaches(matches: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path: Path | None = None, unassigned_dorsals_path: Path | None = None,
-                  season: int | None = None) -> dict:
+                  season: int | None = None, club_aliases: dict[str, str] | None = None) -> dict:
     """Staging JSON -> parquets curados con claves normalizadas, tablas de jugadores y técnicos y reporte de calidad.
 
     Las columnas originales se conservan tal cual; lo normalizado va en columnas nuevas. Devuelve un resumen."""
     curated_dir.mkdir(parents=True, exist_ok=True)
-    records = _load_records(staging_dir)
+    club_aliases = club_aliases or {}
+    records = [_with_canonical_clubs(r, club_aliases) for r in _load_records(staging_dir)]
 
     matches, goals, lineups, cards = [], [], [], []
     for r in records:
@@ -120,7 +135,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
     for frame, columns in ((df_lineups, ("dorsal", "min_entra", "min_sale", "nota")), (df_goals, ("minuto",)), (df_cards, ("minuto",))):
         for col in columns:
             frame[col] = pd.to_numeric(frame[col], errors="coerce")
-    df_lineups = unassign_dorsals(df_lineups, load_unassigned_dorsals(unassigned_dorsals_path))
+    df_lineups = unassign_dorsals(df_lineups, load_unassigned_dorsals(unassigned_dorsals_path, club_aliases))
 
     if df_lineups.empty:
         for frame in (df_lineups, df_goals, df_cards):
@@ -128,7 +143,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
                 frame[col] = pd.Series(dtype="object")
         players, review = pd.DataFrame(columns=_PLAYER_COLS), pd.DataFrame()
     else:
-        df_lineups, players, review = resolve_players(df_lineups, aliases=load_player_aliases(player_aliases_path))
+        df_lineups, players, review = resolve_players(df_lineups, aliases=load_player_aliases(player_aliases_path, club_aliases))
         df_goals = attach_player_keys(df_goals, df_lineups, club_col="equipo_jugador")
         df_cards = attach_player_keys(df_cards, df_lineups)
 

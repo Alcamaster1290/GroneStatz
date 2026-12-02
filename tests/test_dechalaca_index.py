@@ -123,3 +123,49 @@ def test_parse_index_quita_tambien_el_prefijo_finalizado() -> None:
     (m,) = parse_index(html, fase="fase-regional", base_url=base)
 
     assert (m.local, m.visitante, m.walkover) == ("Patriotas FC", "Huaral", False)
+
+
+FASE_L2 = "https://dechalaca.com/fichas/liga2-2026-fase-regional"
+
+
+def _indice(*enlaces: tuple[str, str]) -> str:
+    return "<html><body>" + "".join(f'<a href="{href}">{texto}</a>' for href, texto in enlaces) + "</body></html>"
+
+
+def test_parse_index_reconoce_cualquier_guion_en_el_marcador() -> None:
+    """Liga 3 2026 escribe `UDA 0 – Ecosem Pasco 0` (guion largo) y el lector solo conocía el corto: 10 partidos se perdían."""
+    html = _indice((FASE_L2 + "/uda-–-ecosem-pasco", "FINAL: UDA 0 – Ecosem Pasco 0"), (FASE_L2 + "/a-b", "A 1 — B 2"), (FASE_L2 + "/c-d", "C 3 − D 4"))
+
+    matches = parse_index(html, fase="fase-regional", base_url=FASE_L2)
+
+    assert [(m.local, m.goles_local, m.visitante, m.goles_visitante) for m in matches] == [("UDA", 0, "Ecosem Pasco", 0), ("A", 1, "B", 2), ("C", 3, "D", 4)]
+
+
+def test_parse_other_folders_devuelve_las_fichas_que_el_indice_lista_pero_cuelgan_de_otra_carpeta() -> None:
+    """El sitio archiva algunas fichas bajo otra competición (`liga3-2026-fase-regional/...` para un partido de Liga 2) aunque el índice de la fase las lista."""
+    from gronestats.scrapers.dechalaca.index_scraper import parse_other_folders
+
+    html = _indice(
+        (FASE_L2 + "/pirata-comercio", "Pirata 1 - Comercio 0"),   # de la carpeta de la fase: no es de este lector
+        ("https://dechalaca.com/fichas/liga3-2026-fase-regional/en-vivo-pirata-0-llacuabamba-0", "Pirata 3 - Llacuabamba 1"),
+        ("https://dechalaca.com/fichas/liga1-2026-apertura/santos-fc-bentin-tacna-heroica", "FINAL: Santos FC 2 – Bentín Tacna Heroica 1"),
+        ("https://dechalaca.com/fichas/liga2-fase-2-2021-/", "Liga2 - Fase 2 2021"),                          # enlace del menú, sin marcador
+        ("https://dechalaca.com/fichas/liga3-2026-fase-regional/pagina-2-50", "2"),                           # paginador
+        ("https://dechalaca.com/noticias/seccion/otra", "Noticia 1 - Otra 2"),                                # no es una ficha
+    )
+
+    found = parse_other_folders(html, fase="fase-regional", base_url=FASE_L2)
+
+    assert [(m.match_id, m.fase, m.local, m.goles_local, m.visitante, m.goles_visitante) for m in found] == [
+        ("en-vivo-pirata-0-llacuabamba-0", "fase-regional", "Pirata", 3, "Llacuabamba", 1),
+        ("santos-fc-bentin-tacna-heroica", "fase-regional", "Santos FC", 2, "Bentín Tacna Heroica", 1),
+    ]
+    assert found[0].url == "https://dechalaca.com/fichas/liga3-2026-fase-regional/en-vivo-pirata-0-llacuabamba-0"
+
+
+def test_parse_other_folders_respeta_el_filtro_de_equipos() -> None:
+    from gronestats.scrapers.dechalaca.index_scraper import parse_other_folders
+
+    html = _indice(("https://dechalaca.com/fichas/liga3-2026-fase-regional/a", "Pirata 3 - Llacuabamba 1"), ("https://dechalaca.com/fichas/liga3-2026-fase-regional/b", "Cristal 1 - Boys 0"))
+
+    assert [m.local for m in parse_other_folders(html, fase="f", base_url=FASE_L2, teams=("pirata",))] == ["Pirata"]

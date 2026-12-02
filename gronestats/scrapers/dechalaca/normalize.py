@@ -97,12 +97,30 @@ def canonical_spelling(variants: Counter) -> str:
     return sorted(variants.items(), key=lambda kv: (-kv[1], not has_accents(kv[0]), kv[0]))[0][0]
 
 
-def load_player_aliases(path: Path | None) -> dict[tuple[str, str], str]:
-    """Alias revisados a mano (`club,variante,canonico`): {(club, clave de la variante): clave canónica}."""
+def load_club_aliases(path: Path | None, league: str) -> dict[str, str]:
+    """Nombres de club normalizados a mano (`liga,variante,club,evidencia`) de una liga: {variante plegada: nombre del club}.
+
+    El sitio escribe un mismo club de varias formas (`Aurich`, `Juan Aurich`; `Pacífico`, `Pacifico FC`, `Pacífico FC`) y sin esto un club se parte en varios."""
     if path is None or not Path(path).exists():
         return {}
     with Path(path).open(encoding="utf-8-sig", newline="") as fh:
-        return {(fold(r["club"]), person_key(r["variante"])): person_key(r["canonico"]) for r in csv.DictReader(fh) if r.get("canonico")}
+        return {fold(r["variante"]): r["club"] for r in csv.DictReader(fh) if r.get("club") and r["liga"] == league}
+
+
+def canonical_club(name: object, aliases: dict[str, str]) -> object:
+    """El nombre normalizado del club, o el mismo nombre si no tiene alias."""
+    return aliases.get(fold(name), name)
+
+
+def load_player_aliases(path: Path | None, club_aliases: dict[str, str] | None = None) -> dict[tuple[str, str], str]:
+    """Alias revisados a mano (`club,variante,canonico`): {(club, clave de la variante): clave canónica}.
+
+    El club de cada fila vale con cualquiera de sus grafías: se pasa por `club_aliases` para compararlo con el nombre normalizado."""
+    if path is None or not Path(path).exists():
+        return {}
+    clubs = club_aliases or {}
+    with Path(path).open(encoding="utf-8-sig", newline="") as fh:
+        return {(fold(canonical_club(r["club"], clubs)), person_key(r["variante"])): person_key(r["canonico"]) for r in csv.DictReader(fh) if r.get("canonico")}
 
 
 def load_score_overrides(path: Path | None, league: str, season: int) -> dict[str, tuple[int, int]]:
@@ -117,12 +135,13 @@ def load_score_overrides(path: Path | None, league: str, season: int) -> dict[st
         }
 
 
-def load_unassigned_dorsals(path: Path | None) -> set[tuple[str, str, int]]:
-    """Dorsales que se dejan vacíos a mano (`club,jugador,dorsal`): {(club, clave del jugador, dorsal)}."""
+def load_unassigned_dorsals(path: Path | None, club_aliases: dict[str, str] | None = None) -> set[tuple[str, str, int]]:
+    """Dorsales que se dejan vacíos a mano (`club,jugador,dorsal`): {(club, clave del jugador, dorsal)}. El club se normaliza como en `load_player_aliases`."""
     if path is None or not Path(path).exists():
         return set()
+    clubs = club_aliases or {}
     with Path(path).open(encoding="utf-8-sig", newline="") as fh:
-        return {(fold(r["club"]), person_key(r["jugador"]), int(r["dorsal"])) for r in csv.DictReader(fh) if r.get("dorsal")}
+        return {(fold(canonical_club(r["club"], clubs)), person_key(r["jugador"]), int(r["dorsal"])) for r in csv.DictReader(fh) if r.get("dorsal")}
 
 
 def unassign_dorsals(lineups: pd.DataFrame, unassigned: set[tuple[str, str, int]]) -> pd.DataFrame:

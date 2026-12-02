@@ -167,3 +167,37 @@ def test_los_marcadores_verificados_se_leen_por_liga_y_temporada(tmp_path: Path)
     assert load_score_overrides(csv, "Liga 2 Peru", 2025) == {"fase-regional-cantolao-santos-fc": (1, 2)}
     assert load_score_overrides(csv, "Liga 3 Peru", 2025) == {}
     assert load_score_overrides(None, "Liga 2 Peru", 2025) == {} and load_score_overrides(tmp_path / "no.csv", "Liga 2 Peru", 2025) == {}
+
+
+def test_los_alias_de_clubes_se_leen_por_liga_sin_importar_tildes_ni_mayusculas_y_sin_archivo_no_hay_ninguno(tmp_path: Path) -> None:
+    from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
+
+    csv = tmp_path / "alias_clubes.csv"
+    csv.write_text(
+        "liga,variante,club,evidencia\n"
+        "Liga 2 Peru,Aurich,Juan Aurich,Wikipedia\n"
+        "Liga 3 Peru,Pacífico,Pacífico FC,mismo grupo\n"
+        "Liga 3 Peru,PACIFICO FC,Pacífico FC,mismo grupo\n"
+        "Liga 3 Peru,Melgar,Melgar B,rival del grupo 4\n",
+        encoding="utf-8",
+    )
+
+    aliases = load_club_aliases(csv, "Liga 3 Peru")
+
+    assert aliases == {"pacifico": "Pacífico FC", "pacifico fc": "Pacífico FC", "melgar": "Melgar B"}   # solo las de su liga
+    assert canonical_club("Pacifico", aliases) == "Pacífico FC" and canonical_club("Cienciano B", aliases) == "Cienciano B"
+    assert load_club_aliases(None, "Liga 3 Peru") == {} and load_club_aliases(tmp_path / "no.csv", "Liga 3 Peru") == {}
+    assert load_club_aliases(csv, "Liga 1 Peru") == {}
+
+
+def test_los_alias_de_jugadores_y_los_dorsales_sin_asignar_siguen_valiendo_con_el_nombre_canonico_del_club(tmp_path: Path) -> None:
+    from gronestats.scrapers.dechalaca.normalize import load_unassigned_dorsals
+
+    aliases = {"huaral": "Unión Huaral"}
+    jugadores = tmp_path / "alias.csv"
+    jugadores.write_text('club,variante,canonico\nHuaral,"Uriarte, Roimer","Uriarte, Roiner"\n', encoding="utf-8")
+    dorsales = tmp_path / "sin_asignar.csv"
+    dorsales.write_text('club,jugador,dorsal\nHuaral,"Déza, Patrick",22\n', encoding="utf-8")
+
+    assert load_player_aliases(jugadores, aliases) == {("union huaral", "roimer uriarte"): "roiner uriarte"}
+    assert load_unassigned_dorsals(dorsales, aliases) == {("union huaral", "deza patrick", 22)}

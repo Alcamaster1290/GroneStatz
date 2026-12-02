@@ -575,3 +575,120 @@ def test_el_staging_guarda_los_goles_que_cuenta_el_articulo(tmp_path, monkeypatc
 
     rec = json.loads((layout.staging_dir / "fase-regional-alianza-lima-b-boys-b.json").read_text(encoding="utf-8"))
     assert rec["articulo_goles"] == [3, 0]   # «Braidy Paz, Mauricio Arrasco y Said Peralta (Alianza Lima B)»; Boys B sin goles
+
+
+def test_reparse_normaliza_los_nombres_de_club_con_la_tabla_de_alias_de_su_liga(tmp_path) -> None:
+    import pandas as pd
+
+    layout = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    slug = "alianza-lima-b-boys-b"
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text((FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "fase-regional", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
+          "url": "https://dechalaca.com/fichas/liga3-2025-fase-regional/" + slug}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    csv = tmp_path / "alias_clubes.csv"
+    csv.write_text("liga,variante,club,evidencia" + chr(10) + "Liga 3 Peru,Boys B,Sport Boys B,Wikipedia" + chr(10) + "Liga 2 Peru,Alianza Lima B,No Aplica,otra liga" + chr(10), encoding="utf-8")
+
+    run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, club_aliases_path=csv)
+
+    matches = pd.read_parquet(layout.curated_dir / "matches.parquet")
+    assert matches.loc[0, "visitante"] == "Sport Boys B" and matches.loc[0, "local"] == "Alianza Lima B"
+    assert set(pd.read_parquet(layout.curated_dir / "lineups.parquet")["equipo"]) == {"Alianza Lima B", "Sport Boys B"}
+    rec = __import__("json").loads((layout.staging_dir / f"fase-regional-{slug}.json").read_text(encoding="utf-8"))
+    assert rec["visitante"] == "Boys B"   # el staging conserva lo que escribió el sitio
+
+
+_L2 = "https://dechalaca.com/fichas/liga2-2026-"
+
+
+def _indice_de_prueba(*enlaces: tuple[str, str]) -> str:
+    return "<html><body>" + "".join(f'<a href="{href}">{texto}</a>' for href, texto in enlaces) + "</body></html>"
+
+
+def _descubrir(tmp_path, regional: str, final: str, **kwargs):
+    from unittest import mock
+
+    comp = Competition("Liga 2 Peru", 2026, (Phase("fase-regional", _L2 + "fase-regional"), Phase("fase-final", _L2 + "fase-final")), None)
+    paginas = {_L2 + "fase-regional": regional, _L2 + "fase-final": final}
+    with mock.patch.object(run, "fetch_html", lambda url, *a, **k: paginas[url]):
+        return run.discover_matches(comp, comp.layout(tmp_path), **kwargs)
+
+
+def test_discover_suma_las_fichas_de_otra_carpeta_solo_si_sus_dos_clubes_juegan_la_competicion(tmp_path) -> None:
+    regional = _indice_de_prueba(
+        (_L2 + "fase-regional/pirata-comercio", "Pirata 1 - Comercio 0"),
+        (_L2 + "fase-regional/comercio-llacuabamba", "Comercio 2 - Llacuabamba 2"),
+        ("https://dechalaca.com/fichas/liga3-2026-fase-regional/en-vivo-pirata-0-llacuabamba-0", "Pirata 3 - Llacuabamba 1"),   # archivada en otra competición: sus dos clubes juegan aquí
+        ("https://dechalaca.com/fichas/liga1-2026-clausura/cristal-alianza-lima", "Cristal 1 - Alianza Lima 0"),                # un partido de Liga 1 de la barra lateral: no
+    )
+    final = _indice_de_prueba(
+        (_L2 + "fase-final/llacuabamba-pirata", "Llacuabamba 0 - Pirata 0"),
+        (_L2 + "fase-regional/comercio-pirata", "FINAL: Comercio 1 – Pirata 1"),   # lo lista el índice de la fase final aunque cuelgue de la carpeta de la regional
+    )
+
+    matches = _descubrir(tmp_path, regional, final)
+
+    assert [(m.fase, m.match_id) for m in matches] == [
+        ("fase-regional", "pirata-comercio"), ("fase-regional", "comercio-llacuabamba"), ("fase-regional", "en-vivo-pirata-0-llacuabamba-0"),
+        ("fase-final", "llacuabamba-pirata"), ("fase-final", "comercio-pirata"),
+    ]
+
+
+def test_discover_no_repite_una_ficha_que_otra_fase_ya_trae_en_su_propia_carpeta(tmp_path) -> None:
+    regional = _indice_de_prueba(
+        (_L2 + "fase-regional/pirata-comercio", "Pirata 1 - Comercio 0"),
+        (_L2 + "fase-final/llacuabamba-pirata", "Llacuabamba 0 - Pirata 0"),   # el índice de la regional lista una de la final
+    )
+    final = _indice_de_prueba((_L2 + "fase-final/llacuabamba-pirata", "Llacuabamba 0 - Pirata 0"))
+
+    matches = _descubrir(tmp_path, regional, final)
+
+    assert [(m.fase, m.match_id) for m in matches] == [("fase-regional", "pirata-comercio"), ("fase-final", "llacuabamba-pirata")]
+
+
+def test_discover_distingue_una_ficha_de_otra_carpeta_con_el_mismo_slug_que_una_de_la_fase(tmp_path) -> None:
+    regional = _indice_de_prueba(
+        (_L2 + "fase-regional/pirata-comercio", "Pirata 1 - Comercio 0"),
+        ("https://dechalaca.com/fichas/liga3-2026-fase-regional/pirata-comercio", "Pirata 0 - Comercio 3"),   # otro partido, mismo slug
+    )
+
+    matches = _descubrir(tmp_path, regional, _indice_de_prueba())
+
+    assert len({m.match_id for m in matches}) == 2 and {(m.goles_local, m.goles_visitante) for m in matches} == {(1, 0), (0, 3)}
+
+
+def test_discover_reconoce_los_clubes_con_su_alias_y_con_limite_no_suma_fichas_de_otra_carpeta(tmp_path) -> None:
+    regional = _indice_de_prueba(
+        (_L2 + "fase-regional/aurich-comercio", "Aurich 1 - Comercio 0"),
+        ("https://dechalaca.com/fichas/liga3-2026-fase-regional/juan-aurich-comercio", "Juan Aurich 2 - Comercio 2"),   # `Juan Aurich` es el alias de `Aurich`
+    )
+
+    sin_alias = _descubrir(tmp_path, regional, _indice_de_prueba())
+    con_alias = _descubrir(tmp_path, regional, _indice_de_prueba(), club_aliases={"aurich": "Juan Aurich"})
+    con_limite = _descubrir(tmp_path, regional, _indice_de_prueba(), club_aliases={"aurich": "Juan Aurich"}, limit=5)
+
+    assert len(sin_alias) == 1 and len(con_alias) == 2 and len(con_limite) == 1
+
+
+def test_reparse_con_rediscover_suma_las_fichas_de_otra_carpeta_reconociendo_los_clubes_con_la_tabla_de_alias(tmp_path) -> None:
+    layout = season_layout(2026, league="Liga 2 Peru", repo_root=tmp_path).dechalaca
+    base = "https://dechalaca.com/fichas/liga2-2026-fase-regional"
+    (layout.raw_dir / "index").mkdir(parents=True)
+    (layout.raw_dir / "index" / "fase-regional.html").write_text(
+        f'<a href="{base}/aurich-comercio">Aurich 1 - Comercio 0</a>'
+        '<a href="https://dechalaca.com/fichas/liga3-2026-fase-regional/juan-aurich-comercio">Juan Aurich 2 – Comercio 2</a>', encoding="utf-8")
+    pd_ = __import__("pandas")
+    pd_.DataFrame([{"match_id": "aurich-comercio", "fase": "fase-regional", "local": "Aurich", "visitante": "Comercio", "goles_local": 1, "goles_visitante": 0, "url": base + "/aurich-comercio"}]
+                  ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    catalogo = tmp_path / "catalogo.csv"
+    catalogo.write_text("league,season,phase,url,teams" + chr(10) + f"Liga 2 Peru,2026,fase-regional,{base}," + chr(10), encoding="utf-8")
+    alias = tmp_path / "alias_clubes.csv"
+    alias.write_text("liga,variante,club,evidencia" + chr(10) + "Liga 2 Peru,Aurich,Juan Aurich,Wikipedia" + chr(10), encoding="utf-8")
+
+    run.reparse("Liga 2 Peru", 2026, repo_root=tmp_path, build=False, catalog=catalogo, rediscover=True, club_aliases_path=alias)
+
+    assert sorted(m.match_id for m in run.load_manifest(layout)) == ["aurich-comercio", "juan-aurich-comercio"]
