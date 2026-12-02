@@ -34,11 +34,13 @@ import difflib
 import html as _html
 import re
 import unicodedata
+from collections import Counter
 from typing import Any
 
 from bs4 import BeautifulSoup
 
 from .models import Match
+from .repair import repair_sheet
 
 __all__ = ["extract_sheet_url", "has_row_headers", "has_sheet_table", "parse_ficha_sheet"]
 
@@ -151,15 +153,16 @@ def parse_ficha_sheet(sheet_html: str, *, match: Match, row_headers: bool = True
     cards = _parse_cards(rows, match)
     goals = _parse_goals(rows, match)
     notes += _resolve_scorers(goals, lineups, match)
+    notes += repair_sheet(goals, lineups, match)
 
     return {"meta": meta, "goals": goals, "lineups": lineups, "cards": cards, "notes": notes}
 
 
 def _resolve_scorers(goals: list[dict], lineups: list[dict], match: Match) -> list[str]:
-    """Reescribe al goleador con la grafía de la alineación cuando su nombre solo difiere por una errata.
+    """Reescribe al goleador con la grafía de la alineación cuando su nombre solo difiere por una errata o por nombres de pila de más o de menos.
 
-    Se busca en la alineación del club del anotador (el rival, si es autogol) y solo se acepta un único nombre muy parecido
-    (`_CLOSE_NAME_RATIO`); si hay dos o ninguno el nombre se deja como está y el control de calidad lo señala. Cada cambio se anota."""
+    Se busca en la alineación del club del anotador (el rival, si es autogol) y solo se acepta un único candidato (ver `_similar_name`);
+    si hay dos o ninguno el nombre se deja como está y el control de calidad lo señala. Cada cambio se anota."""
     notes: list[str] = []
     pools: dict[str, dict[str, str]] = {}
     for p in lineups:
@@ -170,11 +173,48 @@ def _resolve_scorers(goals: list[dict], lineups: list[dict], match: Match) -> li
         key = _norm_name(goal["jugador"])
         if key in pool:
             continue
-        close = difflib.get_close_matches(key, list(pool), n=2, cutoff=_CLOSE_NAME_RATIO)
-        if len(close) == 1:
-            notes.append(f"gol de {club}: «{goal['jugador']}» se asoció a «{pool[close[0]]}» por parecido")
-            goal["jugador"] = pool[close[0]]
+        found = _similar_name(key, list(pool))
+        if found:
+            reason, name = found
+            notes.append(f"gol de {club}: «{goal['jugador']}» se asoció a «{pool[name]}» {reason}")
+            goal["jugador"] = pool[name]
     return notes
+
+
+def _words(name: str) -> list[str]:
+    return re.findall(r"[A-Z0-9]+", _norm_name(name))
+
+
+def _contains_the_other(a: list[str], b: list[str]) -> bool:
+    """¿Todas las palabras de uno están en el otro, que trae más? El más corto debe tener al menos dos (apellido y un nombre de pila): una sola no identifica."""
+    small, big = sorted((set(a), set(b)), key=len)
+    return len(small) >= 2 and small < big
+
+
+def _same_letters_moved(a: list[str], b: list[str]) -> bool:
+    """¿Mismas palabras salvo una, escrita con las mismas letras en otro orden (`Áxel` / `Álex`)? Con al menos dos palabras: el apellido coincide."""
+    only_a, only_b = Counter(a) - Counter(b), Counter(b) - Counter(a)
+    if len(a) < 2 or sum(only_a.values()) != 1 or sum(only_b.values()) != 1:
+        return False
+    (x,), (y,) = only_a, only_b
+    return sorted(x) == sorted(y)
+
+
+def _similar_name(key: str, pool: list[str]) -> tuple[str, str] | None:
+    """(motivo, nombre) del único nombre de `pool` que se parece a `key`, o `None` si no hay ninguno o hay dos.
+
+    Se prueba de lo más a lo menos estricto: a una errata de distancia (`_CLOSE_NAME_RATIO`), con nombres de pila de más o de menos
+    (`Cuero, José` / `Cuero, José Adalberto`) y con un nombre de pila de las mismas letras en otro orden. Dos candidatos del mismo criterio no se desempatan."""
+    words = _words(key)
+    criteria = (
+        ("por parecido", difflib.get_close_matches(key, pool, n=2, cutoff=_CLOSE_NAME_RATIO)),
+        ("por nombres de pila de más o de menos", [n for n in pool if _contains_the_other(words, _words(n))]),
+        ("por las mismas letras en otro orden", [n for n in pool if _same_letters_moved(words, _words(n))]),
+    )
+    for reason, names in criteria:
+        if names:
+            return (reason, names[0]) if len(names) == 1 else None
+    return None
 
 
 def _empty_meta() -> dict:

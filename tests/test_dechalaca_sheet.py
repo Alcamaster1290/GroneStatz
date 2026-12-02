@@ -480,3 +480,88 @@ def test_un_goleador_ambiguo_o_sin_parecido_no_se_reescribe() -> None:
 
     assert [g["jugador"] for g in result["goals"]] == ["Medina, Wildins", "Pérez, Roberto"]
     assert not any("gol de" in n for n in result["notes"])
+
+
+def _hoja_con_jugadores(locales: list[str], visitantes: list[str], goles: list[list[str]]) -> str:
+    filas = [_row(["8", "#", "Jugadores", "1A", "2A", "TR", "Nota", "#", "Jugadores", "1A", "2A", "TR", "Nota"])]
+    for i, (local, visita) in enumerate(zip(locales, visitantes), start=1):
+        filas.append(_row([str(8 + i), str(i), local, "", "", "", "", str(i), visita, "", "", "", ""]))
+    filas.append(_row(["40", "MIN", "Anotador", "Cuerpo", "Tipo", "MIN", "Anotador", "Cuerpo", "Tipo"]))
+    return "<html><body><table>" + "".join(filas) + "".join(_row(g) for g in goles) + "</table></body></html>"
+
+
+def _goleador_local(nombre: str) -> list[list[str]]:
+    return [["41", "25", nombre, "Derecha", "Jugada", "", "", "", ""]]
+
+
+def _tahuishco(goles_local: int = 1) -> Match:
+    return Match(match_id="x", fase="f", url="", local="AD Tahuishco", visitante="Ucayali FC", goles_local=goles_local, goles_visitante=0)
+
+
+def test_un_goleador_con_mas_nombres_de_pila_que_la_alineacion_se_asocia_al_jugador_de_su_equipo() -> None:
+    """Binacional 2020: el gol de `Rodríguez, Marco Aldair` y la alineación con `Rodríguez, Aldair` eran dos personas y el gol salía como error."""
+    sheet = _hoja_con_jugadores(["Rodríguez, Aldair", "Bravo, Luis"], ["Soto, Ana", "Ruiz, Leo"], _goleador_local("Rodríguez, Marco Aldair"))
+
+    result = parse_ficha_sheet(sheet, match=_tahuishco())
+
+    assert result["goals"][0]["jugador"] == "Rodríguez, Aldair"
+    assert any("Rodríguez, Marco Aldair" in n and "Rodríguez, Aldair" in n and "se asoció" in n for n in result["notes"])
+
+
+def test_un_goleador_con_menos_nombres_de_pila_que_la_alineacion_se_asocia_al_jugador_de_su_equipo() -> None:
+    sheet = _hoja_con_jugadores(["Cuero, José Adalberto", "Bravo, Luis"], ["Soto, Ana", "Ruiz, Leo"], _goleador_local("Cuero, José"))
+
+    assert parse_ficha_sheet(sheet, match=_tahuishco())["goals"][0]["jugador"] == "Cuero, José Adalberto"
+
+
+def test_un_goleador_que_cabe_en_dos_jugadores_del_equipo_no_se_reescribe() -> None:
+    sheet = _hoja_con_jugadores(["García, Luis Miguel", "García, Luis Alberto"], ["Soto, Ana", "Ruiz, Leo"], _goleador_local("García, Luis"))
+
+    result = parse_ficha_sheet(sheet, match=_tahuishco())
+
+    assert result["goals"][0]["jugador"] == "García, Luis" and not any("gol de" in n for n in result["notes"])
+
+
+def test_un_goleador_con_otro_nombre_de_pila_no_se_asocia_al_del_mismo_apellido() -> None:
+    sheet = _hoja_con_jugadores(["Rojas, Fabio", "Bravo, Luis"], ["Soto, Ana", "Ruiz, Leo"], _goleador_local("Rojas, Renato"))
+
+    assert parse_ficha_sheet(sheet, match=_tahuishco())["goals"][0]["jugador"] == "Rojas, Renato"
+
+
+def test_un_goleador_de_una_sola_palabra_no_se_asocia_a_nadie() -> None:
+    sheet = _hoja_con_jugadores(["Gómez, Juan", "Bravo, Luis"], ["Soto, Ana", "Ruiz, Leo"], _goleador_local("Gómez"))
+
+    assert parse_ficha_sheet(sheet, match=_tahuishco())["goals"][0]["jugador"] == "Gómez"
+
+
+def test_un_goleador_con_las_letras_del_nombre_de_pila_cambiadas_de_lugar_se_asocia_al_unico_del_apellido() -> None:
+    """Universitario 2021: `Valera. Áxel` en la hoja de goles y `Valera, Álex` en la alineación."""
+    sheet = _hoja_con_jugadores(["Valera, Álex", "Urruti, Luis"], ["Soto, Ana", "Ruiz, Leo"], _goleador_local("Valera. Áxel"))
+
+    result = parse_ficha_sheet(sheet, match=_tahuishco())
+
+    assert result["goals"][0]["jugador"] == "Valera, Álex" and any("Valera. Áxel" in n and "Valera, Álex" in n for n in result["notes"])
+
+
+def test_un_goleador_con_otro_nombre_de_pila_que_no_comparte_todas_las_letras_no_se_asocia() -> None:
+    sheet = _hoja_con_jugadores(["Pérez, Josué", "Bravo, Luis"], ["Soto, Ana", "Ruiz, Leo"], _goleador_local("Pérez, Jesús"))
+
+    assert parse_ficha_sheet(sheet, match=_tahuishco())["goals"][0]["jugador"] == "Pérez, Jesús"
+
+
+def test_el_autogol_con_el_nombre_incompleto_se_busca_en_la_alineacion_del_rival() -> None:
+    sheet = _hoja_con_jugadores(["Bravo, Luis", "Bravo, Pedro"], ["Medina, Andrés Felipe", "Ruiz, Leo"], [["41", "25", "Medina, Andrés", "Derecha", "Autogol", "", "", "", ""]])
+
+    goal = parse_ficha_sheet(sheet, match=_tahuishco())["goals"][0]
+
+    assert goal["equipo"] == "AD Tahuishco" and goal["es_autogol"] is True and goal["jugador"] == "Medina, Andrés Felipe"
+
+
+def test_la_hoja_corrige_un_autogol_sin_marcar_y_lo_anota() -> None:
+    """Stein 2022: `Quina, Nelinho` (de Universitario) figuraba como gol de Stein sin la marca de autogol, y el marcador 1-0 solo cuadra así."""
+    sheet = _hoja_con_jugadores(["Bravo, Luis", "Ruiz, Leo"], ["Quina, Nelinho", "Soto, Ana"], _goleador_local("Quina, Nelinho"))
+
+    result = parse_ficha_sheet(sheet, match=_tahuishco())
+
+    assert result["goals"][0]["es_autogol"] is True and result["goals"][0]["equipo"] == "AD Tahuishco"
+    assert any("Quina, Nelinho" in n and "autogol" in n for n in result["notes"])
