@@ -1,0 +1,188 @@
+from __future__ import annotations
+
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from gronestats.web_bundle import competitions_structure as cst
+from tests.fixtures.competitions_inputs import L3_FIRST_DAY, SEASON, make_competition_inputs
+
+HEADER = "liga,temporada,fase,grupo,vueltas,club,evidencia\n"
+
+
+def _structure(tmp_path: Path, rows: list[str], alias: Path | None = None) -> cst.Structure:
+    path = tmp_path / "estructura.csv"
+    path.write_text(HEADER + "".join(rows), encoding="utf-8-sig")
+    return cst.load_structure(path, alias)
+
+
+def _row(grupo: str, club: str, *, liga: str = "liga-2", fase: str = "fase-regional", vueltas: int = 2, evidencia: str = "Wikipedia") -> str:
+    return f"{liga},2025,{fase},{grupo},{vueltas},{club},{evidencia}\n"
+
+
+def _matches(*rows: tuple) -> pd.DataFrame:
+    """(fase, match_key, local, visitante) de Liga 2 2025."""
+    return pd.DataFrame([{"liga": "liga-2", "season": 2025, "fase": f, "match_key": k, "local": h, "visitante": a} for f, k, h, a in rows])
+
+
+# --- cargadores ----------------------------------------------------------
+
+def test_los_cargadores_devuelven_vacio_si_no_hay_archivo(tmp_path: Path) -> None:
+    for missing in (None, tmp_path / "no.csv"):
+        assert cst.load_structure(missing) == cst.Structure((), ())
+        assert cst.load_match_exceptions(missing) == {}
+        assert cst.load_adjustments(missing).empty and list(cst.load_adjustments(missing).columns) == cst.ADJUSTMENT_COLUMNS
+        assert cst.load_gap_rules(missing) == []
+
+
+def test_la_estructura_se_lee_con_alias_vueltas_y_tipo_de_grupo(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+
+    structure = cst.load_structure(inputs.support_dir / "competiciones_estructura.csv", inputs.alias_path)
+
+    assert structure.errors == () and len(structure.groups) == 7
+    by_key = {(g.liga, g.phase, g.key): g for g in structure.groups}
+    group2 = by_key[("liga-2", "fase-regional", "grupo-2")]
+    assert group2.clubs == ("Épsilon FC", "Zeta FC", "Eta FC") and group2.legs == 1 and group2.kind == "tabla"   # `Eta` se resolvió con el alias
+    final = by_key[("liga-2", "definiciones", "final")]
+    assert final.kind == "serie" and final.legs == 2 and final.n_expected == 2
+    assert by_key[("liga-2", "fase-regional", "grupo-1")].n_expected == 12 and group2.n_expected == 3                # 4 clubes ida y vuelta; 3 clubes una rueda
+    assert by_key[("liga-2", "fase-regional", "grupo-1")].club_keys >= {"alfa-fc", "delta-fc"}
+
+
+def test_vueltas_inconsistentes_o_fuera_de_rango_son_error(tmp_path: Path) -> None:
+    rows = [_row("Grupo 1", "A", vueltas=2), _row("Grupo 1", "B", vueltas=1), _row("Grupo 1", "C", vueltas=2)]
+    assert any("vueltas" in e and "Grupo 1" in e for e in _structure(tmp_path, rows).errors)
+    assert any("vueltas" in e for e in _structure(tmp_path, [_row("Grupo 1", c, vueltas=3) for c in "ABC"]).errors)
+
+
+def test_un_grupo_de_un_solo_club_y_un_club_repetido_en_el_grupo_son_error(tmp_path: Path) -> None:
+    assert any("al menos dos clubes" in e for e in _structure(tmp_path, [_row("Grupo 1", "A")]).errors)
+    assert any("repetido" in e for e in _structure(tmp_path, [_row("Grupo 1", "A"), _row("Grupo 1", "A"), _row("Grupo 1", "B")]).errors)
+
+
+def test_un_club_solo_puede_estar_en_un_grupo_tabla_por_fase_pero_en_varias_series(tmp_path: Path) -> None:
+    tablas = [_row("Grupo 1", c) for c in "ABC"] + [_row("Grupo 2", c) for c in "CDE"]
+    assert any("más de un grupo" in e and "C" in e for e in _structure(tmp_path, tablas).errors)
+    series = [_row("Semifinal 1", c, fase="definiciones") for c in "AB"] + [_row("Final", c, fase="definiciones") for c in "AC"]
+    assert _structure(tmp_path, series).errors == ()
+
+
+def test_una_liga_o_temporada_desconocida_es_error(tmp_path: Path) -> None:
+    assert any("liga" in e for e in _structure(tmp_path, [_row("G", "A", liga="liga-9")]).errors)
+    path = tmp_path / "estructura.csv"
+    path.write_text(HEADER + "liga-2,dos mil,fase-regional,G,2,A,x\n", encoding="utf-8")
+    assert any("temporada" in e for e in cst.load_structure(path).errors)
+
+
+def test_las_filas_sin_verificar_se_cuentan_por_grupo(tmp_path: Path) -> None:
+    rows = [_row("Grupo 1", "A"), _row("Grupo 1", "B", evidencia="sin verificar: resumen de Wikipedia"), _row("Grupo 1", "C", evidencia="Sin verificar")]
+
+    (group,) = _structure(tmp_path, rows).groups
+
+    assert group.unverified == 2
+
+
+def test_las_excepciones_ajustes_y_reglas_de_hueco_se_leen_con_alias(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    support = inputs.support_dir
+
+    exceptions = cst.load_match_exceptions(support / "competiciones_partidos.csv")
+    assert exceptions == {("liga-3", SEASON, f"{L3_FIRST_DAY.replace(day=24).isoformat()}|pegaso fc|sirena fc"): ("fase-final", "grupo-a")}
+
+    adjustments = cst.load_adjustments(support / "competiciones_ajustes_tabla.csv", inputs.alias_path)
+    assert list(adjustments.columns) == cst.ADJUSTMENT_COLUMNS and len(adjustments) == 2
+    assert adjustments.set_index("club")["puntos"].to_dict() == {"Alfa FC": 2, "Beta FC": -2}
+    assert set(adjustments["group_key"]) == {"campeonato-a"}
+
+    rules = cst.load_gap_rules(support / "competiciones_huecos.csv", inputs.alias_path)
+    assert {(r.tipo, r.category) for r in rules} == {("pareja", "retiro"), ("pareja", "por_jugar"), ("partido", "no_disponible_en_origen")}
+    retiro = next(r for r in rules if r.category == "retiro")
+    assert (retiro.club, retiro.rival, retiro.phase, retiro.group_key) == ("Delta FC", "", "fase-regional", "grupo-1")
+
+
+# --- asignación de partidos a grupos -------------------------------------
+
+def test_cada_partido_cae_en_el_unico_grupo_de_su_fase_que_contiene_a_los_dos_clubes(tmp_path: Path) -> None:
+    structure = _structure(tmp_path, [_row("Grupo 1", c) for c in "ABC"] + [_row("Grupo 2", c) for c in "DEF"])
+    matches = _matches(("fase-regional", "k1", "A", "B"), ("fase-regional", "k2", "E", "D"))
+
+    result = cst.assign_groups(matches, structure.groups, {})
+
+    assert result.errors == ()
+    assert result.matches[["phase", "group_key"]].values.tolist() == [["fase-regional", "grupo-1"], ["fase-regional", "grupo-2"]]
+
+
+def test_un_partido_fuera_de_grupo_o_con_un_club_sin_asignar_es_error(tmp_path: Path) -> None:
+    structure = _structure(tmp_path, [_row("Grupo 1", c) for c in "ABC"] + [_row("Grupo 2", c) for c in "DEF"])
+
+    cruzado = cst.assign_groups(_matches(("fase-regional", "k1", "A", "D")), structure.groups, {})
+    ajeno = cst.assign_groups(_matches(("fase-regional", "k2", "A", "Z")), structure.groups, {})
+    otra_fase = cst.assign_groups(_matches(("fase-final", "k3", "A", "B")), structure.groups, {})
+
+    assert any("fuera de grupo" in e and "k1" in e for e in cruzado.errors)
+    assert any("fuera de grupo" in e for e in ajeno.errors) and any("club sin asignar" in e and "Z" in e for e in ajeno.errors)
+    assert any("fuera de grupo" in e for e in otra_fase.errors)
+    assert cruzado.matches["group_key"].isna().all()
+
+
+def test_un_partido_que_cabe_en_dos_grupos_es_ambiguo(tmp_path: Path) -> None:
+    structure = _structure(tmp_path, [_row("Semifinal 1", c, fase="definiciones") for c in "AB"] + [_row("Semifinal 2", c, fase="definiciones") for c in "AB"])
+
+    result = cst.assign_groups(_matches(("definiciones", "k1", "A", "B")), structure.groups, {})
+
+    assert any("ambiguo" in e and "competiciones_partidos.csv" in e for e in result.errors)
+
+
+def test_la_excepcion_por_match_key_mueve_el_partido_a_otra_fase_y_grupo(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    structure = cst.load_structure(inputs.support_dir / "competiciones_estructura.csv", inputs.alias_path)
+    exceptions = cst.load_match_exceptions(inputs.support_dir / "competiciones_partidos.csv")
+    key = f"{date(2025, 5, 24).isoformat()}|pegaso fc|sirena fc"
+    matches = pd.DataFrame([{"liga": "liga-3", "season": SEASON, "fase": "fase-regional", "match_key": key, "local": "Pegaso FC", "visitante": "Sirena FC"}])
+
+    sin_excepcion = cst.assign_groups(matches, structure.groups, {})
+    con_excepcion = cst.assign_groups(matches, structure.groups, exceptions)
+
+    assert any("fuera de grupo" in e for e in sin_excepcion.errors)
+    assert con_excepcion.errors == () and con_excepcion.matches[["phase", "group_key"]].values.tolist() == [["fase-final", "grupo-a"]]
+
+
+def test_una_excepcion_hacia_un_grupo_que_no_existe_o_no_contiene_a_los_clubes_es_error(tmp_path: Path) -> None:
+    structure = _structure(tmp_path, [_row("Grupo 1", c) for c in "ABC"] + [_row("Grupo 2", c, fase="fase-final") for c in "ABD"])
+    matches = _matches(("fase-regional", "k1", "A", "B"))
+
+    sin_grupo = cst.assign_groups(matches, structure.groups, {("liga-2", 2025, "k1"): ("fase-final", "grupo-9")})
+    sin_clubes = cst.assign_groups(matches, structure.groups, {("liga-2", 2025, "k1"): ("fase-regional", "grupo-2")})
+    asignado = cst.assign_groups(matches, structure.groups, {("liga-2", 2025, "k1"): ("fase-final", "grupo-2")})
+
+    assert any("excepción" in e and "grupo-9" in e for e in sin_grupo.errors)
+    assert any("excepción" in e for e in sin_clubes.errors)
+    assert asignado.errors == () and asignado.matches["phase"].tolist() == ["fase-final"]
+
+
+# --- contraste con el calendario -----------------------------------------
+
+def test_infer_components_junta_a_los_clubes_que_se_enfrentan() -> None:
+    components = cst.infer_components([("A", "B"), ("B", "C"), ("D", "E")])
+
+    assert components == [frozenset({"A", "B", "C"}), frozenset({"D", "E"})]
+
+
+def test_el_contraste_senala_el_grupo_que_el_calendario_parte_y_el_club_sin_partidos(tmp_path: Path) -> None:
+    structure = _structure(tmp_path, [_row("Grupo 1", c) for c in "ABCDEF"])
+    matches = _matches(("fase-regional", "k1", "A", "B"), ("fase-regional", "k2", "B", "C"), ("fase-regional", "k3", "D", "E"))
+    assigned = cst.assign_groups(matches, structure.groups, {}).matches
+
+    warnings = cst.contrast(structure.groups, assigned)
+
+    assert any("Grupo 1" in w and "parte" in w for w in warnings)         # {A,B,C} y {D,E} no se enfrentan entre sí
+    assert any("F" in w and "sin partidos" in w for w in warnings)
+
+
+def test_el_contraste_no_se_aplica_a_las_fases_de_series(tmp_path: Path) -> None:
+    structure = _structure(tmp_path, [_row("Final", c, fase="definiciones") for c in "AB"] + [_row("Semifinal", c, fase="definiciones") for c in "CD"])
+    assigned = cst.assign_groups(_matches(("definiciones", "k1", "A", "B")), structure.groups, {}).matches
+
+    assert cst.contrast(structure.groups, assigned) == []
