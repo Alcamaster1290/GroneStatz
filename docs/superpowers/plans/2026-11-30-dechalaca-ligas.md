@@ -650,3 +650,12 @@ Tareas 1 a 6 hechas (commits e7c0ff7, ea1d17b, 5542110, 65440bc, 7ea699b, 77724b
 - **Tarea 6.** `map` usa como alias los nombres del propio bundle y una tabla manual `dechalaca_alias_equipos.csv` (que se crea tras la primera descarga, con sugerencias en `alias_pendientes.csv`).
 
 Pendiente que requiere red (lo corre Alvaro): punto de control 2 (`scrape ... --limit 2` de Liga 1 y Liga 2) y la tarea 7.
+
+---
+
+## Estado al 2026-12-02
+
+- **Tarea 7 hecha.** Liga 1 2020-2026 (2.108 partidos), Liga 2 2020-2026 (1.016) y Liga 3 2025-2026 (665) están descargadas y auditadas. Errores de calidad abiertos: Liga 1, 11; Liga 2, 8; Liga 3, 25.
+- **Se hizo fuera del plan**, todo con pruebas y sin commitear: marcadores verificados con otra fuente (`dechalaca_marcadores_corregidos.csv`); correcciones automáticas de la hoja (`repair.py`: notas fuera de rango, jugador repetido, goleador con otro nombre, autogol o gol en la columna equivocada; la regla «sale sin entrar = titular» se probó y se quitó porque SofaScore la refutó en 12 de 13 casos); tabla de alias de clubes de Liga 2 y 3 (`dechalaca_alias_clubes.csv`); y dos arreglos del lector del índice (fichas archivadas bajo la carpeta de otra competición y marcadores con guion largo). Ver `docs/recursos-dashboard/dechalaca-normalizacion.md` y `dechalaca-catalogo.md`.
+- **Pendiente que requiere red (lo corre Alvaro):** `scrape` de Liga 1 (2021, 2024, 2025, 2026), Liga 2 (2021, 2023, 2025, 2026) y Liga 3 (2025, 2026) para bajar las 92 fichas que el lector ya descubre.
+- **Tareas 8 y 9** (técnicos en el bundle y la API, y selector en la web) siguen sin hacerse. La inclusión de Liga 2 y 3 en la web, que este plan dejaba fuera de alcance, tiene su propio diseño: `docs/superpowers/specs/2026-12-01-ligas-2-y-3-web-design.md`.

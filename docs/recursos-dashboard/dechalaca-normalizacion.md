@@ -18,6 +18,10 @@ Las fichas no traen identificadores: un jugador, un técnico o un partido es tex
 - **Persona (jugador o técnico).** Clave = las palabras del nombre sin tildes, en minúscula, sin puntuación y ordenadas, de modo que `Gallardo, Giordan`, `Gallardo Giordan` y `Giordan Gallardo` coinciden. Para jugadores la identidad es el par club + clave; un técnico se identifica sin club porque cambia de equipo. El nombre mostrado es la grafía más frecuente (a igualdad, la que lleva tildes) pasada de `Apellido, Nombre` a `Nombre Apellido`.
 - **Erratas de letras** (`Whilder` / `Wildher` / `Torrres`) **no se unen solas**: aparecen en `players_review.csv`. Dos grafías que juegan el mismo partido del mismo club son personas distintas y nunca se sugieren. La decisión se anota en `datos-de-apoyo/dechalaca_alias_jugadores.csv` (`club, variante, canonico, evidencia`), y se aplica en la siguiente corrida.
 
+## Nombres de club (Liga 2 y Liga 3)
+
+El sitio escribe un mismo club de varias formas y, como los jugadores se resuelven por el club escrito, sin esto un jugador se parte entre las variantes. `datos-de-apoyo/dechalaca_alias_clubes.csv` (`liga, variante, club, evidencia`) las unifica: `build_parquets` aplica el alias a `local`, `visitante` y al `equipo` de goles, alineaciones y tarjetas antes de resolver jugadores, y el staging conserva lo que escribió el sitio. Los alias de jugadores y los dorsales sin asignar valen con cualquier grafía del club. Cada liga tiene sus filas (`Municipal` es Deportivo Municipal en Liga 2 y 3, pero en Liga 1 no se toca), y un nombre sin alias se deja como viene. El nombre del club es el de Wikipedia; `Los Chankas` reúne `Santa Rosa`, `Chankas` y `Chankas CYC` (el club se renombró el 19-08-2021).
+
 ## Marcadores verificados
 
 El marcador sale del titular de la ficha, y el titular puede estar equivocado: «Cantolao 2 - Santos FC 1» era en realidad 1-2 (la hoja, la descripción de la ficha y Wikipedia coinciden) y «Cantolao 6 - 0 Binacional» era 8-0. Cuando se verifica el resultado con otra fuente se anota en `datos-de-apoyo/dechalaca_marcadores_corregidos.csv` (`league, season, match_uid, goles_local, goles_visitante, evidencia`); `scrape` y `reparse` lo aplican, y el partido lleva una nota `marcador corregido` en `parse_notes`.
@@ -25,6 +29,21 @@ El marcador sale del titular de la ficha, y el titular puede estar equivocado: �
 La otra fuente es Wikipedia o, desde 2022, los datos de SofaScore que ya trae el proyecto (`<temporada>/curated/matches.parquet` y `player_match.parquet`). Solo se corrige cuando esa fuente coincide con los goles que lista la hoja, no por sí sola: así Huancayo-Municipal de 2022 pasó de 2-2 a 2-1 y Alianza Universidad-Cienciano de 2025 de 0-2 a 0-3 (SofaScore, la hoja y, en el primero, el artículo daban lo mismo). Si SofaScore y el titular coinciden y es la hoja la que no lista algún gol (Cusco-Garcilaso de 2024, cuya hoja viene casi vacía), el marcador es correcto y el error se queda como defecto de la hoja.
 
 Para señalar un titular dudoso, el error `goles_vs_marcador` añade que «el titular podría estar equivocado» cuando los goles que cuenta el artículo coinciden con los de la hoja y no con el titular. No hay un aviso aparte por contradecir al artículo: lo lee bien en el 86 % de los partidos y coincide con el titular en el 98 % de esos, pero en todas las discrepancias que quedaban (15 de 1.449) el titular y la hoja estaban de acuerdo, es decir, se equivocaba el artículo (grupos separados con `:`, clubes mal escritos, un gol omitido).
+
+## Correcciones automáticas de la hoja
+
+Justo después de leer cada hoja, `parse_ficha_sheet` corrige defectos que el reporte de calidad ya marcaba como error (`repair.py`, y `_resolve_scorers` en `ficha_sheet.py` para los nombres). Solo actúan cuando la evidencia es unívoca, cada cambio queda en `parse_notes` y en `review_manual.csv` (nada se corrige en silencio) y lo dudoso se deja como estaba para que el reporte lo siga señalando.
+
+| Defecto de la hoja | Corrección | No se toca si |
+|---|---|---|
+| Nota fuera de 0-20 (133, 21) | se deja vacía: no se adivina la que quiso poner | |
+| El mismo jugador dos veces en su club (titular y otra vez en el banco, o la fila copiada) | se conserva la fila que más cuenta (titular o con cambios, luego con nota) y se descarta la repetida con el mismo dorsal o la de banca sin cambios ni nota (una nota indica que jugó) | dos filas que jugaron con dorsales distintos: en Cantolao 2021 `Sánchez, Christián` con el 3 era Arón Sánchez (el 3 de los demás partidos), no una fila repetida de Christian |
+| Goleador con nombres de pila de más o de menos (`Rodríguez, Marco Aldair` / `Rodríguez, Aldair`), o con un nombre de pila de las mismas letras en otro orden (`Valera. Áxel` / `Valera, Álex`) | se asocia al jugador de la alineación de su club | hay dos candidatos, el goleador trae una sola palabra o los nombres de pila son otros (`Rojas, Renato` / `Rojas, Fabio`) |
+| Gol acreditado a un equipo cuyo goleador juega en el rival | autogol sin marcar si el marcador cuadra con los goles como están; gol del equipo del goleador (anotado en la columna equivocada) si el marcador solo cuadra así | el marcador cuadra de las dos formas o de ninguna |
+
+Lo que NO se corrige solo: quien sale sin haber entrado en el bloque de suplentes. Parece un titular mal ubicado, pero SofaScore lo refutó en 12 de los 13 casos que permite contrastar (2022-2026): la hoja tenía al revés la entrada y la salida de un cambio, o se perdió la entrada del suplente, y ascenderlo daría un titular falso (Cristal 2022: Hohberg «sale» en el 61 y jugó 29 minutos). Esos partidos siguen con 9 o 10 titulares en el reporte hasta revisarlos a mano.
+
+El marcador decide en el último caso, así que depende de que el titular sea el correcto (ver «Marcadores verificados»).
 
 ## Comprobaciones (`quality_report.csv`)
 
