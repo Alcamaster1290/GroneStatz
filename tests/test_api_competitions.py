@@ -504,3 +504,8 @@ def test_integers_with_nulls_come_out_as_integers_not_floats(client: TestClient)
 
     assert type(table[0]["adj_pts"]) is int and type(sheet["lineups"]["home"][1]["minute_out"]) is int and type(sheet["goals"][0]["minute"]) is int
     assert type(sheet["lineups"]["home"][1]["rating"]) is float
+
+
+def test_grupo_sin_fase_dice_que_grupo_exige_fase(client: TestClient) -> None:
+    response = client.get(f"{BASE}/partidos", params={"grupo": "grupo-1"})
+    assert response.status_code == 422 and "grupo exige fase" in response.text
