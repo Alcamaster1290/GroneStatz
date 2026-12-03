@@ -188,3 +188,19 @@ Reproducir: `py -3.11 -m gronestats.processing.sofascore_batches player-images`.
 **Tarjetas.** La hoja `Player Stats` (85 columnas) no trae tarjetas por jugador (solo `fouls` y `wasFouled`). `Team Stats` sí trae `Yellow cards` y, cuando las hay, `Red cards` por equipo y partido: 330-343 partidos con amarillas por temporada (2022: 1.930 amarillas y 142 rojas; 2026: 1.362 y 135). Van a la tabla `team_cards` del bundle de servicio (esquema 1.1.0). Las tarjetas por jugador exigirían pedir `/event/{id}/incidents`, una llamada por partido (unos 1.600), sin autorización todavía.
 
 **Monitor.** `data_coverage` clasifica cada partido que falta con el registro de scrapeo: `missing_from_source` (404), `pending` (nunca pedido), `failed` y `blocked`. Solo los tres últimos son recuperables.
+
+## 13. Incidentes por partido: tarjetas, cambios y goles con minuto (autorizado 2026-12-03)
+Alvaro **autorizó explícitamente** (2026-12-03) pedir a SofaScore el endpoint `/event/{id}/incidents`, **una llamada por partido**, para tener la cobertura total de tarjetas por jugador, los cambios con minuto y los goles con minuto (la hoja `Player Stats` no trae tarjetas, ver sección 12). Alcance por fases, con las reglas heredadas (tandas pequeñas, parada al primer 403/challenge, un registro por partido en `scrape_ledger.jsonl`, sin reintentos en bucle, sesión persistente de `sofascore_session`):
+
+1. **Un partido de prueba.** 2. **La temporada 2026.** 3. **Las demás temporadas.**
+
+El modo `incidents` de `sofascore_batches.py` ya está programado y probado con fixtures (sin red). Anexa un registro por partido a `<temporada>/raw/incidents.jsonl` con `{"match_id", "incidents": [{type: card|substitution|goal, class, minute, added_time, is_home, player_id, player_name, player_in_id, player_out_id, assist_id}]}`; los demás tipos (period, injuryTime, varDecision, inGamePenalty) se ignoran. Un partido sin incidentes o con 404 queda `vacio` (no es un error); un 403 o `challenge` corta la ejecución. Opciones: `--match-ids 1,2,3` (partidos concretos, en vez de los pendientes), `--limit N`, `--batch-size` (20 por defecto), `--pause` (10 s), `--min-interval`, `--retry-empty`, `--max-failures`, `--dry-run`.
+
+**Aviso:** el formato de `parse_incidents` está basado en el formato público conocido de SofaScore y **no está confirmado con una respuesta real**; la prueba de un partido debe confirmarlo antes de seguir.
+
+Secuencia para Alvaro (nada de esto se ha ejecutado):
+- **(a) Prueba con un partido:** `py -3.11 -m gronestats.processing.sofascore_batches incidents --season 2026 --match-ids 17621354`. Después inspeccionar la última línea de `gronestats/.../2026/raw/incidents.jsonl` (cada línea es un JSON; comprobar que hay `card`, `substitution` y `goal`, con `minute` e `is_home` rellenos y `player_id` numérico) y la entrada `mode: incidents` de `raw/scrape_ledger.jsonl` (`status: ok`). Si sale `vacio`, la respuesta no tenía el formato esperado: no seguir y revisar el JSON real.
+- **(b) Si la prueba sale bien:** `py -3.11 -m gronestats.processing.sofascore_batches incidents --season 2026` (reanudable; omite lo ya `ok` o `vacio`).
+- **(c) Las demás temporadas:** el mismo comando con `--season 2025`, `2024`, `2023`, `2022`, una a una.
+
+**Fase 2 (pendiente):** ingesta de `incidents.jsonl` al bundle y a las tarjetas por jugador, cuando la prueba de un partido confirme el formato real.
