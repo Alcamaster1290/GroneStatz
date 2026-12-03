@@ -26,7 +26,7 @@ def world(tmp_path_factory: pytest.TempPathFactory):
     inputs = make_web_inputs(root / "inputs")
     first, third = inputs.played[2026][0], inputs.played[2026][2]
     records = [
-        {"match_id": first, "incidents": [inc("card", "yellow", 30, True, player_id=11), inc("substitution", "injury", 45, True, added_time=8, player_in_id=12, player_out_id=11), inc("card", "red", 88, False, player_id=21)]},
+        {"match_id": first, "incidents": [inc("card", "yellow", 30, True, player_id=11), inc("card", "red", -5, True, player_id=11), inc("substitution", "injury", 45, True, added_time=8, player_in_id=12, player_out_id=11), inc("card", "red", 88, False, player_id=21)]},
         {"match_id": third, "incidents": [inc("card", "yellow", 40, True, player_id=11), inc("card", "red", -5, False)]},  # la roja sin jugador es del cuerpo técnico
     ]
     (inputs.data_dir / "2026" / "raw" / "incidents.jsonl").write_text("".join(json.dumps(record) + "\n" for record in records), encoding="utf-8")
@@ -55,7 +55,7 @@ def test_a_mixed_match_keeps_each_source_in_the_count(world) -> None:
 def test_the_cards_of_the_profile_come_from_the_incidents_and_the_staff_card_is_nobodys(world) -> None:
     client = world["client"]
     body = client.get("/v1/players/11", params={"season": 2026}).json()["season_stats"]
-    assert (body["yellow_cards"], body["red_cards"]) == (2, 0)  # amarilla del primer partido y del tercero
+    assert (body["yellow_cards"], body["red_cards"]) == (2, 1)  # dos amarillas; y la roja −5 de un partido en que ya había salido en cambio es suya (red_cards suma `reds`)
     sent_off = client.get("/v1/players/21", params={"season": 2026}).json()["season_stats"]
     assert sent_off["red_cards"] == 1
     gama = client.get("/v1/players/31", params={"season": 2026}).json()["season_stats"]

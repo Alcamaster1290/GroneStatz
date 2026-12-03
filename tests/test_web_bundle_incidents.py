@@ -75,7 +75,7 @@ def test_match_incidents_keeps_everything_with_effective_minute_and_team(world) 
     red = table[(table["match_id"] == first) & (table["class"] == "red")].iloc[0]
     assert (red["team_id"], red["is_home"], red["player_id"]) == (2, False, 21)  # visita = away_id de matches
     staff = table[(table["match_id"] == third) & (table["minute"] == -5)].iloc[0]
-    assert pd.isna(staff["player_id"]) and staff["team_id"] == 1 and staff["effective_minute"] == -5 and bool(staff["is_staff"])
+    assert pd.isna(staff["player_id"]) and staff["team_id"] == 1 and pd.isna(staff["effective_minute"]) and staff["minute"] == -5 and bool(staff["is_staff"])  # el minuto crudo se conserva; el efectivo es nulo
     assert not table[table["player_id"].notna()]["is_staff"].any() and not table[table["type"] != "card"]["is_staff"].any()
     goal = table[table["type"] == "goal"].iloc[0]
     assert goal["assist_id"] == 12 and pd.isna(goal["added_time"])
@@ -108,6 +108,16 @@ def test_a_team_is_resolved_by_its_own_side_of_the_incidents(world) -> None:
     assert row(world, third, 11)["yellows"] == 0  # la tarjeta del cuerpo técnico no es de nadie
     estimated = row(world, third, 32)  # Gama no tiene cambio: 20 minutos sin entrada en los incidentes -> estimado
     assert (estimated["source"], estimated["minute_in"]) == ("estimado", 70) and estimated["yellows"] == 0
+
+
+def test_reds_by_player_in_sofascore_rows_and_derived_from_the_exit_in_sheet_rows(world) -> None:
+    first, second, third, fourth = world["played"][2026][:4]
+    assert (row(world, first, 21)["reds"], row(world, first, 11)["reds"]) == (1, 0)
+    assert (row(world, third, 31)["reds"], row(world, third, 31)["yellows"]) == (1, 2)  # yellowRed + la amarilla previa
+    assert row(world, third, 11)["reds"] == 0
+    sheet = row(world, second, 31)  # Gama-Delta sigue con la ficha: con ficha y sin expulsión son 0
+    assert (sheet["source"], sheet["reds"]) == ("dechalaca", 0)
+    assert pd.isna(row(world, fourth, 21)["reds"])  # sin incidentes ni ficha no se sabe
 
 
 def test_the_manifest_counts_sofascore_rows_and_the_notes_are_apart_from_the_pendings(world) -> None:

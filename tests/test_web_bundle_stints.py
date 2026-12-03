@@ -69,6 +69,12 @@ def test_the_yellow_cards_of_the_sheet_reach_the_player_who_got_them(world) -> N
     assert row(world, first, 21)["yellows"] == 0  # con ficha y sin tarjetas amarillas son cero, no un dato que falta
 
 
+def test_reds_follow_the_same_rule_as_yellows_zero_with_a_sheet_and_null_without(world) -> None:
+    first, third = world["played"][2026][0], world["played"][2026][2]
+    assert (row(world, first, 21)["reds"], row(world, first, 11)["reds"]) == (1, 0)  # la expulsión de la ficha
+    assert pd.isna(row(world, third, 11)["reds"]) and pd.isna(row(world, third, 11)["yellows"])  # sin ficha: nulo, no cero
+
+
 def test_a_sheet_that_contradicts_sofascore_is_published_but_marked_to_check(world) -> None:
     second = world["played"][2026][1]  # Gama-Delta
     leaves, enters = row(world, second, 31), row(world, second, 32)

@@ -463,6 +463,12 @@ def build_match_incidents(data_dir: Path, seasons: Iterable[int], matches: pd.Da
     return _typed(frame, "match_incidents").sort_values(["season", "match_id", "seq"]).reset_index(drop=True)
 
 
+def _with_reds(frame: pd.DataFrame) -> pd.DataFrame:
+    """``reds`` de las filas de la ficha o del estimado, con el mismo criterio que ``yellows``: nulo si ``yellows`` es nulo (sin ficha, pareja dudosa o fila degradada) y, con ficha, 1 si salió expulsado."""
+    reds = (frame["exit_reason"] == "expulsion").fillna(False).astype(int).astype("Int64").where(frame["yellows"].notna(), pd.NA)
+    return frame.assign(reds=reds.astype("Int64"))
+
+
 def build_player_stints(
     data_dir: Path, seasons: Iterable[int], reference_dir: Path, matches: pd.DataFrame, teams: pd.DataFrame, players: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -510,7 +516,7 @@ def build_player_stints(
             frame, unpaired = reconcile(group, sheet_groups.get(key), red_groups.get(key), yellow_groups.get(key, pd.DataFrame(columns=["jugador"])) if key in sheet_groups else None)
             frame, fixes = repair(frame)  # las filas que la ficha contradice por más de 30 minutos: intercambio, salida omitida, roja inconsistente o degradada
             pending.extend({"season": season, "kind": "corregida", "match_id": key[0], "team_id": key[1], "detalle": f"jugador {fix['player_id']}", "motivo": fix["motivo"]} for fix in fixes)
-            pieces.append(frame.assign(season=season, match_id=key[0], team_id=key[1]))
+            pieces.append(_with_reds(frame).assign(season=season, match_id=key[0], team_id=key[1]))
             pending.extend({"season": season, "kind": "jugador", "match_id": key[0], "team_id": key[1], "detalle": f"{item['jugador']} (dorsal {item['dorsal']})", "motivo": item["motivo"]} for item in unpaired)
     columns = list(TABLES["player_stints"].columns)
     stints = pd.concat(pieces, ignore_index=True)[columns] if pieces else pd.DataFrame(columns=columns)

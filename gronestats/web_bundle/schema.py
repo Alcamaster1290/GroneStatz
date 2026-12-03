@@ -24,7 +24,7 @@ from dataclasses import dataclass
 # 1.9.0: se añade player_stints (minutos de entrada y salida de cada jugador en cada partido: exactos con las fichas de DeChalaca o estimados con los minutos de SofaScore). Cambios compatibles: solo añaden.
 # 1.10.0: player_stints gana ``yellows`` (amarillas del jugador en el partido, de la ficha de DeChalaca). Cambios compatibles: solo añaden.
 # 1.11.0: shot_events gana la ubicación del tiro en la portería (``goal_mouth_y``, ``goal_mouth_z``) y player_pairs puede ganar columnas de la sinergia recalibrada. Cambios compatibles: solo añaden.
-# 1.12.0: se añade match_incidents (tarjetas, cambios y goles de SofaScore por partido, con minuto efectivo y equipo) y player_stints gana el valor ``sofascore`` en ``source`` (minuto exacto por incidentes, manda sobre la ficha). Cambios compatibles: solo añaden.
+# 1.12.0: se añade match_incidents (tarjetas, cambios y goles de SofaScore por partido, con minuto efectivo y equipo) y player_stints gana el valor ``sofascore`` en ``source`` (minuto exacto por incidentes, manda sobre la ficha) y la columna ``reds`` (rojas del jugador; ``yellows`` ya existía). Cambios compatibles: solo añaden.
 SCHEMA_VERSION = "1.12.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
@@ -100,13 +100,15 @@ TABLES: dict[str, TableSpec] = {
     # Minutos de entrada y salida de cada jugador que jugó. ``minute_in`` es 0 para el titular y nulo si no se sabe; ``minute_out`` es nulo si jugó hasta el final; ``minutes`` son los de
     # SofaScore. ``exit_reason`` es «cambio» o «expulsion». ``source`` es «sofascore» (minuto exacto de los incidentes de SofaScore; manda donde existen), «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar
     # unos minutos). ``review`` marca la fila cuya ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). ``yellows`` cuenta las amarillas de la ficha
-    # (0 si la ficha no lista ninguna; nulo sin ficha o con la pareja dudosa); la roja es ``exit_reason`` «expulsion».
+    # (0 si la ficha no lista ninguna; nulo sin ficha o con la pareja dudosa); ``reds`` cuenta las rojas con el mismo criterio de nulo/cero: en filas «sofascore» (y en el estimado de un partido
+    # con incidentes) son las rojas del jugador por ``player_id`` (red + yellowRed, también la de minuto desconocido o la de quien ya había salido en un cambio); en filas «dechalaca», 1 si ``exit_reason`` es «expulsion». ``exit_reason``
+    # sigue diciendo cómo salió: una roja de minuto −5 de quien ya había salido en cambio no cambia su salida. El jugador que no jugó no tiene fila: su tarjeta solo está en ``match_incidents``.
     "player_stints": TableSpec(
-        ("season", "match_id", "player_id", "team_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review", "yellows"),
+        ("season", "match_id", "player_id", "team_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review", "yellows", "reds"),
         ("season", "match_id", "player_id"),
     ),
     # Incidentes de SofaScore (``/event/{id}/incidents``) de los partidos descargados (cobertura parcial): ``type`` es card, substitution o goal; ``class`` la clase de SofaScore (yellow, red,
-    # yellowRed, regular, injury...); ``minute`` y ``added_time`` son los de la fuente (45'+8) y ``effective_minute`` su suma; ``team_id`` sale de ``is_home``; ``player_id`` es nulo en el
+    # yellowRed, regular, injury...); ``minute`` y ``added_time`` son los de la fuente (45'+8) y ``effective_minute`` su suma (nulo si ``minute`` es negativo: −5 es «minuto desconocido»; ``minute`` conserva el valor crudo); ``team_id`` sale de ``is_home``; ``player_id`` es nulo en el
     # cambio (usa ``player_in_id`` y ``player_out_id``) y en la tarjeta de un integrante del cuerpo técnico; ``assist_id`` solo en goles; ``is_staff`` es verdadero en la tarjeta sin ``player_id`` (el DT o el cuerpo técnico del equipo: no se atribuye a ningún jugador). ``seq`` es el orden en la fuente.
     "match_incidents": TableSpec(
         ("season", "match_id", "seq", "type", "class", "minute", "added_time", "effective_minute", "is_home", "team_id", "player_id", "player_in_id", "player_out_id", "assist_id", "is_staff"),
