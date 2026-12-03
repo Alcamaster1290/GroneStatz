@@ -48,7 +48,7 @@ function marker(result: string) {
  * las fichas de resultado, parte del cuerpo y origen apagan y encienden tiros y el resumen se recalcula; al pasar el cursor, enfocar con el teclado
  * o pulsar un tiro (se fija) aparecen su detalle y la línea hasta el arco. Con el teclado, las flechas recorren los tiros por minuto.
  */
-export default function ShotMap({ shots, width = 340, caption, keeperImage }: { shots: ShotPoint[]; width?: number; caption: string; keeperImage?: string }) {
+export default function ShotMap({ shots, width = 340, caption }: { shots: ShotPoint[]; width?: number; caption: string }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [off, setOff] = useState<Off>(NOTHING_OFF);
   const [hover, setHover] = useState<number | null>(null);
@@ -279,7 +279,6 @@ export default function ShotMap({ shots, width = 340, caption, keeperImage }: { 
               ))}
               <line x1={(-GOAL.widthM / 2) * S} x2={(GOAL.widthM / 2) * S} y1={(-GOAL.heightM * S) / 2} y2={(-GOAL.heightM * S) / 2} stroke="var(--muted)" strokeWidth={0.8} strokeDasharray="2 3" opacity={0.55} />
               <path d={`M ${(-GOAL.widthM / 2) * S} 0 V ${-GOAL.heightM * S} H ${(GOAL.widthM / 2) * S} V 0`} fill="none" stroke="var(--ink)" strokeWidth={3} strokeLinejoin="round" />
-              {keeperImage ? <image href={keeperImage} x={-14} y={-GOAL.heightM * S + 2} width={28} height={GOAL.heightM * S - 2} preserveAspectRatio="xMidYMax meet" opacity={0.85} /> : null}
             </g>
             {active && goalDots.some((dot) => dot.index === active.index) ? (
               <circle
