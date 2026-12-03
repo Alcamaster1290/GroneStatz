@@ -1,0 +1,185 @@
+"""API de competiciones (Liga 2 y Liga 3) sobre un bundle escrito a mano: `tests/fixtures/competitions_bundle.py`."""
+
+from __future__ import annotations
+
+import json
+import shutil
+from pathlib import Path
+
+import pytest
+from fastapi.testclient import TestClient
+
+from gronestats.api.app import create_app
+from gronestats.api.competitions_store import CompetitionStore
+from gronestats.api.store import ReleaseError
+from gronestats.web_bundle.build import build_web_bundle
+from gronestats.web_bundle.schema import SCHEMA_VERSION
+from tests.fixtures.competitions_bundle import write_competitions_bundle
+from tests.fixtures.web_inputs import PNG, SEASONS, make_web_inputs
+
+
+@pytest.fixture(scope="module")
+def world(tmp_path_factory: pytest.TempPathFactory):
+    root = tmp_path_factory.mktemp("api_competitions")
+    inputs = make_web_inputs(root / "inputs")
+    liga1 = root / "web"
+    build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, liga1, seasons=SEASONS, images_dir=inputs.images_dir)
+    images = root / "images"
+    (images / "players").mkdir(parents=True)
+    (images / "teams").mkdir()
+    (images / "teams" / "1.png").write_bytes(PNG)
+    competitions = root / "competiciones"
+    write_competitions_bundle(competitions)
+    return {"root": root, "liga1": liga1, "images": images, "competitions": competitions}
+
+
+@pytest.fixture(scope="module")
+def client(world) -> TestClient:
+    return TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=world["competitions"]))
+
+
+@pytest.fixture(scope="module")
+def bare(world) -> TestClient:
+    """La API sin bundle de competiciones."""
+    return TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=world["root"] / "no-existe"))
+
+
+def test_index_lists_the_leagues_and_seasons_newest_first(client: TestClient) -> None:
+    body = client.get("/v1/competiciones").json()
+
+    assert body["schema_version"] == "1.0.0" and body["release_id"] and body["draft"] is False
+    assert body["fuente"] == {"nombre": "DeChalaca", "url": "https://dechalaca.com"}
+    assert [liga["liga"] for liga in body["ligas"]] == ["liga-2", "liga-3"]
+    liga2 = body["ligas"][0]
+    assert liga2["nombre"] == "Liga 2" and [season["season"] for season in liga2["temporadas"]] == [2025, 2024]
+    season = liga2["temporadas"][0]
+    assert (season["n_matches"], season["n_with_sheet"], season["n_expected"], season["n_clubs"]) == (15, 13, 22, 7)
+    assert [phase["phase"] for phase in season["phases"]] == ["fase-regional", "fase-grupos", "definiciones"]
+    assert season["phases"][0] == {"phase": "fase-regional", "name": "Fase regional"}
+
+
+def test_without_a_bundle_the_competitions_are_404_and_liga_1_is_unchanged(bare: TestClient, client: TestClient) -> None:
+    missing = bare.get("/v1/competiciones")
+
+    assert missing.status_code == 404 and missing.json()["detail"] == "competiciones no disponibles"
+    assert "etag" not in missing.headers
+    assert bare.get("/v1/release").json()["schema_version"] == SCHEMA_VERSION
+    assert bare.get("/v1/release").headers["etag"] == client.get("/v1/release").headers["etag"]   # el ETag de Liga 1 no depende de las competiciones
+
+
+def test_each_bundle_has_its_own_etag_and_answers_304(client: TestClient, world) -> None:
+    liga1 = client.get("/v1/release")
+    comp = client.get("/v1/competiciones")
+    again = client.get("/v1/competiciones", headers={"If-None-Match": comp.headers["etag"]})
+    cross = client.get("/v1/competiciones", headers={"If-None-Match": liga1.headers["etag"]})
+
+    assert comp.headers["etag"].startswith('W/"20260101_000000:') and not liga1.headers["etag"].startswith('W/"20260101_000000:')
+    assert comp.headers["cache-control"].startswith("public")
+    assert again.status_code == 304 and cross.status_code == 200
+
+
+def test_publishing_a_new_competitions_release_does_not_change_the_liga_1_etag(world) -> None:
+    root = world["root"] / "etag"
+    write_competitions_bundle(root / "c", release_id="r1")
+    app = create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=root / "c")
+    client = TestClient(app)
+    before = client.get("/v1/seasons").headers["etag"], client.get("/v1/competiciones").headers["etag"]
+    write_competitions_bundle(root / "c", release_id="r2")
+    assert client.post("/internal/reload").status_code == 200
+    after = client.get("/v1/seasons").headers["etag"], client.get("/v1/competiciones").headers["etag"]
+
+    assert after[0] == before[0] and after[1] != before[1] and after[1].startswith('W/"r2:')
+
+
+def test_reload_reloads_both_and_a_failure_in_one_leaves_the_other_intact(world) -> None:
+    root = world["root"] / "reload"
+    shutil.copytree(world["liga1"], root / "liga1")
+    write_competitions_bundle(root / "c", release_id="r1")
+    client = TestClient(create_app(bundle_dir=root / "liga1", images_dir=world["images"], competitions_dir=root / "c"))
+    liga1_before = client.get("/v1/release").json()["release_id"]
+
+    ok = client.post("/internal/reload")
+    assert ok.status_code == 200 and ok.json()["reloaded"] is True
+    assert ok.json()["competiciones"] == {"reloaded": True, "release_id": "r1"}
+
+    # un release nuevo de competiciones al que le falta una tabla: 409, y sigue r1; Liga 1 se recarga igual
+    release = write_competitions_bundle(root / "c", release_id="r2")
+    (release / "goals.parquet").unlink()
+    (root / "c" / "current" / "manifest.json").write_text(json.dumps({**json.loads((release / "manifest.json").read_text(encoding="utf-8"))}), encoding="utf-8")
+    broken = client.post("/internal/reload")
+
+    assert broken.status_code == 409
+    assert broken.json()["reloaded"] is True and broken.json()["release_id"] == liga1_before   # Liga 1 no se tocó
+    assert broken.json()["competiciones"]["reloaded"] is False and "goals" in broken.json()["competiciones"]["error"]
+    assert broken.json()["competiciones"]["release_id"] == "r1"
+    assert client.get("/v1/competiciones").json()["release_id"] == "r1"
+
+
+def test_an_invalid_liga_1_release_does_not_stop_the_competitions_reload(world) -> None:
+    root = world["root"] / "reload_liga1"
+    shutil.copytree(world["liga1"], root / "liga1")
+    write_competitions_bundle(root / "c", release_id="r1")
+    client = TestClient(create_app(bundle_dir=root / "liga1", images_dir=world["images"], competitions_dir=root / "c"))
+    good = next((root / "liga1" / "releases").iterdir())
+    bad = root / "liga1" / "releases" / "bad"
+    shutil.copytree(good, bad)
+    (bad / "standings.parquet").unlink()
+    manifest = json.loads((root / "liga1" / "current" / "manifest.json").read_text(encoding="utf-8"))
+    (root / "liga1" / "current" / "manifest.json").write_text(json.dumps({**manifest, "release_id": "bad"}), encoding="utf-8")
+    write_competitions_bundle(root / "c", release_id="r2")
+    broken = client.post("/internal/reload")
+
+    assert broken.status_code == 409 and broken.json()["reloaded"] is False and "standings" in broken.json()["error"]
+    assert broken.json()["competiciones"] == {"reloaded": True, "release_id": "r2"}
+
+
+def test_an_invalid_competitions_release_keeps_the_previous_one(world) -> None:
+    root = world["root"] / "invalid"
+    write_competitions_bundle(root, release_id="good")
+    store = CompetitionStore(root)
+    write_competitions_bundle(root, release_id="old_schema", schema_version="2.0.0")
+
+    with pytest.raises(ReleaseError, match="incompatible"):
+        store.reload()
+    assert store.release is not None and store.release.release_id == "good"
+
+
+def test_a_draft_is_rejected_unless_allowed(world, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = world["root"] / "draft"
+    write_competitions_bundle(root, release_id="borrador", draft=True)
+
+    with pytest.raises(ReleaseError, match="borrador"):
+        from gronestats.api.competitions_store import CompetitionRelease
+        CompetitionRelease(root / "releases" / "borrador")
+    monkeypatch.delenv("GRONESTATS_COMPETITIONS_ALLOW_DRAFT", raising=False)
+    rejected = TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=root))
+    assert rejected.get("/v1/competiciones").status_code == 404
+    assert rejected.get("/v1/release").status_code == 200   # Liga 1 arranca igual
+    assert "borrador" in (rejected.app.state.competitions_store.error or "")
+
+    monkeypatch.setenv("GRONESTATS_COMPETITIONS_ALLOW_DRAFT", "1")
+    allowed = TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=root))
+    response = allowed.get("/v1/competiciones")
+    assert response.status_code == 200 and response.json()["draft"] is True
+
+
+def test_a_bundle_that_appears_after_startup_is_opened_by_reload(world) -> None:
+    root = world["root"] / "late"
+    client = TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=root / "c"))
+    assert client.get("/v1/competiciones").status_code == 404
+    nothing = client.post("/internal/reload")
+    assert nothing.status_code == 200 and nothing.json()["competiciones"] == {"reloaded": False, "release_id": None}
+
+    write_competitions_bundle(root / "c", release_id="aparece")
+    appeared = client.post("/internal/reload")
+
+    assert appeared.json()["competiciones"] == {"reloaded": True, "release_id": "aparece"}
+    assert client.get("/v1/competiciones").status_code == 200
+
+
+def test_the_bundle_directory_comes_from_the_environment(world, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("GRONESTATS_COMPETITIONS_BUNDLE", str(world["competitions"]))
+    client = TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"]))
+
+    assert client.get("/v1/competiciones").status_code == 200
+

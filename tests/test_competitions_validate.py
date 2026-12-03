@@ -1,0 +1,358 @@
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Callable
+
+import pandas as pd
+import pytest
+
+from gronestats.web_bundle import competitions_build as cb
+from gronestats.web_bundle import competitions_validate as cv
+from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, COMPETITIONS_SCHEMA_VERSION
+from tests.fixtures.competitions_inputs import L2_FIRST_DAY, SEASON, _L2, make_competition_inputs, match_key_of
+
+
+def _write_minimal_competitions_bundle(path: Path) -> Path:
+    """Un release coherente con una fila por tabla (dos clubes, un grupo de tabla y un partido con su hoja)."""
+    path.mkdir(parents=True, exist_ok=True)
+    key = {"liga": "liga-2", "season": SEASON}
+    rows = {
+        "competitions": [{**key, "name": "Liga 2 2025", "n_clubs": 2, "n_matches": 1, "n_with_sheet": 1, "data_as_of": "2025-05-01"}],
+        "phases": [{**key, "phase": "general", "name": "Fase regular", "ordinal": 1, "n_matches": 1, "first_date": "2025-05-01", "last_date": "2025-05-01"}],
+        "groups": [{**key, "phase": "general", "group_key": "unico", "name": "Único", "kind": "tabla", "legs": 1, "ordinal": 1, "n_clubs": 2, "n_matches": 1, "n_expected": 1}],
+        "group_teams": [{**key, "phase": "general", "group_key": "unico", "club_key": club} for club in ("a", "b")],
+        "teams": [{"club_key": club, "name": club.upper(), "color": "#b91c1c"} for club in ("a", "b")],
+        "matches": [{
+            "match_id": 1, "slug": "2025-05-01-a-b", **key, "phase": "general", "group_key": "unico", "match_key": "2025-05-01|a|b", "date": "2025-05-01", "home_key": "a", "away_key": "b",
+            "home_score": 1, "away_score": 0, "walkover": False, "has_sheet": True, "date_ok": True, "venue": "E", "referee": "R", "source_id": "a-b", "source_url": "u",
+        }],
+        "goals": [{"match_id": 1, "seq": 1, "club_key": "a", "scorer_club_key": "a", "player_key": "p a", "player": "P A", "minute": 10, "own_goal": False}],
+        "lineups": [{"match_id": 1, "club_key": "a", "player_key": "p a", "player": "P A", "shirt": 9, "starter": True, "played": True, "minute_in": None, "minute_out": 70, "minutes": 70, "rating": 12.0}],
+        "cards": [{"match_id": 1, "seq": 1, "club_key": "b", "player_key": "p b", "player": "P B", "kind": "amarilla", "minute": 30}],
+        "coaches": [{"coach_key": "dt a", "name": "DT A"}],
+        "coach_matches": [{"match_id": 1, "club_key": "a", "coach_key": "dt a"}],
+        "standings": [
+            {**key, "phase": "general", "group_key": "unico", "club_key": "a", "pos": 1, "pj": 1, "pg": 1, "pe": 0, "pp": 0, "gf": 1, "gc": 0, "dg": 1, "pts": 3, "adj_pts": None, "adj_note": None},
+            {**key, "phase": "general", "group_key": "unico", "club_key": "b", "pos": 2, "pj": 1, "pg": 0, "pe": 0, "pp": 1, "gf": 0, "gc": 1, "dg": -1, "pts": 0, "adj_pts": None, "adj_note": None},
+        ],
+        "known_gaps": [{**key, "phase": "general", "group_key": "unico", "kind": "partido_faltante", "category": "retiro", "home_key": "b", "away_key": "a", "match_id": None, "scope": "pareja", "reason": "x", "source": "y"}],
+        "release_log": [{"release_id": "r1", "built_at": "2025-05-02T00:00:00", "matches": 1, "data_as_of": "2025-05-01"}],
+    }
+    for name, table in rows.items():
+        cb._typed(pd.DataFrame(table, columns=list(COLUMN_TYPES[name])), name).to_parquet(path / f"{name}.parquet", index=False)
+    manifest = {"release_id": "r1", "schema_version": COMPETITIONS_SCHEMA_VERSION, "built_at": "2025-05-02T00:00:00", "data_as_of": "2025-05-01", "draft": False,
+                "seasons": {"liga-2": [SEASON]}, "tables": {n: len(t) for n, t in rows.items()}, "inputs": {}, "gaps": {"retiro": 1}, "unverified": {"structure": 0, "adjustments": 0},
+                "warnings": [], "source": {"name": "DeChalaca", "url": "https://dechalaca.com"}}
+    (path / "manifest.json").write_text(json.dumps(manifest), encoding="utf-8")
+    return path
+
+
+def _edit(path: Path, name: str, change: Callable[[pd.DataFrame], pd.DataFrame]) -> None:
+    frame = pd.read_parquet(path / f"{name}.parquet")
+    cb._typed(change(frame), name).to_parquet(path / f"{name}.parquet", index=False)
+
+
+def _manifest(path: Path, **changes: object) -> None:
+    data = json.loads((path / "manifest.json").read_text(encoding="utf-8"))
+    data.update(changes)
+    (path / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
+
+
+@pytest.fixture()
+def bundle(tmp_path: Path) -> Path:
+    return _write_minimal_competitions_bundle(tmp_path / "release")
+
+
+def _errors(path: Path, **kw) -> list[str]:
+    return cv.check_competitions(path, **kw).errors
+
+
+def test_un_release_coherente_no_tiene_errores_ni_avisos(bundle: Path) -> None:
+    report = cv.check_competitions(bundle)
+    assert report.errors == [] and report.warnings == [] and cv.validate_competitions(bundle) == []
+
+
+# --- estructurales: siempre errores -------------------------------------
+
+def test_sin_manifest_o_con_otra_version_mayor_falla(bundle: Path) -> None:
+    _manifest(bundle, schema_version="2.0.0")
+    assert any("incompatible" in e for e in _errors(bundle))
+    (bundle / "manifest.json").unlink()
+    assert any("manifest.json: no existe" in e for e in _errors(bundle))
+
+
+def test_una_version_menor_posterior_es_compatible(bundle: Path) -> None:
+    _manifest(bundle, schema_version="1.4.0")
+    assert _errors(bundle) == []
+
+
+def test_falta_una_tabla_o_una_columna(bundle: Path) -> None:
+    (bundle / "cards.parquet").unlink()
+    assert any("cards: falta la tabla" in e for e in _errors(bundle))
+    _write_minimal_competitions_bundle(bundle)
+    pd.read_parquet(bundle / "teams.parquet").drop(columns=["color"]).to_parquet(bundle / "teams.parquet", index=False)
+    assert any("teams: faltan columnas" in e for e in _errors(bundle))
+
+
+def test_claves_unicas(bundle: Path) -> None:
+    _edit(bundle, "teams", lambda f: pd.concat([f, f.iloc[[0]]]))
+    assert any("teams" in e and "repiten la clave" in e for e in _errors(bundle))
+
+
+def test_slug_y_match_key_unicos_por_liga_y_temporada(bundle: Path) -> None:
+    _edit(bundle, "matches", lambda f: pd.concat([f, f.assign(match_id=2)]))
+    errors = _errors(bundle)
+    assert any("slug repetido" in e for e in errors) and any("match_key repetido" in e for e in errors)
+
+
+def test_local_y_visitante_distintos(bundle: Path) -> None:
+    _edit(bundle, "matches", lambda f: f.assign(away_key="a"))
+    assert any("local y visitante" in e for e in _errors(bundle))
+
+
+def test_un_partido_en_un_grupo_que_no_existe(bundle: Path) -> None:
+    _edit(bundle, "matches", lambda f: f.assign(group_key="otro"))
+    assert any("matches" in e and "grupo" in e for e in _errors(bundle))
+
+
+def test_un_grupo_sin_fase_y_una_fase_sin_competicion(bundle: Path) -> None:
+    _edit(bundle, "groups", lambda f: f.assign(phase="otra"))
+    assert any("groups" in e and "fase" in e for e in _errors(bundle))
+    _write_minimal_competitions_bundle(bundle)
+    _edit(bundle, "phases", lambda f: f.assign(season=1999))
+    assert any("phases" in e and "competición" in e for e in _errors(bundle))
+
+
+def test_group_teams_apunta_a_grupos_y_clubes_que_existen(bundle: Path) -> None:
+    _edit(bundle, "group_teams", lambda f: f.assign(club_key=["a", "zzz"]))
+    assert any("group_teams" in e and "zzz" in e for e in _errors(bundle))
+
+
+def test_el_local_y_el_visitante_deben_estar_en_los_clubes_del_grupo(bundle: Path) -> None:
+    _edit(bundle, "group_teams", lambda f: f.assign(club_key=["a", "c"]))
+    _edit(bundle, "teams", lambda f: pd.concat([f, f.iloc[[0]].assign(club_key="c")]))
+    assert any("no es de su grupo" in e for e in _errors(bundle))
+
+
+@pytest.mark.parametrize("table", ["goals", "lineups", "cards", "coach_matches"])
+def test_las_tablas_hijas_apuntan_a_un_partido_que_existe(bundle: Path, table: str) -> None:
+    _edit(bundle, table, lambda f: f.assign(match_id=99))
+    assert any(e.startswith(f"{table}:") and "partido" in e for e in _errors(bundle))
+
+
+@pytest.mark.parametrize("table", ["goals", "lineups", "cards", "coach_matches"])
+def test_el_club_de_las_tablas_hijas_juega_ese_partido(bundle: Path, table: str) -> None:
+    _edit(bundle, table, lambda f: f.assign(club_key="z"))
+    assert any(e.startswith(f"{table}:") and "no juega" in e for e in _errors(bundle))
+
+
+def test_coach_matches_apunta_a_un_tecnico_que_existe(bundle: Path) -> None:
+    _edit(bundle, "coach_matches", lambda f: f.assign(coach_key="nadie"))
+    assert any("coach_matches" in e and "técnico" in e for e in _errors(bundle))
+
+
+def test_known_gaps_apunta_a_un_partido_que_existe(bundle: Path) -> None:
+    _edit(bundle, "known_gaps", lambda f: f.assign(match_id=77))
+    assert any("known_gaps" in e and "partido" in e for e in _errors(bundle))
+
+
+def test_n_clubs_y_n_matches_del_grupo_son_coherentes(bundle: Path) -> None:
+    _edit(bundle, "groups", lambda f: f.assign(n_clubs=5, n_matches=4))
+    errors = _errors(bundle)
+    assert any("n_clubs" in e for e in errors) and any("n_matches" in e for e in errors)
+
+
+def test_standings_tiene_un_club_por_cada_club_de_un_grupo_tabla_y_ninguno_en_series(bundle: Path) -> None:
+    _edit(bundle, "standings", lambda f: f.iloc[:1])
+    assert any("standings" in e and "falta" in e for e in _errors(bundle))
+    _write_minimal_competitions_bundle(bundle)
+    _edit(bundle, "groups", lambda f: f.assign(kind="serie"))
+    assert any("standings" in e and "serie" in e for e in _errors(bundle))
+
+
+def test_una_pareja_repetida_mas_de_las_vueltas_es_error(bundle: Path) -> None:
+    _edit(bundle, "matches", lambda f: pd.concat([f, f.assign(match_id=2, slug="otro", match_key="otra", home_key="b", away_key="a")]))
+    _edit(bundle, "groups", lambda f: f.assign(n_matches=2))
+    assert any("pareja repetida" in e for e in _errors(bundle))
+    # con ida y vuelta, local y visitante cambiados son dos partidos distintos y no se repite nada
+    _edit(bundle, "groups", lambda f: f.assign(legs=2))
+    assert not any("pareja repetida" in e for e in _errors(bundle))
+
+
+# --- de contenido: error en estricto, aviso en borrador -------------------
+
+def _both(path: Path, text: str) -> None:
+    assert any(text in e for e in cv.check_competitions(path, strict=True).errors), "estricto"
+    draft = cv.check_competitions(path, strict=False)
+    assert not any(text in e for e in draft.errors) and any(text in w for w in draft.warnings), "borrador"
+
+
+def test_goles_por_club_distintos_del_marcador(bundle: Path) -> None:
+    _edit(bundle, "goals", lambda f: f.iloc[0:0])
+    _both(bundle, "goles")
+
+
+def test_un_walkover_o_un_partido_sin_hoja_no_se_compara_con_sus_goles(bundle: Path) -> None:
+    _edit(bundle, "goals", lambda f: f.iloc[0:0])
+    _edit(bundle, "matches", lambda f: f.assign(has_sheet=False))
+    assert not any("goles" in e for e in _errors(bundle))
+    _write_minimal_competitions_bundle(bundle)
+    _edit(bundle, "goals", lambda f: f.iloc[0:0])
+    _edit(bundle, "matches", lambda f: f.assign(walkover=True))
+    assert not any("goles" in e for e in _errors(bundle))
+
+
+def test_el_autogol_cuenta_para_el_club_acreditado(bundle: Path) -> None:
+    _edit(bundle, "goals", lambda f: f.assign(scorer_club_key="b", own_goal=True))
+    assert _errors(bundle) == []
+
+
+def test_nota_fuera_de_0_20(bundle: Path) -> None:
+    _edit(bundle, "lineups", lambda f: f.assign(rating=21.5))
+    _both(bundle, "nota")
+
+
+def test_entrada_posterior_a_la_salida(bundle: Path) -> None:
+    _edit(bundle, "lineups", lambda f: f.assign(minute_in=80, minute_out=70))
+    _both(bundle, "minuto de entrada")
+
+
+def test_huecos_sin_explicar(bundle: Path) -> None:
+    _edit(bundle, "known_gaps", lambda f: f.assign(category="sin_explicar"))
+    _both(bundle, "sin_explicar")
+
+
+def test_filas_de_estructura_sin_verificar(bundle: Path) -> None:
+    _manifest(bundle, unverified={"structure": 3, "adjustments": 0})
+    _both(bundle, "sin verificar")
+
+
+def test_el_modo_borrador_no_degrada_los_errores_estructurales(bundle: Path) -> None:
+    _edit(bundle, "matches", lambda f: f.assign(away_key="a"))
+    assert any("local y visitante" in e for e in cv.check_competitions(bundle, strict=False).errors)
+
+
+def test_un_release_casi_vacio_con_dtypes_fijos_es_valido(tmp_path: Path) -> None:
+    path = tmp_path / "empty"
+    path.mkdir()
+    for name in COLUMN_TYPES:
+        cb._typed(pd.DataFrame(), name).to_parquet(path / f"{name}.parquet", index=False)
+    (path / "manifest.json").write_text(json.dumps({"schema_version": COMPETITIONS_SCHEMA_VERSION, "unverified": {"structure": 0, "adjustments": 0}}), encoding="utf-8")
+    assert cv.check_competitions(path).errors == []
+
+
+# --- ensamblado, publicación y CLI ---------------------------------------
+
+def _explain_quality_error(inputs) -> None:
+    """Añade al CSV de huecos la regla que explica el error de calidad del fixture (el estricto exige cero `sin_explicar`)."""
+    key = match_key_of(_L2[7], L2_FIRST_DAY, 7)
+    with (inputs.support_dir / "competiciones_huecos.csv").open("a", encoding="utf-8", newline="") as fh:
+        fh.write(f"liga-2,{SEASON},partido,,,,,{key},no_disponible_en_origen,el origen no lista al goleador,fixture\n")
+
+
+def _seasons() -> dict[str, tuple[int, ...]]:
+    return {"liga-2": (SEASON,), "liga-3": (SEASON,)}
+
+
+def test_el_borrador_se_publica_con_avisos_y_marca_draft(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    out = tmp_path / "out"
+    release = cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r1", draft=True)
+    manifest = json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))
+    assert release == out / "releases" / "r1" and manifest["draft"] is True and manifest["release_id"] == "r1"
+    assert manifest["tables"]["matches"] == 21 and manifest["seasons"] == {"liga-2": [SEASON], "liga-3": [SEASON]}
+    assert any("sin_explicar" in w for w in manifest["warnings"]) and manifest["gaps"]["retiro"] == 6
+    assert manifest["source"]["name"] == "DeChalaca" and set(manifest["inputs"]) >= {"competiciones_estructura.csv", "dechalaca_alias_clubes.csv"}
+    assert cv.check_competitions(out / "current", strict=False).errors == []
+    log = pd.read_parquet(out / "current" / "release_log.parquet")
+    assert list(log["release_id"]) == ["r1"] and int(log["matches"].iloc[0]) == 21
+
+
+def test_el_estricto_falla_con_huecos_sin_explicar_y_no_toca_current(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    out = tmp_path / "out"
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r1", draft=True)
+    with pytest.raises(ValueError, match="sin_explicar"):
+        cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r2")
+    assert json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))["release_id"] == "r1"
+    assert not (out / "releases" / "r2").exists()
+
+
+def test_el_estricto_publica_cuando_todo_esta_explicado(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _explain_quality_error(inputs)
+    out = tmp_path / "out"
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r1")
+    manifest = json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["draft"] is False and manifest["warnings"] == [] and "sin_explicar" not in manifest["gaps"]
+
+
+def test_el_estricto_rechaza_filas_de_estructura_sin_verificar(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _explain_quality_error(inputs)
+    path = inputs.support_dir / "competiciones_estructura.csv"
+    path.write_text(path.read_text(encoding="utf-8").replace("fixture", "sin verificar: resumen", 1), encoding="utf-8")
+    with pytest.raises(ValueError, match="sin verificar"):
+        cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "out", seasons=_seasons(), release_id="r1")
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "out2", seasons=_seasons(), release_id="r1", draft=True)
+
+
+def test_un_partido_fuera_de_grupo_aborta_en_estricto_y_se_omite_en_borrador(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _explain_quality_error(inputs)
+    path = inputs.support_dir / "competiciones_estructura.csv"
+    lines = [line for line in path.read_text(encoding="utf-8").splitlines(keepends=True) if "Sirena FC" not in line]
+    path.write_text("".join(lines), encoding="utf-8")
+    with pytest.raises(ValueError, match="fuera de grupo"):
+        cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "strict", seasons=_seasons(), release_id="r1")
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "draft", seasons=_seasons(), release_id="r1", draft=True)
+    manifest = json.loads((tmp_path / "draft" / "current" / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["tables"]["matches"] == 19 and any("fuera de grupo" in w for w in manifest["warnings"])
+    assert cv.check_competitions(tmp_path / "draft" / "current", strict=False).errors == []
+
+
+def test_dos_construcciones_con_las_mismas_entradas_dan_tablas_identicas(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    for name in ("a", "b"):
+        cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / name, seasons=_seasons(), release_id="r1", draft=True)
+    for table in COLUMN_TYPES:
+        if table != "release_log":
+            pd.testing.assert_frame_equal(pd.read_parquet(tmp_path / "a" / "current" / f"{table}.parquet"), pd.read_parquet(tmp_path / "b" / "current" / f"{table}.parquet"))
+
+
+def test_el_release_se_lee_con_duckdb_sin_comillas_y_las_tablas_vacias_conservan_tipo(tmp_path: Path) -> None:
+    import duckdb
+
+    inputs = make_competition_inputs(tmp_path)
+    out = tmp_path / "out"
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons={"liga-3": (SEASON,)}, release_id="r1", draft=True)
+    con = duckdb.connect()
+    for name in COLUMN_TYPES:
+        con.execute(f"create view {name} as select * from read_parquet('{(out / 'current' / name).as_posix()}.parquet')")
+    assert con.execute("select count(*) from standings where group_key = 'grupo-1' and liga = 'liga-3'").fetchone()[0] == 3
+    assert con.execute("select count(*) from known_gaps where reason = 'x'").fetchone()[0] == 0
+
+
+def test_cli_borrador_con_informes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    out = tmp_path / "out"
+    code = cb.main(["--draft", "--data-root", str(inputs.data_root), "--support-dir", str(inputs.support_dir), "--out", str(out), "--seasons", f"liga-2={SEASON},liga-3={SEASON}",
+                    "--report-gaps", "--contrast"])
+    text = capsys.readouterr().out
+    assert code == 0 and (out / "current" / "manifest.json").exists()
+    assert "partido_faltante" in text and "sin_explicar" in text and "release" in text
+
+
+def test_cli_estricto_devuelve_codigo_distinto_de_cero_y_no_publica(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    out = tmp_path / "out"
+    code = cb.main(["--data-root", str(inputs.data_root), "--support-dir", str(inputs.support_dir), "--out", str(out), "--seasons", f"liga-2={SEASON},liga-3={SEASON}"])
+    assert code == 1 and not (out / "current").exists() and "sin_explicar" in capsys.readouterr().out
+
+
+def test_parse_seasons() -> None:
+    assert cb.parse_seasons("liga-2=2023-2026,liga-3=2025-2026") == {"liga-2": (2023, 2024, 2025, 2026), "liga-3": (2025, 2026)}
+    assert cb.parse_seasons("liga-2=2024") == {"liga-2": (2024,)}
+    with pytest.raises(ValueError):
+        cb.parse_seasons("liga-9=2024")

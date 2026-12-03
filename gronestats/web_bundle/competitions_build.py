@@ -9,6 +9,8 @@ Esta primera parte cubre la identidad (``club_key``, ``match_id``, ``slug``) y l
 from __future__ import annotations
 
 import hashlib
+import json
+import shutil
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Iterable
@@ -427,3 +429,231 @@ def build_known_gaps(groups: Iterable[Group], matches: pd.DataFrame, rules: list
         rows.append(_gap(ident, "error_calidad", rule, "partido", match["home_key"] if known else None, match["away_key"] if known else None,
                          int(row.match_id) if known else None, f"{row.check}: {row.detail}"))
     return _typed(pd.DataFrame(rows), "known_gaps")
+
+
+# --- ensamblado, publicación y CLI ---------------------------------------
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+DATA_ROOT = REPO_ROOT / "gronestats" / "data"
+SUPPORT_DIR = REPO_ROOT / "docs" / "recursos-dashboard" / "datos-de-apoyo"
+OUT_DIR = DATA_ROOT / "competiciones" / "web"
+SUPPORT_FILES = ("competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv")
+SOURCE = {"name": "DeChalaca", "url": "https://dechalaca.com"}
+KEEP_RELEASES_IN_LOG = 20
+
+
+@dataclass
+class Assembly:
+    """Todo lo que se publicaría, sin haber escrito nada: sirve para los informes y para decidir si el release pasa."""
+    tables: dict[str, pd.DataFrame]
+    problems: list[str]            # error en estricto; aviso en borrador
+    warnings: list[str]
+    contrast: list[str]
+    unverified: dict[str, int]
+    inputs: dict[str, str]
+    seasons: dict[str, list[int]]
+    data_as_of: str | None
+
+
+def parse_seasons(text: str) -> dict[str, tuple[int, ...]]:
+    """`liga-2=2023-2026,liga-3=2025-2026` (o un año suelto: `liga-2=2024`)."""
+    out: dict[str, tuple[int, ...]] = {}
+    for token in filter(None, (t.strip() for t in text.split(","))):
+        liga, _, span = token.partition("=")
+        if liga not in LIGAS:
+            raise ValueError(f"liga desconocida: {liga!r} (usar {', '.join(LIGAS)})")
+        first, _, last = span.partition("-")
+        out[liga] = tuple(range(int(first), int(last or first) + 1))
+    return out
+
+
+def _digest(path: Path) -> str:
+    return hashlib.sha1(path.read_bytes()).hexdigest()[:8]
+
+
+def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[str, Iterable[int]] | None = None) -> Assembly:
+    """Lee los `curated` y los CSV de apoyo y arma las 13 tablas de datos (falta `release_log`, que escribe la publicación)."""
+    from .competitions_schema import DEFAULT_SEASONS, LIGA_NAMES
+    from .competitions_structure import contrast as structure_contrast, load_adjustments, load_gap_rules, load_match_exceptions, load_structure
+
+    data_root, support_dir = Path(data_root), Path(support_dir)
+    wanted = {liga: tuple(years) for liga, years in (seasons or DEFAULT_SEASONS).items()}
+    alias_path = support_dir / "dechalaca_alias_clubes.csv"
+    problems: list[str] = []
+    warnings: list[str] = []
+    sources: list[Source] = []
+    inputs = {name: _digest(support_dir / name) for name in SUPPORT_FILES if (support_dir / name).exists()}
+    for liga, years in wanted.items():
+        for year in years:
+            source = load_source(data_root, liga, year)
+            if source is None:
+                problems.append(f"{liga} {year}: no hay parquets curated en {curated_dir(data_root, liga, year)}")
+                continue
+            sources.append(source)
+            for table in (*SOURCE_TABLES, "quality_report"):
+                file = curated_dir(data_root, liga, year) / (f"{table}.parquet" if table != "quality_report" else "quality_report.csv")
+                if file.exists():
+                    inputs[f"{LIGAS[liga]}/{year}/{file.name}"] = _digest(file)
+    built = build_match_tables(sources, club_aliases(alias_path))
+    warnings.extend(built.notes)
+
+    structure = load_structure(support_dir / "competiciones_estructura.csv", alias_path)
+    chosen = {(liga, year) for liga, years in wanted.items() for year in years}
+    groups = [g for g in structure.groups if (g.liga, g.season) in chosen]
+    problems.extend(structure.errors)
+    exceptions = load_match_exceptions(support_dir / "competiciones_partidos.csv")
+    matches, errors = assign_matches(built, groups, exceptions)
+    problems.extend(errors)
+    adjustments = load_adjustments(support_dir / "competiciones_ajustes_tabla.csv", alias_path)
+    if len(adjustments):
+        adjustments = adjustments[[(a.liga, a.season) in chosen for a in adjustments.itertuples()]]
+
+    unassigned = matches["phase"].isna() | matches["group_key"].isna()
+    dropped: set[int] = set()
+    if unassigned.any():
+        warnings.append(f"{int(unassigned.sum())} partidos sin grupo quedan fuera del bundle")
+        dropped = {int(i) for i in matches.loc[unassigned, "match_id"]}
+        matches = matches[~unassigned].reset_index(drop=True)
+    parts = build_structure_tables(matches, groups, adjustments)
+    problems.extend(parts.errors)
+    warnings.extend(parts.warnings)
+
+    children = {name: built.tables[name][~built.tables[name]["match_id"].isin(dropped)].reset_index(drop=True) for name in ("goals", "lineups", "cards", "coach_matches")}
+    raw_names = [*built.raw.get("local", []), *built.raw.get("visitante", [])]
+    names = {club_key(n): n for n in [*raw_names, *(c for g in groups for c in g.clubs)]}
+    quality = quality_frame(sources, built.uid_to_id)
+    gaps = build_known_gaps(groups, matches, load_gap_rules(support_dir / "competiciones_huecos.csv", alias_path), quality)
+
+    competition_rows = []
+    for liga, year in sorted({(m.liga, int(m.season)) for m in matches.itertuples()} | {(g.liga, g.season) for g in groups}):
+        mine = matches[(matches["liga"] == liga) & (matches["season"] == year)]
+        clubs = {club_key(c) for g in groups if (g.liga, g.season) == (liga, year) for c in g.clubs}
+        competition_rows.append({
+            "liga": liga, "season": year, "name": f"{LIGA_NAMES[liga]} {year}", "n_clubs": len(clubs), "n_matches": len(mine), "n_with_sheet": int(mine["has_sheet"].sum()),
+            "data_as_of": mine["date"].dropna().max() if mine["date"].notna().any() else None,
+        })
+    coaches = built.tables["coaches"]
+    tables = {
+        "competitions": _typed(pd.DataFrame(competition_rows), "competitions"),
+        "phases": parts.phases,
+        "groups": parts.groups,
+        "group_teams": parts.group_teams,
+        "teams": build_teams(names.values()),
+        "matches": matches.sort_values(["liga", "season", "match_key"], kind="stable").reset_index(drop=True),
+        "goals": children["goals"].sort_values(["match_id", "seq"], kind="stable").reset_index(drop=True),
+        "lineups": children["lineups"].sort_values(["match_id", "club_key", "player_key"], kind="stable").reset_index(drop=True),
+        "cards": children["cards"].sort_values(["match_id", "seq"], kind="stable").reset_index(drop=True),
+        "coaches": coaches[coaches["coach_key"].isin(set(children["coach_matches"]["coach_key"]))].sort_values("coach_key").reset_index(drop=True),
+        "coach_matches": children["coach_matches"],
+        "standings": parts.standings.sort_values(["liga", "season", "phase", "group_key", "pos"], kind="stable").reset_index(drop=True),
+        "known_gaps": gaps,
+    }
+    flat = matches.assign(local=matches["home_key"], visitante=matches["away_key"])
+    contrast = structure_contrast(groups, flat)
+    adjustment_flags = adjustments["fuente"].str.casefold().str.startswith("sin verificar") if len(adjustments) else pd.Series(dtype=bool)
+    unverified = {"structure": sum(g.unverified for g in groups), "adjustments": int(adjustment_flags.sum())}
+    present = {liga: sorted({s.season for s in sources if s.liga == liga}) for liga in wanted if any(s.liga == liga for s in sources)}
+    dates = matches["date"].dropna()
+    return Assembly(tables, list(dict.fromkeys(problems)), list(dict.fromkeys(warnings)), contrast, unverified, inputs, present, str(dates.max()) if len(dates) else None)
+
+
+def gap_report(assembly: Assembly) -> list[str]:
+    """Líneas del informe de huecos: conteo por temporada y categoría, y cada hueco sin explicar."""
+    gaps = assembly.tables["known_gaps"]
+    lines = ["Huecos por temporada, tipo y categoría:"]
+    for (liga, season, kind, category), n in gaps.groupby(["liga", "season", "kind", "category"]).size().items():
+        lines.append(f"  {liga} {season}  {kind:17s} {category:24s} {n:>4}")
+    unexplained = gaps[gaps["category"] == UNEXPLAINED]
+    lines.append(f"Sin explicar: {len(unexplained)}")
+    for row in unexplained.itertuples():
+        who = "" if pd.isna(row.home_key) else f"{row.home_key} - {row.away_key}"
+        lines.append(f"  {row.liga} {row.season} {row.phase} {row.group_key}  {row.kind}  {who}  {row.reason if not pd.isna(row.reason) else ''}")
+    return lines
+
+
+def write_release(assembly: Assembly, out_dir: Path, *, release_id: str | None = None, draft: bool = False) -> Path:
+    """Escribe `releases/<id>/`, lo valida y lo copia a `current`. Ante un error no toca `current` y borra el release a medio escribir."""
+    from datetime import datetime
+
+    from .build import _publish_current
+    from .competitions_schema import COMPETITIONS_SCHEMA_VERSION
+    from .competitions_validate import check_competitions
+
+    out_dir = Path(out_dir)
+    if assembly.problems and not draft:
+        raise ValueError("el release estricto no puede publicarse: " + "; ".join(assembly.problems))
+    release_id = release_id or datetime.now().strftime("%Y%m%d_%H%M%S")
+    release = out_dir / "releases" / release_id
+    built_at = datetime.now().isoformat(timespec="seconds")
+    previous = out_dir / "current" / "release_log.parquet"
+    log = pd.read_parquet(previous) if previous.exists() else pd.DataFrame(columns=list(COLUMN_TYPES["release_log"]))
+    entry = pd.DataFrame([{"release_id": release_id, "built_at": built_at, "matches": len(assembly.tables["matches"]), "data_as_of": assembly.data_as_of}])
+    combined = pd.concat([_typed(log, "release_log"), _typed(entry, "release_log")], ignore_index=True).tail(KEEP_RELEASES_IN_LOG)
+    tables = {**assembly.tables, "release_log": _typed(combined, "release_log")}
+    release.mkdir(parents=True, exist_ok=True)
+    try:
+        for name, frame in tables.items():
+            frame.to_parquet(release / f"{name}.parquet", index=False)
+        manifest = {
+            "release_id": release_id, "schema_version": COMPETITIONS_SCHEMA_VERSION, "built_at": built_at, "data_as_of": assembly.data_as_of, "draft": draft,
+            "seasons": assembly.seasons, "tables": {name: int(len(frame)) for name, frame in tables.items()}, "inputs": assembly.inputs,
+            "gaps": {str(k): int(v) for k, v in tables["known_gaps"]["category"].value_counts().sort_index().items()}, "unverified": assembly.unverified,
+            "warnings": [], "source": SOURCE,
+        }
+        (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+        report = check_competitions(release, strict=not draft)
+        if report.errors:
+            raise ValueError("el release no cumple el esquema: " + "; ".join(report.errors))
+        manifest["warnings"] = [*assembly.problems, *assembly.warnings, *report.warnings] if draft else list(assembly.warnings)
+        (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    except Exception:
+        shutil.rmtree(release, ignore_errors=True)
+        raise
+    _publish_current(release, out_dir)
+    return release
+
+
+def build_competitions_bundle(data_root: Path, support_dir: Path, out_dir: Path, *, seasons: dict[str, Iterable[int]] | None = None, release_id: str | None = None, draft: bool = False) -> Path:
+    """Ensambla y publica. Estricto por defecto: cualquier problema o error de contenido aborta y `current` no cambia."""
+    return write_release(assemble_competitions(data_root, support_dir, seasons=seasons), out_dir, release_id=release_id, draft=draft)
+
+
+def main(argv: list[str] | None = None) -> int:
+    import argparse
+    import sys
+
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # seguro con la consola de Windows aunque falte PYTHONIOENCODING=utf-8
+    parser = argparse.ArgumentParser(description="Construye el release de Liga 2 y Liga 3 (estricto por defecto; --draft publica un borrador con avisos).")
+    parser.add_argument("--draft", action="store_true", help="Borrador: lo de contenido pasa a avisos y el manifest lleva draft=true.")
+    parser.add_argument("--seasons", default="liga-2=2023-2026,liga-3=2025-2026")
+    parser.add_argument("--report-gaps", action="store_true", help="Imprime los huecos por temporada y categoría.")
+    parser.add_argument("--contrast", action="store_true", help="Imprime el contraste de los grupos con el calendario.")
+    parser.add_argument("--data-root", type=Path, default=DATA_ROOT)
+    parser.add_argument("--support-dir", type=Path, default=SUPPORT_DIR)
+    parser.add_argument("--out", type=Path, default=OUT_DIR)
+    parser.add_argument("--release-id", default=None)
+    args = parser.parse_args(argv)
+    assembly = assemble_competitions(args.data_root, args.support_dir, seasons=parse_seasons(args.seasons))
+    if args.report_gaps:
+        print("\n".join(gap_report(assembly)))
+    if args.contrast:
+        print(f"Contraste con el calendario: {len(assembly.contrast)} avisos")
+        print("\n".join(f"  {line}" for line in assembly.contrast))
+    try:
+        release = write_release(assembly, args.out, release_id=args.release_id, draft=args.draft)
+    except ValueError as error:
+        print(f"ERROR: {error}")
+        return 1
+    manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
+    print(f"release {manifest['release_id']} ({'borrador' if args.draft else 'estricto'}; datos hasta {manifest['data_as_of']}) en {release}")
+    for name, rows in manifest["tables"].items():
+        print(f"  {name:14s} {rows:>8,}")
+    print(f"Avisos: {len(manifest['warnings'])}")
+    for warning in manifest["warnings"]:
+        print(f"  - {warning}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
