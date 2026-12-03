@@ -1,4 +1,4 @@
-import { cellDetail, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, penaltiesText, strategyText, tvMetrics } from "./matchView";
+import { COLOR_OUTLINE, cellDetail, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, penaltiesText, strategyText, tvMetrics } from "./matchView";
 import type { MatchPlayer, MatchStatMetric } from "./types";
 
 const metric = (patch: Partial<MatchStatMetric> & { key: string }): MatchStatMetric => ({
@@ -145,6 +145,13 @@ describe("strategyText", () => {
   });
 });
 
+describe("COLOR_OUTLINE", () => {
+  it("mixes at least half of the ink, which keeps the border at 3:1 or more on both themes (30% gave 1.9:1 on light and 2.4:1 on dark)", () => {
+    const share = Number(/var\(--ink\) (\d+)%/.exec(COLOR_OUTLINE)?.[1]);
+    expect(share).toBeGreaterThanOrEqual(50);
+  });
+});
+
 describe("inkOn", () => {
   it("is dark on a light club color (Universitario) and white on a dark one (Alianza Lima)", () => {
     expect(inkOn("#e6e879")).toBe("#111827");
@@ -154,8 +161,9 @@ describe("inkOn", () => {
     for (const color of ["#ff8200", "#599bfd", "#ff65b4", "#87a0eb", "#ed7d31", "#eb8282"]) expect(inkOn(color)).toBe("#111827");
     for (const color of ["#cc0000", "#112548", "#008700", "#913c6e", "#000000", "#e51c1c"]) expect(inkOn(color)).toBe("#ffffff");
   });
-  it("is white on a fallback variable, which is a mid or dark tone", () => {
-    expect(inkOn("var(--cmp-2)")).toBe("#ffffff");
+  it("uses the ink token of a fallback variable, whose tone changes with the theme (light tones in dark mode need dark ink)", () => {
+    for (const n of [1, 2, 3, 4]) expect(inkOn(`var(--cmp-${n})`)).toBe(`var(--cmp-${n}-ink)`);
+    expect(inkOn("#8a8f98")).toBe("#111827"); // el gris neutro es un hex como cualquiera
   });
 });
 

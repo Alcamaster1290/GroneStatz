@@ -129,7 +129,7 @@ export interface DuelColors {
 export const DEFAULT_DUEL_COLORS: DuelColors = { home: "var(--cmp-1)", away: "var(--cmp-2)" };
 
 /** Un borde fino para que un color muy claro (el crema de Universitario) se vea sobre fondo claro y uno muy oscuro (el azul de Alianza Lima) sobre fondo oscuro. */
-export const COLOR_OUTLINE = "color-mix(in srgb, var(--ink) 30%, transparent)";
+export const COLOR_OUTLINE = "color-mix(in srgb, var(--ink) 50%, transparent)";
 
 /** Los penales de un partido que terminó igualado, si los hubo: «Penales 4–5». */
 export function penaltiesText(penalties: { home: number; away: number } | null | undefined): string | null {
@@ -138,6 +138,8 @@ export function penaltiesText(penalties: { home: number; away: number } | null |
 
 /** El color de lo que se dibuja encima de un relleno de club (flechas, números): oscuro sobre un color claro y blanco sobre uno oscuro. */
 export function inkOn(color: string): string {
+  const fallback = /^var\(--cmp-([1-4])\)$/.exec(color.trim());
+  if (fallback) return `var(--cmp-${fallback[1]}-ink)`; // el tono de estas variables cambia con el tema: la tinta también (globals.css)
   const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
   if (!match) return "#ffffff";
   const [r, g, b] = [0, 2, 4].map((index) => {

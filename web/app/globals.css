@@ -139,6 +139,11 @@ input:focus-visible {
   --cmp-2: #c9701a;
   --cmp-3: #1d8576;
   --cmp-4: #7d52c4;
+  /* tinta de lo que se dibuja encima de cada color (flechas, números): la de mayor contraste en cada tema */
+  --cmp-1-ink: #ffffff;
+  --cmp-2-ink: #111827;
+  --cmp-3-ink: #ffffff;
+  --cmp-4-ink: #ffffff;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -147,6 +152,10 @@ input:focus-visible {
     --cmp-2: #e8a35c;
     --cmp-3: #52c4b0;
     --cmp-4: #b39be6;
+    --cmp-1-ink: #111827;
+    --cmp-2-ink: #111827;
+    --cmp-3-ink: #111827;
+    --cmp-4-ink: #111827;
   }
 }
 
