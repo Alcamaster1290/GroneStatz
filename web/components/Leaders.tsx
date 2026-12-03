@@ -4,7 +4,7 @@ import PlayerPhoto from "@/components/PlayerPhoto";
 import { number, slug } from "@/lib/format";
 import type { LeaderCategory } from "@/lib/types";
 
-const DECIMALS: Record<string, number> = { xg: 1, rating: 2 };
+const DECIMALS: Record<string, number> = { xg: 1 };
 /** Lo que cuenta cada lista cuando no basta «total de la temporada». */
 const HINTS: Record<string, string> = {
   tackles: "entradas (tackles), total de la temporada",
@@ -55,12 +55,12 @@ const GROUPS: [LeaderCategory["group"], string][] = [
   ["defensa", "Defensa y portería"],
 ];
 
-/** Las listas de televisión: los primeros de la temporada en goles, asistencias, xG, tiros al arco, pases clave y valoración, y en quites, despejes, atajadas y vallas invictas. */
+/** Las listas de televisión: los primeros de la temporada en goles, asistencias, xG, tiros al arco, pases clave, y en quites, despejes, atajadas y vallas invictas. */
 export default function Leaders({ categories, season }: { categories: LeaderCategory[]; season: number }) {
   return (
     <div className="space-y-5">
       {GROUPS.map(([group, title]) => {
-        const items = categories.filter((category) => category.group === group);
+        const items = categories.filter((category) => category.group === group && category.key !== "rating"); // la nota de SofaScore no se muestra
         return items.length === 0 ? null : (
           <div key={group}>
             <p className="mb-2 text-xs uppercase tracking-wide text-muted">{title}</p>

@@ -1,7 +1,7 @@
 import { href, type Params } from "@/lib/query";
 
 /** Columnas por las que la API ordena el índice de jugadores (`PLAYER_SORTS` de `gronestats/api/queries.py`). */
-export const PLAYER_SORTS = ["name", "age", "matches", "minutes", "rating", "goals", "assists", "xg", "shots", "shots_on_target", "key_passes", "dribbles_won", "passes", "tackles", "interceptions", "aerials_won", "saves", "pass_pct", "duel_pct"];
+export const PLAYER_SORTS = ["name", "age", "matches", "minutes", "goals", "assists", "xg", "shots", "shots_on_target", "key_passes", "dribbles_won", "passes", "tackles", "interceptions", "aerials_won", "saves", "pass_pct", "duel_pct"];
 export const ROLES = ["G", "D", "M", "F"];
 export const MIN_MINUTES_OPTIONS = [0, 450, 900, 1500];
 export const DEFAULT_MIN_MINUTES = 450; // el mismo mínimo que usan los percentiles

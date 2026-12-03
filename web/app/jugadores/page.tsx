@@ -80,7 +80,7 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
         <h2 id="lideres" className="mb-1 text-lg font-semibold">
           Líderes de {view.season}
         </h2>
-        <p className="mb-3 text-xs text-muted">Totales de la temporada; la valoración media pide 900 minutos o más.</p>
+        <p className="mb-3 text-xs text-muted">Totales de la temporada.</p>
         <Leaders categories={leaders.categories} season={view.season} />
       </section>
 

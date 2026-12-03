@@ -23,8 +23,8 @@ describe("cleanSheetsText and shareText", () => {
 });
 
 describe("withoutHint", () => {
-  it("shows the share and its n, however few matches there are", () => {
-    expect(withoutHint(block(2, 0))).toBe("0 % · n=2");
-    expect(withoutHint(block(5, 2))).toBe("40 % · n=5");
+  it("shows the share and the matches it comes from, without «n=»", () => {
+    expect(withoutHint(block(2, 0))).toBe("0 % · 2 partidos");
+    expect(withoutHint(block(5, 2))).toBe("40 % · 5 partidos");
   });
 });

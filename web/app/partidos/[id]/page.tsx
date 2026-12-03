@@ -333,7 +333,7 @@ export default async function MatchPage({ params }: Props) {
                       <th scope="col" className="px-3 py-1.5">
                         Jugador
                       </th>
-                      {["Min", ...(stints ? ["Entró/Salió"] : []), "G", "A", "Rating"].map((heading) => (
+                      {["Min", ...(stints ? ["Entró/Salió"] : []), "G", "A"].map((heading) => (
                         <th key={heading} scope="col" className="px-2 py-1.5 text-right">
                           {heading}
                         </th>
@@ -366,7 +366,6 @@ export default async function MatchPage({ params }: Props) {
                           <td className="num px-2 py-1.5 text-right">
                             {(player.minutesplayed ?? 0) > 0 ? (player.assists ?? 0) > 0 ? <Repeat count={player.assists!} label={player.assists === 1 ? "asistencia" : "asistencias"}><BootIcon /></Repeat> : <span className="text-muted">{number(player.assists)}</span> : "—"}
                           </td>
-                          <td className="num px-2 py-1.5 text-right">{number(player.rating, 1)}</td>
                         </tr>
                       ))}
                   </tbody>
