@@ -30,9 +30,16 @@ Escribe un release inmutable en `gronestats/data/competiciones/web/releases/<id>
 | Archivo | Qué decide |
 |---|---|
 | `competiciones_estructura.csv` | Grupos, series y fases de cada liga y temporada, sembrados desde Wikipedia; cada fila lleva su evidencia (las que empiezan por «sin verificar» bloquean el modo estricto) |
-| `competiciones_partidos.csv` | Excepciones por partido: partidos con la fase o el grupo mal puestos en el origen |
+| `competiciones_partidos.csv` | Acciones por partido (ver abajo): mover a otro grupo, mover a otra liga o excluir |
 | `competiciones_ajustes_tabla.csv` | Descuentos y bonificaciones de puntos (Binacional −12 en 2024 y Mannucci −2 en 2025, ambos sin verificar) |
 | `competiciones_huecos.csv` | Por qué falta un partido: `retiro`, `descalificacion`, `por_jugar`, `no_disponible_en_origen` (con motivo y evidencia en texto, sin URLs) |
+
+### Acciones por partido (`competiciones_partidos.csv`)
+Columnas: `liga, temporada, match_key, fase, grupo, accion, liga_destino, temporada_destino, evidencia`. `liga`, `temporada` y `match_key` identifican el partido **donde la fuente lo archivó**; `accion`, `liga_destino` y `temporada_destino` son opcionales.
+- `accion` vacía o `mover`, sin destino: el partido está mal etiquetado dentro de su temporada y va a `fase` y `grupo` (el grupo debe contener a los dos clubes).
+- `mover` con `liga_destino` (y `temporada_destino`, por defecto la misma): la fuente lo archivó en otra competición. El partido pasa con sus goles, alineaciones y tarjetas a la liga y temporada destino (su `match_id` se calcula allí y no queda nada en el origen). Con `fase` y `grupo` vacíos se asigna solo. Si el grupo destino no existe o no contiene a los dos clubes, o el origen o el destino no están entre las temporadas cargadas, el constructor da un error claro y el estricto falla.
+- `excluir`: el partido no es de ninguna competición del bundle; se descarta con todo lo suyo y no cuenta como fuera de grupo ni como hueco. Exige `evidencia` en texto (sin URLs).
+El manifest lleva `match_actions: {moved, excluded}`.
 
 Los alias de clubes salen de `dechalaca_alias_clubes.csv`. Toda corrección manual vive aquí, nunca en el código.
 
@@ -44,7 +51,7 @@ Los alias de clubes salen de `dechalaca_alias_clubes.csv`. Toda corrección manu
 ## Reglas de publicación (fase 0)
 No se publica un release que no sea estricto. Quedan abiertas, al 2026-12-03:
 - **44 huecos sin explicar** (de 69; Corazón de León y Defensor Arguedas, Liga 3 2026 grupo 4, ya se explican con retiro y exclusión) y **153 entradas sin verificar** (151 de estructura y 2 de ajustes).
-- 2 partidos fuera de grupo: uno de Liga 3 2025 mal colocado en las definiciones de Liga 2 2025 (Melgar B – Defensor Arguedas, 2025-10-12) y Universitario B – Juan Pablo II College (Liga 3 2025).
+- Los dos partidos mal archivados ya están resueltos con acciones: Melgar B – Defensor Arguedas (2025-10-12) pasa de Liga 2 2025 a los cuartos 3 de Liga 3 2025, y Universitario B – Juan Pablo II College (2025-10-05) se excluye porque es un partido de la Liga 1 2025.
 - Errores de calidad abiertos en alcance: Liga 3 2025 (2) y Liga 3 2026 (24).
 - Pendientes de verificación: bonificaciones al pasar de fase, desempate oficial de las tablas, contraste de tablas con Wikipedia, alias de técnicos (Corazón de León sale con «Góngora» y «Guido Góngora» como si fueran dos).
 
