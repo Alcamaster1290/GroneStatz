@@ -428,7 +428,8 @@ def build_known_gaps(groups: Iterable[Group], matches: pd.DataFrame, rules: list
         ident = (row.liga, row.season, match["phase"] if known else None, match["group_key"] if known else None)
         rows.append(_gap(ident, "error_calidad", rule, "partido", match["home_key"] if known else None, match["away_key"] if known else None,
                          int(row.match_id) if known else None, f"{row.check}: {row.detail}"))
-    return _typed(pd.DataFrame(rows), "known_gaps")
+    gaps = _typed(pd.DataFrame(rows), "known_gaps")
+    return gaps.drop_duplicates(ignore_index=True)   # el quality_report de origen repite filas idénticas: un hueco por (tipo, categoría, ámbito, partido, pareja, fase, grupo, motivo)
 
 
 # --- ensamblado, publicación y CLI ---------------------------------------

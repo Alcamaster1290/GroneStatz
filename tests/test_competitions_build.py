@@ -405,3 +405,11 @@ def test_el_fixture_completo_da_los_huecos_esperados(tmp_path: Path) -> None:
     gaps = cb.build_known_gaps(groups, matches, cst.load_gap_rules(inputs.support_dir / "competiciones_huecos.csv", inputs.alias_path), cb.quality_frame(sources, built.uid_to_id))
     counts = gaps.groupby(["kind", "category"]).size().to_dict()
     assert counts == {("partido_faltante", "retiro"): 6, ("partido_faltante", "por_jugar"): 1, ("hoja_faltante", "no_disponible_en_origen"): 1, ("error_calidad", "sin_explicar"): 1}
+
+
+def test_filas_repetidas_del_quality_report_no_duplican_huecos() -> None:
+    groups = [_g("Grupo 1", ("A", "B"), 1)]
+    error = ("error", 1, "jugador_fuera_de_alineacion", "gol de X (A)")
+    gaps = _gaps(groups, [_game("a", "b")], quality=_quality(error, error, ("error", 1, "fecha", "fecha ilegible")))
+    assert list(gaps["reason"].sort_values()) == ["fecha: fecha ilegible", "jugador_fuera_de_alineacion: gol de X (A)"]
+    assert (gaps["category"] == "sin_explicar").sum() == 2
