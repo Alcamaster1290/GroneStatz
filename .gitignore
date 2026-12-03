@@ -250,3 +250,6 @@ gronestats/data/competiciones/web/
 # Entornos del Fantasy con claves: ya no se versionan (hay .env.qa.example y .env.test.example con marcadores)
 FantasyL1-2026/.env.qa
 FantasyL1-2026/.env.test
+
+# árboles de trabajo temporales de los agentes
+.claude/worktrees/
