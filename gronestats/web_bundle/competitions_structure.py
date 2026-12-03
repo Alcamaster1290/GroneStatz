@@ -7,7 +7,8 @@ El calendario (los clubes que se enfrentan entre sí) solo sirve de contraste: n
 * Un grupo de 3 o más clubes es una ``tabla``; uno de 2 es una ``serie`` (ida y vuelta, o partido único).
 * Un club solo puede estar en un grupo ``tabla`` por fase, pero sí en varias series (cuartos, semifinal y final).
 * Una ``evidencia`` que empieza por «sin verificar» marca una fila sembrada desde un resumen: el modo estricto del constructor la rechaza.
-* ``competiciones_partidos.csv`` mueve un partido a otra fase y grupo cuando dechalaca lo etiquetó mal.
+* ``competiciones_partidos.csv`` mueve un partido a otra fase y grupo cuando dechalaca lo etiquetó mal, lo pasa a otra liga o temporada si lo archivó
+  en la competición equivocada (``accion=mover`` con ``liga_destino``) o lo excluye si no es de ninguna (``accion=excluir``); ver ``load_match_actions``.
 
 Los cargadores no fallan si el archivo no existe (devuelven vacío) y leen ``utf-8-sig``, como el resto de CSV de apoyo.
 """
@@ -157,9 +158,59 @@ def load_structure(path: Path | None, alias_path: Path | None = None) -> Structu
     return Structure(tuple(groups), tuple(errors))
 
 
+@dataclass(frozen=True)
+class MatchAction:
+    """Una fila de `competiciones_partidos.csv`: mover un partido (de grupo, o de una liga a otra) o excluirlo del bundle."""
+    liga: str            # liga y temporada en que el origen archivó el partido
+    season: int
+    match_key: str
+    action: str          # `mover` o `excluir`
+    dest_liga: str       # destino de `mover`; igual al origen si no se indica
+    dest_season: int
+    phase: str           # fase y grupo destino de `mover` (vacíos: asignación automática)
+    group_key: str
+    evidence: str
+
+
+ACTIONS = ("mover", "excluir")
+
+
+def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]:
+    """Las acciones de `competiciones_partidos.csv` y los errores del propio archivo.
+
+    Columnas: `liga, temporada, match_key, fase, grupo, accion, liga_destino, temporada_destino, evidencia`. Las tres del medio son opcionales:
+    * `accion` vacía o `mover`: el partido va a `fase` y `grupo`. Sin `liga_destino`/`temporada_destino` se queda en su liga y temporada (partido mal etiquetado);
+      con ellas pasa a otra liga o temporada (la fuente lo archivó en la competición equivocada). Con `fase` y `grupo` vacíos se asigna solo.
+    * `accion=excluir`: el partido no es de ninguna competición del bundle (se descarta con todo lo suyo: goles, alineaciones y tarjetas). Exige `evidencia`.
+    """
+    actions: list[MatchAction] = []
+    errors: list[str] = []
+    for r in _rows(path):
+        liga, key = r["liga"].strip(), r["match_key"].strip()
+        label = f"acción sobre el partido {key} de {liga} {r['temporada']}"
+        action = (r.get("accion") or "mover").strip().casefold() or "mover"
+        dest_liga = (r.get("liga_destino") or "").strip() or liga
+        dest_text = (r.get("temporada_destino") or "").strip() or r["temporada"]
+        try:
+            season, dest_season = int(r["temporada"]), int(dest_text)
+        except ValueError:
+            errors.append(f"{label}: la temporada no es un entero ({r['temporada']!r}, {dest_text!r})")
+            continue
+        if action not in ACTIONS:
+            errors.append(f"{label}: acción desconocida ({action!r}; usar {', '.join(ACTIONS)})")
+        elif liga not in LIGAS or dest_liga not in LIGAS:
+            errors.append(f"{label}: liga desconocida ({liga!r} o {dest_liga!r})")
+        elif action == "excluir" and not (r.get("evidencia") or "").strip():
+            errors.append(f"{label}: excluir exige evidencia (el motivo en texto)")
+        else:
+            actions.append(MatchAction(liga, season, key, action, dest_liga, dest_season, r["fase"].strip(), slugify(r["grupo"]) if r["grupo"].strip() else "", (r.get("evidencia") or "").strip()))
+    return actions, errors
+
+
 def load_match_exceptions(path: Path | None) -> dict[tuple[str, int, str], tuple[str, str]]:
-    """`{(liga, temporada, match_key): (fase, group_key)}` de `competiciones_partidos.csv`."""
-    return {(r["liga"].strip(), int(r["temporada"]), r["match_key"].strip()): (r["fase"].strip(), slugify(r["grupo"])) for r in _rows(path)}
+    """`{(liga, temporada, match_key): (fase, group_key)}` de las filas `mover` con fase y grupo. La clave lleva la liga y la temporada DESTINO,
+    que es donde `assign_groups` busca el partido una vez movido."""
+    return {(a.dest_liga, a.dest_season, a.match_key): (a.phase, a.group_key) for a in load_match_actions(path)[0] if a.action == "mover" and a.phase and a.group_key}
 
 
 def load_adjustments(path: Path | None, alias_path: Path | None = None) -> pd.DataFrame:

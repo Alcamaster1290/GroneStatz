@@ -186,3 +186,48 @@ def test_el_contraste_no_se_aplica_a_las_fases_de_series(tmp_path: Path) -> None
     assigned = cst.assign_groups(_matches(("definiciones", "k1", "A", "B")), structure.groups, {}).matches
 
     assert cst.contrast(structure.groups, assigned) == []
+
+
+# --- acciones sobre partidos: mover entre ligas y excluir -----------------
+
+ACTIONS_HEADER = "liga,temporada,match_key,fase,grupo,accion,liga_destino,temporada_destino,evidencia\n"
+
+
+def _actions(tmp_path: Path, rows: list[str]) -> tuple[list[cst.MatchAction], list[str], dict]:
+    path = tmp_path / "partidos.csv"
+    path.write_text(ACTIONS_HEADER + "".join(rows), encoding="utf-8-sig")
+    actions, errors = cst.load_match_actions(path)
+    return actions, errors, cst.load_match_exceptions(path)
+
+
+def test_sin_archivo_no_hay_acciones(tmp_path: Path) -> None:
+    assert cst.load_match_actions(None) == ([], []) and cst.load_match_actions(tmp_path / "no.csv") == ([], [])
+
+
+def test_una_fila_sin_accion_es_un_movimiento_dentro_de_la_temporada(tmp_path: Path) -> None:
+    actions, errors, exceptions = _actions(tmp_path, ["liga-3,2025,k1,fase-final,Grupo A,,,,mal etiquetado\n"])
+    assert errors == [] and (actions[0].action, actions[0].dest_liga, actions[0].dest_season) == ("mover", "liga-3", 2025)
+    assert exceptions == {("liga-3", 2025, "k1"): ("fase-final", "grupo-a")}
+
+
+def test_mover_a_otra_liga_indexa_la_excepcion_por_el_destino(tmp_path: Path) -> None:
+    actions, errors, exceptions = _actions(tmp_path, ["liga-2,2025,k1,definiciones,Cuartos 3,mover,liga-3,2025,es la vuelta de los cuartos de Liga 3\n"])
+    assert errors == [] and (actions[0].liga, actions[0].dest_liga, actions[0].dest_season) == ("liga-2", "liga-3", 2025)
+    assert exceptions == {("liga-3", 2025, "k1"): ("definiciones", "cuartos-3")}
+
+
+def test_mover_sin_fase_ni_grupo_deja_la_asignacion_automatica(tmp_path: Path) -> None:
+    actions, errors, exceptions = _actions(tmp_path, ["liga-2,2025,k1,,,mover,liga-3,2025,evidencia\n"])
+    assert errors == [] and exceptions == {} and actions[0].phase == ""
+
+
+def test_excluir_no_genera_excepcion_y_exige_evidencia(tmp_path: Path) -> None:
+    actions, errors, exceptions = _actions(tmp_path, ["liga-3,2025,k1,,,excluir,,,es de la Liga 1\n"])
+    assert errors == [] and actions[0].action == "excluir" and exceptions == {}
+    _, errors, _ = _actions(tmp_path, ["liga-3,2025,k1,,,excluir,,,\n"])
+    assert any("evidencia" in e for e in errors)
+
+
+def test_acciones_mal_formadas_son_error(tmp_path: Path) -> None:
+    _, errors, _ = _actions(tmp_path, ["liga-3,2025,k1,,,borrar,,,x\n", "liga-9,2025,k2,,,excluir,,,x\n", "liga-2,2025,k3,f,g,mover,liga-9,2025,x\n", "liga-2,2025,k4,f,g,mover,liga-3,abc,x\n"])
+    assert len(errors) == 4 and any("borrar" in e for e in errors) and any("liga-9" in e for e in errors)
