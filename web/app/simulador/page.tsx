@@ -11,7 +11,7 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { FINAL_STAGE, FINAL_STAGE_LABEL, finalApiPath, finalHref, parseFinalPicks } from "@/lib/finalStage";
 import { catalogHref } from "@/lib/matches";
 import { first, type RawSearch } from "@/lib/players";
-import { defaultStage, LAST_STAGE } from "@/lib/stage";
+import { defaultStage, keepFinalStage, LAST_STAGE } from "@/lib/stage";
 import { SIM_TOURNAMENTS, apiPath, clearScenario, parseSimView, roundLabel, simHref } from "@/lib/simulator";
 import type { FinalStageData, SeasonInfo, SimulatorData } from "@/lib/types";
 
@@ -39,6 +39,9 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
   if (finalResult && !finalResult.ok && finalResult.status === 404) {
     if (requested === FINAL_STAGE) notFound();
     finals = false; // la última etapa por omisión no existe en esta temporada: se abre el último torneo
+    finalResult = null;
+  } else if (finalResult && finalResult.ok && !keepFinalStage(requested, finalResult.data.status)) {
+    finals = false; // con un torneo todavía en juego las llaves no están armadas: por omisión se abre ese torneo, no una página vacía
     finalResult = null;
   }
   const result = finals ? null : await getJsonSafe<SimulatorData>(apiPath(view));

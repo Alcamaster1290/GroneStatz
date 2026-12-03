@@ -17,7 +17,7 @@ import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref, matchHref } from "@/lib/matches";
 import { assignColors } from "@/lib/duelColors";
-import { COLOR_OUTLINE, type DuelColors, keepersOf, MOMENTUM_WIDTH, momentumLayout, tvMetrics } from "@/lib/matchView";
+import { COLOR_OUTLINE, type DuelColors, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, tvMetrics } from "@/lib/matchView";
 import { simHref } from "@/lib/simulator";
 import { markersFrom, stintText, stintTitle } from "@/lib/stints";
 import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData, MatchStintsData, StintPlayer } from "@/lib/types";
@@ -157,6 +157,7 @@ export default async function MatchPage({ params }: Props) {
         </Link>
         <p className="num text-3xl font-semibold sm:text-4xl" aria-label={`Marcador ${home.score ?? "sin dato"} a ${away.score ?? "sin dato"}`}>
           {home.score ?? "–"} – {away.score ?? "–"}
+          {penaltiesText(match.penalties) ? <span className="num mt-1 block text-center text-xs font-normal text-muted">{penaltiesText(match.penalties)}</span> : null}
         </p>
         <Link href={teamLink(away.team)} className="flex min-w-0 flex-col items-center gap-2 text-center text-base font-semibold hover:underline sm:flex-row sm:gap-3 sm:text-left sm:text-2xl">
           <Crest team={away.team} size={48} />

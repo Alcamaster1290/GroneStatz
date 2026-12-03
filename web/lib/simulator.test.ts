@@ -1,4 +1,4 @@
-import { apiPath, clearScenario, deltaPoints, deltaText, groupByRound, goalsOf, hypothesesParam, parseSimView, pickOf, realText, roundLabel, simHref, simParams } from "./simulator";
+import { MAX_GOALS, apiPath, clearScenario, deltaPoints, deltaText, groupByRound, goalsOf, parseGoals, hypothesesParam, parseSimView, pickOf, realText, roundLabel, simHref, simParams } from "./simulator";
 import type { SimFixture } from "./types";
 
 describe("parseSimView", () => {
@@ -118,5 +118,13 @@ describe("marcador en goles", () => {
     expect(pickOf(fixed(2, 1))).toBeNull();
     expect(goalsOf(fixed(2, 1))).toEqual({ home: 2, away: 1 });
     expect(goalsOf(fixed(1, 0))).toBeNull();
+  });
+});
+
+describe("parseGoals limit", () => {
+  it("accepts up to the same maximum the API does (15), so a score the page lets you type is never an error page", () => {
+    expect(MAX_GOALS).toBe(15);
+    expect(parseGoals("15")).toBe(15);
+    expect(parseGoals("16")).toBeNull();
   });
 });

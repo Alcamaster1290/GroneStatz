@@ -18,7 +18,7 @@ export const PICK_LABEL: Record<Outcome, { short: string; long: string }> = {
 
 /** Una hipótesis: un resultado mínimo (L, E, V) o un marcador `goles-goles` (por ejemplo `2-1`). */
 export type Hypothesis = string;
-export const MAX_GOALS = 20;
+export const MAX_GOALS = 15; // el mismo máximo que la API: un marcador que la página deja escribir no puede dar un error
 
 /** Los goles de un campo de la URL: un entero de 0 a `MAX_GOALS`; vacío o inválido es `null`. */
 export function parseGoals(value: string | undefined): number | null {

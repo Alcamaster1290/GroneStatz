@@ -131,6 +131,11 @@ export const DEFAULT_DUEL_COLORS: DuelColors = { home: "var(--cmp-1)", away: "va
 /** Un borde fino para que un color muy claro (el crema de Universitario) se vea sobre fondo claro y uno muy oscuro (el azul de Alianza Lima) sobre fondo oscuro. */
 export const COLOR_OUTLINE = "color-mix(in srgb, var(--ink) 30%, transparent)";
 
+/** Los penales de un partido que terminó igualado, si los hubo: «Penales 4–5». */
+export function penaltiesText(penalties: { home: number; away: number } | null | undefined): string | null {
+  return penalties ? `Penales ${penalties.home}–${penalties.away}` : null;
+}
+
 /** El color de lo que se dibuja encima de un relleno de club (flechas, números): oscuro sobre un color claro y blanco sobre uno oscuro. */
 export function inkOn(color: string): string {
   const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
@@ -139,5 +144,7 @@ export function inkOn(color: string): string {
     const value = parseInt(match[1].slice(index, index + 2), 16) / 255;
     return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
   });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#111827" : "#ffffff";
+  const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  const DARK = 0.0097; // luminancia de #111827
+  return (luminance + 0.05) / (DARK + 0.05) > 1.05 / (luminance + 0.05) ? "#111827" : "#ffffff"; // el de mayor contraste, no un umbral fijo
 }

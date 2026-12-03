@@ -1,4 +1,4 @@
-import { cellDetail, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, strategyText, tvMetrics } from "./matchView";
+import { cellDetail, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, penaltiesText, strategyText, tvMetrics } from "./matchView";
 import type { MatchPlayer, MatchStatMetric } from "./types";
 
 const metric = (patch: Partial<MatchStatMetric> & { key: string }): MatchStatMetric => ({
@@ -150,7 +150,21 @@ describe("inkOn", () => {
     expect(inkOn("#e6e879")).toBe("#111827");
     expect(inkOn("#112548")).toBe("#ffffff");
   });
+  it("picks whichever of dark or white has the better contrast, so mid tones get the dark ink (Ayacucho, Alianza Atlético, Sport Boys, ADT)", () => {
+    for (const color of ["#ff8200", "#599bfd", "#ff65b4", "#87a0eb", "#ed7d31", "#eb8282"]) expect(inkOn(color)).toBe("#111827");
+    for (const color of ["#cc0000", "#112548", "#008700", "#913c6e", "#000000", "#e51c1c"]) expect(inkOn(color)).toBe("#ffffff");
+  });
   it("is white on a fallback variable, which is a mid or dark tone", () => {
     expect(inkOn("var(--cmp-2)")).toBe("#ffffff");
+  });
+});
+
+describe("penaltiesText", () => {
+  it("says who won the shootout of a match that ended level", () => {
+    expect(penaltiesText({ home: 4, away: 5 })).toBe("Penales 4–5");
+  });
+  it("says nothing when there was no shootout", () => {
+    expect(penaltiesText(undefined)).toBeNull();
+    expect(penaltiesText(null)).toBeNull();
   });
 });

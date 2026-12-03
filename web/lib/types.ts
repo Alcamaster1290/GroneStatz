@@ -549,6 +549,8 @@ export interface MatchDetail {
     ciudad: string | null;
     arbitro: string | null;
     altitude_m: number | null;
+    /** Solo en los partidos de la fase final que se definieron por penales. */
+    penalties?: { home: number; away: number };
     home: MatchSide;
     away: MatchSide;
   };
