@@ -98,7 +98,7 @@ def build_final_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
             continue
         names = raw["tournament"].astype(str)
         # hasta 2025 la fuente las llama «Grand Final»; en 2026 «Playoffs» (sin los de ascenso y descenso)
-        raw = raw[names.str.contains("Grand Final") | (names.str.contains(r"play-?offs?", case=False) & ~names.str.contains("relegation|promotion", case=False))].copy()
+        raw = raw[names.str.contains("grand final", case=False) | (names.str.contains(r"play[- ]?offs?", case=False) & ~names.str.contains("relegation|promotion", case=False))].copy()
         if raw.empty:
             continue
         raw["season"] = season
@@ -498,13 +498,17 @@ def build_player_pairs(matches: pd.DataFrame, venues: pd.DataFrame, tables: dict
     return table[columns] if not table.empty else pd.DataFrame(columns=columns)
 
 
-def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame) -> dict[str, pd.DataFrame]:
-    """Totales por jugador y temporada, percentiles por rol y jugadores parecidos. ``shots`` trae los tiros de todas las temporadas con ``xg_source``."""
+def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame, final_match_ids: Iterable[int] = ()) -> dict[str, pd.DataFrame]:
+    """Totales por jugador y temporada, percentiles por rol y jugadores parecidos. ``shots`` trae los tiros de todas las temporadas con ``xg_source``.
+    Cuenta solo la liga: los partidos de ``final_match_ids`` (fase final) quedan fuera, como en el resto de los agregados."""
+    finals = {int(match) for match in final_match_ids}
     frames = []
     for season in seasons:
         rows = load_player_rows(data_dir, season)
+        rows = rows[~rows["match_id"].isin(finals)] if not rows.empty else rows
         if not rows.empty:
-            frames.append(build_player_season(rows, shots[shots["season"] == season], season))
+            season_shots = shots[(shots["season"] == season) & ~shots["match_id"].isin(finals)]
+            frames.append(build_player_season(rows, season_shots, season))
     if not frames:
         return {name: pd.DataFrame(columns=list(TABLES[name].columns)) for name in ("player_season", "player_percentiles", "player_similarity")}
     player_season = pd.concat(frames, ignore_index=True)
@@ -604,7 +608,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, detailed), "team_cards")
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, detailed, tables["shot_events"]), "team_match_stats")
     tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, detailed, tables["shot_events"]), "team_stat_values")
-    tables.update(build_player_scouting(data_dir, seasons, xg_shots))
+    tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
     tables["final_matches"] = final_matches
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, detailed), "match_momentum")

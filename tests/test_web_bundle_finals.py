@@ -17,7 +17,7 @@ from tests.fixtures.web_inputs import SEASONS, make_web_inputs
 
 FINAL_ID = 2025900
 DETAIL_TABLES = ("match_momentum", "average_positions", "team_cards", "team_match_stats", "team_stat_values", "player_stints")
-AGGREGATE_TABLES = ("matches", "standings", "title_odds", "player_pairs", "data_coverage")
+AGGREGATE_TABLES = ("matches", "standings", "title_odds", "player_pairs", "data_coverage", "player_season")
 
 
 def _clone_for_final(folder: Path, name: str, source_match: int, column: str = "match_id") -> None:
@@ -46,6 +46,7 @@ def world(tmp_path_factory: pytest.TempPathFactory):
     pd.concat([matches, final], ignore_index=True).to_parquet(folder / "matches.parquet", index=False)
     for name in ("match_momentum", "average_positions", "team_stats", "player_match"):
         _clone_for_final(folder, name, source, "MATCH_ID" if name == "team_stats" else "match_id")
+    _clone_for_final(inputs.data_dir / "2025" / "staging", "player_stats_raw", source)  # las estadísticas por jugador de la fase final también están en la fuente
     shots = pd.read_parquet(inputs.analytics_dir / "xg-prototipo" / "xg_tiros.parquet")
     copy = shots[shots["match_id"] == source].copy()
     copy["match_id"] = FINAL_ID
