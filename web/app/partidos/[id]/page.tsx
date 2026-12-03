@@ -30,7 +30,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `${match.home.team?.name} ${match.home.score ?? "–"}–${match.away.score ?? "–"} ${match.away.team?.name}` };
 }
 
-function SideSummary({ side, label }: { side: MatchSide; label: string }) {
+/** El torneo con que la API rotula los partidos de las llaves de fin de año (semifinales y final): no tienen fecha, tabla ni importancia. */
+const KNOCKOUT = "Fase final";
+
+function SideSummary({ side, label, knockout }: { side: MatchSide; label: string; knockout: boolean }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
       <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
@@ -50,12 +53,16 @@ function SideSummary({ side, label }: { side: MatchSide; label: string }) {
         </dd>
         <dt className="text-muted">xG del partido</dt>
         <dd className="num">{number(side.xg, 2)}</dd>
-        <dt className="text-muted">Importancia</dt>
-        <dd>
-          <ImportanceChip importance={side.importance} />
-        </dd>
-        <dt className="text-muted">Prob. de título después</dt>
-        <dd className="num">{pct(side.p_title_after)}</dd>
+        {knockout ? null : (
+          <>
+            <dt className="text-muted">Importancia</dt>
+            <dd>
+              <ImportanceChip importance={side.importance} />
+            </dd>
+            <dt className="text-muted">Prob. de título después</dt>
+            <dd className="num">{pct(side.p_title_after)}</dd>
+          </>
+        )}
       </dl>
     </div>
   );
@@ -86,10 +93,12 @@ export default async function MatchPage({ params }: Props) {
   if (!Number.isInteger(id)) notFound();
   const { match, shots, players } = await getJson<MatchDetail>(`/v1/matches/${id}`);
   const { home, away } = match;
-  const teamLink = (team: MatchSide["team"]) => (team ? `/equipos/${slug(team.team_id, team.name)}?season=${match.season}&torneo=${match.tournament}` : "#");
+  const knockout = match.tournament === KNOCKOUT;
+  const tournamentParam = knockout ? "" : `&torneo=${match.tournament}`; // la fase final no es un torneo de la tabla: sin filtro
+  const teamLink = (team: MatchSide["team"]) => (team ? `/equipos/${slug(team.team_id, team.name)}?season=${match.season}${tournamentParam}` : "#");
   // los demás partidos de la misma fecha, para pasar de uno a otro sin volver al catálogo
   const [round, statsResult, momentumResult, positionsResult, stintsResult] = await Promise.all([
-    match.round_number !== null
+    match.round_number !== null && !knockout
       ? getJson<MatchCatalog>(`/v1/seasons/${match.season}/matches?tournament=${match.tournament}&round=${match.round_number}&sort=date&order=asc&limit=30`)
       : Promise.resolve(null),
     getJsonSafe<MatchStatsData>(`/v1/matches/${id}/stats`),
@@ -113,15 +122,23 @@ export default async function MatchPage({ params }: Props) {
   return (
     <div>
       <Breadcrumb
-        items={[
-          { label: "Liga 1", href: `/liga/${match.season}/${match.tournament}` },
-          { label: `${match.tournament} ${match.season}`, href: `/liga/${match.season}/${match.tournament}` },
-          { label: match.round_number !== null ? `Fecha ${match.round_number}` : "Partidos", href: catalogHref({ season: match.season, torneo: match.tournament, fecha: match.round_number ?? undefined }) },
-          { label: `${home.team?.name} contra ${away.team?.name}` },
-        ]}
+        items={
+          knockout
+            ? [
+                { label: "Liga 1", href: `/liga/${match.season}/Clausura` },
+                { label: `Llaves finales ${match.season}`, href: `/simulador?season=${match.season}&torneo=Llaves` },
+                { label: `${home.team?.name} contra ${away.team?.name}` },
+              ]
+            : [
+                { label: "Liga 1", href: `/liga/${match.season}/${match.tournament}` },
+                { label: `${match.tournament} ${match.season}`, href: `/liga/${match.season}/${match.tournament}` },
+                { label: match.round_number !== null ? `Fecha ${match.round_number}` : "Partidos", href: catalogHref({ season: match.season, torneo: match.tournament, fecha: match.round_number ?? undefined }) },
+                { label: `${home.team?.name} contra ${away.team?.name}` },
+              ]
+        }
       />
       <p className="text-sm text-muted">
-        Liga 1 · {match.tournament} {match.season} · fecha {match.round_number ?? "—"} · {formatDate(match.date)}
+        {knockout ? `Liga 1 · Llaves finales ${match.season}` : `Liga 1 · ${match.tournament} ${match.season} · fecha ${match.round_number ?? "—"}`} · {formatDate(match.date)}
       </p>
       <h1 className="sr-only">
         {home.team?.name} contra {away.team?.name}
@@ -157,10 +174,14 @@ export default async function MatchPage({ params }: Props) {
           <Link href={catalogHref({ season: match.season, equipo: awayId })} className="text-muted underline hover:text-ink">
             Todos los de {away.team?.name}
           </Link>
-          <Link href={`/comparador/clubes?season=${match.season}&a=${homeId}&b=${awayId}&torneo=${match.tournament}`} className="text-muted underline hover:text-ink">
+          <Link href={`/comparador/clubes?season=${match.season}&a=${homeId}&b=${awayId}${tournamentParam}`} className="text-muted underline hover:text-ink">
             Comparar a los dos clubes
           </Link>
-          {match.round_number !== null && match.round_number >= 1 ? (
+          {knockout ? (
+            <Link href={`/simulador?season=${match.season}&torneo=Llaves`} className="text-muted underline hover:text-ink">
+              Ver las llaves finales
+            </Link>
+          ) : match.round_number !== null && match.round_number >= 1 ? (
             <Link href={simHref({ season: match.season, tournament: match.tournament, round: match.round_number - 1, real: true, picks: {} })} className="text-muted underline hover:text-ink">
               Simular el torneo desde antes de este partido
             </Link>
@@ -169,8 +190,8 @@ export default async function MatchPage({ params }: Props) {
       ) : null}
 
       <section className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <SideSummary side={home} label="Local" />
-        <SideSummary side={away} label="Visita" />
+        <SideSummary side={home} label="Local" knockout={knockout} />
+        <SideSummary side={away} label="Visita" knockout={knockout} />
       </section>
 
       <nav aria-label="En esta página" className="mt-6 flex flex-wrap gap-x-4 gap-y-1 border-y border-line py-2 text-sm">

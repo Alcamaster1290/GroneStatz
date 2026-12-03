@@ -35,7 +35,7 @@ function TeamName({ team, fallback, align }: { team: Team | null; fallback: stri
   );
 }
 
-function Leg({ tie, leg }: { tie: FinalTie; leg: FinalLeg }) {
+function Leg({ tie, leg, season }: { tie: FinalTie; leg: FinalLeg; season: number }) {
   const pick = legPick(leg);
   const name = `k_${tie.id}_${leg.number}`;
   const played = leg.score !== null && leg.source === "real";
@@ -61,6 +61,13 @@ function Leg({ tie, leg }: { tie: FinalTie; leg: FinalLeg }) {
           <span className="num min-w-[3.5rem] text-center text-base font-semibold">{leg.score ? `${leg.score.home}–${leg.score.away}` : "vs"}</span>
           <TeamName team={leg.away} fallback={null} align="left" />
         </div>
+        {played && leg.match_id !== null ? (
+          <p className="mt-0.5 text-center text-xs">
+            <Link href={`/partidos/${leg.match_id}?season=${season}`} className="text-muted underline hover:text-ink">
+              Ver el partido
+            </Link>
+          </p>
+        ) : null}
         {leg.pens ? (
           <p className="num mt-0.5 text-center text-xs text-muted">
             Penales {leg.pens.home}–{leg.pens.away}
@@ -119,7 +126,7 @@ function Tie({ tie, season }: { tie: FinalTie; season: number }) {
       </header>
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {tie.legs.map((leg) => (
-          <Leg key={leg.number} tie={tie} leg={leg} />
+          <Leg key={leg.number} tie={tie} leg={leg} season={season} />
         ))}
       </ol>
     </article>

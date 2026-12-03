@@ -84,3 +84,11 @@ Mismo criterio que el heatmap y las posiciones promedio; el componente es `web/c
 - **Detalle de un tiro** (cursor, teclado o pulsar para fijarlo): quién o contra quién, minuto, resultado, xG, parte del cuerpo, cómo empezó la jugada y la distancia aproximada al arco (`x` es el % de los 105 m y `y` el % de los 68 m; el punto penal da unos 12 m, igual que el 11,5 de Opta). Una línea punteada une el tiro con el arco.
 - **Teclado:** una sola parada de tabulador; las flechas recorren los tiros visibles por minuto, Enter fija y Escape suelta.
 - Cancha con franjas de césped y arcos de esquina, como las otras.
+
+## Partidos de la fase final
+
+Los partidos de las llaves de fin de año (semifinales y final; la fuente los llama «Grand Final» hasta 2025 y «Playoffs» en 2026, sin contar los de ascenso y descenso) viven en `final_matches` y **no** en `matches`: así no entran en las tablas de liga, el simulador de torneos, la ventaja de local ni las estadísticas de jugador. Para que tengan ficha:
+
+- El bundle incluye sus filas en las tablas de detalle por partido (impulso, posiciones, estadísticas y tarjetas de equipo, minutos) con `with_final_matches`; los agregados siguen usando solo `matches`.
+- La API resuelve el partido con `_match_source`: busca en `matches` y, si no está, en `final_matches`, con `tournament = «Fase final»` y `arbitro` nulo. Importancia y probabilidad de título salen vacías. Los penales, si los hubo, van en `match.penalties`.
+- La ficha no muestra fecha, importancia ni probabilidad de título, y enlaza a las llaves finales en lugar de a la tabla o al simulador por fecha. Se llega desde la ida o la vuelta jugada en «Llaves finales» del simulador.

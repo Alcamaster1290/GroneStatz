@@ -101,6 +101,8 @@ def main() -> int:
         (f"/simulador?season={season}&torneo=Apertura&fecha=0&m999={open_fixture}", ["Campeón"]),  # una hipótesis sobre un partido que no es de la lista no rompe la página
         ("/simulador?season=2022&torneo=Llaves", ["Llaves finales", "Campeón nacional", "Semifinal", "Final", "goles", "Real"]),
         ("/simulador?season=2025&torneo=Llaves", ["Un solo equipo ganó los dos torneos", "Fase 2", "penales (4–5)", "Subcampeón"]),
+        ("/simulador?season=2026&torneo=Llaves", ["Semifinal", "Ver el partido"]),  # la ida jugada enlaza a su ficha
+        ("/partidos/17621354", ["Llaves finales 2026", "Ver las llaves finales", "Impulso", "Minutos en cancha", "En esta página"]),  # ficha de un partido de fase final: sin fecha ni importancia
         (f"/simulador?season={season}&torneo=Llaves&k_final_1=Z&k_semi1_3=L", ["Llaves finales"]),  # hipótesis inválidas no rompen la página
         (f"/liga/{season}/Clausura", ["Simular lo que queda del Clausura"]),
         (f"/partidos/{first_match['match_id']}", ["Simular el torneo desde antes de este partido"]),
