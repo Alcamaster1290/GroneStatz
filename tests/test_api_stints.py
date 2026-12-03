@@ -89,3 +89,13 @@ def test_minutes_and_shirt_numbers_are_whole_numbers_in_the_json(world) -> None:
         for key in ("shirt_number", "minute_in", "minute_out", "minutes"):
             assert player[key] is None or type(player[key]) is int, (key, player[key])
     assert all(type(change["minute"]) is int for change in body["changes"]) and all(type(red["minute"]) is int for red in body["reds"])
+
+
+def test_each_player_carries_his_yellow_cards_as_a_whole_number_or_null_when_the_match_has_no_sheet(world) -> None:
+    with_sheet = stints(world, world["played"][2026][0]).json()
+    by_id = {p["player_id"]: p for p in [*with_sheet["players"]["home"], *with_sheet["players"]["away"]]}
+
+    assert by_id[11]["yellows"] == 1 and type(by_id[11]["yellows"]) is int  # amarilla al 30'
+    assert by_id[21]["yellows"] == 0  # con ficha y sin amarillas: cero
+    without = stints(world, world["played"][2026][2]).json()
+    assert all(p["yellows"] is None for p in [*without["players"]["home"], *without["players"]["away"]])  # sin ficha: se ignora, no son ceros

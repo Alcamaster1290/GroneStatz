@@ -835,7 +835,7 @@ def match_stints(release: Release, match_id: int) -> dict[str, Any]:
     row = _match_row(release, match_id)
     base = _match_base(release, row)
     frame = release.q(
-        "SELECT s.player_id, p.name, p.short_name, p.photo, s.team_id, s.shirt_number, s.is_starter, s.minute_in, s.minute_out, s.minutes, s.exit_reason, s.source, s.review, pm.position, pm.rating "
+        "SELECT s.player_id, p.name, p.short_name, p.photo, s.team_id, s.shirt_number, s.is_starter, s.minute_in, s.minute_out, s.minutes, s.exit_reason, s.source, s.review, s.yellows, pm.position, pm.rating "
         "FROM player_stints s JOIN players p ON p.player_id = s.player_id LEFT JOIN player_match pm ON pm.match_id = s.match_id AND pm.player_id = s.player_id WHERE s.match_id = ?",
         [match_id],
     )
@@ -848,7 +848,7 @@ def match_stints(release: Release, match_id: int) -> dict[str, Any]:
     for item in records(frame):
         side = sides[int(item["team_id"])]
         item["photo"] = Release.photo_url(item["photo"])
-        for key in ("shirt_number", "minute_in", "minute_out", "minutes"):  # to_json deja los enteros con nulos como 62.0: aquí son minutos y dorsales enteros
+        for key in ("shirt_number", "minute_in", "minute_out", "minutes", "yellows"):  # to_json deja los enteros con nulos como 62.0: aquí son minutos y dorsales enteros
             item[key] = None if item[key] is None else int(item[key])
         players[side].append(item)
         if item["minute_in"] and item["is_starter"] is not True:  # entró de cambio
