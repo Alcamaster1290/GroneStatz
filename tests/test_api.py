@@ -386,3 +386,20 @@ def test_league_table_rejects_unknown_options_and_seasons(client: TestClient) ->
     assert client.get("/v1/seasons/2026/league-table", params={"sort": "magia"}).status_code == 422
     assert client.get("/v1/seasons/2026/league-table", params={"altitude": "cielo"}).status_code == 422
     assert client.get("/v1/seasons/1999/league-table").status_code == 404
+
+
+def test_league_table_shots_against_are_what_the_rivals_shot_in_the_same_matches(client: TestClient) -> None:
+    average = _by_team(client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura"}))
+    total = _by_team(client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "values": "total"}))
+
+    # los tres partidos con estadísticas: 1-2 (10 y 8 tiros), 3-4 (10 y 8) y 1-3 (10 y 8); cada equipo recibe los tiros de su rival
+    assert [average[team]["shots_against"] for team in (1, 2, 3, 4)] == [8, 10, 9, 10]
+    assert [total[team]["shots_against"] for team in (1, 2, 3, 4)] == [16, 10, 18, 10]
+    assert all(isinstance(total[team]["shots_against"], int) for team in total)  # un conteo: entero cuando se piden los totales
+
+
+def test_league_table_shots_against_can_be_sorted_and_follow_the_condition(client: TestClient) -> None:
+    ordered = client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "sort": "shots_against", "order": "asc"})
+    assert ordered.status_code == 200 and ordered.json()["rows"][0]["team_id"] == 1  # el que menos tiros recibe
+    home = _by_team(client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "condition": "local"}))
+    assert home[1]["shots_against"] == 8 and home[3]["shots_against"] == 8  # de local: el 1 recibe 8 y 8; el 3, solo los 8 del 4

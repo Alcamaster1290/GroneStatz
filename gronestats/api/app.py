@@ -220,8 +220,15 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
         tournament: Tournament = Tournament.acumulada,
         condition: Condition = Condition.general,
         side: Side = Side.favor,
+        condition_a: Condition | None = Query(default=None, description="condición solo del club A; sin ella vale `condition`"),
+        condition_b: Condition | None = Query(default=None, description="condición solo del club B; sin ella vale `condition`"),
+        altitude: Altitude = Query(default=Altitude.todas, description="solo los partidos de llano o de altura según la altitud de la sede, para los dos clubes"),
+        altitude_a: Altitude | None = Query(default=None, description="altura solo del club A; sin ella vale `altitude`"),
+        altitude_b: Altitude | None = Query(default=None, description="altura solo del club B; sin ella vale `altitude`"),
     ) -> dict[str, Any]:
-        return run(queries.compare_clubs, season, a, b, tournament.value, condition.value, side.value)
+        context_a = ((condition_a or condition).value, (altitude_a or altitude).value)
+        context_b = ((condition_b or condition).value, (altitude_b or altitude).value)
+        return run(queries.compare_clubs, season, a, b, tournament.value, side.value, context_a, context_b)
 
     @app.get("/v1/seasons/{season}/title-odds")
     def title_odds(season: int) -> dict[str, Any]:
@@ -258,6 +265,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     def team_matches(team_id: int, season: int) -> dict[str, Any]:
         return run(queries.team_matches, team_id, season)
 
+    @app.get("/v1/teams/{team_id}/history")
+    def team_history(team_id: int, tournament: Tournament = Tournament.acumulada) -> dict[str, Any]:
+        return run(queries.team_history, team_id, tournament.value)
+
     @app.get("/v1/teams/{team_id}/seasons/{season}/title-race")
     def team_title_race(team_id: int, season: int, tournament: Tournament | None = None) -> dict[str, Any]:
         return run(queries.team_title_race, team_id, season, tournament.value if tournament else None)
@@ -281,6 +292,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     @app.get("/v1/matches/{match_id}/momentum")
     def match_momentum(match_id: int) -> dict[str, Any]:
         return run(queries.match_momentum, match_id)
+
+    @app.get("/v1/matches/{match_id}/stints")
+    def match_stints(match_id: int) -> dict[str, Any]:
+        return run(queries.match_stints, match_id)
 
     @app.get("/v1/matches/{match_id}/positions")
     def match_positions(match_id: int) -> dict[str, Any]:

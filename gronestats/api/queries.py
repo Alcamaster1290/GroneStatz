@@ -336,8 +336,8 @@ def _catalog_summary(played: pd.DataFrame, team_id: int | None) -> dict[str, Any
     return summary
 
 
-LEAGUE_SORTS = ("pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", "shots", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
-STAT_COLUMNS = ("xg", "xga", "possession", "shots", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
+LEAGUE_SORTS = ("pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", "shots", "shots_against", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
+STAT_COLUMNS = ("xg", "xga", "possession", "shots", "shots_against", "shots_on_target", "corners", "saves", "fouls", "yellow", "red")
 DECIMAL_STATS = {"xg", "xga", "possession"}  # el resto son conteos: enteros cuando se piden los totales
 
 
@@ -345,7 +345,7 @@ def league_table(
     release: Release, season: int, tournament: str | None, round_number: int | None, condition: str, values: str, sort: str, order: str, altitude: str = "todas",
 ) -> dict[str, Any]:
     """Tabla de liga con estadísticas de equipo: resultados (los oficiales en «general», con sus sanciones) y, por partido o en total,
-    xG, posesión, tiros, tiros al arco, córners, atajadas, faltas y tarjetas. «local» y «visita», y los partidos de llano o de altura (por la altitud
+    xG, posesión, tiros, tiros recibidos, tiros al arco, córners, atajadas, faltas y tarjetas. «local» y «visita», y los partidos de llano o de altura (por la altitud
     de la sede), cuentan solo esos partidos y no llevan sanciones."""
     official = standings(release, season, tournament, round_number)
     tournament, selected_round = official["tournament"], official["round_number"]
@@ -370,7 +370,7 @@ def league_table(
 
     stats = release.q("SELECT match_id, team_id, possession, shots, shots_on_target, corners, saves, fouls, xg FROM team_match_stats WHERE season = ?", [season])
     cards = release.q("SELECT match_id, team_id, yellow, red FROM team_cards WHERE season = ?", [season])
-    against = stats[["match_id", "team_id", "xg"]].rename(columns={"team_id": "opp_id", "xg": "xga"})
+    against = stats[["match_id", "team_id", "xg", "shots"]].rename(columns={"team_id": "opp_id", "xg": "xga", "shots": "shots_against"})  # lo que hizo el rival en el mismo partido
     sides = sides.merge(stats, on=["match_id", "team_id"], how="left").merge(cards, on=["match_id", "team_id"], how="left").merge(against, on=["match_id", "opp_id"], how="left")
 
     grouped = sides.groupby("team_id")
@@ -548,6 +548,25 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
         "altitude": {"cuts": {"llano_max_m": elevation.LLANO_MAX_M, "altura_min_m": elevation.ALTURA_MIN_M}, "base_band": elevation.band(base_altitude), "tournaments": _altitude_splits(grouped)},
         "contexts": {"tournaments": _context_splits(grouped)},
     }
+
+
+def team_history(release: Release, team_id: int, tournament: str) -> dict[str, Any]:
+    """Cómo le fue al equipo temporada por temporada según la altitud de la sede, el nivel del rival y la importancia del partido, del torneo pedido o de los dos juntos («Acumulada»).
+
+    Reutiliza ``team_matches``: las cifras de cada temporada son las de su ficha. Una temporada sin ese torneo no aparece; van de la más antigua a la más reciente."""
+    team = release.team(team_id)
+    if team is None:
+        raise NotFound(f"no existe el equipo {team_id}")
+    seasons = release.q("SELECT DISTINCT season FROM matches WHERE home_id = ? OR away_id = ? ORDER BY season", [team_id, team_id])["season"]
+    entries = []
+    for season in (int(value) for value in seasons):
+        page = team_matches(release, team_id, season)
+        altitude = (page.get("altitude") or {}).get("tournaments", {}).get(tournament)
+        contexts = (page.get("contexts") or {}).get("tournaments", {}).get(tournament)
+        if altitude is None or contexts is None:
+            continue
+        entries.append({"season": season, "base_altitude_m": page["base_altitude_m"], "altitude": altitude, **contexts})
+    return {"release_id": release.release_id, "team": team, "tournament": tournament, "seasons": entries}
 
 
 def _altitude_splits(grouped: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
@@ -776,6 +795,60 @@ def match_momentum(release: Release, match_id: int) -> dict[str, Any]:
     points = [{"minute": float(item.minute), "value": round(float(item.value), 2), "smooth": round(float(item.smooth), 2)} for item in frame.itertuples()]
     dominance = {"home": int((frame["value"] > 0).sum()), "away": int((frame["value"] < 0).sum()), "neutral": int((frame["value"] == 0).sum())}
     return {**base, "available": True, "missing_reason": None, "points": points, "max_abs": float(frame["value"].abs().max()), "dominance": dominance}
+
+
+def _stint_sort(player: dict[str, Any]) -> tuple[int, int, int]:
+    """Titulares primero (por dorsal), luego los que entraron (por minuto y dorsal) y al final los que no se sabe cuándo entraron."""
+    shirt = player["shirt_number"] if player["shirt_number"] is not None else 999
+    if player["is_starter"] is True:
+        return (0, 0, shirt)
+    if player["is_starter"] is False and player["minute_in"] is not None:
+        return (1, player["minute_in"], shirt)
+    return (2, 0, shirt)
+
+
+def match_stints(release: Release, match_id: int) -> dict[str, Any]:
+    """Quién jugó en cada equipo, desde qué minuto y hasta cuál (``minute_in`` 0 es titular; ``minute_out`` nulo es hasta el final), para ponerlo junto al impulso.
+
+    ``changes`` agrupa por lado y minuto a los que entran y a los que salen (``approx`` si alguno es estimado); una expulsión no es un cambio y va en ``reds``. ``source`` es
+    «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar unos minutos); ``review`` marca lo que la ficha contradice."""
+    row = _match_row(release, match_id)
+    base = _match_base(release, row)
+    frame = release.q(
+        "SELECT s.player_id, p.name, p.short_name, p.photo, s.team_id, s.shirt_number, s.is_starter, s.minute_in, s.minute_out, s.minutes, s.exit_reason, s.source, s.review, pm.position, pm.rating "
+        "FROM player_stints s JOIN players p ON p.player_id = s.player_id LEFT JOIN player_match pm ON pm.match_id = s.match_id AND pm.player_id = s.player_id WHERE s.match_id = ?",
+        [match_id],
+    )
+    if frame.empty:
+        return {**base, "available": False, "missing_reason": "no_data", "sources": {"dechalaca": 0, "estimado": 0, "review": 0}, "players": {"home": [], "away": []}, "changes": [], "reds": []}
+    sides = {int(row["home_id"]): "home", int(row["away_id"]): "away"}
+    players: dict[str, list[dict[str, Any]]] = {"home": [], "away": []}
+    events: dict[tuple[int, str], dict[str, Any]] = {}
+    reds = []
+    for item in records(frame):
+        side = sides[int(item["team_id"])]
+        item["photo"] = Release.photo_url(item["photo"])
+        for key in ("shirt_number", "minute_in", "minute_out", "minutes"):  # to_json deja los enteros con nulos como 62.0: aquí son minutos y dorsales enteros
+            item[key] = None if item[key] is None else int(item[key])
+        players[side].append(item)
+        if item["minute_in"] and item["is_starter"] is not True:  # entró de cambio
+            event = events.setdefault((item["minute_in"], side), {"minute": item["minute_in"], "side": side, "approx": False, "in": [], "out": []})
+            event["in"].append(item["player_id"])
+            event["approx"] = event["approx"] or item["source"] == "estimado"
+        if item["minute_out"] is not None and item["exit_reason"] == "expulsion":
+            reds.append({"minute": item["minute_out"], "side": side, "player_id": item["player_id"]})
+        elif item["minute_out"] is not None:  # salió de cambio (en el estimado no se sabe el motivo)
+            event = events.setdefault((item["minute_out"], side), {"minute": item["minute_out"], "side": side, "approx": False, "in": [], "out": []})
+            event["out"].append(item["player_id"])
+            event["approx"] = event["approx"] or item["source"] == "estimado"
+    for side in players:
+        players[side].sort(key=_stint_sort)
+    counts = frame["source"].value_counts()
+    return {
+        **base, "available": True, "missing_reason": None,
+        "sources": {"dechalaca": int(counts.get("dechalaca", 0)), "estimado": int(counts.get("estimado", 0)), "review": int(frame["review"].sum())},
+        "players": players, "changes": sorted(events.values(), key=lambda event: (event["minute"], event["side"])), "reds": sorted(reds, key=lambda red: red["minute"]),
+    }
 
 
 def match_positions(release: Release, match_id: int) -> dict[str, Any]:
@@ -1283,9 +1356,40 @@ def _club_values(frame: dict[str, pd.DataFrame], metric: TeamMetric) -> tuple[pd
     return values, ok[ok].groupby(level=club).size().reindex(values.index)
 
 
-def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tournament: str, condition: str, side: str) -> dict[str, Any]:
+ClubContext = tuple[str, str]  # (condición, altura de la sede) con que se mide a un club
+
+
+def _club_stats(rows: pd.DataFrame, context: ClubContext, side: str) -> tuple[dict[str, tuple[pd.Series, pd.Series, pd.Series]], pd.Series]:
+    """Las estadísticas de todos los clubes en un contexto: por métrica, (valores, partidos que la traen, puestos), y los partidos con estadísticas de equipo de cada club.
+
+    ``rows`` tiene una fila por (partido, club, clave) con ``club_id``, ``at_home`` (si el club juega de local en ese partido) y ``altitude_m`` (la de la sede)."""
+    condition, altitude = context
+    subset = rows
+    if condition == "local":
+        subset = subset[subset["at_home"]]
+    elif condition == "visita":
+        subset = subset[~subset["at_home"]]
+    subset = subset[elevation.mask(subset["altitude_m"], altitude)]
+    frame = {"value": subset.pivot(index=["match_id", "club_id"], columns="key", values="value") if not subset.empty else pd.DataFrame(),
+             "total": subset.pivot(index=["match_id", "club_id"], columns="key", values="total") if not subset.empty else pd.DataFrame()}
+    with_stats = subset[subset["key"] != OWN_XG_KEY]  # el xG propio sale de los tiros: no cuenta como «partido con estadísticas de equipo»
+    matches = with_stats.groupby("club_id")["match_id"].nunique() if not with_stats.empty else pd.Series(dtype=int)
+    found: dict[str, tuple[pd.Series, pd.Series, pd.Series]] = {}
+    for metric in TEAM_METRICS:
+        values, counts = _club_values(frame, metric) if not subset.empty else (pd.Series(dtype=float), pd.Series(dtype=int))
+        if values.empty:
+            continue
+        lower = metric.lower_is_better != (side == "contra")  # lo que hacen los rivales: más de una estadística negativa le conviene al club
+        found[metric.key] = (values, counts, values.rank(ascending=lower, method="min"))
+    return found, matches
+
+
+def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tournament: str, side: str, context_a: ClubContext, context_b: ClubContext) -> dict[str, Any]:
     """Dos clubes frente a frente con las estadísticas de equipo de la temporada (promedio por partido, o porcentaje agregado), el puesto de cada uno entre
-    los clubes de la liga y el promedio de la liga. ``side`` «favor» es lo que hace el club; «contra», lo que le hacen sus rivales (se invierte qué es mejor)."""
+    los clubes de la liga y el promedio de la liga. ``side`` «favor» es lo que hace el club; «contra», lo que le hacen sus rivales (se invierte qué es mejor).
+
+    Cada club se mide en su propio contexto (condición y altura de la sede): el puesto y el promedio de liga de cada lado son frente a los clubes que jugaron en ese mismo
+    contexto, así que se puede comparar, por ejemplo, un club de local con otro de visita en el llano."""
     if team_a == team_b:
         raise Invalid("elige dos clubes distintos")
     in_season = {int(value) for value in release.q("SELECT home_id AS t FROM matches WHERE season = ? UNION SELECT away_id FROM matches WHERE season = ?", [season, season])["t"]}
@@ -1295,54 +1399,61 @@ def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tourn
         if team_id not in in_season:
             raise NotFound(f"el equipo {team_id} no jugó la temporada {season}")
     rows = release.q(
-        "SELECT v.match_id, v.team_id, v.key, v.value, v.total, m.tournament, m.home_id, m.away_id FROM team_stat_values v JOIN matches m ON m.match_id = v.match_id "
+        "SELECT v.match_id, v.team_id, v.key, v.value, v.total, m.tournament, m.home_id, m.away_id, ven.altitud_msnm AS altitude_m "
+        "FROM team_stat_values v JOIN matches m ON m.match_id = v.match_id "
+        "LEFT JOIN venues ven ON ven.estadio = m.estadio AND ven.ciudad = m.ciudad "
         "WHERE v.season = ? AND lower(coalesce(m.status, '')) <> 'annulled'",
         [season],
     )
     if tournament != "Acumulada":
         rows = rows[rows["tournament"] == tournament]
     opponent = rows["away_id"].where(rows["team_id"] == rows["home_id"], rows["home_id"])
-    rows = rows.assign(club_id=rows["team_id"] if side == "favor" else opponent)
-    at_home = rows["club_id"] == rows["home_id"]
-    if condition == "local":
-        rows = rows[at_home.loc[rows.index]]
-    elif condition == "visita":
-        rows = rows[~at_home.loc[rows.index]]
-    frame = {"value": rows.pivot(index=["match_id", "club_id"], columns="key", values="value") if not rows.empty else pd.DataFrame(),
-             "total": rows.pivot(index=["match_id", "club_id"], columns="key", values="total") if not rows.empty else pd.DataFrame()}
-    with_stats = rows[rows["key"] != OWN_XG_KEY]  # el xG propio sale de los tiros: no cuenta como «partido con estadísticas de equipo»
-    matches_with_stats = with_stats.groupby("club_id")["match_id"].nunique() if not with_stats.empty else pd.Series(dtype=int)
+    club = rows["team_id"] if side == "favor" else opponent
+    rows = rows.assign(club_id=club, at_home=club == rows["home_id"])
+    results = {context: _club_stats(rows, context, side) for context in {context_a, context_b}}
+    stats_a, matches_a = results[context_a]
+    stats_b, matches_b = results[context_b]
+
+    def cell(team_id: int, found: tuple[pd.Series, pd.Series, pd.Series] | None) -> dict[str, Any]:
+        if found is None:
+            return {"value": None, "n": 0, "rank": None, "n_clubs": 0, "league": None}
+        values, counts, ranks = found
+        shared = {"n_clubs": int(len(values)), "league": round(float(values.mean()), 4)}
+        if team_id not in values.index:
+            return {"value": None, "n": 0, "rank": None, **shared}
+        return {"value": round(float(values[team_id]), 4), "n": int(counts[team_id]), "rank": int(ranks[team_id]), **shared}
 
     groups: dict[str, list[dict[str, Any]]] = {name: [] for name in TEAM_GROUPS}
     unavailable: list[str] = []
     for metric in TEAM_METRICS:
-        values, counts = _club_values(frame, metric) if not rows.empty else (pd.Series(dtype=float), pd.Series(dtype=int))
-        if values.empty:
+        found_a, found_b = stats_a.get(metric.key), stats_b.get(metric.key)
+        if found_a is None and found_b is None:
             unavailable.append(metric.label)
             continue
-        lower = metric.lower_is_better != (side == "contra")  # lo que hacen los rivales: más de una estadística negativa le conviene al club
-        ranks = values.rank(ascending=lower, method="min")
-
-        def cell(team_id: int) -> dict[str, Any]:
-            if team_id not in values.index:
-                return {"value": None, "n": 0, "rank": None}
-            return {"value": round(float(values[team_id]), 4), "n": int(counts[team_id]), "rank": int(ranks[team_id])}
-
+        cell_a, cell_b = cell(team_a, found_a), cell(team_b, found_b)
+        leading = cell_a if found_a is not None else cell_b  # los campos de nivel métrica son los del club A (los de siempre)
+        lower = metric.lower_is_better != (side == "contra")
         groups[metric.group].append(
-            {"key": metric.key, "label": metric.label, "unit": metric.unit, "digits": metric.digits, "lower_is_better": lower, "league": round(float(values.mean()), 4), "n_clubs": int(len(values)), "a": cell(team_a), "b": cell(team_b)}
+            {"key": metric.key, "label": metric.label, "unit": metric.unit, "digits": metric.digits, "lower_is_better": lower, "league": leading["league"], "n_clubs": leading["n_clubs"], "a": cell_a, "b": cell_b}
         )
 
     def ref(team_id: int) -> dict[str, Any]:
         team = release.team(team_id) or {}
         return {key: team.get(key) for key in ("team_id", "name", "color", "crest")}
 
+    notes = []
+    if side == "contra":
+        notes.append("Lo que hacen los rivales contra cada club (los tiros que recibe, la posesión que cede…): para el club, menos suele ser mejor; en lo negativo (faltas o tarjetas del rival) es al revés.")
+    if context_a != context_b:
+        notes.append("Cada club se mide en su contexto (condición y altura de la sede): el puesto (#) y el promedio de liga de cada lado son frente a los clubes que jugaron en ese mismo contexto.")
     return {
-        "release_id": release.release_id, "season": season, "tournament": tournament, "condition": condition, "side": side,
+        "release_id": release.release_id, "season": season, "tournament": tournament, "condition": context_a[0], "side": side,
+        "contexts": {"a": {"condition": context_a[0], "altitude": context_a[1]}, "b": {"condition": context_b[0], "altitude": context_b[1]}},
         "teams": {"a": ref(team_a), "b": ref(team_b)},
-        "matches": {"a": int(matches_with_stats.get(team_a, 0)), "b": int(matches_with_stats.get(team_b, 0))},
+        "matches": {"a": int(matches_a.get(team_a, 0)), "b": int(matches_b.get(team_b, 0))},
         "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items() if metrics],
         "unavailable": unavailable,
-        "note": "Lo que hacen los rivales contra cada club (los tiros que recibe, la posesión que cede…): para el club, menos suele ser mejor; en lo negativo (faltas o tarjetas del rival) es al revés." if side == "contra" else None,
+        "note": " ".join(notes) or None,
     }
 
 

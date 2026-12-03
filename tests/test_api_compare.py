@@ -170,3 +170,92 @@ def test_players_of_different_roles_are_not_compared(world, tmp_path: Path) -> N
     response = players(other, "11,21")
 
     assert response.status_code == 422 and "misma posición" in response.json()["detail"]
+
+
+# ---- contexto propio de cada club: condición y altura de la sede (a, b) ----
+
+CONTEXTS = {"a": {"condition": "local", "altitude": "todas"}, "b": {"condition": "visita", "altitude": "todas"}}
+
+
+def test_each_club_can_be_measured_in_its_own_condition(client: TestClient) -> None:
+    mixed = metrics(clubs(client, a=1, b=3, condition_a="local", condition_b="visita").json())
+    as_home = metrics(clubs(client, a=1, b=3, condition="local").json())
+    as_away = metrics(clubs(client, a=1, b=3, condition="visita").json())
+
+    assert mixed
+    for key, metric in mixed.items():
+        assert metric["a"]["value"] == as_home[key]["a"]["value"] and metric["a"]["rank"] == as_home[key]["a"]["rank"], key  # el club A, como local
+        assert metric["b"]["value"] == as_away[key]["b"]["value"] and metric["b"]["rank"] == as_away[key]["b"]["rank"], key  # el club B, de visita
+
+
+def test_the_league_average_and_the_rank_come_from_each_clubs_own_context(client: TestClient) -> None:
+    mixed = metrics(clubs(client, a=1, b=3, condition_a="local", condition_b="visita").json())["ballPossession"]
+    home = metrics(clubs(client, a=1, b=3, condition="local").json())["ballPossession"]
+    away = metrics(clubs(client, a=1, b=3, condition="visita").json())["ballPossession"]
+
+    assert mixed["a"]["league"] == home["league"] and mixed["a"]["n_clubs"] == home["n_clubs"]
+    assert mixed["b"]["league"] == away["league"] and mixed["b"]["n_clubs"] == away["n_clubs"]
+    assert mixed["league"] == mixed["a"]["league"] and mixed["n_clubs"] == mixed["a"]["n_clubs"]  # los campos de siempre son los del club A
+
+
+def test_a_club_without_matches_in_its_context_has_no_data_and_the_page_says_so(client: TestClient) -> None:
+    body = clubs(client, a=1, b=2, condition_a="local", condition_b="local").json()  # el 2 solo fue visitante
+    possession = metrics(body)["ballPossession"]
+
+    assert body["matches"]["a"] == 2 and body["matches"]["b"] == 0
+    assert possession["a"]["value"] == 60 and possession["b"] == {"value": None, "n": 0, "rank": None, "n_clubs": possession["a"]["n_clubs"], "league": possession["a"]["league"]}
+
+
+def test_the_legacy_condition_applies_to_both_clubs_and_the_contexts_are_reported(client: TestClient) -> None:
+    body = clubs(client, condition="local").json()
+    assert body["contexts"] == {"a": {"condition": "local", "altitude": "todas"}, "b": {"condition": "local", "altitude": "todas"}} and body["condition"] == "local"
+    assert body["note"] is None
+    assert clubs(client).json()["contexts"] == {"a": {"condition": "general", "altitude": "todas"}, "b": {"condition": "general", "altitude": "todas"}}
+    assert clubs(client, condition_a="local").json()["contexts"]["b"]["condition"] == "general"  # el que no se indica usa el general
+
+
+def test_different_contexts_come_with_a_note_that_says_how_to_read_the_ranks(client: TestClient) -> None:
+    note = clubs(client, a=1, b=3, **{"condition_a": "local", "condition_b": "visita"}).json()["note"]
+    assert note and "contexto" in note.lower()
+
+
+def test_the_new_context_parameters_reject_unknown_values(client: TestClient) -> None:
+    for name, value in (("condition_a", "neutral"), ("condition_b", "neutral"), ("altitude", "cielo"), ("altitude_a", "cielo"), ("altitude_b", "cielo")):
+        assert clubs(client, **{name: value}).status_code == 422, name
+
+
+@pytest.fixture(scope="module")
+def tall(tmp_path_factory: pytest.TempPathFactory):
+    """Alfa y Delta en el llano; Beta y Gama a 3.300 m. Los tres partidos con estadísticas: 1-2 en Alfa (llano), 3-4 en Gama (altura) y 1-3 en Alfa (llano)."""
+    from tests.test_api_altitude import _world
+
+    return _world(tmp_path_factory.mktemp("api_compare_altitude"), {"Estadio Alfa": 100, "Estadio Beta": 3300, "Estadio Gama": 3300, "Estadio Delta": 100})["client"]
+
+
+def test_the_altitude_filter_keeps_only_the_matches_played_at_that_height(tall: TestClient) -> None:
+    body = clubs(tall, a=3, b=1, altitude_a="altura", altitude_b="llano").json()
+
+    assert body["contexts"] == {"a": {"condition": "general", "altitude": "altura"}, "b": {"condition": "general", "altitude": "llano"}}
+    assert body["matches"] == {"a": 1, "b": 2}  # el 3 en Gama (altura); el 1 dos veces en Alfa (llano)
+    only_high = metrics(clubs(tall, a=3, b=1, altitude="altura").json())["ballPossession"]
+    only_low = metrics(clubs(tall, a=3, b=1, altitude="llano").json())["ballPossession"]
+    mixed = metrics(body)["ballPossession"]
+    assert mixed["a"]["value"] == only_high["a"]["value"] and mixed["a"]["rank"] == only_high["a"]["rank"]
+    assert mixed["b"]["value"] == only_low["b"]["value"] and mixed["b"]["rank"] == only_low["b"]["rank"]
+
+
+def test_the_rank_pool_is_the_clubs_that_played_in_that_context(tall: TestClient) -> None:
+    mixed = metrics(clubs(tall, a=3, b=1, altitude_a="altura", altitude_b="llano").json())["ballPossession"]
+
+    assert mixed["a"]["n_clubs"] == 2  # en la altura solo jugaron el 3 y el 4
+    assert mixed["b"]["n_clubs"] == 3  # en el llano, el 1, el 2 y el 3
+
+
+def test_a_home_club_against_a_high_club_playing_away_in_the_lowlands(tall: TestClient) -> None:
+    """Caso de uso: un club de local frente a un club de altura de visita jugando en el llano."""
+    body = clubs(tall, a=1, b=3, condition_a="local", condition_b="visita", altitude_b="llano").json()
+    possession = metrics(body)["ballPossession"]
+
+    assert body["matches"] == {"a": 2, "b": 1}  # el 3 de visita en Alfa (llano) una vez; el 1, de local, dos
+    assert possession["a"]["value"] == 60 and possession["b"]["value"] == 40
+    assert body["note"]
