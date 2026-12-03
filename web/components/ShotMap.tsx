@@ -4,8 +4,12 @@ import { useMemo, useRef, useState } from "react";
 import { number } from "@/lib/format";
 import { HALF, OPTA, shotToHalfPitch } from "@/lib/pitch";
 import { DIMENSIONS, NOTHING_OFF, type Dimension, type Off, countBy, isShown, shotDistance, shotKeys, situationLabel, summarize } from "@/lib/shots";
+import { GOAL, GOAL_VIEW, countGoalMouth, goalMouthNote, goalPlacementLabel, goalPoint } from "@/lib/shotsGoal";
 
 export interface ShotPoint {
+  goal_mouth_y?: number | null;
+  goal_mouth_z?: number | null;
+  goal_mouth_zone?: string | null;
   x: number | null;
   y: number | null;
   xg: number | null;
@@ -44,7 +48,7 @@ function marker(result: string) {
  * las fichas de resultado, parte del cuerpo y origen apagan y encienden tiros y el resumen se recalcula; al pasar el cursor, enfocar con el teclado
  * o pulsar un tiro (se fija) aparecen su detalle y la línea hasta el arco. Con el teclado, las flechas recorren los tiros por minuto.
  */
-export default function ShotMap({ shots, width = 340, caption }: { shots: ShotPoint[]; width?: number; caption: string }) {
+export default function ShotMap({ shots, width = 340, caption, keeperImage }: { shots: ShotPoint[]; width?: number; caption: string; keeperImage?: string }) {
   const svgRef = useRef<SVGSVGElement>(null);
   const [off, setOff] = useState<Off>(NOTHING_OFF);
   const [hover, setHover] = useState<number | null>(null);
@@ -78,8 +82,24 @@ export default function ShotMap({ shots, width = 340, caption }: { shots: ShotPo
   const totals = summarize(visible.map((item) => item.shot));
   const filtered = visible.length !== plotted.length;
 
+  // Portería vista de frente: se dibuja en metros (S px por metro) con el origen en el centro del arco, sobre el piso.
+  const hasGoalData = plotted.some((item) => item.shot.goal_mouth_y != null || item.shot.goal_mouth_zone != null);
+  const goalCounts = countGoalMouth(visible.map((item) => item.shot));
+  const goalNote = goalMouthNote(goalCounts);
+  const S = 20;
+  const goalW = GOAL_VIEW.halfWidthM * 2 * S;
+  const goalH = GOAL_VIEW.heightM * S;
+  const goalDots = visible
+    .flatMap((item) => {
+      const point = goalPoint(item.shot.goal_mouth_y, item.shot.goal_mouth_z);
+      return point ? [{ ...item, gx: point.h * S, gy: -point.v * S, gr: 2.5 + 6.5 * Math.sqrt(Math.min(item.shot.xg ?? 0.04, 1)) }] : [];
+    })
+    .sort((a, b) => b.gr - a.gr);
+  const placementOf = (shot: ShotPoint) => goalPlacementLabel(shot.goal_mouth_y, shot.goal_mouth_z, shot.shot_type, shot.goal_mouth_zone);
+
   const wanted = hover ?? pinned;
   const active = visible.find((item) => item.index === wanted) ?? null;
+  const activePlacement = active ? placementOf(active.shot) : null;
   const roving = active ? active.index : (byMinute[0]?.index ?? -1);
 
   const toggle = (dim: Dimension, key: string) => {
@@ -122,6 +142,7 @@ export default function ShotMap({ shots, width = 340, caption }: { shots: ShotPo
         `xG ${number(active.shot.xg, 2)}`,
         [DIMENSIONS[1].label[active.keys.part], situationLabel(active.shot.situation)].filter((part) => part && part !== "Sin dato").join(" · "),
         `A ${Math.round(active.meters)} m del arco`,
+        hasGoalData ? (activePlacement && active.keys.result !== "block" ? `En la portería: ${activePlacement.toLowerCase()}` : "Sin ubicación en la portería") : null,
       ].filter(Boolean)
     : [];
 
@@ -205,7 +226,7 @@ export default function ShotMap({ shots, width = 340, caption }: { shots: ShotPo
                 tabIndex={shown && item.index === roving ? 0 : -1}
                 aria-hidden={shown ? undefined : true}
                 aria-pressed={pinned === item.index}
-                aria-label={`${item.shot.label ? `${item.shot.label}, ` : ""}${item.shot.minute !== null && item.shot.minute !== undefined ? `minuto ${item.shot.minute}, ` : ""}${DIMENSIONS[0].label[item.keys.result].toLowerCase()}, xG ${number(item.shot.xg, 2)}`}
+                aria-label={`${item.shot.label ? `${item.shot.label}, ` : ""}${item.shot.minute !== null && item.shot.minute !== undefined ? `minuto ${item.shot.minute}, ` : ""}${DIMENSIONS[0].label[item.keys.result].toLowerCase()}, xG ${number(item.shot.xg, 2)}${hasGoalData ? `, ${placementOf(item.shot)?.toLowerCase() ?? "sin ubicación en la portería"}` : ""}`}
                 className="cursor-pointer outline-none motion-safe:transition-opacity"
                 style={{ opacity: shown ? (dim ? 0.28 : 1) : 0, pointerEvents: shown ? "auto" : "none" }}
                 onPointerEnter={() => setHover(item.index)}
@@ -238,6 +259,72 @@ export default function ShotMap({ shots, width = 340, caption }: { shots: ShotPo
           </div>
         ) : null}
       </div>
+
+      {hasGoalData ? (
+        <div className="mt-3" data-testid="goal-view">
+          <p className="mb-1 text-xs font-semibold text-ink">En qué parte de la portería fue</p>
+          <svg
+            viewBox={`${-goalW / 2 - 4} ${-goalH - 6} ${goalW + 8} ${goalH + 14}`}
+            role="group"
+            aria-label={`Portería vista de frente, a escala real de ${GOAL.widthM.toString().replace(".", ",")} por ${GOAL.heightM.toString().replace(".", ",")} metros: ${goalCounts.drawn} ${goalCounts.drawn === 1 ? "tiro ubicado" : "tiros ubicados"}`}
+            className="h-auto w-full"
+            onPointerLeave={() => setHover(null)}
+          >
+            <rect x={-goalW / 2 - 4} y={-goalH - 6} width={goalW + 8} height={goalH + 14} fill="none" onClick={() => setPinned(null)} pointerEvents="all" />
+            <g pointerEvents="none">
+              <line x1={-goalW / 2} x2={goalW / 2} y1={0} y2={0} stroke="var(--muted)" strokeWidth={1} opacity={0.6} />
+              <rect x={(-GOAL.widthM / 2) * S} y={-GOAL.heightM * S} width={GOAL.widthM * S} height={GOAL.heightM * S} fill="var(--pitch)" fillOpacity={0.22} />
+              {[-1, 1].map((side) => (
+                <line key={side} x1={(side * GOAL.widthM * S) / 6} x2={(side * GOAL.widthM * S) / 6} y1={-GOAL.heightM * S} y2={0} stroke="var(--muted)" strokeWidth={0.8} strokeDasharray="2 3" opacity={0.55} />
+              ))}
+              <line x1={(-GOAL.widthM / 2) * S} x2={(GOAL.widthM / 2) * S} y1={(-GOAL.heightM * S) / 2} y2={(-GOAL.heightM * S) / 2} stroke="var(--muted)" strokeWidth={0.8} strokeDasharray="2 3" opacity={0.55} />
+              <path d={`M ${(-GOAL.widthM / 2) * S} 0 V ${-GOAL.heightM * S} H ${(GOAL.widthM / 2) * S} V 0`} fill="none" stroke="var(--ink)" strokeWidth={3} strokeLinejoin="round" />
+              {keeperImage ? <image href={keeperImage} x={-14} y={-GOAL.heightM * S + 2} width={28} height={GOAL.heightM * S - 2} preserveAspectRatio="xMidYMax meet" opacity={0.85} /> : null}
+            </g>
+            {active && goalDots.some((dot) => dot.index === active.index) ? (
+              <circle
+                cx={goalDots.find((dot) => dot.index === active.index)!.gx}
+                cy={goalDots.find((dot) => dot.index === active.index)!.gy}
+                r={goalDots.find((dot) => dot.index === active.index)!.gr + 4}
+                fill="none"
+                stroke="var(--ink)"
+                strokeWidth={pinned === active.index ? 2.4 : 1.4}
+                pointerEvents="none"
+              />
+            ) : null}
+            {goalDots.map((dot) => {
+              const look = marker(dot.keys.result);
+              const on = active?.index === dot.index;
+              const text = `${dot.shot.label ? `${dot.shot.label}, ` : ""}${dot.shot.minute !== null && dot.shot.minute !== undefined ? `minuto ${dot.shot.minute}, ` : ""}${DIMENSIONS[0].label[dot.keys.result].toLowerCase()}, xG ${number(dot.shot.xg, 2)}, ${placementOf(dot.shot)?.toLowerCase() ?? "en la portería"}`;
+              return (
+                <g
+                  key={dot.index}
+                  data-goal-shot={dot.index}
+                  role="button"
+                  tabIndex={-1}
+                  aria-label={text}
+                  aria-pressed={pinned === dot.index}
+                  className="cursor-pointer outline-none"
+                  style={{ opacity: active && !on ? 0.28 : 1 }}
+                  onPointerEnter={() => setHover(dot.index)}
+                  onClick={() => pin(dot.index)}
+                >
+                  <title>{text}</title>
+                  <circle cx={dot.gx} cy={dot.gy} r={Math.max(dot.gr, 8)} fill="transparent" />
+                  <circle cx={dot.gx} cy={dot.gy} r={dot.gr} {...look} />
+                </g>
+              );
+            })}
+          </svg>
+          <p className="mt-1 min-h-[1.25rem] text-xs text-muted" aria-hidden>
+            {active ? [active.shot.label, activePlacement ? `${activePlacement}` : "sin ubicación en la portería"].filter(Boolean).join(" · ") : "Pasa el cursor o toca un tiro: se resalta en la cancha y en la portería."}
+          </p>
+          <p className="text-xs text-muted">
+            Arco visto de frente, a escala real (7,32 m × 2,44 m); las líneas punteadas marcan los tercios. Mismo color y forma que en la cancha.
+            {goalNote ? <span className="block">{goalNote}</span> : null}
+          </p>
+        </div>
+      ) : null}
 
       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted" aria-hidden>
         <span className="flex items-center gap-1.5">
