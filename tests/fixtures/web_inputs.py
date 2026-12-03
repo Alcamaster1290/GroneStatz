@@ -51,6 +51,47 @@ def _match_rows(season: int) -> list[dict]:
     return rows
 
 
+def _write_dechalaca(data_dir: Path, analytics_dir: Path) -> None:
+    """Fichas de DeChalaca de 2026 para probar los minutos de entrada y salida (``player_stints``).
+
+    - Alfa-Beta (primer partido): todo cuadra; Beta se llama «Beta FC» en la ficha (alias en ``dechalaca_alias_equipos.csv``) y su titular es expulsado al 88'.
+    - Gama-Delta: la ficha contradice a SofaScore, pero poco (Gama: titular que sale al 80' con 90 minutos y suplente que entra al 60' con 20) y trae un dorsal que no existe (Fantasma).
+    - Tercer partido (Alfa-Gama): sin ficha, todo estimado. Una ficha de «Club Raro» no cruza con ningún club.
+    """
+    folder = data_dir / "2026" / "dechalaca" / "curated"
+    folder.mkdir(parents=True, exist_ok=True)
+    matches = pd.DataFrame(
+        [
+            {"match_uid": "apertura-alfa-beta-fc", "match_id": "alfa-beta-fc", "fase": "apertura", "fecha": "Domingo 01/02/2026", "local": "Alfa", "visitante": "Beta FC", "dt_local": "DT Alfa", "dt_visitante": "DT Beta"},
+            {"match_uid": "apertura-gama-delta", "match_id": "gama-delta", "fase": "apertura", "fecha": "Lunes 02/02/2026", "local": "Gama", "visitante": "Delta", "dt_local": "DT Gama", "dt_visitante": "DT Delta"},
+            {"match_uid": "apertura-club-raro-alfa", "match_id": "club-raro-alfa", "fase": "apertura", "fecha": "Lunes 09/02/2026", "local": "Club Raro", "visitante": "Alfa", "dt_local": "DT Raro", "dt_visitante": "DT Alfa"},
+        ]
+    )
+    matches.to_parquet(folder / "matches.parquet", index=False)
+
+    def row(uid: str, team: str, name: str, shirt: int, starter: bool, enters=None, leaves=None) -> dict:
+        key = " ".join(sorted(name.replace(",", " ").lower().split()))
+        return {"match_uid": uid, "match_id": uid.replace("apertura-", ""), "equipo": team, "jugador": name, "dorsal": float(shirt), "posicion": None, "es_titular": starter,
+                "min_entra": enters, "min_sale": leaves, "nota": 12.0, "player_key": key, "jugador_display": name}
+
+    ab, gd = "apertura-alfa-beta-fc", "apertura-gama-delta"
+    pd.DataFrame(
+        [
+            row(ab, "Alfa", "Uno, Alfa", 1, True), row(ab, "Alfa", "Dos, Alfa", 2, False, enters=70.0),
+            row(ab, "Beta FC", "Uno, Beta", 1, True), row(ab, "Beta FC", "Dos, Beta", 2, False, enters=70.0), row(ab, "Beta FC", "Banca, Beta", 12, False),
+            row(gd, "Gama", "Uno, Gama", 1, True, leaves=80.0), row(gd, "Gama", "Dos, Gama", 2, False, enters=60.0),
+            row(gd, "Delta", "Uno, Delta", 1, True), row(gd, "Delta", "Dos, Delta", 2, False, enters=70.0), row(gd, "Delta", "Fantasma, Uno", 55, True),
+        ]
+    ).to_parquet(folder / "lineups.parquet", index=False)
+    pd.DataFrame(
+        [
+            {"match_uid": ab, "match_id": "alfa-beta-fc", "equipo": "Beta FC", "jugador": "Uno, Beta", "tipo": "roja", "minuto": 88.0, "player_key": "beta uno", "jugador_display": "Uno, Beta"},
+            {"match_uid": ab, "match_id": "alfa-beta-fc", "equipo": "Alfa", "jugador": "Uno, Alfa", "tipo": "amarilla", "minuto": 30.0, "player_key": "alfa uno", "jugador_display": "Uno, Alfa"},
+        ]
+    ).to_parquet(folder / "cards.parquet", index=False)
+    pd.DataFrame([{"dechalaca_nombre": "Beta FC", "team_id": 2, "club": "Beta", "evidencia": "prueba"}]).to_csv(analytics_dir / "dechalaca_alias_equipos.csv", index=False, encoding="utf-8-sig")
+
+
 def make_web_inputs(root: Path) -> WebInputs:
     data_dir, analytics_dir, images_dir = root / "data", root / "analytics", root / "images" / "players"
     images_dir.mkdir(parents=True)
@@ -186,4 +227,5 @@ def make_web_inputs(root: Path) -> WebInputs:
         data_dir / "ajustes_tabla.csv", index=False
     )
     pd.DataFrame([{"season": 2026, "kind": "venue", "scope": "partidos de local de Delta", "reason": "sin estadio en origen", "source": "prueba"}]).to_csv(data_dir / "known_gaps.csv", index=False)
+    _write_dechalaca(data_dir, analytics_dir)
     return WebInputs(data_dir, analytics_dir, images_dir, played)

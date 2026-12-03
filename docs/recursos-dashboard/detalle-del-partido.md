@@ -7,7 +7,7 @@ Hecho el **2026-11-28**. Código: `gronestats/web_bundle/build.py` (`build_match
 En este orden, con un índice de anclas bajo las tarjetas de los equipos:
 
 1. **En la transmisión** (capa simple): posesión, xG, tiros, tiros al arco, córners, atajadas, faltas y amarillas, con barras de dos lados (local azul a la izquierda, visita naranja a la derecha).
-2. **Quién llevó el partido**: curva de impulso minuto a minuto de SofaScore, con la media móvil de 5 puntos y una frase que dice cuántos minutos dominó cada lado.
+2. **Quién llevó el partido**: curva de impulso minuto a minuto de SofaScore, con la media móvil de 5 puntos y una frase que dice cuántos minutos dominó cada lado. Con marcas de goles, cambios y expulsiones, y debajo los **minutos en cancha** de cada jugador a la misma escala (ver abajo).
 3. **Tiros y xG**: mapa de tiros de cada equipo (ya existía).
 4. **Posiciones promedio**: los dos equipos sobre la cancha completa, con el número de camiseta.
 5. **Todas las estadísticas**: las 51 de `analysis.team_metrics` por grupo (Resumen, Tiros, Ataque, Pases, Defensa, Duelos, Portería) que el partido trae.
@@ -47,6 +47,19 @@ Partidos del catálogo con cada dato (recorrido de los 1.623 partidos, sin error
 - El impulso es el de SofaScore: mide empuje, no ocasiones; no es un modelo propio.
 - No hay posición media de los suplentes en el dibujo (el dashboard de Streamlit tampoco los dibuja).
 - Las tarjetas por jugador y los incidentes (cambios, goles con minuto) siguen fuera: exigen `/event/{id}/incidents`, que no está autorizado.
+
+## Minutos en cancha: entradas y salidas de cada jugador (2026-12-02)
+
+Cada jugador que jugó lleva sus minutos de entrada y salida, y la ficha los pone junto al impulso para leer el rendimiento del equipo con el XI a la vista. Código: `gronestats/analysis/stints.py` (reglas puras), `build_player_stints` en `gronestats/web_bundle/build.py` (tabla `player_stints`, esquema 1.9.0), `match_stints` en `gronestats/api/queries.py` (`GET /v1/matches/{id}/stints`), `web/components/StintsTimeline.tsx`, `MomentumChart.tsx` (marcas) y `web/lib/stints.ts`.
+
+- **Fuente.** SofaScore no da los cambios con minuto (los incidentes no están autorizados): solo trae quién fue titular y los minutos de cada uno. DeChalaca sí: `min_entra`, `min_sale` y el minuto de cada tarjeta. Por eso el minuto es **exacto** (`source = dechalaca`) donde hay ficha y se empareja, y **estimado** (`source = estimado`, rotulado «≈») donde no.
+- **Cruce.** El partido se une con `match_to_bundle` (club por `dechalaca_alias_equipos.csv`, fecha ±1 día) y el jugador, por **dorsal**; si el dorsal no empareja, por **nombre** con dos palabras en común, un único candidato y minutos que cuadren (con una sola palabra en común hay errores reales: «Oliva, Yamir» y «Edhu Oliva»). Lo que no cruza va a `stints_pendientes.csv`, junto al release, y se estima: **no se adivina**. Las fichas se cruzan por `match_uid`, no por el slug (no es único entre fases).
+- **Estimar** es restar a 90: el titular que no completa el partido salió al cumplir sus minutos y el suplente entró `90 − minutos`. Acierta las salidas (94 % a menos de un minuto) pero peor las entradas (80 %), porque SofaScore cuenta distinto el tiempo añadido.
+- **Expulsiones.** El `min_sale` de la ficha no las trae: la salida de un expulsado es el minuto de su roja (`exit_reason = expulsion`) y no cuenta como cambio.
+- **Revisar.** `review` marca la fila cuya ficha contradice a SofaScore (otro titular, o un tiempo en cancha que no cuadra con sus minutos, con ±5 min y el tiempo añadido). Se muestra lo de la ficha, marcado; nunca se oculta.
+- **Calidad (2022-2026, medida el 2026-12-02):** 94,7 % de las filas exactas, 5,3 % estimadas, 1 % a revisar y 193 pendientes (fichas sin club con alias o sin partido en el bundle, y jugadores sin pareja).
+- **Pantalla.** Bajo el impulso, una barra por jugador con su tiempo en cancha **a la misma escala de minutos** (alineada con el gráfico); marcas sobre el impulso: ● gol, ◆ cambio y ■ roja, cada una con su texto. La tabla de jugadores gana la columna **Entró/Salió**. Los goles de las marcas salen de los tiros, que ya traen minuto.
+- **Fuera de esta entrega:** impulso por tramo entre cambios e impulso con y sin cada jugador (descriptivo, no causal).
 
 ## Heatmap y posiciones promedio: aspecto e interacción (2026-11-29)
 La orientación no cambia (sigue `coordenadas-y-orientacion.md`); cambia cómo se dibuja y qué se puede hacer.

@@ -25,6 +25,8 @@ from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity, load_player_rows
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
+from gronestats.analysis.stints import reconcile, repair
+from gronestats.scrapers.dechalaca.mapping import bundle_aliases, load_aliases, match_to_bundle, norm_team
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
 from gronestats.analysis.teammates import heat_grids, pair_pieces, pair_table, team_results, xg_difference
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
@@ -33,6 +35,8 @@ from gronestats.web_bundle.validate import validate_bundle
 from gronestats.web_bundle.venue_fixes import apply_corrections, load_corrections
 
 VENUE_CORRECTIONS_FILE = "correcciones_sede.csv"  # en la carpeta de referencia, junto a la altitud de las sedes
+STINT_ALIASES_FILE = "dechalaca_alias_equipos.csv"  # cómo escribe DeChalaca a cada club; en la carpeta de referencia
+STINTS_REPORT_FILE = "stints_pendientes.csv"  # lo que no cruzó al emparejar las fichas con el bundle: junto al release, nunca se adivina
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
 INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together"}
@@ -362,6 +366,60 @@ def build_average_positions(data_dir: Path, seasons: Iterable[int], matches: pd.
     return frame.sort_values(["season", "match_id", "team_id", "player_id"]).reset_index(drop=True)
 
 
+def _dechalaca_tables(data_dir: Path, season: int) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame] | None:
+    """Las fichas curadas de DeChalaca de una temporada (partidos, alineaciones y tarjetas), o ``None`` si todavía no se descargaron."""
+    folder = data_dir / str(season) / "dechalaca" / "curated"
+    if not (folder / "matches.parquet").exists() or not (folder / "lineups.parquet").exists():
+        return None
+    cards = pd.read_parquet(folder / "cards.parquet") if (folder / "cards.parquet").exists() else pd.DataFrame(columns=["match_uid", "equipo", "jugador", "tipo", "minuto"])
+    return pd.read_parquet(folder / "matches.parquet"), pd.read_parquet(folder / "lineups.parquet"), cards
+
+
+def build_player_stints(
+    data_dir: Path, seasons: Iterable[int], reference_dir: Path, matches: pd.DataFrame, teams: pd.DataFrame, players: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame,
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Minutos de entrada y salida de cada jugador que jugó: exactos con las fichas de DeChalaca (partido por `match_to_bundle`, jugador por dorsal) y estimados con los minutos
+    de SofaScore donde no hay ficha o el jugador no cruzó (ver ``analysis/stints.py``). Devuelve ``(player_stints, pendientes)``; lo que no cruza se informa, no se adivina."""
+    aliases = {**bundle_aliases(teams), **load_aliases(reference_dir / STINT_ALIASES_FILE)}
+    played = player_match[player_match["minutesplayed"].fillna(0) > 0][["season", "match_id", "player_id", "team_id", "minutesplayed"]]
+    shirts = average_positions[["season", "match_id", "player_id", "shirt_number", "is_starter"]]
+    sofa = played.merge(shirts, on=["season", "match_id", "player_id"], how="left").merge(players[["player_id", "name"]], on="player_id", how="left")
+    pieces: list[pd.DataFrame] = []
+    pending: list[dict] = []
+    for season in seasons:
+        sheets = _dechalaca_tables(data_dir, season)
+        sheet_groups: dict[tuple[int, int], pd.DataFrame] = {}
+        red_groups: dict[tuple[int, int], pd.DataFrame] = {}
+        if sheets is not None:
+            d_matches, d_lineups, d_cards = sheets
+            ficha = d_matches.rename(columns={"match_uid": "slug"})[["slug", "fecha", "local", "visitante", "dt_local", "dt_visitante"]]
+            rows, unmatched = match_to_bundle(ficha, matches[matches["season"] == season], aliases)
+            for item in unmatched:
+                pending.append({"season": season, "kind": "ficha", "match_id": None, "team_id": None, "detalle": f"{item.get('local')} - {item.get('visitante')} ({item.get('fecha')})", "motivo": item["motivo"]})
+            slug_to_match = {row["slug"]: row["match_id"] for row in rows}
+
+            def locate(frame: pd.DataFrame) -> pd.DataFrame:
+                located = frame.assign(match_sofa=frame["match_uid"].map(slug_to_match), team_sofa=frame["equipo"].map(lambda name: aliases.get(norm_team(name))))
+                located = located.dropna(subset=["match_sofa", "team_sofa"])
+                return located.astype({"match_sofa": int, "team_sofa": int})
+
+            sheet_groups = {key: group for key, group in locate(d_lineups).groupby(["match_sofa", "team_sofa"])}
+            reds = d_cards[d_cards["tipo"].astype(str).str.lower() == "roja"]
+            red_groups = {key: group for key, group in locate(reds).groupby(["match_sofa", "team_sofa"])} if not reds.empty else {}
+        for (match_id, team_id), group in sofa[sofa["season"] == season].groupby(["match_id", "team_id"]):
+            key = (int(match_id), int(team_id))
+            frame, unpaired = reconcile(group, sheet_groups.get(key), red_groups.get(key))
+            frame, fixes = repair(frame)  # las filas que la ficha contradice por más de 30 minutos: intercambio, salida omitida, roja inconsistente o degradada
+            pending.extend({"season": season, "kind": "corregida", "match_id": key[0], "team_id": key[1], "detalle": f"jugador {fix['player_id']}", "motivo": fix["motivo"]} for fix in fixes)
+            pieces.append(frame.assign(season=season, match_id=key[0], team_id=key[1]))
+            pending.extend({"season": season, "kind": "jugador", "match_id": key[0], "team_id": key[1], "detalle": f"{item['jugador']} (dorsal {item['dorsal']})", "motivo": item["motivo"]} for item in unpaired)
+    columns = list(TABLES["player_stints"].columns)
+    stints = pd.concat(pieces, ignore_index=True)[columns] if pieces else pd.DataFrame(columns=columns)
+    stints = stints.sort_values(["season", "match_id", "team_id", "player_id"]).reset_index(drop=True)
+    report = pd.DataFrame(pending, columns=["season", "kind", "match_id", "team_id", "detalle", "motivo"])
+    return stints, report
+
+
 def build_title_odds(matches: pd.DataFrame, venues: pd.DataFrame, standings: pd.DataFrame, analytics_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
     """Probabilidad de campeonar fecha a fecha de cada torneo y de la acumulada (``analysis.scenario.title_odds``), con los parámetros del Elo del release. Las sanciones
     oficiales de un torneo terminado (la tabla oficial menos los puntos de los partidos) se aplican en su última fecha, como en las tablas."""
@@ -517,6 +575,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, matches), "match_momentum")
     tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, matches), "average_positions")
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
+    tables["player_stints"], stints_report = build_player_stints(data_dir, seasons, reference_dir, matches, tables["teams"], tables["players"], tables["player_match"], tables["average_positions"])
 
     played =matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
     data_as_of = played["date"].max()
@@ -538,7 +597,12 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         "tables": {name: int(len(frame)) for name, frame in tables.items()},
         "models": models,
         "ledger": ledger_summary(data_dir, seasons),
+        "stints": {  # calidad de los minutos: cuántas filas son exactas, cuántas estimadas, cuántas se marcan para revisar y cuántos jugadores o fichas no cruzaron
+            "exactas": int((tables["player_stints"]["source"] == "dechalaca").sum()), "estimadas": int((tables["player_stints"]["source"] == "estimado").sum()),
+            "revisar": int(tables["player_stints"]["review"].sum()), "corregidas": int((stints_report["kind"] == "corregida").sum()), "pendientes": int((stints_report["kind"] != "corregida").sum()),
+        },
     }
+    stints_report.to_csv(release / STINTS_REPORT_FILE, index=False, encoding="utf-8-sig")
     (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     errors = validate_bundle(release)

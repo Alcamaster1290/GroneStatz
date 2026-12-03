@@ -21,7 +21,8 @@ from dataclasses import dataclass
 # 1.6.0: se añade title_odds (probabilidad de campeonar fecha a fecha del Apertura, el Clausura y la acumulada). Cambios compatibles: solo añaden.
 # 1.7.0: se añade final_matches (los partidos «Grand Final»: llaves de fin de año, con los penales aparte del marcador). Cambios compatibles: solo añaden.
 # 1.8.0: se añade player_pairs (compañeros de equipo: minutos juntos estimados, resultados con y sin, sinergia, zona compartida; ``season`` 0 es la carrera). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.8.0"
+# 1.9.0: se añade player_stints (minutos de entrada y salida de cada jugador en cada partido: exactos con las fichas de DeChalaca o estimados con los minutos de SofaScore). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.9.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -93,6 +94,13 @@ TABLES: dict[str, TableSpec] = {
     "match_momentum": TableSpec(("season", "match_id", "minute", "value"), ("season", "match_id", "minute")),
     # Posición media de cada jugador en el partido, en el sentido de ataque de su equipo (``average_x``: 0 = arco propio, 100 = arco rival), igual que ``heatmap_points``.
     # Incluye a los titulares y a los que entraron; ``points_count`` son los toques que sostienen el promedio.
+    # Minutos de entrada y salida de cada jugador que jugó. ``minute_in`` es 0 para el titular y nulo si no se sabe; ``minute_out`` es nulo si jugó hasta el final; ``minutes`` son los de
+    # SofaScore. ``exit_reason`` es «cambio» o «expulsion». ``source`` es «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar
+    # unos minutos). ``review`` marca la fila cuya ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos).
+    "player_stints": TableSpec(
+        ("season", "match_id", "player_id", "team_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review"),
+        ("season", "match_id", "player_id"),
+    ),
     "average_positions": TableSpec(("season", "match_id", "player_id", "team_id", "shirt_number", "position", "average_x", "average_y", "points_count", "is_starter"), ("season", "match_id", "player_id")),
     # Probabilidad de campeonar de cada equipo tras cada fecha, con el estado completo del torneo en ese momento (las probabilidades de una fecha suman 1). ``tournament`` es
     # Apertura, Clausura o Acumulada (terminar primero entre los dos torneos; sus fechas cuentan las del Apertura y luego las del Clausura); ``round`` 0 es antes del primer
