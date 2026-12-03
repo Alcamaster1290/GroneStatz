@@ -97,7 +97,7 @@ def test_a_red_with_unknown_minute_never_becomes_the_exit_minute_and_is_marked_t
     frame, _ = from_incidents(team, [sub(60, 1, 3), card(-5, 3, "red")])
     rows = by_player(frame)
     assert (rows[3]["minute_in"], rows[3]["exit_reason"], bool(rows[3]["review"])) == (60, "expulsion", True) and nan(rows[3]["minute_out"])  # 60 + 30 = 90: llegó al final, salida desconocida
-    starter = by_player(from_incidents(sofa((1, 1, True, 70)), [card(-5, 1, "red")])[0])[1]
+    starter = by_player(from_incidents(sofa((1, 1, True, 70)), [card(-5, 1, "red")])[0])[1]  # sin cambio que lo saque
     assert (starter["minute_out"], starter["exit_reason"], bool(starter["review"])) == (70, "expulsion", True)  # estimada con sus minutos
     assert all(int(v) >= 0 for v in frame["minute_out"].dropna())
 
@@ -232,9 +232,9 @@ def test_real_own_goal_match_and_a_red_without_minute_of_a_substitute_who_did_no
 
 
 def test_real_red_without_minute_of_a_player_who_played_is_estimated_and_checked() -> None:
-    team, items, _ = real(15714346, "away")  # 2445432: titular que sale en un cambio al 61' y tiene una roja −5; 883396 ve la roja al 90'+7
+    team, items, _ = real(15714346, "away")  # 2445432: titular que sale en un cambio al 61' y tiene una roja −5 (del banquillo); 883396 ve la roja al 90'+7
     rows = by_player(from_incidents(team, items)[0])
-    assert (rows[2445432]["minute_out"], rows[2445432]["exit_reason"], bool(rows[2445432]["review"])) == (61, "expulsion", True)  # salida estimada con sus 61 minutos, no −5
+    assert (rows[2445432]["minute_out"], rows[2445432]["exit_reason"], bool(rows[2445432]["review"])) == (61, "cambio", False)  # ya había salido en un cambio: la roja −5 fue en el banquillo y su amarilla/roja cuenta aparte
     assert (rows[883396]["minute_out"], rows[883396]["exit_reason"], rows[883396]["yellows"]) == (97, "expulsion", 1)  # minuto efectivo: 90 + 7
 
 

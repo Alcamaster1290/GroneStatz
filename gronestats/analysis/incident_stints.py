@@ -9,7 +9,7 @@ Medido con datos reales (ver ``docs/recursos-dashboard/plan-datos-faltantes.md``
 * Un cambio trae solo ``player_in_id`` y ``player_out_id``, sin nombre: todo se empareja por id, nunca por dorsal ni por nombre.
 * Una tarjeta sin ``player_id`` es del DT o del cuerpo técnico: no es de ningún jugador. El minuto negativo (siempre −5) es un centinela de «minuto desconocido»: la tarjeta SÍ cuenta
   (con ella las tarjetas por jugador cuadran con ``team_cards`` en el 99,8 % de los equipo-partido), pero nunca se usa como minuto de salida: la roja de un jugador que jugó con minuto
-  desconocido estima su salida con sus minutos y deja la fila en ``review``. Quien no jugó y tiene tarjeta no tiene fila (no hay minutos).
+  desconocido estima su salida con sus minutos y deja la fila en ``review`` (si un cambio ya lo había sacado, la roja fue en el banquillo y manda el cambio). Quien no jugó y tiene tarjeta no tiene fila (no hay minutos).
 * ``yellowRed`` (segunda amarilla) cuenta una amarilla y la roja. Los penales, autogoles y tandas no se han visto aún en datos reales y no intervienen en los minutos.
 """
 
@@ -103,7 +103,7 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             if player is None:
                 continue
             if player in known and unknown:
-                unknown_red.add(player)
+                unknown_red.add(player)  # si además un cambio lo saca, la roja fue en el banquillo: manda el cambio (más abajo)
             elif player in known:
                 left[player] = (minute, "expulsion")
             else:
@@ -141,7 +141,7 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             fallback.append(player)
             continue
         minute_out, reason = left.get(player, (None, None))
-        if player in unknown_red:  # roja sin minuto: la salida se estima con sus minutos y la fila se revisa
+        if player in unknown_red and reason is None:  # roja sin minuto: la salida se estima con sus minutos y la fila se revisa
             flag = True
             reason = "expulsion"
             minute_out = minute_in + minutes if minute_in + minutes < MATCH_MINUTES else None
