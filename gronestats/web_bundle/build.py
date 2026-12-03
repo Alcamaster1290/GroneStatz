@@ -96,7 +96,9 @@ def build_final_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
         raw = _season_table(data_dir, season, "matches")
         if raw.empty:
             continue
-        raw = raw[raw["tournament"].astype(str).str.contains("Grand Final")].copy()
+        names = raw["tournament"].astype(str)
+        # hasta 2025 la fuente las llama «Grand Final»; en 2026 «Playoffs» (sin los de ascenso y descenso)
+        raw = raw[names.str.contains("Grand Final") | (names.str.contains("Playoffs") & ~names.str.contains("Relegation"))].copy()
         if raw.empty:
             continue
         raw["season"] = season
@@ -120,6 +122,18 @@ def build_final_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
     for column in ("status", "estadio", "ciudad"):
         result[column] = result[column].astype("string")
     return result.sort_values(["season", "date", "match_id"]).reset_index(drop=True)
+
+
+def with_final_matches(matches: pd.DataFrame, final_matches: pd.DataFrame) -> pd.DataFrame:
+    """Los partidos de liga más los de la fase final, con las columnas de ``matches``, para las tablas de detalle por partido (impulso, posiciones, estadísticas de equipo
+    y minutos). Lo agregado (tablas de posiciones, probabilidades, cobertura) sigue usando solo ``matches``: una llave no es un torneo corto. Sin torneo en la fuente, «Fase final»."""
+    if final_matches.empty:
+        return matches
+    finals = final_matches[~final_matches["match_id"].isin(matches["match_id"])].assign(tournament="Fase final", arbitro=pd.NA)
+    finals = _typed(finals, "matches")
+    for column in ("status", "estadio", "ciudad", "arbitro"):
+        finals[column] = finals[column].astype("string")
+    return pd.concat([matches, finals], ignore_index=True)
 
 
 def build_teams(data_dir: Path, seasons: Iterable[int], reference_dir: Path) -> pd.DataFrame:
@@ -565,17 +579,19 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         "model_runs": build_model_runs(analytics_dir),
         "known_gaps": _typed(known_gaps, "known_gaps"),
     }
+    final_matches = build_final_matches(data_dir, seasons)
+    detailed = with_final_matches(matches, final_matches)  # el detalle por partido también cubre la fase final
     tables["data_coverage"] = _typed(build_coverage(data_dir, seasons, matches, tables), "data_coverage")
-    tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, matches), "team_cards")
-    tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, matches, tables["shot_events"]), "team_match_stats")
-    tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, matches, tables["shot_events"]), "team_stat_values")
+    tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, detailed), "team_cards")
+    tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, detailed, tables["shot_events"]), "team_match_stats")
+    tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, detailed, tables["shot_events"]), "team_stat_values")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
-    tables["final_matches"] = build_final_matches(data_dir, seasons)
-    tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, matches), "match_momentum")
-    tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, matches), "average_positions")
+    tables["final_matches"] = final_matches
+    tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, detailed), "match_momentum")
+    tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, detailed), "average_positions")
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
-    tables["player_stints"], stints_report = build_player_stints(data_dir, seasons, reference_dir, matches, tables["teams"], tables["players"], tables["player_match"], tables["average_positions"])
+    tables["player_stints"], stints_report = build_player_stints(data_dir, seasons, reference_dir, detailed, tables["teams"], tables["players"], tables["player_match"], tables["average_positions"])
 
     played =matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
     data_as_of = played["date"].max()

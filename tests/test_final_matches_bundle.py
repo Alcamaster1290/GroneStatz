@@ -33,6 +33,14 @@ def test_only_the_grand_final_matches_come_in_with_the_columns_of_the_schema(tmp
     assert frame.loc[0, "home_score"] == 1 and pd.isna(frame.loc[0, "pens_home"])
 
 
+def test_the_source_may_call_the_year_end_knockouts_playoffs_and_the_relegation_playoffs_stay_out(tmp_path: Path) -> None:
+    root = _write(tmp_path, [_row(1, "Liga 1, Clausura", 1, 0), _row(2, "Liga 1, Playoffs", 0, 0), _row(3, "Liga 1, Relegation/Promotion Playoffs", 2, 1)])
+
+    frame = build_final_matches(root, [2025])
+
+    assert frame["match_id"].tolist() == [2] and (frame.loc[0, "home_score"], frame.loc[0, "away_score"]) == (0, 0)
+
+
 def test_a_shootout_is_split_from_the_regular_score(tmp_path: Path) -> None:
     root = _write(tmp_path, [_row(1, "Primera Division, Grand Final", 7, 8, "3 - 3")])
 
