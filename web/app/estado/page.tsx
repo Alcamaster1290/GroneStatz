@@ -1,7 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Breadcrumb from "@/components/Breadcrumb";
+import CompetitionStatus from "@/components/competitions/CompetitionStatus";
 import { getJson } from "@/lib/api";
+import type { CompStatus } from "@/lib/competitionTypes";
+import { getOptional } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
 import type { CoverageRow, ModelRun, SeasonInfo, Status } from "@/lib/types";
 
@@ -31,7 +34,11 @@ function metricsOf(model: ModelRun): Record<string, unknown>[] {
 }
 
 export default async function StatusPage() {
-  const [status, { seasons: available }] = await Promise.all([getJson<Status>("/v1/status"), getJson<{ seasons: SeasonInfo[] }>("/v1/seasons")]);
+  const [status, { seasons: available }, competitions] = await Promise.all([
+    getJson<Status>("/v1/status"),
+    getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"),
+    getOptional<CompStatus>("/v1/competiciones/estado"), // si la API de competiciones no responde, la sección no aparece
+  ]);
   const latest = available[0];
   const seasons = Array.from(new Set(status.coverage.map((row) => row.season))).sort((a, b) => b - a);
   const cell = (season: number, kind: string): CoverageRow | undefined => status.coverage.find((row) => row.season === season && row.kind === kind);
@@ -253,6 +260,8 @@ export default async function StatusPage() {
           </table>
         </div>
       </section>
+
+      {competitions ? <CompetitionStatus status={competitions} /> : null}
     </div>
   );
 }
