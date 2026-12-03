@@ -952,7 +952,35 @@ def _player_row(release: Release, player_id: int) -> pd.Series:
     return frame.iloc[0]
 
 
-def player_profile(release: Release, player_id: int, season: int | None) -> dict[str, Any]:
+def _sum_or_none(values: list[Any]) -> int | float | None:
+    """La suma de lo que tiene dato; ``None`` si ninguno lo tiene (un cero sería inventado)."""
+    present = [value for value in values if value is not None]
+    return sum(present) if present else None
+
+
+def _career_stats(seasons_list: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Las temporadas sumadas en una sola fila (``season`` ``None``). El equipo es el de la temporada más reciente (la lista viene de la más nueva a la más vieja)."""
+    if not seasons_list:
+        return None
+    rated = [(item["rating"], item["matches"]) for item in seasons_list if item["rating"] is not None and item["matches"]]
+    xg = sum(item["xg"] for item in seasons_list)
+    goals = _sum_or_none([item["goals"] for item in seasons_list])
+    return {
+        "season": None, "team_id": seasons_list[0]["team_id"], "team": seasons_list[0]["team"], "matches": sum(item["matches"] for item in seasons_list),
+        "minutes": _sum_or_none([item["minutes"] for item in seasons_list]), "goals": goals, "assists": _sum_or_none([item["assists"] for item in seasons_list]),
+        "yellow": _sum_or_none([item["yellow"] for item in seasons_list]), "red": _sum_or_none([item["red"] for item in seasons_list]),
+        "rating": sum(value * weight for value, weight in rated) / sum(weight for _, weight in rated) if rated else None,
+        "shots": sum(item["shots"] for item in seasons_list), "xg": xg, "goals_minus_xg": (goals or 0) - xg,
+        "yellow_cards": _sum_or_none([item["yellow_cards"] for item in seasons_list]), "red_cards": _sum_or_none([item["red_cards"] for item in seasons_list]),
+    }
+
+
+def player_profile(release: Release, player_id: int, season: int | None, career: bool = False) -> dict[str, Any]:
+    """Ficha del jugador por temporada. ``career`` suma todas en ``season_stats`` (con ``season`` ``None`` y ``scope`` «career»); ``selected_season`` es ``None`` en ese caso.
+
+    ``yellow_cards`` y ``red_cards`` salen de ``player_stints``, es decir, de las fichas de DeChalaca (cobertura de ~95 % de los partidos): solo se suman las filas con ``yellows`` no nulo
+    (nulo si no hay ficha o la pareja es dudosa) y la roja es ``exit_reason`` «expulsion» en esas mismas filas. Si el jugador no tiene ninguna fila con dato en la temporada, ambos son
+    ``None``: no se muestra un cero que nadie midió. Un jugador con ficha y sin tarjetas sí tiene 0."""
     player = _player_row(release, player_id)
     stats = release.q(
         "SELECT pm.season, arg_max(pm.team_id, pm.minutesplayed) AS team_id, COUNT(*) FILTER (WHERE pm.minutesplayed > 0) AS matches, SUM(pm.minutesplayed) AS minutes, "
@@ -962,17 +990,31 @@ def player_profile(release: Release, player_id: int, season: int | None) -> dict
         [player_id],
     )
     shots = {int(row.season): row for row in release.q("SELECT season, COUNT(*) AS shots, SUM(xg) AS xg FROM shot_events WHERE player_id = ? GROUP BY 1", [player_id]).itertuples()}
+    cards = {
+        int(row.season): (int(row.yellow_cards), int(row.red_cards))
+        for row in release.q(
+            "SELECT season, SUM(yellows) AS yellow_cards, COUNT(*) FILTER (WHERE exit_reason = 'expulsion') AS red_cards FROM player_stints WHERE player_id = ? AND yellows IS NOT NULL GROUP BY 1",
+            [player_id],
+        ).itertuples()
+    }
     seasons_list = []
     for row in records(stats):
         shot = shots.get(int(row["season"]))
         xg = float(shot.xg) if shot is not None else 0.0
-        seasons_list.append({**row, "team": release.team(row["team_id"]), "shots": int(shot.shots) if shot is not None else 0, "xg": xg, "goals_minus_xg": (row["goals"] or 0) - xg})
-    selected = season if season is not None else (seasons_list[0]["season"] if seasons_list else None)
-    season_stats = next((item for item in seasons_list if item["season"] == selected), None)
+        yellow_cards, red_cards = cards.get(int(row["season"]), (None, None))
+        seasons_list.append(
+            {**row, "team": release.team(row["team_id"]), "shots": int(shot.shots) if shot is not None else 0, "xg": xg, "goals_minus_xg": (row["goals"] or 0) - xg, "yellow_cards": yellow_cards, "red_cards": red_cards}
+        )
+    if career:
+        selected, season_stats = None, _career_stats(seasons_list)
+    else:
+        selected = season if season is not None else (seasons_list[0]["season"] if seasons_list else None)
+        season_stats = next((item for item in seasons_list if item["season"] == selected), None)
     return {
         "release_id": release.release_id,
         "player": {"player_id": player_id, "name": _py(player["name"]), "short_name": _py(player["short_name"]), "position": _py(player["position"]), "team": release.team(_int(player["team_id"])), "photo": Release.photo_url(_py(player["photo"]))},
         "seasons": seasons_list,
+        "scope": "career" if career else "season",
         "selected_season": selected,
         "season_stats": season_stats,
         "missing_reason": None if season_stats is not None else "no_data_for_season",
