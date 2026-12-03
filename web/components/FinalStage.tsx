@@ -1,7 +1,7 @@
 import Link from "next/link";
 import MethodNote from "@/components/MethodNote";
 import Crest from "@/components/Crest";
-import { aggregateGoals, aggregateSoFar, legGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
+import { aggregateGoals, aggregateSoFar, ignoredText, legGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
 import { formatDate, pct, slug } from "@/lib/format";
 import ScoreInputs from "@/components/ScoreInputs";
 import { PICKS, PICK_LABEL, type Outcome } from "@/lib/simulator";
@@ -239,6 +239,7 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
   const decided = data.state === "complete";
   const champion = data.champion ?? null;
   const picked = data.picks ?? 0;
+  const ignored = ignoredText(data.ignored ?? [], data.ties);
   return (
     <>
       <section aria-labelledby="llaves-resumen" className="space-y-2">
@@ -257,9 +258,9 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
             {picked === 1 ? "1 resultado elegido" : `${picked} resultados elegidos`}.
           </p>
         ) : null}
-        {data.ignored && data.ignored.length > 0 ? (
+        {ignored ? (
           <p role="status" className="text-sm text-muted">
-            {data.ignored.length === 1 ? "Se ignoró 1 resultado elegido" : `Se ignoraron ${data.ignored.length} resultados elegidos`} porque aún no se saben los equipos.
+            {ignored}
           </p>
         ) : null}
         {data.status === "pending" ? (

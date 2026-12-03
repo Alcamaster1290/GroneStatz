@@ -1,4 +1,4 @@
-import { aggregateGoals, aggregateSoFar, finalApiPath, finalHref, finalHypotheses, legGoals, legPick, parseFinalPicks, reasonText, stateText } from "./finalStage";
+import { aggregateGoals, aggregateSoFar, finalApiPath, finalHref, finalHypotheses, ignoredText, legGoals, legPick, parseFinalPicks, reasonText, stateText } from "./finalStage";
 import type { FinalLeg, FinalTie, Team } from "./types";
 
 const team = (id: number, name: string): Team => ({ team_id: id, name, full_name: null, color: null, level: null, stadium: null, department: null, region: null, crest: null });
@@ -109,5 +109,19 @@ describe("marcador en goles de las llaves", () => {
   });
   it("la razón dice «goles»", () => {
     expect(reasonText(tie([], { reason: "goles" }))).toBe("goles");
+  });
+});
+
+describe("ignoredText", () => {
+  const played = tie([leg(1, A, B, [0, 0]), leg(2, B, A, null)], { id: "semi1" });
+  const waiting = tie([leg(1, null as unknown as Team, null as unknown as Team, null, { pickable: false })], { id: "final" });
+  it("dice el motivo de cada resultado ignorado: ya se jugó, o aún no se saben los equipos", () => {
+    expect(ignoredText([{ tie: "semi1", leg: 1 }], [played, waiting])).toBe("Se ignoró 1 resultado elegido porque ese partido ya se jugó y lo jugado no se cambia.");
+    expect(ignoredText([{ tie: "final", leg: 1 }], [played, waiting])).toBe("Se ignoró 1 resultado elegido porque aún no se saben los equipos.");
+  });
+  it("con varios motivos los junta, y con un partido que no existe no inventa nada", () => {
+    expect(ignoredText([{ tie: "semi1", leg: 1 }, { tie: "final", leg: 1 }], [played, waiting])).toBe("Se ignoraron 2 resultados elegidos: 1 porque ese partido ya se jugó y lo jugado no se cambia, 1 porque aún no se saben los equipos.");
+    expect(ignoredText([{ tie: "nada", leg: 9 }], [played])).toBe("Se ignoró 1 resultado elegido porque no corresponde a ningún partido de las llaves.");
+    expect(ignoredText([], [played])).toBeNull();
   });
 });

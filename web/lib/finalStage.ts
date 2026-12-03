@@ -112,3 +112,23 @@ export function stateText(data: Pick<FinalStageData, "status" | "state" | "outco
   }
   return data.state === "complete" ? "Fase final terminada." : data.state === "in_progress" ? "Fase final en juego: lo jugado está fijo y lo que falta se simula." : "La fase final todavía no empieza: todo se simula.";
 }
+
+/** El aviso de los resultados elegidos que no se aplicaron: un partido ya jugado es fijo, y uno sin equipos conocidos aún no se puede elegir. `null` si no hubo ninguno. */
+export function ignoredText(ignored: { tie: string; leg: number }[], ties: Pick<FinalTie, "id" | "legs">[]): string | null {
+  if (ignored.length === 0) return null;
+  const reasons = { played: 0, teams: 0, none: 0 };
+  for (const item of ignored) {
+    const target = ties.find((tie) => tie.id === item.tie)?.legs.find((leg) => leg.number === item.leg);
+    if (!target) reasons.none += 1;
+    else if (target.source === "real" && target.score) reasons.played += 1;
+    else reasons.teams += 1;
+  }
+  const parts: [number, string][] = [
+    [reasons.played, "ese partido ya se jugó y lo jugado no se cambia"],
+    [reasons.teams, "aún no se saben los equipos"],
+    [reasons.none, "no corresponde a ningún partido de las llaves"],
+  ];
+  const used = parts.filter(([count]) => count > 0);
+  const subject = ignored.length === 1 ? "Se ignoró 1 resultado elegido" : `Se ignoraron ${ignored.length} resultados elegidos`;
+  return used.length === 1 ? `${subject} porque ${used[0][1]}.` : `${subject}: ${used.map(([count, reason]) => `${count} porque ${reason}`).join(", ")}.`;
+}
