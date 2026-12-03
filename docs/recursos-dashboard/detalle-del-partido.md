@@ -46,7 +46,7 @@ Partidos del catálogo con cada dato (recorrido de los 1.623 partidos, sin error
 
 - El impulso es el de SofaScore: mide empuje, no ocasiones; no es un modelo propio.
 - No hay posición media de los suplentes en el dibujo (el dashboard de Streamlit tampoco los dibuja).
-- Las tarjetas por jugador y los incidentes (cambios, goles con minuto) siguen fuera: exigen `/event/{id}/incidents`, que no está autorizado.
+- Los incidentes (`/event/{id}/incidents`) ya están autorizados y descargados para 2026 (307 partidos) y 2025 (333); las demás temporadas se descargan una a una. Ver «Minutos y tarjetas con los incidentes de SofaScore» más abajo.
 
 ## Minutos en cancha: entradas y salidas de cada jugador (2026-12-02)
 
@@ -60,6 +60,19 @@ Cada jugador que jugó lleva sus minutos de entrada y salida, y la ficha los pon
 - **Calidad (2022-2026, medida el 2026-12-02):** 94,7 % de las filas exactas, 5,3 % estimadas, 1 % a revisar y 193 pendientes (fichas sin club con alias o sin partido en el bundle, y jugadores sin pareja).
 - **Pantalla.** Bajo el impulso, una barra por jugador con su tiempo en cancha **a la misma escala de minutos** (alineada con el gráfico); marcas sobre el impulso: ● gol, ◆ cambio y ■ roja, cada una con su texto. La tabla de jugadores gana la columna **Entró/Salió**. Los goles de las marcas salen de los tiros, que ya traen minuto.
 - **Fuera de esta entrega:** impulso por tramo entre cambios e impulso con y sin cada jugador (descriptivo, no causal).
+
+## Minutos y tarjetas con los incidentes de SofaScore (2026-12-03, esquema 1.12.0)
+
+**Ahora manda SofaScore donde hay incidentes** (decisión de Alvaro). Código: `gronestats/analysis/incident_stints.py` (reglas puras, todo por `player_id`), `read_incidents`, `build_match_incidents` y `build_player_stints` en `gronestats/web_bundle/build.py`, tabla `match_incidents` (nueva) y valor `sofascore` de `player_stints.source`. Pruebas: `tests/test_incident_stints.py` (con fixtures reales recortadas en `tests/fixtures/incident_stints_real.json`), `test_web_bundle_incidents.py`, `test_api_incident_stints.py`.
+
+- **Regla de precedencia (por equipo y partido).** 1) Si el partido tiene registro en `<temporada>/raw/incidents.jsonl` (si hay varias líneas del mismo partido, vale la última): minutos y tarjetas salen de los incidentes (`source = sofascore`, exacto). 2) Si no: la ficha de DeChalaca (`source = dechalaca`, exacto) con `reconcile`/`repair`, como antes. 3) Si no hay ni una ni otra: el estimado de restar a 90 (`source = estimado`, «≈»). La cobertura es parcial mientras se descargan las temporadas, y cada partido usa la mejor fuente que tiene.
+- **Minutos.** El minuto efectivo es `minute + added_time` (45'+8 = 53'). Titular: entrada 0. Quien entra de cambio: el minuto del cambio; quien sale: el del cambio (`exit_reason = cambio`) o el de la roja (`expulsion`). Un cambio solo trae `player_in_id` y `player_out_id`, sin nombre. `review` cuando el tiempo en cancha no cuadra con `minutesplayed` (±5, aceptando que SofaScore a veces topa sus minutos en 90 aunque el jugador siguiera en el descuento) o cuando un jugador del cambio no tiene minutos. Quien jugó y ningún incidente explica (o cuya salida ningún incidente explica) se estima con sus minutos (`estimado`) y se anota en `stints_pendientes.csv` (`kind = incidente`), no se inventa.
+- **Tarjetas.** `yellows` cuenta las amarillas del jugador por `player_id`. Una `yellowRed` (segunda amarilla) cuenta **una amarilla y una roja**: con esa regla las tarjetas por jugador coinciden con `team_cards` (SofaScore por equipo) en el **99,8 %** de los 614 equipo-partido de 2026 (amarillas y rojas); sin contarla como amarilla bajan al 95,1 %. En 2025 (333 partidos) 99,1 % y 100 %. Las rojas del perfil (`red_cards`) salen de filas con `exit_reason = expulsion`; `yellow_cards` suma `yellows` de filas con dato (`sofascore` y `dechalaca`; un estimado de un partido con incidentes también trae sus amarillas, porque salen por id).
+- **Tarjetas sin jugador (`is_staff`).** Una tarjeta sin `player_id` es del DT o del cuerpo técnico de uno de los equipos (minuto −5, 50 en 2026). Se conserva en `match_incidents` con `player_id` nulo y `is_staff = true` (para mostrarla como «tarjeta al cuerpo técnico»); no se atribuye a ningún jugador, no cuenta en `yellow_cards`/`red_cards` ni en los tramos, y tampoco está en `team_cards` (por eso la comprobación de arriba las excluye).
+- **Minuto −5 = «minuto desconocido».** 74 tarjetas de 2026 lo traen (50 sin jugador, 24 con jugador: 12 no jugaron y 12 sí). La tarjeta con jugador **se cuenta**, pero un minuto negativo **nunca** es un minuto de salida: la roja de un jugador que jugó y que ningún cambio sacó estima su salida con sus minutos (`exit_reason = expulsion`) y la fila queda con `review`; si un cambio ya lo había sacado, la roja fue en el banquillo y manda el cambio; quien no jugó no tiene fila en `player_stints` pero su tarjeta queda en `match_incidents`.
+- **Goles.** Penales (`penalty`), autogoles (`ownGoal`) y goles `regular` se guardan en `match_incidents` (con `assist_id` donde lo hay); no intervienen en los minutos.
+- **Tabla `match_incidents`:** `season, match_id, seq, type, class, minute, added_time, effective_minute, is_home, team_id, player_id, player_in_id, player_out_id, assist_id, is_staff`. `team_id` sale de `is_home` con el local y el visitante de `matches`.
+- **Medido (bundle temporal, 2026-12-03):** ver la sección 13 de `plan-datos-faltantes.md` (cobertura, diferencias frente a DeChalaca, máximo de jugadores en cancha).
 
 ## Heatmap y posiciones promedio: aspecto e interacción (2026-11-29)
 La orientación no cambia (sigue `coordenadas-y-orientacion.md`); cambia cómo se dibuja y qué se puede hacer.
