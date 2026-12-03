@@ -26,10 +26,10 @@ MINUTES_TOLERANCE = 5  # diferencia admitida entre el tiempo que dice la ficha y
 LATEST_END = 105  # un partido con descuento no pasa de aquí; sirve para no marcar como dudoso a quien entró al final y jugó el tiempo añadido
 MIN_NAME_WORDS = 2  # palabras en común para emparejar por nombre: con una sola (el apellido) se confunden personas distintas («Oliva, Yamir» y «Edhu Oliva»)
 
-STINT_COLUMNS = ["player_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review"]
+STINT_COLUMNS = ["player_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review", "yellows"]
 _DTYPES = {
     "player_id": "Int64", "shirt_number": "Int64", "is_starter": "boolean", "minute_in": "Int64", "minute_out": "Int64", "minutes": "Int64",
-    "exit_reason": "string", "source": "string", "review": "bool",
+    "exit_reason": "string", "source": "string", "review": "bool", "yellows": "Int64",
 }
 
 
@@ -81,7 +81,7 @@ def estimate_from_minutes(sofa: pd.DataFrame) -> pd.DataFrame:
     return _frame(rows)
 
 
-def _stint_row(match: Any, item: Any, red_minutes: dict[str, int | None]) -> dict[str, Any]:
+def _stint_row(match: Any, item: Any, red_minutes: dict[str, int | None], yellow_counts: dict[str, int] | None = None) -> dict[str, Any]:
     """La fila exacta de un jugador de la ficha emparejado con uno de SofaScore."""
     sheet_starter = bool(item.es_titular)
     starter = sheet_starter if pd.isna(match.is_starter) else bool(match.is_starter)  # quién fue titular lo decide SofaScore (como los minutos); si la ficha discrepa, la fila queda para revisar
@@ -95,13 +95,14 @@ def _stint_row(match: Any, item: Any, red_minutes: dict[str, int | None]) -> dic
     return {
         "player_id": int(match.player_id), "shirt_number": _int(match.shirt_number), "is_starter": starter, "minute_in": minute_in, "minute_out": minute_out, "minutes": minutes,
         "exit_reason": reason, "source": "dechalaca", "review": disagrees or other_person or not _consistent(minute_in, minute_out, minutes),
+        "yellows": None if other_person or yellow_counts is None else yellow_counts.get(_tokens_key(item.jugador), 0),  # la ficha lista todas las tarjetas: sin ninguna son 0; con otra persona dudosa, no se sabe
     }
 
 
-def from_dechalaca(sofa: pd.DataFrame, dech: pd.DataFrame, reds: pd.DataFrame | None) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
+def from_dechalaca(sofa: pd.DataFrame, dech: pd.DataFrame, reds: pd.DataFrame | None, yellows: pd.DataFrame | None = None) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     """Los minutos exactos de la ficha para los jugadores que se emparejan con uno de SofaScore, y la lista de los que no (con su motivo).
 
-    ``dech``: ``jugador, dorsal, es_titular, min_entra, min_sale`` (la banca que no jugó se ignora); ``reds``: ``jugador, minuto`` de las rojas.
+    ``dech``: ``jugador, dorsal, es_titular, min_entra, min_sale`` (la banca que no jugó se ignora); ``reds``: ``jugador, minuto`` de las rojas; ``yellows``: lo mismo de las amarillas (se cuentan por jugador; sin la tabla, ``yellows`` queda nulo).
     Cada fila lleva ``review`` si la ficha contradice a SofaScore: otro titular o un tiempo en cancha que no cuadra con sus minutos (se muestra lo de la ficha, marcado)."""
     playing = sofa[sofa["minutesplayed"].fillna(0) > 0]
     by_shirt: dict[int, list[Any]] = {}
@@ -110,6 +111,12 @@ def from_dechalaca(sofa: pd.DataFrame, dech: pd.DataFrame, reds: pd.DataFrame | 
         if shirt is not None:
             by_shirt.setdefault(shirt, []).append(row)
     red_minutes = {} if reds is None or reds.empty else {_tokens_key(item.jugador): _int(item.minuto) for item in reds.itertuples(index=False)}
+    yellow_counts: dict[str, int] | None = None
+    if yellows is not None:
+        yellow_counts = {}
+        for item in yellows.itertuples(index=False):
+            key = _tokens_key(item.jugador)
+            yellow_counts[key] = yellow_counts.get(key, 0) + 1
 
     rows: list[dict[str, Any]] = []
     unmatched: list[dict[str, Any]] = []
@@ -139,7 +146,7 @@ def from_dechalaca(sofa: pd.DataFrame, dech: pd.DataFrame, reds: pd.DataFrame | 
             candidates = winners
         match = candidates[0]
         used.add(int(match.player_id))
-        rows.append(_stint_row(match, item, red_minutes))
+        rows.append(_stint_row(match, item, red_minutes, yellow_counts))
         continue
 
     # segunda pasada: por nombre, a quienes el dorsal no emparejó
@@ -153,7 +160,7 @@ def from_dechalaca(sofa: pd.DataFrame, dech: pd.DataFrame, reds: pd.DataFrame | 
         winners = [row for score, row in scored if score == best]
         if len(winners) != 1:
             continue
-        row = _stint_row(winners[0], item, red_minutes)
+        row = _stint_row(winners[0], item, red_minutes, yellow_counts)
         if row["review"]:
             continue  # el nombre coincide pero la ficha contradice a SofaScore: no se fía
         used.add(int(winners[0].player_id))
@@ -167,11 +174,11 @@ def _tokens_key(name: Any) -> str:
     return " ".join(sorted(_tokens(name)))
 
 
-def reconcile(sofa: pd.DataFrame, dech: pd.DataFrame | None, reds: pd.DataFrame | None) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
+def reconcile(sofa: pd.DataFrame, dech: pd.DataFrame | None, reds: pd.DataFrame | None, yellows: pd.DataFrame | None = None) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     """Una fila por jugador que jugó: exacta donde la ficha se empareja y estimada donde no hay ficha o el jugador no cruzó. Devuelve también los de la ficha sin pareja."""
     if dech is None or dech.empty:
         return estimate_from_minutes(sofa), []
-    exact, unmatched = from_dechalaca(sofa, dech, reds)
+    exact, unmatched = from_dechalaca(sofa, dech, reds, yellows)
     paired = set(exact["player_id"].dropna().astype(int))
     rest = sofa[~sofa["player_id"].isin(paired)]
     frame = pd.concat([exact, estimate_from_minutes(rest)], ignore_index=True)
@@ -200,7 +207,7 @@ def _has(value: Any) -> bool:
 def _estimate(row: dict[str, Any]) -> None:
     """Pasa una fila a estimada con la regla de restar a 90 (la ficha queda descartada para esa fila)."""
     minutes = int(row["minutes"])
-    row.update(source="estimado", review=False, exit_reason=None)
+    row.update(source="estimado", review=False, exit_reason=None, yellows=None)  # sin la ficha, tampoco sus tarjetas: la pareja de esta fila no es de fiar
     if row["is_starter"] is True:
         row.update(minute_in=0, minute_out=minutes if minutes < MATCH_MINUTES else None)
     else:

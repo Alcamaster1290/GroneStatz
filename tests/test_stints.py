@@ -208,3 +208,35 @@ def test_a_player_already_paired_by_shirt_number_cannot_be_taken_again_by_name()
         sofa((1, "Adrián Fernández", 9, True, 90)), dech(("Fernández, Adrián", 9, True, np.nan, np.nan), ("Fernández, Adrián", 55, False, 70.0, np.nan)), reds()
     )
     assert list(frame["player_id"]) == [1] and len(unmatched) == 1
+
+
+# ---- amarillas por jugador (solo de la ficha, solo con pareja segura) ----
+
+def test_a_paired_player_carries_the_yellow_cards_of_the_sheet_and_a_clean_one_has_zero() -> None:
+    frame, _ = reconcile(
+        sofa((1, "Pedro Ruiz", 7, True, 90), (2, "Juan Soto", 8, True, 90)),
+        dech(("Ruiz, Pedro", 7, True, np.nan, np.nan), ("Soto, Juan", 8, True, np.nan, np.nan)),
+        reds(),
+        reds(("Ruiz, Pedro", 30), ("Pedro Ruiz", 77)),  # dos amarillas: `reds()` solo arma la tabla jugador, minuto
+    )
+    rows = by_player(frame)
+
+    assert rows[1]["yellows"] == 2 and rows[2]["yellows"] == 0
+
+
+def test_the_yellow_cards_are_unknown_not_zero_when_there_is_no_sheet_or_the_pairing_is_doubtful() -> None:
+    estimated, _ = reconcile(sofa((1, "Pedro Ruiz", 7, True, 90)), None, None, None)
+    assert nan(by_player(estimated)[1]["yellows"])
+
+    doubtful, _ = reconcile(sofa((1, "Pedro Ruiz", 7, True, 90)), dech(("Otro Nombre", 7, True, np.nan, np.nan)), reds(), reds(("Otro Nombre", 20)))
+    assert nan(by_player(doubtful)[1]["yellows"])  # el dorsal los junta pero los nombres no comparten una palabra: la tarjeta puede ser de otro
+
+
+def test_a_row_degraded_to_estimated_loses_its_cards_because_its_pairing_is_not_trusted() -> None:
+    frame, _ = reconcile(sofa((1, "Pedro Ruiz", 7, True, 40)), dech(("Ruiz, Pedro", 7, True, np.nan, 85.0)), reds(), reds(("Ruiz, Pedro", 10)))
+    assert by_player(frame)[1]["yellows"] == 1  # la ficha lo hace jugar 85 y SofaScore 40: aún sin reparar
+
+    repaired, _ = repair(frame)
+    row = by_player(repaired)[1]
+
+    assert row["source"] == "estimado" and nan(row["yellows"])

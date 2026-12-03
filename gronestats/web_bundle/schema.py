@@ -22,7 +22,8 @@ from dataclasses import dataclass
 # 1.7.0: se añade final_matches (los partidos «Grand Final»: llaves de fin de año, con los penales aparte del marcador). Cambios compatibles: solo añaden.
 # 1.8.0: se añade player_pairs (compañeros de equipo: minutos juntos estimados, resultados con y sin, sinergia, zona compartida; ``season`` 0 es la carrera). Cambios compatibles: solo añaden.
 # 1.9.0: se añade player_stints (minutos de entrada y salida de cada jugador en cada partido: exactos con las fichas de DeChalaca o estimados con los minutos de SofaScore). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.9.0"
+# 1.10.0: player_stints gana ``yellows`` (amarillas del jugador en el partido, de la ficha de DeChalaca). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.10.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -96,9 +97,10 @@ TABLES: dict[str, TableSpec] = {
     # Incluye a los titulares y a los que entraron; ``points_count`` son los toques que sostienen el promedio.
     # Minutos de entrada y salida de cada jugador que jugó. ``minute_in`` es 0 para el titular y nulo si no se sabe; ``minute_out`` es nulo si jugó hasta el final; ``minutes`` son los de
     # SofaScore. ``exit_reason`` es «cambio» o «expulsion». ``source`` es «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar
-    # unos minutos). ``review`` marca la fila cuya ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos).
+    # unos minutos). ``review`` marca la fila cuya ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). ``yellows`` cuenta las amarillas de la ficha
+    # (0 si la ficha no lista ninguna; nulo sin ficha o con la pareja dudosa); la roja es ``exit_reason`` «expulsion».
     "player_stints": TableSpec(
-        ("season", "match_id", "player_id", "team_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review"),
+        ("season", "match_id", "player_id", "team_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review", "yellows"),
         ("season", "match_id", "player_id"),
     ),
     "average_positions": TableSpec(("season", "match_id", "player_id", "team_id", "shirt_number", "position", "average_x", "average_y", "points_count", "is_starter"), ("season", "match_id", "player_id")),

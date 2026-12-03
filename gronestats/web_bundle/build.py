@@ -423,6 +423,7 @@ def build_player_stints(
         sheets = _dechalaca_tables(data_dir, season)
         sheet_groups: dict[tuple[int, int], pd.DataFrame] = {}
         red_groups: dict[tuple[int, int], pd.DataFrame] = {}
+        yellow_groups: dict[tuple[int, int], pd.DataFrame] = {}
         if sheets is not None:
             d_matches, d_lineups, d_cards = sheets
             ficha = d_matches.rename(columns={"match_uid": "slug"})[["slug", "fecha", "local", "visitante", "dt_local", "dt_visitante"]]
@@ -439,9 +440,11 @@ def build_player_stints(
             sheet_groups = {key: group for key, group in locate(d_lineups).groupby(["match_sofa", "team_sofa"])}
             reds = d_cards[d_cards["tipo"].astype(str).str.lower() == "roja"]
             red_groups = {key: group for key, group in locate(reds).groupby(["match_sofa", "team_sofa"])} if not reds.empty else {}
+            yellow_cards = d_cards[d_cards["tipo"].astype(str).str.lower() == "amarilla"]
+            yellow_groups = {key: group for key, group in locate(yellow_cards).groupby(["match_sofa", "team_sofa"])} if not yellow_cards.empty else {}
         for (match_id, team_id), group in sofa[sofa["season"] == season].groupby(["match_id", "team_id"]):
             key = (int(match_id), int(team_id))
-            frame, unpaired = reconcile(group, sheet_groups.get(key), red_groups.get(key))
+            frame, unpaired = reconcile(group, sheet_groups.get(key), red_groups.get(key), yellow_groups.get(key, pd.DataFrame(columns=["jugador"])) if key in sheet_groups else None)
             frame, fixes = repair(frame)  # las filas que la ficha contradice por más de 30 minutos: intercambio, salida omitida, roja inconsistente o degradada
             pending.extend({"season": season, "kind": "corregida", "match_id": key[0], "team_id": key[1], "detalle": f"jugador {fix['player_id']}", "motivo": fix["motivo"]} for fix in fixes)
             pieces.append(frame.assign(season=season, match_id=key[0], team_id=key[1]))

@@ -40,7 +40,7 @@ def row(world, match_id: int, player_id: int, season: int = 2026) -> pd.Series:
 
 
 def test_the_table_is_in_the_schema_with_one_row_per_player_who_played(world) -> None:
-    assert "player_stints" in TABLES and SCHEMA_VERSION == "1.9.0" and world["manifest"]["schema_version"] == "1.9.0"
+    assert "player_stints" in TABLES and SCHEMA_VERSION == "1.10.0" and world["manifest"]["schema_version"] == "1.10.0"
     played = world["player_match"]
     played = played[played["minutesplayed"].fillna(0) > 0]
     stints = world["stints"]
@@ -63,6 +63,12 @@ def test_a_red_card_is_the_exit_of_a_player_the_sheet_does_not_substitute(world)
     assert (sent_off["minute_in"], sent_off["minute_out"], sent_off["exit_reason"], bool(sent_off["review"])) == (0, 88, "expulsion", False)
 
 
+def test_the_yellow_cards_of_the_sheet_reach_the_player_who_got_them(world) -> None:
+    first = world["played"][2026][0]
+    assert row(world, first, 11)["yellows"] == 1  # «Jugador Uno, Alfa»: amarilla al 30'
+    assert row(world, first, 21)["yellows"] == 0  # con ficha y sin tarjetas amarillas son cero, no un dato que falta
+
+
 def test_a_sheet_that_contradicts_sofascore_is_published_but_marked_to_check(world) -> None:
     second = world["played"][2026][1]  # Gama-Delta
     leaves, enters = row(world, second, 31), row(world, second, 32)
@@ -78,6 +84,7 @@ def test_a_match_without_a_sheet_is_estimated_and_says_so(world) -> None:
 
     assert (starter["source"], starter["minute_in"]) == ("estimado", 0) and pd.isna(starter["minute_out"])
     assert (sub["source"], sub["minute_in"], sub["is_starter"]) == ("estimado", 70, False)  # 90 − 20
+    assert pd.isna(starter["yellows"]) and pd.isna(sub["yellows"])  # sin ficha no se sabe si vio tarjeta: nulo, no cero
 
 
 def test_a_starter_without_the_flag_is_inferred_only_when_he_played_the_ninety(world) -> None:
