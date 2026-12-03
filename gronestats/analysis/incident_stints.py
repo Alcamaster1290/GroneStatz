@@ -63,6 +63,7 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
     * Si SofaScore no dice quién fue titular, lo es quien jugó los 90 o sale en un cambio sin haber entrado; quien entra en un cambio no lo es.
     * ``review`` cuando el tiempo en cancha deducido no cuadra con ``minutesplayed`` (tolerancia de ``stints``), cuando un titular figura entrando, o cuando un jugador del cambio no tiene
       minutos en SofaScore (se marca a su compañero de cambio).
+    * Quien jugó menos de 85 minutos de lo que dura su tramo y ningún incidente lo saca conserva su entrada exacta, pero su salida se estima con sus minutos (``source`` «estimado») y se anota.
     * Quien jugó, no es titular y ningún cambio lo trae no se inventa: se estima con ``estimate_from_minutes`` (``source`` «estimado») y se anota. Sus amarillas sí se cuentan (salen por id).
     * Una roja con minuto desconocido (−5) deja ``exit_reason`` «expulsion», la salida estimada (``minute_in + minutes``, nula si llegó al final) y ``review``.
     * ``yellows`` cuenta las amarillas de cada jugador (cero si hay incidentes y no tiene)."""
@@ -146,9 +147,16 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             minute_out = minute_in + minutes if minute_in + minutes < MATCH_MINUTES else None
         if minute_out is not None and minute_out < minute_in:
             flag = True  # sale antes de entrar: los incidentes se contradicen
+        source = "sofascore"
+        if minute_out is None and reason is None and minute_in + minutes < MATCH_MINUTES - MINUTES_TOLERANCE:
+            # jugó menos de lo que le falta al partido y ningún incidente lo saca (en 2025 hay cambios cuyo ``player_out_id`` no es de ningún jugador con minutos): la salida no es de los
+            # incidentes, se estima con sus minutos y se rotula así; si no, seguiría «en cancha» hasta el final y habría más de 11
+            minute_out, source = minute_in + minutes, "estimado"
+            notes.append({"player_id": player, "motivo": "salió sin cambio en los incidentes"})
+            flag = False
         rows.append({
             "player_id": player, "shirt_number": _int(row.shirt_number), "is_starter": starter if starter is not None else (False if player in entered else None),
-            "minute_in": minute_in, "minute_out": minute_out, "minutes": minutes, "exit_reason": reason, "source": "sofascore",
+            "minute_in": minute_in, "minute_out": minute_out, "minutes": minutes, "exit_reason": reason, "source": source,
             "review": flag or not _fits(minute_in, minute_out, minutes, latest), "yellows": yellows.get(player, 0),
         })
     if fallback:

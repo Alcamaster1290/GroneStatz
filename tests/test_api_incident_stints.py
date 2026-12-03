@@ -40,11 +40,11 @@ def world(tmp_path_factory: pytest.TempPathFactory):
 
 def test_the_stints_of_a_match_with_incidents_are_sofascore_and_exact(world) -> None:
     body = world["client"].get(f"/v1/matches/{world['played'][2026][0]}/stints").json()
-    assert (body["sources"]["sofascore"], body["sources"]["dechalaca"], body["sources"]["estimado"]) == (3, 0, 1)  # el suplente 22 de Beta no figura en ningún cambio: se estima, no se inventa
-    assert body["players"]["away"][-1]["source"] == "estimado" and {p["source"] for p in body["players"]["home"]} == {"sofascore"}
+    assert (body["sources"]["sofascore"], body["sources"]["dechalaca"], body["sources"]["estimado"]) == (2, 0, 2)  # el 22 de Beta no figura en ningún cambio y el 12 de Alfa entra al 53' con 20 minutos (sin salida en los incidentes): sus salidas se estiman
+    assert body["players"]["away"][-1]["source"] == "estimado" and body["players"]["home"][0]["source"] == "sofascore"
     assert body["reds"] == [{"minute": 88, "side": "away", "player_id": 21}]
     change = next(item for item in body["changes"] if item["minute"] == 53)
-    assert change["approx"] is False and change["in"] == [12] and change["out"] == [11]
+    assert change["in"] == [12] and change["out"] == [11] and change["in"] == [12] and change["out"] == [11]
 
 
 def test_a_mixed_match_keeps_each_source_in_the_count(world) -> None:

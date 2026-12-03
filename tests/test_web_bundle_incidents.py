@@ -85,7 +85,7 @@ def test_the_match_with_incidents_uses_sofascore_by_player_id_and_overrides_the_
     first = world["played"][2026][0]  # tiene ficha de DeChalaca y también incidentes: manda SofaScore
     out, into = row(world, first, 11), row(world, first, 12)
     assert (out["source"], out["minute_out"], out["exit_reason"], out["yellows"]) == ("sofascore", 53, "cambio", 1)
-    assert (into["source"], into["minute_in"]) == ("sofascore", 53)
+    assert (into["source"], into["minute_in"], into["minute_out"]) == ("estimado", 53, 73)  # entra al 53' pero SofaScore le da 20 minutos: ningún incidente lo saca, su salida se estima
     sent_off = row(world, first, 21)
     assert (sent_off["source"], sent_off["minute_out"], sent_off["exit_reason"], bool(sent_off["review"])) == ("sofascore", 88, "expulsion", False)
 

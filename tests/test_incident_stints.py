@@ -112,7 +112,8 @@ def test_a_time_on_the_pitch_that_does_not_match_the_minutes_is_marked_to_check(
     rows = by_player(from_incidents(team, [sub(60, 1, 3)])[0])
     assert rows[1]["review"] and not rows[3]["review"]  # 60 vs 80 no cuadra; 60 + 30 = 90 sí
     off = by_player(from_incidents(sofa((1, 1, True, 60), (3, 3, False, 10)), [sub(60, 1, 3)])[0])
-    assert off[3]["review"]  # entra al 60' y no sale: acaba a los 70, lejos de 85-105
+    assert (off[3]["source"], off[3]["minute_in"], off[3]["minute_out"]) == ("estimado", 60, 70)  # entra al 60' y no sale: acaba a los 70, su salida no es de los incidentes
+    assert off[1]["source"] == "sofascore"
 
 
 def test_sofascore_minutes_capped_at_ninety_or_counted_in_the_stoppage_time_both_fit() -> None:
@@ -130,8 +131,18 @@ def test_a_player_of_the_incidents_missing_from_the_minutes_flags_his_counterpar
     rows = by_player(frame)
     assert rows[1]["review"] and rows[1]["minute_out"] == 60 and 999 not in rows
     assert notes == [{"player_id": 999, "motivo": "jugador de un cambio sin minutos en SofaScore"}]
-    ghost_card, ghost_notes = from_incidents(team, [card(10, 777)])
+    ghost_card, ghost_notes = from_incidents(sofa((1, 1, True, 90), (2, 2, True, 90)), [card(10, 777)])
     assert ghost_notes == [{"player_id": 777, "motivo": "jugador de una tarjeta sin minutos en SofaScore"}] and len(ghost_card) == 2
+
+
+def test_a_starter_whose_substitution_names_an_unknown_player_gets_an_estimated_exit_not_twelve_on_the_pitch() -> None:
+    # visto en 2025 (13352938): el cambio sale por el id 1089812, que no tiene minutos, y el titular que sí salió (82 minutos) queda sin salida
+    team = sofa(*[(n, n, True, 90) for n in range(1, 11)], (11, 11, True, 82), (12, 12, False, 8))
+    frame, notes = from_incidents(team, [sub(82, 999, 12)])
+    rows = by_player(frame)
+    assert (rows[11]["minute_out"], rows[11]["source"]) == (82, "estimado") and rows[12]["minute_in"] == 82 and rows[12]["review"]
+    assert max(on_pitch(frame, minute) for minute in range(0, 121)) == 11
+    assert {"player_id": 999, "motivo": "jugador de un cambio sin minutos en SofaScore"} in notes
 
 
 def test_a_non_starter_who_never_enters_in_the_incidents_is_estimated_not_invented() -> None:
@@ -152,7 +163,7 @@ def test_an_unknown_starter_is_a_starter_if_he_played_ninety_or_leaves_in_a_subs
 
 
 def test_a_starter_listed_as_entering_is_marked_to_check() -> None:
-    team = sofa((1, 1, True, 60), (3, 3, True, 30))  # SofaScore dice titular al 3, los incidentes lo hacen entrar
+    team = sofa((1, 1, True, 60), (3, 3, True, 90))  # SofaScore dice titular al 3, los incidentes lo hacen entrar
     rows = by_player(from_incidents(team, [sub(60, 1, 3)])[0])
     assert rows[3]["review"]
 
