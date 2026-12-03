@@ -46,7 +46,7 @@ TABLES: dict[str, TableSpec] = {
         ("season", "match_id", "player_id"),
     ),
     "shot_events": TableSpec(
-        ("season", "match_id", "shot_id", "player_id", "team_id", "is_home", "shot_type", "situation", "body_part", "minute", "x", "y", "is_goal", "xg"),
+        ("season", "match_id", "shot_id", "player_id", "team_id", "is_home", "shot_type", "situation", "body_part", "minute", "x", "y", "is_goal", "xg", "goal_mouth_y", "goal_mouth_z", "goal_mouth_zone"),
         ("season", "match_id", "shot_id"),
     ),
     "heatmap_points": TableSpec(("season", "match_id", "player_id", "team_id", "x", "y")),
