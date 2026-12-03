@@ -1,0 +1,199 @@
+from __future__ import annotations
+
+from pathlib import Path
+
+import pandas as pd
+import pytest
+
+from gronestats.web_bundle import competitions_build as cb
+from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, PALETTE
+from tests.fixtures.competitions_inputs import L2_MATCHES, L3_MATCHES, SEASON, make_competition_inputs
+
+
+def _tables(tmp_path: Path, mutate=None) -> cb.MatchTables:
+    inputs = make_competition_inputs(tmp_path)
+    sources = [cb.load_source(inputs.data_root, liga, SEASON) for liga in ("liga-2", "liga-3")]
+    if mutate:
+        mutate(sources)
+    return cb.build_match_tables(sources, cb.club_aliases(inputs.alias_path))
+
+
+def _match(tables: cb.MatchTables, liga: str, home: str, away: str) -> pd.Series:
+    frame = tables.tables["matches"]
+    rows = frame[(frame["liga"] == liga) & (frame["home_key"] == home) & (frame["away_key"] == away)]
+    assert len(rows) == 1, (home, away)
+    return rows.iloc[0]
+
+
+# --- identidad -----------------------------------------------------------
+
+def test_match_id_es_estable_y_distinto_por_liga_y_temporada() -> None:
+    a = cb.match_id_of("liga-2", 2025, "2025-04-05|a|b")
+    assert a == cb.match_id_of("liga-2", 2025, "2025-04-05|a|b")
+    assert len({a, cb.match_id_of("liga-3", 2025, "2025-04-05|a|b"), cb.match_id_of("liga-2", 2026, "2025-04-05|a|b")}) == 3
+    assert 0 < a < 2**48
+
+
+def test_una_colision_de_match_id_aborta(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(cb, "match_id_of", lambda liga, season, match_key: 7)
+    with pytest.raises(ValueError, match="colisión"):
+        _tables(tmp_path)
+
+
+def test_un_match_key_repetido_en_la_temporada_aborta(tmp_path: Path) -> None:
+    def duplicate(sources: list[cb.Source]) -> None:
+        frame = sources[0].matches
+        sources[0].matches = pd.concat([frame, frame.iloc[[0]].assign(match_uid="otro")], ignore_index=True)
+
+    with pytest.raises(ValueError, match="repetido"):
+        _tables(tmp_path, duplicate)
+
+
+def test_slug_con_fecha_sin_fecha_y_sufijo_si_se_repite(tmp_path: Path) -> None:
+    def blur(sources: list[cb.Source]) -> None:
+        frame = sources[0].matches.copy()
+        frame.loc[0, "fecha_iso"] = None                                   # sin fecha
+        frame.loc[2, ["fecha_iso", "local", "visitante"]] = [frame.loc[1, "fecha_iso"], frame.loc[1, "local"], frame.loc[1, "visitante"]]   # mismo slug que la fila 1
+        frame.loc[2, "match_key"] = frame.loc[1, "match_key"] + "#2"
+        sources[0].matches = frame
+
+    tables = _tables(tmp_path, blur).tables["matches"]
+    assert "sin-fecha-alfa-fc-beta-fc" in set(tables["slug"])
+    assert "2025-04-12-beta-fc-alfa-fc" in set(tables["slug"]) and "2025-04-12-beta-fc-alfa-fc-2" in set(tables["slug"])
+    assert tables["slug"].is_unique or tables.groupby(["liga", "season"])["slug"].apply(lambda s: s.is_unique).all()
+
+
+def test_slug_normal_lleva_fecha_y_claves(tmp_path: Path) -> None:
+    matches = _tables(tmp_path).tables["matches"]
+    assert _match(_tables(tmp_path), "liga-2", "alfa-fc", "beta-fc")["slug"] == "2025-04-05-alfa-fc-beta-fc"
+    assert len(matches) == L2_MATCHES + L3_MATCHES
+
+
+def test_club_key_igual_entre_temporadas_y_ligas_y_teams_unico_con_color_estable(tmp_path: Path) -> None:
+    assert cb.club_key("Épsilon FC") == "epsilon-fc" and cb.club_key("Juan Aurich") == "juan-aurich"
+    tables = _tables(tmp_path).tables
+    teams = tables["teams"]
+    assert teams["club_key"].is_unique and {"alfa-fc", "pegaso-fc", "eta-fc"} <= set(teams["club_key"])
+    assert set(teams["color"]) <= set(PALETTE)
+    assert cb.club_color("alfa-fc") == cb.club_color("alfa-fc") == teams.set_index("club_key").loc["alfa-fc", "color"]
+    assert set(tables["matches"]["home_key"]) | set(tables["matches"]["away_key"]) <= set(teams["club_key"])
+
+
+def test_el_alias_unifica_la_grafia_del_club_en_los_partidos(tmp_path: Path) -> None:
+    def rename(sources: list[cb.Source]) -> None:
+        sources[0].matches = sources[0].matches.replace({"Eta FC": "Eta"})
+
+    tables = _tables(tmp_path, rename).tables
+    assert "eta" not in set(tables["teams"]["club_key"]) and "eta-fc" in set(tables["teams"]["club_key"])
+
+
+# --- partidos ------------------------------------------------------------
+
+def test_has_sheet_walkover_y_date_ok_se_derivan(tmp_path: Path) -> None:
+    built = _tables(tmp_path)
+    no_sheet = _match(built, "liga-2", "beta-fc", "gamma-fc")
+    walkover = _match(built, "liga-2", "gamma-fc", "beta-fc")
+    ok = _match(built, "liga-2", "alfa-fc", "beta-fc")
+    assert (not no_sheet["has_sheet"]) and (not no_sheet["walkover"])
+    assert (not walkover["has_sheet"]) and walkover["walkover"] and (walkover["home_score"], walkover["away_score"]) == (0, 3)
+    assert ok["has_sheet"] and (not ok["walkover"]) and ok["date_ok"]
+    assert ok["venue"] == "Estadio Alfa" and ok["referee"] == "Árbitro, Uno" and ok["source_url"].startswith("https://dechalaca.com/")
+    assert ok["source_id"] == "alfa-fc-beta-fc" and ok["date"] == "2025-04-05"
+
+
+def test_date_ok_falso_si_la_fecha_no_cuadra_con_el_dia_o_falta(tmp_path: Path) -> None:
+    def weekday(sources: list[cb.Source]) -> None:
+        frame = sources[0].matches.copy()
+        frame["dia_semana_ok"] = frame["dia_semana_ok"].astype(object)
+        frame.loc[0, "dia_semana_ok"] = False
+        frame.loc[1, "dia_semana_ok"] = True
+        frame.loc[2, "fecha_iso"] = None
+        sources[0].matches = frame
+
+    built = _tables(tmp_path, weekday)
+    matches = built.tables["matches"]
+    assert not _match(built, "liga-2", "alfa-fc", "beta-fc")["date_ok"]
+    assert matches.set_index("match_key").loc["2025-04-12|beta fc|alfa fc", "date_ok"]
+    assert matches["date"].isna().sum() == 1 and not matches[matches["date"].isna()].iloc[0]["date_ok"]
+
+
+# --- goles, alineaciones, tarjetas ---------------------------------------
+
+def test_el_minuto_float_o_nulo_pasa_a_int64_y_el_autogol_acredita_al_otro_club(tmp_path: Path) -> None:
+    built = _tables(tmp_path)
+    goals = built.tables["goals"]
+    assert str(goals["minute"].dtype) == "Int64" and goals["minute"].isna().sum() == 1
+    own = _match(built, "liga-2", "alfa-fc", "gamma-fc")
+    row = goals[(goals["match_id"] == own["match_id"])].iloc[0]
+    assert bool(row["own_goal"]) and row["club_key"] == "alfa-fc" and row["scorer_club_key"] == "gamma-fc"
+    normal = goals[(goals["match_id"] == _match(built, "liga-2", "alfa-fc", "beta-fc")["match_id"])]
+    assert (normal["club_key"] == normal["scorer_club_key"]).all() and list(normal["seq"]) == [1, 2, 3][: len(normal)]
+
+
+def test_played_y_minutes_segun_el_diseno(tmp_path: Path) -> None:
+    built = _tables(tmp_path)
+    lineups = built.tables["lineups"]
+    match = _match(built, "liga-2", "alfa-fc", "beta-fc")["match_id"]
+    alfa = lineups[(lineups["match_id"] == match) & (lineups["club_key"] == "alfa-fc")].set_index("shirt")
+    assert list(alfa["starter"]) == [True, True, False, False] and list(alfa["played"]) == [True, True, True, False]
+    assert alfa.loc[1, "minutes"] == 90 and alfa.loc[2, "minutes"] == 70      # titular sin salida = 90; con salida = esa
+    assert alfa.loc[3, "minutes"] == 20                                         # suplente: 90 - 70
+    assert pd.isna(alfa.loc[4, "minutes"]) and pd.isna(alfa.loc[4, "rating"]) and alfa.loc[1, "rating"] == 12.0
+    assert pd.isna(alfa.loc[1, "minute_in"]) and alfa.loc[3, "minute_in"] == 70 and alfa.loc[2, "minute_out"] == 70
+    assert str(lineups["shirt"].dtype) == "Int64" and alfa.loc[1, "player"] == "Jugador Alfa1"
+
+
+def test_un_partido_sin_hoja_no_tiene_alineacion_ni_goles(tmp_path: Path) -> None:
+    built = _tables(tmp_path)
+    for name in ("lineups", "goals", "cards"):
+        assert not built.tables[name]["match_id"].isin([_match(built, "liga-2", "gamma-fc", "beta-fc")["match_id"]]).any()
+
+
+def test_una_alineacion_repetida_se_deja_una_vez_y_se_anota(tmp_path: Path) -> None:
+    def duplicate(sources: list[cb.Source]) -> None:
+        sources[0].lineups = pd.concat([sources[0].lineups, sources[0].lineups.iloc[[0]]], ignore_index=True)
+
+    built = _tables(tmp_path, duplicate)
+    assert not built.tables["lineups"].duplicated(["match_id", "club_key", "player_key"]).any()
+    assert any("alineaciones repetidas" in note for note in built.notes)
+
+
+def test_tarjetas_con_tipo_y_minuto(tmp_path: Path) -> None:
+    cards = _tables(tmp_path).tables["cards"]
+    assert set(cards["kind"]) == {"amarilla", "roja"} and (cards["kind"] == "roja").sum() == 1
+    assert cards.groupby("match_id")["seq"].apply(lambda s: list(s) == list(range(1, len(s) + 1))).all()
+
+
+# --- técnicos ------------------------------------------------------------
+
+def test_coach_matches_descarta_cadenas_vacias_y_el_nombre_es_el_display_mas_frecuente(tmp_path: Path) -> None:
+    def coaches(sources: list[cb.Source]) -> None:
+        frame = sources[0].matches.copy()
+        frame.loc[0, "dt_visitante_key"] = ""                       # sin técnico conocido
+        frame.loc[0, "dt_visitante_display"] = ""
+        alfa = frame["dt_local_key"] == "juan perez"
+        frame.loc[alfa.idxmax(), "dt_local_display"] = "J. Pérez"
+        sources[0].matches = frame
+
+    built = _tables(tmp_path, coaches)
+    cm, names = built.tables["coach_matches"], built.tables["coaches"].set_index("coach_key")["name"]
+    first = _match(built, "liga-2", "alfa-fc", "beta-fc")["match_id"]
+    assert not ((cm["match_id"] == first) & (cm["club_key"] == "beta-fc")).any()
+    assert (cm["coach_key"] != "").all() and names["juan perez"] == "Juan Pérez"
+    assert cm["coach_key"].isin(names.index).all() and not cm.duplicated(["match_id", "club_key"]).any()
+
+
+# --- tablas vacías y orden ----------------------------------------------
+
+def test_las_tablas_vacias_conservan_sus_dtypes() -> None:
+    built = cb.build_match_tables([], {})
+    for name in ("matches", "goals", "lineups", "cards", "coaches", "coach_matches", "teams"):
+        frame = built.tables[name]
+        assert len(frame) == 0 and list(frame.columns) == list(COLUMN_TYPES[name]), name
+        assert {c: str(t) for c, t in frame.dtypes.items()} == {c: ("float64" if t == "float64" else t) for c, t in COLUMN_TYPES[name].items()}, name
+
+
+def test_el_resultado_es_determinista(tmp_path: Path) -> None:
+    first, second = _tables(tmp_path / "a"), _tables(tmp_path / "b")
+    for name, frame in first.tables.items():
+        pd.testing.assert_frame_equal(frame, second.tables[name])
