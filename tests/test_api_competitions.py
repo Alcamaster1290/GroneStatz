@@ -183,3 +183,74 @@ def test_the_bundle_directory_comes_from_the_environment(world, monkeypatch: pyt
 
     assert client.get("/v1/competiciones").status_code == 200
 
+
+# ---------------------------------------------------------------- temporada
+
+
+def _group(body: dict, phase: str, group: str) -> dict:
+    return next(g for p in body["phases"] if p["phase"] == phase for g in p["groups"] if g["group"] == group)
+
+
+def test_season_lists_the_phases_in_order_with_their_groups(client: TestClient) -> None:
+    body = client.get("/v1/competiciones/liga-2/2025").json()
+
+    assert body["name"] == "Liga 2 2025" and "no incluye sanciones" in body["note"]
+    assert [(p["phase"], p["name"]) for p in body["phases"]] == [("fase-regional", "Fase regional"), ("fase-grupos", "Fase de grupos"), ("definiciones", "Play-offs")]
+    assert [g["group"] for g in body["phases"][0]["groups"]] == ["grupo-1", "grupo-2"]
+
+
+def test_a_table_group_carries_positions_adjustments_and_gap_counts(client: TestClient) -> None:
+    body = client.get("/v1/competiciones/liga-2/2025").json()
+    campeonato = _group(body, "fase-grupos", "campeonato-a")
+
+    assert campeonato["kind"] == "tabla" and campeonato["legs"] == 1 and (campeonato["n_matches"], campeonato["n_expected"]) == (3, 3)
+    rows = campeonato["table"]
+    assert [r["club"]["name"] for r in rows] == ["Alfa FC", "Épsilon FC", "Beta FC"] and [r["pos"] for r in rows] == [1, 2, 3]
+    assert (rows[0]["pj"], rows[0]["pg"], rows[0]["pe"], rows[0]["gf"], rows[0]["gc"], rows[0]["dg"], rows[0]["pts"]) == (2, 1, 1, 3, 2, 1, 6)
+    assert rows[0]["adj_pts"] == 2 and rows[0]["adj_note"].startswith("bonificación")   # el +2 ya está dentro de pts (4 de partidos + 2)
+    assert rows[2]["adj_pts"] == -2 and rows[2]["pts"] == -2
+    assert rows[1]["adj_pts"] is None and rows[1]["adj_note"] is None
+    assert rows[0]["club"]["color"].startswith("#")
+    grupo1 = _group(body, "fase-regional", "grupo-1")
+    assert grupo1["gaps"] == 7 and grupo1["n_expected"] == 12   # 6 parejas de Delta + la hoja que falta
+    delta = grupo1["table"][-1]
+    assert delta["club"]["name"] == "Delta FC" and delta["pj"] == 0   # el retirado aparece con ceros
+
+
+def test_a_complete_series_has_aggregate_and_leader(client: TestClient) -> None:
+    final = _group(client.get("/v1/competiciones/liga-2/2025").json(), "definiciones", "final")
+
+    assert final["kind"] == "serie" and "table" not in final and final["complete"] is True
+    assert [(a["club"]["name"], a["goals"]) for a in final["aggregate"]] == [("Alfa FC", 1), ("Épsilon FC", 0)]
+    assert final["leader"]["name"] == "Alfa FC" and final["definition"] is None
+    assert [m["slug"] for m in final["matches"]] == ["2025-06-28-alfa-fc-epsilon-fc", "2025-07-05-epsilon-fc-alfa-fc"]
+    assert [c["name"] for c in final["clubs"]] == ["Alfa FC", "Épsilon FC"]
+
+
+def test_an_incomplete_series_has_no_leader(client: TestClient) -> None:
+    semifinal = _group(client.get("/v1/competiciones/liga-2/2025").json(), "definiciones", "semifinal-b")
+
+    assert (semifinal["n_matches"], semifinal["n_expected"]) == (1, 2)
+    assert semifinal["complete"] is False and semifinal["leader"] is None and semifinal["definition"] is None
+    assert [(a["club"]["name"], a["goals"]) for a in semifinal["aggregate"]] == [("Beta FC", 2), ("Zeta FC", 1)]
+
+
+def test_a_tied_complete_series_says_the_definition_is_not_in_the_source(client: TestClient) -> None:
+    final = _group(client.get("/v1/competiciones/liga-2/2024").json(), "definiciones", "final")
+
+    assert final["complete"] is True and final["leader"] is None
+    assert final["definition"] == "definición no registrada en el origen"
+    assert sorted(a["goals"] for a in final["aggregate"]) == [1, 1]
+
+
+def test_unknown_season_is_404_and_an_invalid_league_or_season_is_422(client: TestClient) -> None:
+    assert client.get("/v1/competiciones/liga-2/2030").status_code == 404
+    assert client.get("/v1/competiciones/liga-3/2024").status_code == 404
+    assert client.get("/v1/competiciones/liga-4/2025").status_code == 422
+    assert client.get("/v1/competiciones/liga-2/abc").status_code == 422
+    assert client.get("/v1/competiciones/liga-3/2025").status_code == 200
+
+
+def test_no_text_mentions_the_old_source(client: TestClient) -> None:
+    for url in ("/v1/competiciones", "/v1/competiciones/liga-2/2025", "/v1/competiciones/liga-3/2025"):
+        assert "sofascore" not in client.get(url).text.lower()
