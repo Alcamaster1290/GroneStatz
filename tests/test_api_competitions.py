@@ -367,3 +367,90 @@ def test_the_slug_of_another_season_or_an_unknown_slug_is_404(client: TestClient
     assert client.get(f"{BASE}/partidos/no-existe").status_code == 404
     assert client.get("/v1/competiciones/liga-2/2030/partidos/x").status_code == 404
     assert client.get("/v1/competiciones/liga-2/2024/partidos/2024-06-01-alfa-fc-beta-fc").status_code == 200
+
+
+# ---------------------------------------------------------------- club
+
+
+def test_club_lists_its_groups_with_position_and_the_series_without(client: TestClient) -> None:
+    body = client.get(f"{BASE}/clubes/alfa-fc").json()
+    groups = {(g["phase"], g["group"]): g for g in body["groups"]}
+
+    assert body["club"]["name"] == "Alfa FC" and body["nota_escala"] == "nota DeChalaca (0-20)"
+    assert [(g["phase"], g["group"]) for g in body["groups"]] == [("fase-regional", "grupo-1"), ("fase-grupos", "campeonato-a"), ("definiciones", "final")]
+    assert (groups[("fase-regional", "grupo-1")]["pos"], groups[("fase-regional", "grupo-1")]["pts"]) == (1, 10)
+    assert groups[("fase-grupos", "campeonato-a")]["adj_pts"] == 2
+    serie = groups[("definiciones", "final")]
+    assert serie["kind"] == "serie" and serie["pos"] is None and serie["pj"] is None
+
+
+def test_club_matches_are_listed_one_by_one_with_result_and_condition(client: TestClient) -> None:
+    body = client.get(f"{BASE}/clubes/alfa-fc").json()
+    rows = body["matches"]
+
+    assert [r["date"] for r in rows] == sorted(r["date"] for r in rows) and len(rows) == 8
+    assert (rows[0]["slug"], rows[0]["condition"], rows[0]["rival"]["name"], rows[0]["gf"], rows[0]["gc"], rows[0]["result"]) == ("2025-04-05-alfa-fc-beta-fc", "local", "Beta FC", 2, 1, "G")
+    assert (rows[1]["condition"], rows[1]["result"]) == ("visita", "E") and rows[3]["result"] == "G" and rows[3]["gf"] == 3
+    assert body["record"] == {"pj": 8, "g": 5, "e": 3, "p": 0, "gf": 10, "gc": 4, "pts": 18}
+
+
+def test_club_walkover_counts_and_is_marked(client: TestClient) -> None:
+    rows = client.get(f"{BASE}/clubes/gamma-fc").json()["matches"]
+    walkover = next(r for r in rows if r["walkover"])
+
+    assert (walkover["condition"], walkover["gf"], walkover["gc"], walkover["result"], walkover["has_sheet"]) == ("local", 0, 3, "P", False)
+
+
+def test_squad_has_only_players_who_played_goals_without_own_goals_and_rating_n(client: TestClient) -> None:
+    squad = client.get(f"{BASE}/clubes/alfa-fc").json()["squad"]
+
+    assert [p["player"] for p in squad] == ["Jugador Alfa1", "Jugador Alfa2", "Jugador Alfa3"]   # Alfa4 nunca entró: no está
+    first, second, third = squad
+    assert (first["matches"], first["starts"], first["minutes"], first["goals"], first["rating_avg"], first["rating_n"]) == (8, 8, 720, 6, 12.0, 8)
+    assert (second["minutes"], second["goals"], second["yellow"], second["rating_avg"]) == (560, 3, 4, 13.0)
+    assert (third["starts"], third["matches"], third["minutes"], third["goals"]) == (0, 8, 160, 0)
+    assert all(p["red"] == 0 and p["own_goals"] == 0 for p in squad)
+
+
+def test_squad_counts_an_own_goal_apart_and_only_matches_with_a_sheet(client: TestClient) -> None:
+    gamma = client.get(f"{BASE}/clubes/gamma-fc").json()["squad"]
+    first = next(p for p in gamma if p["player"] == "Jugador Gamma1")
+    assert (first["goals"], first["own_goals"], first["matches"]) == (1, 1, 2)   # el autogol no suma a goles; los dos partidos sin hoja no cuentan
+
+    beta = client.get(f"{BASE}/clubes/beta-fc").json()["squad"]
+    assert max(p["matches"] for p in beta) == 5 and all(p["rating_n"] == p["matches"] or p["rating_n"] == 0 for p in beta)
+
+
+def test_coaches_come_with_their_stints_and_a_returning_coach_has_two(client: TestClient) -> None:
+    body = client.get(f"{BASE}/clubes/alfa-fc").json()
+    perez, soto = body["coaches"]
+
+    assert (perez["name"], perez["partidos"], soto["name"], soto["partidos"]) == ("Juan Pérez", 6, "Ana Soto", 2)
+    assert [(s["stint"], s["desde"], s["hasta"], s["partidos"], (s["g"], s["e"], s["p"]), s["pts"], s["pct_pts"]) for s in perez["stints"]] == [
+        (1, "2025-04-05", "2025-04-19", 3, (2, 1, 0), 7, 78),
+        (2, "2025-06-21", "2025-07-05", 3, (2, 1, 0), 7, 78),
+    ]
+    assert [(s["desde"], s["hasta"], s["pct_pts"]) for s in soto["stints"]] == [("2025-04-26", "2025-06-07", 67)]
+    assert body["coach_unknown_matches"] == 0
+
+
+def test_matches_without_a_coach_are_counted_and_do_not_break_a_stint(world) -> None:
+    root = world["root"] / "unknown_coach"
+    release = write_competitions_bundle(root, release_id="r1")
+    import pandas as pd
+    frame = pd.read_parquet(release / "coach_matches.parquet")
+    frame[~((frame["match_id"] == 103) & (frame["club_key"] == "alfa-fc"))].to_parquet(release / "coach_matches.parquet", index=False)   # el primer partido de Soto sin técnico
+    client = TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=release))
+    body = client.get(f"{BASE}/clubes/alfa-fc").json()
+    perez, soto = body["coaches"]
+
+    assert body["coach_unknown_matches"] == 1
+    assert [s["partidos"] for s in soto["stints"]] == [1] and len(perez["stints"]) == 2
+
+
+def test_unknown_club_or_club_of_another_season_is_404(client: TestClient) -> None:
+    assert client.get(f"{BASE}/clubes/no-existe").status_code == 404
+    assert client.get("/v1/competiciones/liga-2/2024/clubes/epsilon-fc").status_code == 404   # juega en 2025, no en 2024
+    assert client.get(f"{BASE}/clubes/pegaso-fc").status_code == 404   # es de Liga 3
+    assert client.get("/v1/competiciones/liga-2/2030/clubes/alfa-fc").status_code == 404
+    assert client.get("/v1/competiciones/liga-3/2025/clubes/pegaso-fc").status_code == 200
