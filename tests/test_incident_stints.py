@@ -115,6 +115,15 @@ def test_a_time_on_the_pitch_that_does_not_match_the_minutes_is_marked_to_check(
     assert off[3]["review"]  # entra al 60' y no sale: acaba a los 70, lejos de 85-105
 
 
+def test_sofascore_minutes_capped_at_ninety_or_counted_in_the_stoppage_time_both_fit() -> None:
+    capped = by_player(from_incidents(sofa((1, 1, True, 90),), [card(97, 1, "red")])[0])[1]  # roja al 90'+7 y SofaScore le da 90
+    assert capped["minute_out"] == 97 and not capped["review"]
+    long_match = sofa((1, 1, True, 90), (3, 3, False, 21))  # entró al 87' y jugó hasta el 108' en un partido con 17' de descuento
+    rows = by_player(from_incidents(long_match, [sub(87, 1, 3), {"type": "goal", "class": "penalty", "minute": 90, "added_time": 17, "is_home": True, "player_id": 3}])[0])
+    assert not rows[3]["review"]
+    assert by_player(from_incidents(long_match, [sub(87, 1, 3)])[0])[3]["review"]  # sin ese descuento en los incidentes, 108 no se sostiene
+
+
 def test_a_player_of_the_incidents_missing_from_the_minutes_flags_his_counterpart_and_is_reported() -> None:
     team = sofa((1, 1, True, 60), (2, 2, True, 90))
     frame, notes = from_incidents(team, [sub(60, 1, 999)])

@@ -19,7 +19,7 @@ from typing import Any
 
 import pandas as pd
 
-from gronestats.analysis.stints import MATCH_MINUTES, STINT_COLUMNS, _consistent, _frame, _int, estimate_from_minutes
+from gronestats.analysis.stints import LATEST_END, MATCH_MINUTES, MINUTES_TOLERANCE, STINT_COLUMNS, _frame, _int, estimate_from_minutes
 
 RED_CLASSES = ("red", "yellowRed")
 YELLOW_CLASSES = ("yellow", "yellowRed")
@@ -37,6 +37,14 @@ def effective_minute(incident: dict[str, Any]) -> int | None:
 def team_incidents(incidents: list[dict[str, Any]], is_home: bool) -> list[dict[str, Any]]:
     """Los incidentes de un lado (``is_home``); los que no dicen de qué lado son se descartan."""
     return [item for item in incidents if item.get("is_home") is is_home]
+
+
+def _fits(minute_in: int, minute_out: int | None, minutes: int, latest: int) -> bool:
+    """¿El tiempo en cancha deducido cuadra con los minutos de SofaScore (tolerancia de ``stints``)? SofaScore a veces corta sus minutos en 90 aunque el jugador siguiera en el descuento
+    (salida al 97' con 90 minutos) y otras veces los cuenta completos (entró al 87' y jugó 21): vale cualquiera de las dos lecturas. Quien no salió debe acabar entre 85 y el final del partido (``latest``)."""
+    if minute_out is not None:
+        return abs((minute_out - minute_in) - minutes) <= MINUTES_TOLERANCE or abs((min(minute_out, MATCH_MINUTES) - min(minute_in, MATCH_MINUTES)) - minutes) <= MINUTES_TOLERANCE
+    return MATCH_MINUTES - MINUTES_TOLERANCE <= minute_in + minutes <= latest
 
 
 def _count_yellows(incidents: list[dict[str, Any]]) -> dict[int, int]:
@@ -105,6 +113,8 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
                 note_unknown(player, "una tarjeta")
 
     yellows = _count_yellows(incidents)
+    ends = [minute for minute in (effective_minute(item) for item in incidents) if minute is not None]
+    latest = max(LATEST_END, max(ends, default=0) + MINUTES_TOLERANCE)  # un partido con mucho descuento acaba más tarde que el 105 habitual
     rows: list[dict[str, Any]] = []
     fallback: list[int] = []
     for player, row in known.items():
@@ -139,7 +149,7 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
         rows.append({
             "player_id": player, "shirt_number": _int(row.shirt_number), "is_starter": starter if starter is not None else (False if player in entered else None),
             "minute_in": minute_in, "minute_out": minute_out, "minutes": minutes, "exit_reason": reason, "source": "sofascore",
-            "review": flag or not _consistent(minute_in, minute_out, minutes), "yellows": yellows.get(player, 0),
+            "review": flag or not _fits(minute_in, minute_out, minutes, latest), "yellows": yellows.get(player, 0),
         })
     if fallback:
         estimated = estimate_from_minutes(playing[playing["player_id"].isin(fallback)])
