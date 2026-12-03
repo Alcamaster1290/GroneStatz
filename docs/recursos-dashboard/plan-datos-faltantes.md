@@ -204,3 +204,9 @@ Secuencia para Alvaro (nada de esto se ha ejecutado):
 - **(c) Las demás temporadas:** el mismo comando con `--season 2025`, `2024`, `2023`, `2022`, una a una.
 
 **Fase 2 (pendiente):** ingesta de `incidents.jsonl` al bundle y a las tarjetas por jugador, cuando la prueba de un partido confirme el formato real.
+
+**Resultado de la prueba de un partido (2026-12-03, `17621354`, Sport Huancayo 0–0 Universitario).** `status: ok`, 1 llamada, 35,6 s (incluye 5 s de pausa inicial). 17 incidentes: 4 amarillas, 3 rojas, 8 cambios y 2 cambios por lesión (`class: injury`); 0 goles (el partido terminó 0–0, así que el formato de los goles **sigue sin confirmarse con datos reales**).
+- Cuadra con lo que ya se sabía: 3 rojas (Porozo 21' y Magallanes 45'+8 de Huancayo; Corzo 40' de Universitario) y las 4 amarillas de Universitario (Fara, Calcaterra, Reyna y Concha), idénticas a las de la ficha de DeChalaca; y los 10 cambios coinciden con los minutos exactos de la ficha salvo uno: SofaScore pone al 26' el cambio por lesión Santamaría→Corzo que DeChalaca anota al 24'.
+- Los cambios traen solo `player_in_id` y `player_out_id` (sin nombre): hay que cruzar con la tabla de jugadores. Las tarjetas y los goles sí traen nombre abreviado y `player_id`.
+- **Minuto de los descuentos:** `minute` es el del reloj (45 o 90) y `added_time` el descuento (`45'+8`). DeChalaca escribe 53' y 92' para esos casos, es decir `minute + added_time`: es la convención que debe seguir la ingesta.
+- Tiempo por partido: no hay base para estimar el total (35,6 s pudo incluir el arranque de la sesión).
