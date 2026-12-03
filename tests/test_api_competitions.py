@@ -496,3 +496,11 @@ def test_a_draft_exposes_its_warnings_in_the_status(world, monkeypatch: pytest.M
 
 def test_status_without_a_bundle_is_404(bare: TestClient) -> None:
     assert bare.get("/v1/competiciones/estado").status_code == 404
+
+
+def test_integers_with_nulls_come_out_as_integers_not_floats(client: TestClient) -> None:
+    table = _group(client.get(f"{BASE}").json(), "fase-grupos", "campeonato-a")["table"]
+    sheet = client.get(f"{BASE}/partidos/2025-04-05-alfa-fc-beta-fc").json()
+
+    assert type(table[0]["adj_pts"]) is int and type(sheet["lineups"]["home"][1]["minute_out"]) is int and type(sheet["goals"][0]["minute"]) is int
+    assert type(sheet["lineups"]["home"][1]["rating"]) is float

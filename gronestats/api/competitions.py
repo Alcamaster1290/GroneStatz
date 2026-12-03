@@ -38,7 +38,8 @@ def _py(value: Any) -> Any:
     """Un valor de pandas como valor JSON: los nulos pasan a ``None`` y los numpy a Python."""
     if value is None or value is pd.NA or (isinstance(value, float) and value != value):
         return None
-    return value.item() if hasattr(value, "item") else value
+    value = value.item() if hasattr(value, "item") else value
+    return int(value) if isinstance(value, float) and value.is_integer() else value   # DuckDB entrega los enteros con nulos como float: 2.0 pasa a 2
 
 
 def _require_season(release: CompetitionRelease, liga: str, season: int) -> pd.Series:
@@ -232,7 +233,7 @@ def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str)
             mine = cards[(cards["player_key"] == p.player_key) & (cards["club_key"] == club)]
             out.append({
                 "player_key": p.player_key, "player": p.player, "shirt": _py(p.shirt), "starter": bool(p.starter), "played": bool(p.played), "minute_in": _py(p.minute_in),
-                "minute_out": _py(p.minute_out), "minutes": _py(p.minutes), "rating": _py(p.rating), "goals": int((~scored["own_goal"].astype(bool)).sum()),
+                "minute_out": _py(p.minute_out), "minutes": _py(p.minutes), "rating": None if pd.isna(p.rating) else float(p.rating), "goals": int((~scored["own_goal"].astype(bool)).sum()),
                 "own_goals": int(scored["own_goal"].astype(bool).sum()), "yellow": int((mine["kind"] == "amarilla").sum()), "red": int((mine["kind"] == "roja").sum()),
             })
         return out
