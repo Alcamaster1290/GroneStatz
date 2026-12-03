@@ -254,3 +254,116 @@ def test_unknown_season_is_404_and_an_invalid_league_or_season_is_422(client: Te
 def test_no_text_mentions_the_old_source(client: TestClient) -> None:
     for url in ("/v1/competiciones", "/v1/competiciones/liga-2/2025", "/v1/competiciones/liga-3/2025"):
         assert "sofascore" not in client.get(url).text.lower()
+
+
+# ---------------------------------------------------------------- partidos y ficha
+
+BASE = "/v1/competiciones/liga-2/2025"
+
+
+def test_matches_list_is_ordered_by_date_descending_and_paginated(client: TestClient) -> None:
+    body = client.get(f"{BASE}/partidos", params={"limit": 4}).json()
+
+    assert (body["total"], body["pag"], body["paginas"], body["limit"]) == (15, 1, 4, 4)
+    assert [r["slug"] for r in body["rows"]][0] == "2025-07-12-beta-fc-zeta-fc"
+    dates = [r["date"] for r in body["rows"]]
+    assert dates == sorted(dates, reverse=True)
+    first = body["rows"][0]
+    assert first["home"]["name"] == "Beta FC" and first["away"]["name"] == "Zeta FC" and (first["home_score"], first["away_score"]) == (2, 1)
+    assert first["phase"] == "definiciones" and first["group"] == "semifinal-b" and first["walkover"] is False and first["has_sheet"] is True
+    last = client.get(f"{BASE}/partidos", params={"limit": 4, "pag": 4}).json()
+    assert len(last["rows"]) == 3 and last["rows"][-1]["slug"] == "2025-04-05-alfa-fc-beta-fc"
+    assert client.get(f"{BASE}/partidos", params={"limit": 4, "pag": 9}).json()["rows"] == []
+
+
+def test_matches_filters_combine(client: TestClient) -> None:
+    by_phase = client.get(f"{BASE}/partidos", params={"fase": "fase-regional"}).json()
+    by_group = client.get(f"{BASE}/partidos", params={"fase": "fase-regional", "grupo": "grupo-1"}).json()
+    by_club = client.get(f"{BASE}/partidos", params={"club": "alfa-fc"}).json()
+    both = client.get(f"{BASE}/partidos", params={"fase": "fase-regional", "club": "alfa-fc"}).json()
+    ranged = client.get(f"{BASE}/partidos", params={"desde": "2025-04-12", "hasta": "2025-04-26"}).json()
+
+    assert by_phase["total"] == 9 and by_group["total"] == 6
+    assert by_club["total"] == 8 and all("Alfa FC" in (r["home"]["name"], r["away"]["name"]) for r in by_club["rows"])
+    assert both["total"] == 4
+    assert [r["date"] for r in ranged["rows"]] == ["2025-04-26", "2025-04-19", "2025-04-12"]
+    walkover = next(r for r in by_group["rows"] if r["walkover"])
+    assert (walkover["home"]["name"], walkover["home_score"], walkover["away_score"], walkover["has_sheet"]) == ("Gamma FC", 0, 3, False)
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"limit": 0}, {"limit": 101}, {"pag": 0}, {"grupo": "grupo-1"}, {"desde": "2025-4-1"}, {"hasta": "ayer"}, {"desde": "2025-02-30"},
+        {"desde": "2025-06-01", "hasta": "2025-05-01"}, {"club": "no-existe"}, {"fase": "no-existe"}, {"fase": "fase-regional", "grupo": "campeonato-a"},
+        {"club": "pegaso-fc"},
+    ],
+)
+def test_matches_rejects_malformed_filters_with_422(client: TestClient, params: dict) -> None:
+    assert client.get(f"{BASE}/partidos", params=params).status_code == 422
+
+
+def test_matches_of_an_unknown_season_or_league_fail(client: TestClient) -> None:
+    assert client.get("/v1/competiciones/liga-2/2030/partidos").status_code == 404
+    assert client.get("/v1/competiciones/liga-5/2025/partidos").status_code == 422
+
+
+def test_match_sheet_has_score_coaches_goals_lineups_and_the_rating_scale(client: TestClient) -> None:
+    body = client.get(f"{BASE}/partidos/2025-04-05-alfa-fc-beta-fc").json()
+
+    assert body["nota_escala"] == "nota DeChalaca (0-20)" and body["date_ok"] is True and body["has_sheet"] is True and body["walkover"] is False
+    assert body["phase"] == {"phase": "fase-regional", "name": "Fase regional"} and body["group"] == {"group": "grupo-1", "name": "Grupo 1", "kind": "tabla"}
+    assert body["venue"] == "Estadio Alfa" and body["referee"] == "Uno, Árbitro" and body["source_url"].startswith("https://dechalaca.com/")
+    assert (body["home"]["club"]["name"], body["home"]["score"], body["away"]["score"]) == ("Alfa FC", 2, 1)
+    assert body["home"]["coach"]["name"] == "Juan Pérez" and body["away"]["coach"]["name"] == "Beta Entrenador"
+    assert [(g["club"]["name"], g["minute"], g["own_goal"]) for g in body["goals"]] == [("Alfa FC", 15, False), ("Alfa FC", 25, False), ("Beta FC", 15, False)]
+    home = body["lineups"]["home"]
+    assert [p["starter"] for p in home] == [True, True, False, False] and [p["shirt"] for p in home] == [1, 2, 3, 4]   # titulares primero, por dorsal
+    assert (home[1]["minute_out"], home[1]["minutes"], home[1]["rating"], home[1]["yellow"]) == (70, 70, 13.0, 1)
+    assert (home[2]["minute_in"], home[2]["minutes"], home[2]["played"]) == (70, 20, True)
+    assert (home[3]["played"], home[3]["minutes"], home[3]["rating"]) == (False, None, None)   # el suplente que no entró y sin nota: nulo, no 0
+    assert home[0]["goals"] == 1 and home[1]["goals"] == 1 and body["series"] is None and body["gaps"] == []
+
+
+def test_the_sheet_marks_own_goals_and_red_cards(client: TestClient) -> None:
+    own = client.get(f"{BASE}/partidos/2025-04-19-alfa-fc-gamma-fc").json()
+    goal = own["goals"][0]
+    assert goal["own_goal"] is True and goal["club"]["name"] == "Alfa FC" and goal["scorer_club"]["name"] == "Gamma FC"
+    gamma = own["lineups"]["away"][0]
+    assert (gamma["own_goals"], gamma["goals"]) == (1, 0)
+
+    red = client.get(f"{BASE}/partidos/2025-05-31-eta-fc-epsilon-fc").json()
+    assert [(c["kind"], c["club"]["name"], c["minute"]) for c in red["cards"]] == [("amarilla", "Eta FC", 33), ("roja", "Épsilon FC", 80)]
+    assert red["lineups"]["away"][0]["red"] == 1 and red["gaps"] == []
+
+
+def test_a_walkover_and_a_match_without_sheet(client: TestClient) -> None:
+    walkover = client.get(f"{BASE}/partidos/2025-05-10-gamma-fc-beta-fc").json()
+    assert walkover["walkover"] is True and walkover["has_sheet"] is False and walkover["goals"] == [] and walkover["lineups"] == {"home": [], "away": []}
+    assert (walkover["home"]["score"], walkover["away"]["score"]) == (0, 3) and walkover["gaps"] == []   # el de oficio no es un hueco
+
+    nosheet = client.get(f"{BASE}/partidos/2025-05-03-beta-fc-gamma-fc").json()
+    assert nosheet["has_sheet"] is False and nosheet["walkover"] is False and nosheet["goals"] == [] and nosheet["lineups"]["home"] == []
+    assert [(g["kind"], g["category"], g["reason"]) for g in nosheet["gaps"]] == [("hoja_faltante", "no_disponible_en_origen", "la ficha no tiene hoja publicada")]
+
+
+def test_a_missing_minute_stays_null_and_a_quality_error_shows_as_a_gap(client: TestClient) -> None:
+    body = client.get(f"{BASE}/partidos/2025-05-24-zeta-fc-eta-fc").json()
+
+    assert body["goals"][0]["minute"] is None and body["goals"][1]["minute"] == 25
+    assert [(g["kind"], g["category"]) for g in body["gaps"]] == [("error_calidad", None)]
+
+
+def test_a_series_leg_carries_the_series_and_the_other_leg(client: TestClient) -> None:
+    leg = client.get(f"{BASE}/partidos/2025-06-28-alfa-fc-epsilon-fc").json()
+
+    assert leg["group"]["kind"] == "serie" and leg["series"]["complete"] is True and leg["series"]["leader"]["name"] == "Alfa FC"
+    assert [m["slug"] for m in leg["series"]["matches"]] == ["2025-06-28-alfa-fc-epsilon-fc", "2025-07-05-epsilon-fc-alfa-fc"]
+
+
+def test_the_slug_of_another_season_or_an_unknown_slug_is_404(client: TestClient) -> None:
+    assert client.get("/v1/competiciones/liga-2/2024/partidos/2025-04-05-alfa-fc-beta-fc").status_code == 404
+    assert client.get("/v1/competiciones/liga-3/2025/partidos/2025-04-05-alfa-fc-beta-fc").status_code == 404
+    assert client.get(f"{BASE}/partidos/no-existe").status_code == 404
+    assert client.get("/v1/competiciones/liga-2/2030/partidos/x").status_code == 404
+    assert client.get("/v1/competiciones/liga-2/2024/partidos/2024-06-01-alfa-fc-beta-fc").status_code == 200

@@ -6,12 +6,14 @@ que no se toca). La nota de DeChalaca es de 0 a 20. Las fechas son solo día (la
 
 from __future__ import annotations
 
+import re
+from datetime import date
 from enum import Enum
 from typing import Any
 
 import pandas as pd
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Query
 
 from gronestats.api.competitions_store import CompetitionRelease, CompetitionStore
 from gronestats.api.queries import Invalid, NotFound
@@ -138,6 +140,128 @@ def season_view(release: CompetitionRelease, liga: str, season: int) -> dict[str
     return {"liga": liga, "season": season, "name": competition["name"], "data_as_of": _py(competition["data_as_of"]), "note": TABLE_NOTE, "phases": out_phases}
 
 
+DATE_FORMAT = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+MAX_LIMIT = 100
+SCALE = "nota DeChalaca (0-20)"
+
+
+def _iso(value: str | None, name: str) -> str | None:
+    if value is None:
+        return None
+    try:
+        if not DATE_FORMAT.match(value):
+            raise ValueError(value)
+        date.fromisoformat(value)
+    except ValueError as exc:
+        raise Invalid(f"{name} debe ser una fecha real AAAA-MM-DD") from exc
+    return value
+
+
+def matches_view(
+    release: CompetitionRelease, liga: str, season: int, fase: str | None = None, grupo: str | None = None, club: str | None = None, desde: str | None = None,
+    hasta: str | None = None, pag: int = 1, limit: int = 40,
+) -> dict[str, Any]:
+    """Los partidos de una temporada con filtros combinables y paginación: fecha descendente y slug."""
+    _require_season(release, liga, season)
+    if pag < 1:
+        raise Invalid("pag debe ser 1 o más")
+    if not 1 <= limit <= MAX_LIMIT:
+        raise Invalid(f"limit debe estar entre 1 y {MAX_LIMIT}")
+    if grupo is not None and fase is None:
+        raise Invalid("grupo exige fase")
+    where, params = ["liga = ?", "season = ?"], [liga, season]
+    if fase is not None:
+        if release.q("SELECT 1 FROM phases WHERE liga = ? AND season = ? AND phase = ?", [liga, season, fase]).empty:
+            raise Invalid(f"la fase {fase!r} no existe en {LIGA_NAMES[liga]} {season}")
+        where.append("phase = ?")
+        params.append(fase)
+    if grupo is not None:
+        if release.q("SELECT 1 FROM groups WHERE liga = ? AND season = ? AND phase = ? AND group_key = ?", [liga, season, fase, grupo]).empty:
+            raise Invalid(f"el grupo {grupo!r} no existe en la fase {fase!r}")
+        where.append("group_key = ?")
+        params.append(grupo)
+    if club is not None:
+        if release.q("SELECT 1 FROM group_teams WHERE liga = ? AND season = ? AND club_key = ?", [liga, season, club]).empty:
+            raise Invalid(f"el club {club!r} no juega en {LIGA_NAMES[liga]} {season}")
+        where.append("(home_key = ? OR away_key = ?)")
+        params += [club, club]
+    desde, hasta = _iso(desde, "desde"), _iso(hasta, "hasta")
+    if desde and hasta and desde > hasta:
+        raise Invalid("desde no puede ser posterior a hasta")
+    if desde:
+        where.append("date >= ?")
+        params.append(desde)
+    if hasta:
+        where.append("date <= ?")
+        params.append(hasta)
+    clause = " AND ".join(where)
+    total = int(release.q(f"SELECT COUNT(*) AS n FROM matches WHERE {clause}", params).iloc[0]["n"])
+    rows = release.q(f"SELECT * FROM matches WHERE {clause} ORDER BY date DESC NULLS LAST, slug LIMIT ? OFFSET ?", params + [limit, (pag - 1) * limit])
+    return {"total": total, "pag": pag, "paginas": max(1, -(-total // limit)), "limit": limit, "rows": [_match_row(release, m) for m in rows.itertuples()]}
+
+
+def _coach(release: CompetitionRelease, match_id: int, club: str) -> dict[str, Any] | None:
+    found = release.q(
+        "SELECT c.coach_key, c.name FROM coach_matches m JOIN coaches c USING (coach_key) WHERE m.match_id = ? AND m.club_key = ?", [match_id, club]
+    )
+    return None if found.empty else {"coach_key": found.iloc[0]["coach_key"], "name": found.iloc[0]["name"]}
+
+
+def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str) -> dict[str, Any]:
+    """La ficha de un partido: goles, alineaciones con minutos y nota, tarjetas, técnicos, huecos y, si es de una serie, su global."""
+    _require_season(release, liga, season)
+    found = release.q("SELECT * FROM matches WHERE liga = ? AND season = ? AND slug = ?", [liga, season, slug])
+    if found.empty:
+        raise NotFound(f"no hay un partido {slug!r} en {LIGA_NAMES[liga]} {season}")
+    m = next(found.itertuples())
+    match_id = int(m.match_id)
+    phase = release.q("SELECT phase, name FROM phases WHERE liga = ? AND season = ? AND phase = ?", [liga, season, m.phase]).iloc[0]
+    group = release.q("SELECT * FROM groups WHERE liga = ? AND season = ? AND phase = ? AND group_key = ?", [liga, season, m.phase, m.group_key])
+    goals = release.q("SELECT * FROM goals WHERE match_id = ? ORDER BY seq", [match_id])
+    cards = release.q("SELECT * FROM cards WHERE match_id = ? ORDER BY seq", [match_id])
+    lineups = release.q("SELECT * FROM lineups WHERE match_id = ? ORDER BY starter DESC, shirt NULLS LAST, player", [match_id])
+
+    def side(club: str, score: Any) -> dict[str, Any]:
+        return {"club": release.club(club), "score": _py(score), "coach": _coach(release, match_id, club)}
+
+    def players(club: str) -> list[dict[str, Any]]:
+        out = []
+        for p in lineups[lineups["club_key"] == club].itertuples():
+            scored = goals[(goals["player_key"] == p.player_key) & (goals["scorer_club_key"] == club)]
+            mine = cards[(cards["player_key"] == p.player_key) & (cards["club_key"] == club)]
+            out.append({
+                "player_key": p.player_key, "player": p.player, "shirt": _py(p.shirt), "starter": bool(p.starter), "played": bool(p.played), "minute_in": _py(p.minute_in),
+                "minute_out": _py(p.minute_out), "minutes": _py(p.minutes), "rating": _py(p.rating), "goals": int((~scored["own_goal"].astype(bool)).sum()),
+                "own_goals": int(scored["own_goal"].astype(bool).sum()), "yellow": int((mine["kind"] == "amarilla").sum()), "red": int((mine["kind"] == "roja").sum()),
+            })
+        return out
+
+    gaps = release.q("SELECT kind, category, scope, reason, source FROM known_gaps WHERE match_id = ?", [match_id])
+    detail: dict[str, Any] = {
+        "slug": m.slug, "liga": liga, "season": season, "phase": {"phase": phase["phase"], "name": phase["name"]},
+        "group": None if group.empty else {"group": m.group_key, "name": group.iloc[0]["name"], "kind": group.iloc[0]["kind"]},
+        "date": _py(m.date), "date_ok": _py(m.date_ok), "venue": _py(m.venue), "referee": _py(m.referee), "walkover": bool(m.walkover), "has_sheet": bool(m.has_sheet),
+        "source_url": _py(m.source_url), "home": side(m.home_key, m.home_score), "away": side(m.away_key, m.away_score),
+        "goals": [
+            {"seq": _py(g.seq), "club": release.club(g.club_key), "scorer_club": release.club(g.scorer_club_key), "player_key": _py(g.player_key), "player": _py(g.player),
+             "minute": _py(g.minute), "own_goal": bool(g.own_goal)}
+            for g in goals.itertuples()
+        ],
+        "lineups": {"home": players(m.home_key), "away": players(m.away_key)},
+        "cards": [
+            {"seq": _py(c.seq), "club": release.club(c.club_key), "player_key": _py(c.player_key), "player": _py(c.player), "kind": c.kind, "minute": _py(c.minute)}
+            for c in cards.itertuples()
+        ],
+        "series": None, "gaps": [{k: _py(v) for k, v in row.items()} for row in gaps.to_dict("records")], "nota_escala": SCALE,
+    }
+    if not group.empty and group.iloc[0]["kind"] == "serie":
+        g = next(group.itertuples())
+        clubs = list(release.q("SELECT club_key FROM group_teams WHERE liga = ? AND season = ? AND phase = ? AND group_key = ? ORDER BY club_key", [liga, season, g.phase, g.group_key])["club_key"])
+        legs = release.q("SELECT * FROM matches WHERE liga = ? AND season = ? AND phase = ? AND group_key = ? ORDER BY date NULLS LAST, slug", [liga, season, g.phase, g.group_key])
+        detail["series"] = {"matches": [_match_row(release, x) for x in legs.itertuples()], **_series(release, g, clubs, list(legs.itertuples()))}
+    return detail
+
+
 def router(store: CompetitionStore) -> APIRouter:
     api = APIRouter(prefix="/v1/competiciones")
 
@@ -163,5 +287,17 @@ def router(store: CompetitionStore) -> APIRouter:
     @api.get("/{liga}/{temporada}")
     def competitions_season(liga: Liga, temporada: int) -> dict[str, Any]:
         return run(season_view, liga.value, temporada)
+
+    @api.get("/{liga}/{temporada}/partidos")
+    def competitions_matches(
+        liga: Liga, temporada: int, fase: str | None = Query(default=None, max_length=60), grupo: str | None = Query(default=None, max_length=60),
+        club: str | None = Query(default=None, max_length=80), desde: str | None = Query(default=None, max_length=10), hasta: str | None = Query(default=None, max_length=10),
+        pag: int = Query(default=1, ge=1), limit: int = Query(default=40, ge=1, le=MAX_LIMIT),
+    ) -> dict[str, Any]:
+        return run(matches_view, liga.value, temporada, fase, grupo, club, desde, hasta, pag, limit)
+
+    @api.get("/{liga}/{temporada}/partidos/{slug}")
+    def competitions_match(liga: Liga, temporada: int, slug: str) -> dict[str, Any]:
+        return run(match_detail, liga.value, temporada, slug)
 
     return api
