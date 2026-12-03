@@ -1,7 +1,7 @@
 Huecos por temporada, tipo y categoría:
   liga-2 2023  partido_faltante  retiro                      2
   liga-2 2023  partido_faltante  sin_explicar                1
-  liga-2 2024  error_calidad     no_disponible_en_origen     3
+  liga-2 2024  error_calidad     no_disponible_en_origen     2
   liga-2 2024  error_calidad     sin_explicar                1
   liga-2 2024  hoja_faltante     no_disponible_en_origen     2
   liga-2 2024  partido_faltante  descalificacion            41
@@ -12,9 +12,11 @@ Huecos por temporada, tipo y categoría:
   liga-3 2025  error_calidad     sin_explicar                2
   liga-3 2025  partido_faltante  descalificacion            15
   liga-3 2025  partido_faltante  sin_explicar                4
-  liga-3 2026  error_calidad     sin_explicar               24
-  liga-3 2026  partido_faltante  sin_explicar               26
-Sin explicar: 69
+  liga-3 2026  error_calidad     sin_explicar               22
+  liga-3 2026  partido_faltante  descalificacion            12
+  liga-3 2026  partido_faltante  retiro                     11
+  liga-3 2026  partido_faltante  sin_explicar                3
+Sin explicar: 44
   liga-2 2023 reducido final  partido_faltante  los-chankas - alianza-universidad  
   liga-2 2024 fase-zonal zona-norte  partido_faltante  ada-jaen - alianza-universidad  
   liga-2 2024 fase-zonal zona-norte  partido_faltante  fc-san-marcos - ada-jaen  
@@ -34,38 +36,13 @@ Sin explicar: 69
   liga-3 2026 fase-regional grupo-1  partido_faltante  carlos-stein - juventud-cautivo  
   liga-3 2026 fase-regional grupo-3  partido_faltante  uda - nuevo-san-cristobal  
   liga-3 2026 fase-regional grupo-4  partido_faltante  fbc-melgar-b - sporting-company  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  fbc-melgar-b - corazon-de-leon  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  corazon-de-leon - fbc-melgar-b  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - fbc-melgar-b  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  sporting-company - corazon-de-leon  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - sporting-company  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  nacional-fbc - corazon-de-leon  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  corazon-de-leon - nacional-fbc  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  nacional-fbc - defensor-arguedas  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - nacional-fbc  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  valle-sagrado-fc - corazon-de-leon  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  valle-sagrado-fc - defensor-arguedas  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - valle-sagrado-fc  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  anba-peru - corazon-de-leon  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  anba-peru - defensor-arguedas  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - anba-peru  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  cienciano-b - corazon-de-leon  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  cienciano-b - defensor-arguedas  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - cienciano-b  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  corazon-de-leon - patriotas-fc  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  patriotas-fc - defensor-arguedas  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - patriotas-fc  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  corazon-de-leon - defensor-arguedas  
-  liga-3 2026 fase-regional grupo-4  partido_faltante  defensor-arguedas - corazon-de-leon  
   liga-2 2024 fase-zonal zona-norte  error_calidad  ada-jaen - pirata-fc  jugador_repetido: Pirata FC: el mismo jugador dos veces
   liga-3 2025 fase-regional grupo-2  error_calidad  sport-boys-b - estudiantil-cni  jugador_fuera_de_alineacion: gol de Ríos, Ronald (Estudiantil CNI)
   liga-3 2025 fase-final grupo-c  error_calidad  nacional-fbc - deportivo-ucrania  minutos: Torres, Eduardo: entra 67.0, sale 57.0
   liga-3 2026 fase-final grupo-c  error_calidad  sporting-company - valle-sagrado-fc  goles_vs_marcador: Valle Sagrado FC: marcador 2, goles listados 3
   liga-3 2026 fase-final grupo-a  error_calidad  union-santo-domingo - cultural-volante  goles_vs_marcador: Unión Santo Domingo: marcador 4, goles listados 5
   liga-3 2026 fase-final grupo-b  error_calidad  juventud-cautivo - alianza-lima-b  jugador_fuera_de_alineacion: gol de Icochea, Jorge (Alianza Lima B)
-  liga-3 2026 fase-final grupo-b  error_calidad  juventud-cautivo - alianza-lima-b  jugador_fuera_de_alineacion: gol de Icochea, Jorge (Alianza Lima B)
   liga-3 2026 fase-regional grupo-3  error_calidad  ucayali-fc - municipal-de-pangoa  jugador_fuera_de_alineacion: gol de Chacaliaza, Franklin (Municipal de Pangoa)
-  liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - juan-aurich  jugador_fuera_de_alineacion: gol de Tapia, Jesús (Juventus Huamachuco)
   liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - juan-aurich  jugador_fuera_de_alineacion: gol de Tapia, Jesús (Juventus Huamachuco)
   liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - universidad-cesar-vallejo-b  jugador_fuera_de_alineacion: gol de Huamán, Ronald (Juventus Huamachuco)
   liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - universidad-cesar-vallejo-b  jugador_fuera_de_alineacion: gol de Rondón, Ángel (Juventus Huamachuco)
@@ -88,7 +65,7 @@ Contraste con el calendario: 3 avisos
   liga-2 2024 fase-zonal «Zona Norte»: Juan Aurich sin partidos
   liga-2 2024 fase-zonal «Zona Norte»: Unión Huaral sin partidos
   liga-2 2026 fase-final «Descenso A»: FC San Marcos sin partidos
-release 20261203_162142 (borrador; datos hasta 2026-11-29) en C:\Users\Alvaro\Proyectos\Proyecto Gronestats\GroneStatz\gronestats\data\competiciones\web\releases\20261203_162142
+release 20261203_170041 (borrador; datos hasta 2026-11-29) en C:\Users\Alvaro\Proyectos\Proyecto Gronestats\GroneStatz\gronestats\data\competiciones\web\releases\20261203_170041
   competitions          6
   phases               17
   groups               65
@@ -101,8 +78,8 @@ release 20261203_162142 (borrador; datos hasta 2026-11-29) en C:\Users\Alvaro\Pr
   coaches             189
   coach_matches     2,770
   standings           220
-  known_gaps          152
-  release_log           1
+  known_gaps          149
+  release_log           2
 Avisos: 13
   - liga-2 2025 definiciones: partido 2025-10-12|melgar b|defensor arguedas: fuera de grupo (Melgar B - Defensor Arguedas)
   - liga-2 2025 definiciones: club sin asignar (Melgar B)
@@ -114,6 +91,6 @@ Avisos: 13
   - 2 partidos sin grupo quedan fuera del bundle
   - goles: en 2 partidos con hoja los goles por club no igualan al marcador
   - minuto de entrada posterior al de salida en 3 filas de alineaciones
-  - known_gaps: 69 huecos sin_explicar
+  - known_gaps: 44 huecos sin_explicar
   - estructura: 151 filas sin verificar (evidencia que empieza por «sin verificar»)
   - ajustes de tabla: 2 filas sin verificar
