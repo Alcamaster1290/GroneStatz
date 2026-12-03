@@ -23,7 +23,8 @@ from dataclasses import dataclass
 # 1.8.0: se añade player_pairs (compañeros de equipo: minutos juntos estimados, resultados con y sin, sinergia, zona compartida; ``season`` 0 es la carrera). Cambios compatibles: solo añaden.
 # 1.9.0: se añade player_stints (minutos de entrada y salida de cada jugador en cada partido: exactos con las fichas de DeChalaca o estimados con los minutos de SofaScore). Cambios compatibles: solo añaden.
 # 1.10.0: player_stints gana ``yellows`` (amarillas del jugador en el partido, de la ficha de DeChalaca). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.10.0"
+# 1.11.0: shot_events gana la ubicación del tiro en la portería (``goal_mouth_y``, ``goal_mouth_z``) y player_pairs puede ganar columnas de la sinergia recalibrada. Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.11.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
