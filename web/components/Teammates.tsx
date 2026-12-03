@@ -5,10 +5,11 @@ import { useState } from "react";
 import MethodNote from "@/components/MethodNote";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import { number, pct, slug } from "@/lib/format";
-import { NET_PITCH, SYNERGY_CAUTION, VERDICT_COLOR, VERDICT_LABEL, type Scope, edgeWidth, netPoint, pointsPair, synergyText, zoneText, zoneVerdict } from "@/lib/teammates";
+import { NETWORK_BOX, NET_PITCH, SYNERGY_CAUTION, VERDICT_COLOR, VERDICT_LABEL, type Scope, clipName, connectionLabel, edgeStyle, edgeWidth, netPoint, networkLayout, networkMates, pointsPair, synergyText, zoneText, zoneVerdict } from "@/lib/teammates";
 import type { PlayerTeammates, Teammate } from "@/lib/types";
 
 const { width: W, height: H } = NET_PITCH;
+const NETWORK_MATES = 12; // compañeros en el diagrama de red: los de más minutos juntos
 const BANDS = 7;
 const DRAWN = 12; // compañeros con línea en la cancha: los que más minutos juntos tienen
 const FIRST = 10; // filas que se ven antes de pedir la lista completa
@@ -86,6 +87,84 @@ function Detail({ mate, playerName, season }: { mate: Teammate; playerName: stri
   );
 }
 
+/** Red: el jugador al centro y sus compañeros con más minutos juntos alrededor; la línea es más gruesa cuanto más minutos y su color y trazo dicen si la sinergia es clara. */
+function NetworkDiagram({ playerName, mates, shown, open, setOpen, setHover }: { playerName: string; mates: Teammate[]; shown: number | null; open: number | null; setOpen: (id: number | null) => void; setHover: (id: number | null) => void }) {
+  const { width, height } = NETWORK_BOX;
+  const nodes = networkLayout(mates.length);
+  const maxMinutes = Math.max(...mates.map((mate) => mate.minutes_together), 1);
+  const cx = width / 2;
+  const cy = height / 2;
+  const toggle = (id: number) => setOpen(open === id ? null : id);
+  return (
+    <svg viewBox={`0 0 ${width} ${height}`} role="group" aria-label={`Red de ${playerName} con sus ${mates.length} compañeros con más minutos juntos`} className="h-auto w-full" onPointerLeave={() => setHover(null)}>
+      <ellipse cx={cx} cy={cy} rx={NETWORK_BOX.rx} ry={NETWORK_BOX.ry} fill="none" stroke="var(--line)" strokeWidth={1} strokeDasharray="2 4" />
+      {mates.map((mate, index) => {
+        const style = edgeStyle(mate.verdict);
+        const on = shown === mate.player_id;
+        return (
+          <line
+            key={`edge-${mate.player_id}`}
+            x1={cx}
+            y1={cy}
+            x2={nodes[index].x}
+            y2={nodes[index].y}
+            stroke={style.color}
+            strokeWidth={edgeWidth(mate.minutes_together, maxMinutes)}
+            strokeDasharray={style.dash}
+            strokeLinecap={style.dash ? "butt" : "round"}
+            opacity={shown === null ? style.opacity : on ? 1 : 0.2}
+            pointerEvents="none"
+          />
+        );
+      })}
+      {mates.map((mate, index) => {
+        const node = nodes[index];
+        const style = edgeStyle(mate.verdict);
+        const on = shown === mate.player_id;
+        return (
+          <g
+            key={mate.player_id}
+            tabIndex={0}
+            role="button"
+            aria-label={connectionLabel(mate)}
+            aria-expanded={open === mate.player_id}
+            className="cursor-pointer outline-none focus-visible:[&>circle:first-child]:stroke-[var(--ink)]"
+            style={{ opacity: shown !== null && !on ? 0.45 : 1 }}
+            onPointerEnter={() => setHover(mate.player_id)}
+            onFocus={() => setHover(mate.player_id)}
+            onBlur={() => setHover(null)}
+            onClick={() => toggle(mate.player_id)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                toggle(mate.player_id);
+              }
+            }}
+          >
+            <title>{connectionLabel(mate)}</title>
+            <circle cx={node.x} cy={node.y} r={on ? 11 : 9.5} fill="var(--surface)" stroke={style.color} strokeWidth={on ? 3 : 2.4} strokeDasharray={style.dash} />
+            {style.glyph ? (
+              <text x={node.x} y={node.y + 4} textAnchor="middle" fontSize={12} fontWeight={700} fill={style.color} pointerEvents="none">
+                {style.glyph}
+              </text>
+            ) : null}
+            <circle cx={node.x} cy={node.y} r={17} fill="transparent" />
+            <text x={node.lx} y={node.ly} textAnchor={node.anchor} fontSize={10} fontWeight={on ? 700 : 500} fill="var(--ink)" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke" pointerEvents="none">
+              {clipName(mate.short_name ?? mate.name)}
+            </text>
+          </g>
+        );
+      })}
+      <g pointerEvents="none">
+        <circle cx={cx} cy={cy} r={15} fill="var(--accent)" stroke="var(--ink)" strokeWidth={2.4} />
+        <text x={cx} y={cy + 29} textAnchor="middle" fontSize={10} fontWeight={700} fill="var(--ink)" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">
+          {clipName(playerName.split(" ").slice(-1)[0])}
+        </text>
+      </g>
+    </svg>
+  );
+}
+
 /**
  * Con quién juega: una cancha con las posiciones medias del jugador y de sus compañeros (la línea es más gruesa cuanto más minutos juntos y su color dice si al equipo le fue mejor,
  * peor o igual cuando coincidieron, solo si el intervalo no cruza el cero) y la lista completa; al pulsar un compañero se ve el detalle. Se puede ver toda la carrera o la temporada.
@@ -96,6 +175,7 @@ export default function Teammates({ playerName, season, seasonData, career, init
   const hasCareer = !!career && career.teammates.length > 0;
   const [scope, setScope] = useState<Scope>(initialScope === "temporada" ? (hasSeason ? "temporada" : "carrera") : hasCareer ? "carrera" : "temporada");
   const [open, setOpen] = useState<number | null>(null);
+  const [view, setView] = useState<"red" | "cancha">("red");
   const [hover, setHover] = useState<number | null>(null);
   const [all, setAll] = useState(false);
   const data = scope === "temporada" ? (hasSeason ? seasonData! : career!) : hasCareer ? career! : seasonData!;
@@ -110,7 +190,28 @@ export default function Teammates({ playerName, season, seasonData, career, init
 
   return (
     <div className="flex flex-wrap items-start gap-x-8 gap-y-5">
-      <div className="w-full max-w-[250px]">
+      <div className={`w-full ${view === "red" ? "max-w-[340px]" : "max-w-[250px]"}`}>
+        <div role="group" aria-label="Cómo ver las conexiones" className="mb-2 flex flex-wrap gap-1 text-xs">
+          {(
+            [
+              ["red", "Red"],
+              ["cancha", "En la cancha"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              type="button"
+              aria-pressed={view === value}
+              onClick={() => setView(value)}
+              className={`rounded-md border px-2.5 py-0.5 transition-colors duration-150 ${view === value ? "border-primary bg-primary font-medium text-primary-ink" : "border-line-strong bg-surface text-muted hover:bg-wash hover:text-ink"}`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        {view === "red" ? (
+          <NetworkDiagram playerName={playerName} mates={networkMates(mates, NETWORK_MATES)} shown={shown} open={open} setOpen={setOpen} setHover={setHover} />
+        ) : (
         <svg viewBox={`-4 -4 ${W + 8} ${H + 8}`} role="img" aria-label={`Posiciones medias de ${playerName} y de sus compañeros con más minutos juntos`} className="h-auto w-full" onPointerLeave={() => setHover(null)}>
           <rect x={0} y={0} width={W} height={H} fill="var(--pitch)" />
           {Array.from({ length: BANDS }, (_, index) => (index % 2 === 1 ? <rect key={index} x={0} y={index * stripe} width={W} height={stripe} fill="var(--pitch-stripe)" /> : null))}
@@ -184,17 +285,22 @@ export default function Teammates({ playerName, season, seasonData, career, init
             </g>
           ) : null}
         </svg>
-        <p className="mt-1 text-center text-[11px] text-muted" aria-hidden>
-          ↑ ataque
-        </p>
+        )}
+        {view === "cancha" ? (
+          <p className="mt-1 text-center text-[11px] text-muted" aria-hidden>
+            ↑ ataque
+          </p>
+        ) : null}
         <ul className="mt-2 space-y-1 text-[11px] text-muted" aria-label="Qué significan los colores">
           {(["better", "worse", "unclear"] as const).map((verdict) => (
             <li key={verdict} className="flex items-center gap-1.5">
-              <span className="inline-block h-0.5 w-5 rounded" style={{ background: VERDICT_COLOR[verdict], height: 3 }} aria-hidden />
-              {verdict === "better" ? "Al equipo le fue mejor con los dos (intervalo sin cruzar el cero)" : verdict === "worse" ? "Le fue peor con los dos" : "Sin diferencia clara"}
+              <svg width="20" height="4" aria-hidden className="shrink-0">
+                <line x1="0" x2="20" y1="2" y2="2" stroke={VERDICT_COLOR[verdict]} strokeWidth={3} strokeLinecap="round" strokeDasharray={edgeStyle(verdict).dash} />
+              </svg>
+              {verdict === "better" ? "Al equipo le fue mejor con los dos (intervalo del 90 % sin cruzar el cero)" : verdict === "worse" ? "Le fue peor con los dos" : "Sin diferencia clara (gris, a trazos)"}
             </li>
           ))}
-          <li>Línea más gruesa: más minutos juntos. Solo con 5 o más partidos juntos.</li>
+          <li>Línea más gruesa: más minutos juntos. {view === "cancha" ? "Solo con 5 o más partidos juntos." : `Se dibujan los ${NETWORK_MATES} con más minutos juntos.`}</li>
         </ul>
       </div>
 
@@ -229,7 +335,9 @@ export default function Teammates({ playerName, season, seasonData, career, init
           {data.total > mates.length ? `; se muestran los ${mates.length} con más minutos juntos` : ""}.
         </p>
         <MethodNote title="Qué es la sinergia">
-          <p>Compara cómo le fue al equipo con los dos en la cancha frente a cuando solo estaba uno.</p>
+          <p>Compara cómo le fue al equipo con los dos en la cancha frente a cuando solo estaba uno, sobre lo que el Elo esperaba de cada partido. Una pareja solo se marca «mejor» o «peor» si el intervalo del 90 % no cruza el cero.</p>
+          <p>En una temporada hay pocos partidos y la mayoría de las parejas sale sin diferencia clara: es lo esperable, no un fallo. Y aun las marcadas pueden ser azar.</p>
+          <p>{SYNERGY_CAUTION}</p>
         </MethodNote>
         <ul className="mt-2 flex flex-col gap-1" aria-label="Compañeros">
           {listed.map((mate) => {

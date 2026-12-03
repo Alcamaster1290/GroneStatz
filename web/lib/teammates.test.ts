@@ -1,4 +1,4 @@
-import { NET_PITCH, companionParams, edgeWidth, netPoint, parseCompanions, peersHref, pointsPair, synergyText, toggledVs, zoneText, zoneVerdict } from "./teammates";
+import { LABEL_CHAR_WIDTH, LABEL_MAX_CHARS, NET_PITCH, clipName, companionParams, connectionLabel, edgeStyle, edgeWidth, netPoint, networkLayout, networkMates, parseCompanions, peersHref, pointsPair, synergyText, toggledVs, zoneText, zoneVerdict } from "./teammates";
 
 describe("netPoint", () => {
   it("el arco rival queda arriba y la derecha del que ataca, a la derecha del dibujo", () => {
@@ -78,5 +78,70 @@ describe("enlaces", () => {
     expect(toggledVs(null, [1, 2, 3], 9)).toEqual([1, 2, 3, 9]);
     expect(toggledVs([4], [1, 2, 3], 4)).toEqual([]);
     expect(toggledVs([1, 2, 3, 4, 5], [], 6)).toEqual([1, 2, 3, 4, 5]);
+  });
+});
+
+describe("networkLayout", () => {
+  const box = { width: 340, height: 300, rx: 88, ry: 108 };
+  it("sin compañeros no hay nodos; con uno va arriba del centro", () => {
+    expect(networkLayout(0, box)).toEqual([]);
+    const [only] = networkLayout(1, box);
+    expect(only.x).toBeCloseTo(170, 6);
+    expect(only.y).toBeCloseTo(150 - 108, 6);
+  });
+  it("reparte los nodos en una elipse alrededor del centro, empezando arriba y en sentido horario", () => {
+    const nodes = networkLayout(4, box);
+    expect(nodes[0].x).toBeCloseTo(170, 6); // arriba
+    expect(nodes[1].x).toBeCloseTo(170 + 88, 6); // derecha
+    expect(nodes[1].y).toBeCloseTo(150, 6);
+    expect(nodes[2].y).toBeCloseTo(150 + 108, 6); // abajo
+    expect(nodes[3].x).toBeCloseTo(170 - 88, 6); // izquierda
+  });
+  it("todo nodo y su rótulo caben en el recuadro, con 12 compañeros y nombres largos", () => {
+    for (const count of [1, 2, 3, 5, 8, 12]) {
+      for (const node of networkLayout(count, box)) {
+        const span = LABEL_MAX_CHARS * LABEL_CHAR_WIDTH;
+        const left = node.anchor === "end" ? node.lx - span : node.anchor === "middle" ? node.lx - span / 2 : node.lx;
+        const right = node.anchor === "start" ? node.lx + span : node.anchor === "middle" ? node.lx + span / 2 : node.lx;
+        expect(left).toBeGreaterThanOrEqual(0);
+        expect(right).toBeLessThanOrEqual(box.width);
+        expect(node.ly).toBeGreaterThanOrEqual(8);
+        expect(node.ly).toBeLessThanOrEqual(box.height);
+      }
+    }
+  });
+  it("el rótulo queda hacia afuera: a la derecha en el lado derecho, a la izquierda en el izquierdo, centrado arriba y abajo", () => {
+    const nodes = networkLayout(4, box);
+    expect(nodes.map((node) => node.anchor)).toEqual(["middle", "start", "middle", "end"]);
+    expect(nodes[0].ly).toBeLessThan(nodes[0].y); // arriba: el rótulo sobre el nodo
+    expect(nodes[2].ly).toBeGreaterThan(nodes[2].y); // abajo: bajo el nodo
+  });
+});
+
+describe("clipName", () => {
+  it("deja los nombres cortos y recorta los largos con puntos suspensivos", () => {
+    expect(clipName("Castillo", 12)).toBe("Castillo");
+    expect(clipName("Alexander Succar Arias", 12)).toBe("Alexander S…");
+    expect(clipName("Alexander Succar Arias", 12)).toHaveLength(12);
+  });
+});
+
+describe("conexiones: trazo y texto accesible", () => {
+  it("solo las parejas claras llevan color de veredicto; el resto va gris y a trazos", () => {
+    expect(edgeStyle("better")).toEqual({ color: "var(--win)", dash: undefined, opacity: 1, glyph: "+" });
+    expect(edgeStyle("worse")).toEqual({ color: "var(--loss)", dash: undefined, opacity: 1, glyph: "−" });
+    expect(edgeStyle("unclear")).toMatchObject({ color: "var(--draw)", dash: "4 3", glyph: "" });
+    expect(edgeStyle("none")).toMatchObject({ dash: "4 3", glyph: "" });
+  });
+  it("el texto accesible dice el veredicto, los minutos y los partidos juntos, sin depender del color", () => {
+    expect(connectionLabel({ name: "Alex Valera", verdict: "better", minutes_together: 1234.4, n_with: 21 })).toBe("Alex Valera: Mejor juntos, 1234 minutos juntos, 21 partidos");
+    expect(connectionLabel({ name: "Ana", verdict: "unclear", minutes_together: 90, n_with: 1 })).toBe("Ana: Sin diferencia clara, 90 minutos juntos, 1 partido");
+  });
+  it("los compañeros del diagrama son los de más minutos juntos, hasta el máximo", () => {
+    const mates = Array.from({ length: 20 }, (_, index) => ({ player_id: index + 1, minutes_together: 100 + index }));
+    const picked = networkMates(mates, 12);
+    expect(picked).toHaveLength(12);
+    expect(picked[0].player_id).toBe(20);
+    expect(picked[picked.length - 1].player_id).toBe(9);
   });
 });
