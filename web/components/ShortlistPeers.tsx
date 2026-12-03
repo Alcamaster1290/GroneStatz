@@ -14,10 +14,10 @@ export default function ShortlistPeers({ path, season, view }: { path: string; s
     <div>
       <p className="mb-1 text-xs uppercase tracking-wide text-muted">De tu lista corta</p>
       {ids.length === 0 ? (
-        <p className="text-sm text-muted">Tu lista corta está vacía: marca jugadores con la estrella ☆ de su perfil y aparecerán aquí.</p>
+        <p className="text-sm text-muted">Tu lista corta está vacía. Marca jugadores con ☆ en su perfil.</p>
       ) : view.list.length > 0 ? (
         <p className="flex flex-wrap items-center gap-3 text-sm">
-          <Link href={peersHref(path, season, { ...view, list: ids })} className="rounded-md border border-line px-2.5 py-1 hover:border-accent">
+          <Link href={peersHref(path, season, { ...view, list: ids })} className="btn btn-secondary px-2.5 py-0.5">
             Actualizar ({ids.length})
           </Link>
           <Link href={peersHref(path, season, { ...view, list: [] })} className="text-muted underline hover:text-ink">
@@ -25,7 +25,7 @@ export default function ShortlistPeers({ path, season, view }: { path: string; s
           </Link>
         </p>
       ) : (
-        <Link href={peersHref(path, season, { ...view, list: ids })} className="inline-block rounded-md border border-line px-2.5 py-1 text-sm hover:border-accent">
+        <Link href={peersHref(path, season, { ...view, list: ids })} className="btn btn-secondary px-2.5 py-0.5">
           Ver mi lista corta ({ids.length})
         </Link>
       )}

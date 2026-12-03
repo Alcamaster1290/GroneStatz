@@ -40,13 +40,12 @@ export default function PercentileBars({ scouting }: { scouting: PlayerScouting 
     <div>
       {scouting.eligible === false ? (
         <p className="mb-3 rounded-md border border-dashed border-line p-3 text-sm text-muted">
-          Muestra chica: jugó {number(scouting.minutes)} minutos en {scouting.season} y el percentil pide al menos {number(scouting.min_minutes)}. Se muestran sus cifras sin compararlas.
+          Sin percentil: jugó {number(scouting.minutes)} minutos en {scouting.season} y se piden al menos {number(scouting.min_minutes)}. Se muestran sus cifras sin compararlas.
         </p>
       ) : (
         <p className="mb-3 text-sm text-muted">
           Frente a {pool !== null ? `${number(pool)} ` : ""}
-          {ROLE_PLURAL[role] ?? "jugadores"} con al menos {number(scouting.min_minutes)} minutos en {scouting.season}. La barra es el percentil (la raya marca el 50); más alto siempre es mejor, incluso donde menos es mejor (pérdidas, faltas, goles
-          recibidos).
+          {ROLE_PLURAL[role] ?? "jugadores"} con al menos {number(scouting.min_minutes)} minutos en {scouting.season}. La barra es el percentil (la raya marca el 50); más alto siempre es mejor, incluso en faltas y pérdidas.
         </p>
       )}
       <div className="grid grid-cols-1 gap-x-10 gap-y-4 md:grid-cols-2">

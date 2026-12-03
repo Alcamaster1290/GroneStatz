@@ -1,4 +1,4 @@
-import { cleanSheetsText, shareText, showsCleanSheets, SMALL_WITHOUT, withoutHint } from "./cleanSheets";
+import { cleanSheetsText, shareText, showsCleanSheets, withoutHint } from "./cleanSheets";
 
 const block = (matches: number, clean_sheets: number) => ({ matches, clean_sheets, goals_against: 0, share: matches ? clean_sheets / matches : null, goals_against_per_match: null });
 
@@ -23,8 +23,8 @@ describe("cleanSheetsText and shareText", () => {
 });
 
 describe("withoutHint", () => {
-  it("shows n and warns below the small-sample limit", () => {
-    expect(withoutHint(block(2, 0))).toBe("0 % · n=2 · muestra chica");
-    expect(withoutHint(block(SMALL_WITHOUT, 2))).toBe("40 % · n=5");
+  it("shows the share and its n, however few matches there are", () => {
+    expect(withoutHint(block(2, 0))).toBe("0 % · n=2");
+    expect(withoutHint(block(5, 2))).toBe("40 % · n=5");
   });
 });

@@ -27,7 +27,6 @@ import type { Heatmap as HeatmapData, PlayerCleanSheets, PlayerPeers, PlayerPosi
 
 type Props = { params: { slug: string }; searchParams: RawSearch & { season?: string } };
 
-const SMALL_SAMPLE = 6; // partidos: con menos, la cifra se atenúa y se muestra su n
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const id = idFromSlug(params.slug);
@@ -74,7 +73,6 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         ])
       : [null, null];
   const color = stats?.team?.color ?? player.team?.color ?? null;
-  const dim = stats !== null && stats.matches < SMALL_SAMPLE;
   const per90 = (value: number | null | undefined) => (stats && stats.minutes && value !== null && value !== undefined ? number((value / stats.minutes) * 90, 2) : "—");
   const playerHref = `/jugadores/${params.slug}`;
   const club = stats?.team ?? player.team; // el equipo de la temporada que se mira, no el último en el que jugó
@@ -91,7 +89,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
       <header className="mb-5 flex flex-wrap items-center gap-5">
         <PlayerPhoto name={player.name} photo={player.photo} color={color} size={96} />
         <div className="min-w-0">
-          <h1 className="flex items-center gap-2 text-2xl font-bold tracking-tight">
+          <h1 className="flex items-center gap-2 text-2xl font-semibold tracking-tight">
             {player.name}
             <ShortlistToggle id={player.player_id} name={player.name} />
           </h1>
@@ -143,13 +141,13 @@ export default async function PlayerPage({ params, searchParams }: Props) {
       ) : (
         <>
           <section aria-label="Resumen de la temporada" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="Partidos" value={String(stats.matches)} hint={`n=${stats.matches}${dim ? " · muestra chica" : ""}`} dim={dim} />
+            <StatCard label="Partidos" value={String(stats.matches)} hint={`n=${stats.matches}`} />
             <StatCard label="Minutos" value={number(stats.minutes)} />
-            <StatCard label="Goles" value={number(stats.goals)} hint={`${per90(stats.goals)} cada 90`} dim={dim} />
-            <StatCard label="Asistencias" value={number(stats.assists)} hint={`${per90(stats.assists)} cada 90`} dim={dim} />
-            <StatCard label="xG" value={number(stats.xg, 2)} hint={`${stats.shots} tiros · ${per90(stats.xg)} cada 90`} dim={dim} />
-            <StatCard label="Goles − xG" value={`${stats.goals_minus_xg > 0 ? "+" : ""}${number(stats.goals_minus_xg, 2)}`} hint="rinde sobre lo esperado si es positivo" dim={dim} />
-            <StatCard label="Rating" value={number(stats.rating, 2)} hint="promedio por partido" dim={dim} />
+            <StatCard label="Goles" value={number(stats.goals)} hint={`${per90(stats.goals)} cada 90`} />
+            <StatCard label="Asistencias" value={number(stats.assists)} hint={`${per90(stats.assists)} cada 90`} />
+            <StatCard label="xG" value={number(stats.xg, 2)} hint={`${stats.shots} tiros · ${per90(stats.xg)} cada 90`} />
+            <StatCard label="Goles − xG" value={`${stats.goals_minus_xg > 0 ? "+" : ""}${number(stats.goals_minus_xg, 2)}`} hint="rinde sobre lo esperado si es positivo" />
+            <StatCard label="Rating" value={number(stats.rating, 2)} hint="promedio por partido" />
             <StatCard label="Tarjetas" value="sin dato" hint="no vienen por jugador; las del equipo están en su página" />
           </section>
 
@@ -157,11 +155,10 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <h2 id="posiciones" className="mb-1 text-lg font-semibold">
               Posiciones en la cancha
             </h2>
-            <p className="mb-3 text-sm text-muted">En qué puesto jugó, contado por partido.</p>
             {seasonPositions?.positions.length || careerPositions?.positions.length ? (
               <PositionPitch season={selected!} seasonData={seasonPositions} career={careerPositions} />
             ) : (
-              <p className="text-muted">Sin posición promedio de {player.name} en esta temporada: la fuente de datos no la trae para sus partidos.</p>
+              <p className="text-muted">Sin posición promedio en esta temporada: la fuente no la trae.</p>
             )}
           </section>
 
@@ -209,7 +206,6 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <h2 id="companeros" className="mb-1 text-lg font-semibold">
               Con quién juega
             </h2>
-            <p className="mb-3 text-sm text-muted">Sus compañeros de equipo: cuánto coinciden en la cancha, qué zona comparten y cómo le va al equipo cuando juegan juntos.</p>
             {(seasonMates?.ok && seasonMates.data.teammates.length > 0) || (careerMates?.ok && careerMates.data.teammates.length > 0) ? (
               <Teammates
                 playerName={player.name}
@@ -219,7 +215,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                 initialScope={companions.scope}
               />
             ) : (
-              <p className="text-muted">Sin compañeros con minutos en común de {player.name}: la fuente de datos no trae su posición media o jugó pocos partidos.</p>
+              <p className="text-muted">Sin compañeros con minutos en común esta temporada.</p>
             )}
           </section>
 
@@ -227,7 +223,6 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <h2 id="parecidos" className="mb-1 text-lg font-semibold">
               Frente a sus parecidos {selected}
             </h2>
-            <p className="mb-3 text-sm text-muted">Dónde juega y cómo rinde frente a los jugadores de su posición con el perfil más cercano, o frente a quien elijas.</p>
             {peers && peers.available ? (
               <PeerCompare
                 peers={peers}
@@ -261,7 +256,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               {heat && heat.total > 0 ? (
                 <Heatmap cells={heat.cells} cols={heat.cols} rows={heat.rows} total={heat.total} matches={heat.matches} caption={`Heatmap de ${player.name} en ${selected}`} />
               ) : (
-                <p className="text-muted">Sin heatmap en esta temporada: la fuente de datos no lo trae para sus partidos.</p>
+                <p className="text-muted">Sin heatmap en esta temporada: la fuente no lo trae.</p>
               )}
             </div>
           </section>

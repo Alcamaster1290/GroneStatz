@@ -35,4 +35,4 @@ export function effectText(effect: number | null | undefined): string {
 
 export const recordText = (club: Pick<AltitudeClub, "wins" | "draws" | "losses">): string => `${club.wins}G-${club.draws}E-${club.losses}D`;
 
-export const ALTITUDE_CAUTION = "Son pocos partidos por club: una diferencia de unos puntos porcentuales puede ser azar, así que mira cuántos partidos hay detrás de cada cifra antes de comparar.";
+export const ALTITUDE_CAUTION = "Una diferencia de unos puntos porcentuales puede ser azar: contrasta con otras temporadas.";

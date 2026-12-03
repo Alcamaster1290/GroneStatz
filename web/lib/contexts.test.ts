@@ -1,16 +1,10 @@
-import { bandHint, isSmall, SMALL_CONTEXT, unknownNote } from "./contexts";
+import { bandHint, unknownNote } from "./contexts";
 
 describe("bandHint", () => {
   it("gives the legend of each importance band and null for an unknown one", () => {
     expect(bandHint("Crítica")).toBe("no puede perder");
     expect(bandHint("Baja")).toBe("puede perder 3 o más");
     expect(bandHint("Inventada")).toBeNull();
-  });
-});
-
-describe("isSmall", () => {
-  it("is for groups with some matches but fewer than the limit", () => {
-    expect([0, 1, SMALL_CONTEXT - 1, SMALL_CONTEXT, 12].map(isSmall)).toEqual([false, true, true, false, false]);
   });
 });
 

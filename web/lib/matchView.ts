@@ -55,6 +55,8 @@ export interface MomentumLayout {
 
 /** El eje vertical llega al mayor impulso, con el mínimo y el margen del dashboard de Streamlit (máx. 10, ×1,16). */
 export const MOMENTUM_MIN_SCALE = 10;
+/** Ancho del área de dibujo del impulso, en unidades del gráfico: la línea de tiempo de los minutos en cancha usa el mismo para quedar alineada. */
+export const MOMENTUM_WIDTH = 700;
 export const MOMENTUM_MARGIN = 1.16;
 
 /**

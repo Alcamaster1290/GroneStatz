@@ -24,7 +24,7 @@ export default function Crest({ team, size = 28 }: { team: TeamLike | null; size
   return (
     <span
       aria-hidden
-      className="inline-flex shrink-0 items-center justify-center rounded-full font-bold text-white"
+      className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold text-white"
       style={{ ...box, background: team?.color ?? "var(--draw)", fontSize: Math.max(9, size * 0.36) }}
     >
       {initials(team?.name ?? "?")}

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
 import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
@@ -15,7 +16,7 @@ import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, Se
 const TOURNAMENTS = ["Apertura", "Clausura", "Acumulada"];
 const CONDITIONS: [LeagueCondition, string][] = [["general", "General"], ["local", "Local"], ["visita", "Visitante"]];
 const VALUES: [LeagueValues, string][] = [["promedio", "Promedio por partido"], ["total", "Totales acumulados"]];
-const SORTS = ["pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", "shots", "shots_on_target", "corners", "saves", "fouls", "yellow", "red"];
+const SORTS = ["pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", "shots", "shots_against", "shots_on_target", "corners", "saves", "fouls", "yellow", "red"];
 
 type Props = {
   params: { season: string; tournament: string };
@@ -42,9 +43,11 @@ export default async function LigaPage({ params, searchParams }: Props) {
   };
 
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
-  const [standings, table, { seasons }, pointsRace, odds] = await Promise.all([
+  const [standings, table, perMatchTable, { seasons }, pointsRace, odds] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
+    // con totales, el verde y el rojo se deciden con el promedio por partido de la misma vista
+    view.valores === "promedio" ? Promise.resolve(null) : getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery.replace(/values=[a-z]+/, "values=promedio")}`),
     getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"),
     getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
     getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
@@ -59,14 +62,10 @@ export default async function LigaPage({ params, searchParams }: Props) {
   return (
     <div>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           Liga 1 · {tournament === "Acumulada" ? "Tabla acumulada" : tournament} {season}
         </h1>
-        <p className="mt-1 text-sm text-muted">
-          {tournament === "Acumulada"
-            ? "Suma de Apertura y Clausura con las sanciones oficiales."
-            : `Tabla tras la fecha ${standings.round_number} de ${rounds}. Los partidos aplazados cuentan en la fecha a la que pertenecen.`}
-        </p>
+        {tournament === "Acumulada" ? null : <p className="mt-1 text-sm text-muted">{`Tabla tras la fecha ${standings.round_number} de ${rounds}`}</p>}
         <nav aria-label="Más sobre la temporada" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <Link href={catalogHref({ season, torneo: tournament === "Acumulada" ? undefined : tournament, fecha: tournament === "Acumulada" || round === undefined ? undefined : round })} className="text-muted underline hover:text-ink">
             {tournament !== "Acumulada" && round !== undefined ? `Partidos de la fecha ${round}` : `Todos los partidos${tournament === "Acumulada" ? "" : ` del ${tournament}`}`}
@@ -134,12 +133,13 @@ export default async function LigaPage({ params, searchParams }: Props) {
           </div>
       </div>
 
-      <LeagueTable table={table} baseHref={base} view={view} />
-      <p className="mt-2 max-w-4xl text-xs text-muted">
-        Estadísticas de equipo de la fuente de datos; el xG es de nuestro modelo. Los promedios se calculan sobre los partidos que traen estadísticas de equipo (pasa el mouse por una cifra para ver cuántos). Pulsa un
-        encabezado para ordenar; la columna # siempre es la posición por puntos.
-        {table.note ? ` ${table.note}` : ""}
-      </p>
+      <LeagueTable table={table} baseHref={base} view={view} perMatch={perMatchTable?.rows} />
+      {new Set(table.rows.map((row) => row.pj)).size > 1 ? <p className="mt-2 text-xs text-muted">Los colores comparan por partido jugado.</p> : null}
+      {table.note ? <p className="mt-1 text-xs text-muted">{table.note}</p> : null}
+      <MethodNote>
+        <p>Estadísticas de equipo de la fuente de datos; el xG es de nuestro modelo. Los promedios usan solo los partidos que traen estadísticas (pasa el mouse por una cifra para ver cuántos).</p>
+        <p>La columna # es siempre la posición por puntos. Un partido aplazado cuenta en la fecha a la que pertenece.</p>
+      </MethodNote>
 
       <section aria-label="Gráficos del torneo" className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
         {/* la clave solo cambia con la temporada y el torneo: ordenar la tabla o cambiar un filtro no reinicia la animación ni la pestaña elegida */}

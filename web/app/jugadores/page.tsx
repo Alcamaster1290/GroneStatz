@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import Leaders from "@/components/Leaders";
 import Pills from "@/components/Pills";
 import PlayerFilters from "@/components/PlayerFilters";
@@ -48,10 +49,7 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
   return (
     <div>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">Jugadores · {view.season}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">
-          Los líderes de la temporada y, debajo, todos los jugadores con filtros y estadísticas de scouting. Entra a la ficha de cualquier jugador para ver su perfil por posición y a quién se parece.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">Jugadores · {view.season}</h1>
       </header>
 
       <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -82,7 +80,7 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
         <h2 id="lideres" className="mb-1 text-lg font-semibold">
           Líderes de {view.season}
         </h2>
-        <p className="mb-3 text-sm text-muted">Totales de la temporada completa (Apertura y Clausura). La valoración media pide al menos 900 minutos.</p>
+        <p className="mb-3 text-xs text-muted">Totales de la temporada; la valoración media pide 900 minutos o más.</p>
         <Leaders categories={leaders.categories} season={view.season} />
       </section>
 
@@ -121,7 +119,7 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
         {pages > 1 ? (
           <nav aria-label="Páginas" className="mt-3 flex items-center justify-between text-sm">
             {view.page > 1 ? (
-              <Link href={pageHref(view.page - 1)} className="rounded-md border border-line bg-surface px-3 py-1.5 hover:text-ink">
+              <Link href={pageHref(view.page - 1)} className="btn btn-secondary">
                 ← Anterior
               </Link>
             ) : (
@@ -131,7 +129,7 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
               Página {view.page} de {pages}
             </span>
             {view.page < pages ? (
-              <Link href={pageHref(view.page + 1)} className="rounded-md border border-line bg-surface px-3 py-1.5 hover:text-ink">
+              <Link href={pageHref(view.page + 1)} className="btn btn-secondary">
                 Siguiente →
               </Link>
             ) : (
@@ -140,12 +138,11 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
           </nav>
         ) : null}
 
-        <p className="mt-3 max-w-4xl text-xs text-muted">
-          Estadísticas por jugador de la fuente de datos; el xG es de nuestro modelo (sin autogoles ni tandas de penales). Un guion es una estadística que la fuente no registró esa temporada, no un cero. Por defecto
-          se listan los jugadores con al menos {players.filters.min_minutes} minutos; con los mismos minutos se calculan los percentiles de la ficha. La edad es a mitad de temporada y la posición es la
-          que tuvo más minutos.
-          {players.note ? ` ${players.note}` : ""}
-        </p>
+        {players.note ? <p className="mt-3 text-xs text-muted">{players.note}</p> : null}
+        <MethodNote>
+          <p>Estadísticas por jugador de la fuente de datos; el xG es de nuestro modelo (sin autogoles ni tandas de penales). Un guion es una estadística que la fuente no registró esa temporada, no un cero.</p>
+          <p>Por defecto se listan los jugadores con al menos {players.filters.min_minutes} minutos, los mismos con que se calculan los percentiles de la ficha. La edad es a mitad de temporada y la posición es la que tuvo más minutos.</p>
+        </MethodNote>
       </section>
     </div>
   );

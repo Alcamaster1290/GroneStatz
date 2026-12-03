@@ -267,7 +267,7 @@ export default function ShotMap({ shots, width = 340, caption }: { shots: ShotPo
         ) : null}
         . Círculo lleno = gol; tamaño = xG.
         {turnedOff ? (
-          <button type="button" onClick={() => setOff(NOTHING_OFF)} className="ml-2 rounded-md border border-line px-1.5 py-0.5 text-ink hover:border-accent">
+          <button type="button" onClick={() => setOff(NOTHING_OFF)} className="btn btn-secondary ml-2 px-2 py-0.5 text-xs">
             Mostrar todos
           </button>
         ) : null}

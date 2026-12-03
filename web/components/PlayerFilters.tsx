@@ -4,8 +4,6 @@ import { MIN_MINUTES_OPTIONS, ROLES, type PlayerView } from "@/lib/players";
 import { href } from "@/lib/query";
 import type { Team } from "@/lib/types";
 
-const field = "rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink placeholder:text-muted";
-
 /** Formulario GET: funciona sin JavaScript y deja los filtros en la URL para compartir la vista. */
 export default function PlayerFilters({ view, teams, baseHref }: { view: PlayerView; teams: Pick<Team, "team_id" | "name">[]; baseHref: string }) {
   const clear = href(baseHref, { season: view.season, valores: view.values === "totales" ? undefined : view.values });
@@ -17,11 +15,11 @@ export default function PlayerFilters({ view, teams, baseHref }: { view: PlayerV
       {view.dir !== "desc" ? <input type="hidden" name="dir" value={view.dir} /> : null}
       <label className="flex min-w-[12rem] flex-1 flex-col gap-1 text-xs uppercase tracking-wide text-muted">
         Buscar
-        <input type="search" name="q" defaultValue={view.q} maxLength={80} placeholder="Nombre del jugador" className={field} />
+        <input type="search" name="q" defaultValue={view.q} maxLength={80} placeholder="Nombre del jugador" className="field" />
       </label>
       <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted">
         Equipo
-        <select name="equipo" defaultValue={view.team ?? ""} className={field}>
+        <select name="equipo" defaultValue={view.team ?? ""} className="field">
           <option value="">Todos</option>
           {teams.map((team) => (
             <option key={team.team_id} value={team.team_id}>
@@ -32,7 +30,7 @@ export default function PlayerFilters({ view, teams, baseHref }: { view: PlayerV
       </label>
       <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted">
         Posición
-        <select name="rol" defaultValue={view.role ?? ""} className={field}>
+        <select name="rol" defaultValue={view.role ?? ""} className="field">
           <option value="">Todas</option>
           {ROLES.map((role) => (
             <option key={role} value={role}>
@@ -43,7 +41,7 @@ export default function PlayerFilters({ view, teams, baseHref }: { view: PlayerV
       </label>
       <label className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted">
         Minutos mínimos
-        <select name="min" defaultValue={view.min} className={field}>
+        <select name="min" defaultValue={view.min} className="field">
           {[...new Set([...MIN_MINUTES_OPTIONS, view.min])].sort((a, b) => a - b).map((minutes) => (
             <option key={minutes} value={minutes}>
               {minutes === 0 ? "Sin mínimo" : `${minutes} min`}
@@ -54,13 +52,13 @@ export default function PlayerFilters({ view, teams, baseHref }: { view: PlayerV
       <fieldset className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted">
         <legend className="mb-1 p-0">Edad</legend>
         <span className="flex items-center gap-1.5 normal-case">
-          <input type="number" name="edad_min" aria-label="Edad mínima" defaultValue={view.ageMin ?? ""} min={14} max={60} step={1} placeholder="desde" className={`${field} w-20`} />
+          <input type="number" name="edad_min" aria-label="Edad mínima" defaultValue={view.ageMin ?? ""} min={14} max={60} step={1} placeholder="desde" className="field w-20" />
           <span aria-hidden>a</span>
-          <input type="number" name="edad_max" aria-label="Edad máxima" defaultValue={view.ageMax ?? ""} min={14} max={60} step={1} placeholder="hasta" className={`${field} w-20`} />
+          <input type="number" name="edad_max" aria-label="Edad máxima" defaultValue={view.ageMax ?? ""} min={14} max={60} step={1} placeholder="hasta" className="field w-20" />
         </span>
       </fieldset>
       <div className="flex items-center gap-3">
-        <button type="submit" className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90">
+        <button type="submit" className="btn btn-primary">
           Aplicar
         </button>
         <Link href={clear} className="text-sm text-muted underline hover:text-ink">

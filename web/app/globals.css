@@ -2,17 +2,24 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Tema: neutros con un matiz frío, un solo acento azul apagado (enlaces, foco, sección activa) y un grafito para la acción principal.
+   Verde y rojo solo significan ganó y perdió. */
 :root {
   color-scheme: light;
   --bg: #f6f7f9;
   --surface: #ffffff;
-  --line: #e1e5eb;
-  --ink: #14181f;
-  --muted: #5a6473;
-  --accent: #0b5fb8;
-  --win: #14803c;
+  --wash: #eff1f5;
+  --line: #e2e6ec;
+  --line-strong: #c5ccd6;
+  --ink: #151b24;
+  --muted: #5b6573;
+  --primary: #1c2530;
+  --primary-hover: #2d3948;
+  --primary-ink: #ffffff;
+  --accent: #2a5f91;
+  --win: #1b7a43;
   --draw: #6b7585;
-  --loss: #c52a22;
+  --loss: #b8372f;
   --pitch: #eef2ec;
   --pitch-line: #b6c0b0;
   --pitch-stripe: rgba(20, 80, 30, 0.045);
@@ -21,15 +28,20 @@
 @media (prefers-color-scheme: dark) {
   :root {
     color-scheme: dark;
-    --bg: #0d1117;
-    --surface: #151a22;
-    --line: #2a313c;
-    --ink: #e8ecf1;
-    --muted: #9aa5b4;
-    --accent: #58a6ff;
-    --win: #3fb950;
+    --bg: #0e1218;
+    --surface: #151b23;
+    --wash: #1b222c;
+    --line: #2a323d;
+    --line-strong: #3a4452;
+    --ink: #e6eaf0;
+    --muted: #9aa5b3;
+    --primary: #e6eaf0;
+    --primary-hover: #f4f6f9;
+    --primary-ink: #10151c;
+    --accent: #78a9d9;
+    --win: #46a468;
     --draw: #8b95a5;
-    --loss: #f85149;
+    --loss: #e0605a;
     --pitch: #131a14;
     --pitch-line: #3a4a3c;
     --pitch-stripe: rgba(255, 255, 255, 0.03);
@@ -41,29 +53,110 @@ body {
   color: var(--ink);
 }
 
+/* Cifras: Plex Mono y tabulares, para que las columnas se alineen. */
 .num {
+  font-family: var(--font-mono), ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 
 a:focus-visible,
-button:focus-visible {
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 
+/* Botones y campos: una sola definición para todo el sitio. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+  .btn-secondary {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--wash);
+  }
+  /* El mejor (verde) y el peor (rojo) de una columna de la tabla de liga: color en el texto y en la tinta, y en negrita, para no depender solo del color. */
+  .cell-best {
+    color: var(--win);
+    font-weight: 600;
+    background-color: color-mix(in srgb, var(--win) 12%, transparent);
+  }
+  .cell-worst {
+    color: var(--loss);
+    font-weight: 600;
+    background-color: color-mix(in srgb, var(--loss) 12%, transparent);
+  }
+  .field {
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: 0.375rem 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--ink);
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  .field:hover {
+    border-color: var(--muted);
+  }
+}
+
 /* Colores para distinguir de dos a cuatro elementos en una comparación (club A y B, jugadores 1 a 4); no dependen de los colores de los clubes. */
 :root {
-  --cmp-1: #0b5fb8;
-  --cmp-2: #d9730d;
-  --cmp-3: #0f8f7e;
-  --cmp-4: #8a4fd1;
+  --cmp-1: #2a5f91;
+  --cmp-2: #c9701a;
+  --cmp-3: #1d8576;
+  --cmp-4: #7d52c4;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --cmp-1: #58a6ff;
-    --cmp-2: #f0a04b;
-    --cmp-3: #3ecfb9;
-    --cmp-4: #b894f0;
+    --cmp-1: #78a9d9;
+    --cmp-2: #e8a35c;
+    --cmp-3: #52c4b0;
+    --cmp-4: #b39be6;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }

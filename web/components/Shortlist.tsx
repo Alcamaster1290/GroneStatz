@@ -78,7 +78,7 @@ export function CompareShortlistLink({ season }: { season: number }) {
   if (ids.length < 2) return null;
   const chosen = ids.slice(0, MAX_COMPARED);
   return (
-    <Link href={playerCompareHref(chosen, season)} className="rounded-md border border-line bg-surface px-3 py-1.5 text-sm hover:text-ink">
+    <Link href={playerCompareHref(chosen, season)} className="btn btn-secondary">
       Comparar mi lista corta ({chosen.length})
     </Link>
   );

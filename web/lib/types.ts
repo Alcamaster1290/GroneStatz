@@ -69,6 +69,8 @@ export interface LeagueRow {
   xga: number | null;
   possession: number | null;
   shots: number | null;
+  /** Tiros recibidos: los que hicieron los rivales en esos mismos partidos. */
+  shots_against: number | null;
   shots_on_target: number | null;
   corners: number | null;
   saves: number | null;
@@ -206,6 +208,25 @@ export interface ContextRow extends AltitudeSplit {
 export interface TeamContexts {
   /** Por torneo y para los dos juntos («Acumulada»). Los niveles vienen todos, de más a menos exigente; las bandas, solo las que tienen partidos. */
   tournaments: Record<string, { rival_level: ContextRow[]; importance: ContextRow[]; unknown_level: number; unknown_importance: number }>;
+}
+
+/** Cómo le fue a un equipo en una temporada, por altitud de la sede, nivel del rival e importancia del partido (`/v1/teams/{id}/history`). */
+export interface TeamHistorySeason {
+  season: number;
+  base_altitude_m: number | null;
+  altitude: { llano: AltitudeSplit; altura: AltitudeSplit; unknown: number };
+  rival_level: ContextRow[];
+  importance: ContextRow[];
+  unknown_level: number;
+  unknown_importance: number;
+}
+
+export interface TeamHistoryData {
+  release_id: string;
+  team: Team;
+  tournament: string;
+  /** De la temporada más antigua a la más reciente; una temporada sin ese torneo no aparece. */
+  seasons: TeamHistorySeason[];
 }
 
 export interface TeamMatches {
@@ -353,6 +374,53 @@ export interface MatchMomentumData {
   points: MomentumPoint[];
   max_abs: number | null;
   dominance: { home: number; away: number; neutral: number } | null;
+}
+
+/** Un jugador que jugó, con sus minutos de entrada y salida (`/v1/matches/{id}/stints`). `minute_in` 0 es titular; `minute_out` nulo, que jugó hasta el final. */
+export interface StintPlayer {
+  player_id: number;
+  name: string;
+  short_name: string | null;
+  photo: string | null;
+  team_id: number;
+  shirt_number: number | null;
+  is_starter: boolean | null;
+  minute_in: number | null;
+  minute_out: number | null;
+  minutes: number | null;
+  exit_reason: "cambio" | "expulsion" | null;
+  /** «dechalaca»: el minuto exacto de la ficha; «estimado»: deducido de los minutos de SofaScore (las entradas pueden errar unos minutos). */
+  source: "dechalaca" | "estimado";
+  /** La ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). */
+  review: boolean;
+  position: string | null;
+  rating: number | null;
+}
+
+export interface StintChange {
+  minute: number;
+  side: "home" | "away";
+  approx: boolean;
+  in: number[];
+  out: number[];
+}
+
+export interface StintRed {
+  minute: number;
+  side: "home" | "away";
+  player_id: number;
+}
+
+export interface MatchStintsData {
+  release_id: string;
+  match_id: number;
+  teams: MatchTeams;
+  available: boolean;
+  missing_reason: string | null;
+  sources: { dechalaca: number; estimado: number; review: number };
+  players: { home: StintPlayer[]; away: StintPlayer[] };
+  changes: StintChange[];
+  reds: StintRed[];
 }
 
 export interface PositionPlayer {
@@ -721,6 +789,16 @@ export interface ClubCell {
   value: number | null;
   n: number;
   rank: number | null;
+  /** Clubes con dato en el contexto de este lado: el puesto es entre ellos. */
+  n_clubs: number;
+  /** Promedio de la liga en el contexto de este lado. */
+  league: number | null;
+}
+
+/** El contexto con que se midió a un club: condición y altura de la sede. */
+export interface ClubContext {
+  condition: LeagueCondition;
+  altitude: "todas" | "llano" | "altura";
 }
 
 export interface ClubMetric {
@@ -741,6 +819,7 @@ export interface CompareClubsData {
   tournament: string;
   condition: LeagueCondition;
   side: ClubSide;
+  contexts: { a: ClubContext; b: ClubContext };
   teams: { a: PlayerTeamRef; b: PlayerTeamRef };
   matches: { a: number; b: number };
   groups: { group: string; metrics: ClubMetric[] }[];

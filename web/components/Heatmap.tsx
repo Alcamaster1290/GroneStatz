@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useMemo, useRef, useState } from "react";
+import MethodNote from "@/components/MethodNote";
 import { PitchGround, PitchLines } from "@/components/PitchLines";
 import { pct } from "@/lib/format";
 import { FULL_PITCH, LANES, THIRDS, bandRange, heatCell, heatColor, zoneOf, zoneShares } from "@/lib/pitch";
@@ -69,7 +70,7 @@ export default function Heatmap({ cells, cols, rows, total, matches, caption }: 
               type="button"
               aria-pressed={smooth === value}
               onClick={() => setSmooth(value as boolean)}
-              className={`rounded-full border px-2.5 py-0.5 ${smooth === value ? "border-accent bg-accent font-semibold text-white" : "border-line bg-surface text-muted hover:text-ink"}`}
+              className={`rounded-md border px-2.5 py-0.5 transition-colors duration-150 ${smooth === value ? "border-primary bg-primary font-medium text-primary-ink" : "border-line-strong bg-surface text-muted hover:bg-wash hover:text-ink"}`}
             >
               {label as string}
             </button>
@@ -187,8 +188,11 @@ export default function Heatmap({ cells, cols, rows, total, matches, caption }: 
         <span>más toques</span>
       </div>
       <figcaption className="mt-1 text-xs text-muted">
-        {caption} · <span className="num">{total.toLocaleString("es-PE")}</span> puntos de <span className="num">{matches}</span> partidos. Los tercios y carriles siguen la cuadrícula; el carril derecho es el del jugador que ataca hacia la derecha.
+        {caption} · <span className="num">{total.toLocaleString("es-PE")}</span> puntos de <span className="num">{matches}</span> partidos.
       </figcaption>
+      <MethodNote title="Cómo leer el mapa">
+        <p>Los tercios y carriles siguen la cuadrícula; el carril derecho es el del jugador que ataca hacia la derecha.</p>
+      </MethodNote>
     </figure>
   );
 }

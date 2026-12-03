@@ -5,7 +5,7 @@ function Side({ metric, side, wins }: { metric: MatchStatMetric; side: "home" | 
   const cell = metric[side];
   return (
     <div className={side === "home" ? "text-right" : "text-left"}>
-      <span className={`num block text-base ${wins ? "font-bold text-ink" : "font-medium text-muted"}`}>{cellText(cell, metric)}</span>
+      <span className={`num block text-base ${wins ? "font-semibold text-ink" : "font-medium text-muted"}`}>{cellText(cell, metric)}</span>
       <span className="num block min-h-4 text-xs text-muted">{cellDetail(cell)}</span>
     </div>
   );
@@ -20,7 +20,7 @@ function Row({ metric }: { metric: MatchStatMetric }) {
       <div className="grid grid-cols-[4.25rem_1fr_4.25rem] items-center gap-x-3 sm:grid-cols-[6rem_1fr_6rem]">
         <Side metric={metric} side="home" wins={best === "home"} />
         <div className="min-w-0">
-          <p className="truncate text-center text-sm">
+          <p className="break-words text-center text-sm leading-snug">
             {metric.label}
             {metric.lower_is_better ? <span className="text-xs text-muted"> · menos es mejor</span> : null}
           </p>

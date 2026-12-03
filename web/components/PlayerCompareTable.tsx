@@ -39,7 +39,7 @@ export default function PlayerCompareTable({ data, removeHref }: { data: Compare
                     <span className="block text-xs text-muted">
                       {player.age !== null ? `${number(player.age, 0)} años · ` : ""}
                       {number(player.minutes)} min
-                      {player.eligible ? "" : " · muestra chica"}
+                      {player.eligible ? "" : " · sin percentil"}
                     </span>
                     {(removeHref ? removeHref(player.player_id) : playerCompareHref(ids.filter((id) => id !== player.player_id), data.season)) ? (
                       <Link href={(removeHref ? removeHref(player.player_id) : playerCompareHref(ids.filter((id) => id !== player.player_id), data.season))!} className="text-xs text-muted underline hover:text-ink" aria-label={`Quitar a ${player.name} de la comparación`}>
@@ -85,7 +85,7 @@ function GroupRows({ group, data }: { group: ComparePlayersData["groups"][number
             const best = metric.leader_id === player.player_id;
             return (
               <td key={player.player_id} className={`px-3 py-2 align-top ${best ? "bg-accent/10" : ""}`}>
-                <span className={`num block ${best ? "font-bold" : ""}`}>{metricText(cell?.value, metric.unit, 2)}</span>
+                <span className={`num block ${best ? "font-semibold" : ""}`}>{metricText(cell?.value, metric.unit, 2)}</span>
                 {cell?.percentile !== null && cell?.percentile !== undefined ? (
                   <span className="mt-1 flex items-center gap-2">
                     <span role="img" aria-label={`${player.name}, ${metric.label}: percentil ${shownPercentile(cell.percentile)}`} className="relative block h-2 flex-1 rounded-full bg-line">

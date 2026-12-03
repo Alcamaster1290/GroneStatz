@@ -29,11 +29,11 @@ function Card({ category, season }: { category: LeaderCategory; season: number }
               <span className="num w-4 shrink-0 text-xs text-muted">{index + 1}</span>
               <PlayerPhoto name={row.name} photo={row.photo} color={row.team?.color} size={index === 0 ? 36 : 28} />
               <div className="min-w-0 flex-1">
-                <Link href={`/jugadores/${slug(row.player_id, row.name)}?season=${season}`} className={`block truncate text-sm hover:underline ${index === 0 ? "font-semibold" : ""}`}>
+                <Link href={`/jugadores/${slug(row.player_id, row.name)}?season=${season}`} className={`block break-words text-sm leading-tight hover:underline ${index === 0 ? "font-semibold" : ""}`}>
                   {row.name}
                 </Link>
                 {row.team ? (
-                  <Link href={`/equipos/${slug(row.team.team_id, row.team.name)}?season=${season}`} className="flex items-center gap-1 truncate text-xs text-muted hover:underline">
+                  <Link href={`/equipos/${slug(row.team.team_id, row.team.name)}?season=${season}`} className="flex items-center gap-1 text-xs text-muted hover:underline">
                     <Crest team={row.team} size={12} />
                     {row.team.name}
                   </Link>
@@ -41,7 +41,7 @@ function Card({ category, season }: { category: LeaderCategory; season: number }
                   <span className="text-xs text-muted">—</span>
                 )}
               </div>
-              <span className={`num shrink-0 ${index === 0 ? "text-lg font-bold" : "text-sm font-semibold"}`}>{number(row.value, digits)}</span>
+              <span className={`num shrink-0 ${index === 0 ? "text-lg font-semibold" : "text-sm font-semibold"}`}>{number(row.value, digits)}</span>
             </li>
           ))}
         </ol>

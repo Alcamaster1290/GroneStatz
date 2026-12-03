@@ -7,7 +7,7 @@ export default function Header({ seasons, ligaHref }: { seasons: NavSeason[]; li
   return (
     <header className="border-b border-line bg-surface">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-1 px-4 py-3">
-        <Link href={ligaHref} className="text-lg font-bold tracking-tight">
+        <Link href={ligaHref} className="text-lg font-semibold tracking-tight">
           Grone<span className="text-accent">Stats</span>
         </Link>
         <HeaderNav seasons={seasons} />

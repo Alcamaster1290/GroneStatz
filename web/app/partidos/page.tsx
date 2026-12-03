@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import MatchFilters from "@/components/MatchFilters";
 import MatchesTable from "@/components/MatchesTable";
 import Pills from "@/components/Pills";
@@ -74,10 +75,7 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
   return (
     <div>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">Partidos · {view.season}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">
-          Todos los partidos de la temporada con su marcador, xG, posesión y tiros. Filtra por torneo, fecha, equipo (y su rival, condición y resultado) o busca por equipo, estadio, ciudad y árbitro. El marcador lleva al detalle del partido.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">Partidos · {view.season}</h1>
       </header>
 
       <div className="mb-6 space-y-3">
@@ -133,7 +131,7 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
       {pages > 1 ? (
         <nav aria-label="Páginas" className="mt-3 flex items-center justify-between text-sm">
           {view.page > 1 ? (
-            <Link href={pageHref(view.page - 1)} className="rounded-md border border-line bg-surface px-3 py-1.5 hover:text-ink">
+            <Link href={pageHref(view.page - 1)} className="btn btn-secondary">
               ← Anterior
             </Link>
           ) : (
@@ -143,7 +141,7 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
             Página {view.page} de {pages}
           </span>
           {view.page < pages ? (
-            <Link href={pageHref(view.page + 1)} className="rounded-md border border-line bg-surface px-3 py-1.5 hover:text-ink">
+            <Link href={pageHref(view.page + 1)} className="btn btn-secondary">
               Siguiente →
             </Link>
           ) : (
@@ -152,10 +150,10 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
         </nav>
       ) : null}
 
-      <p className="mt-3 max-w-4xl text-xs text-muted">
-        El xG es de nuestro modelo (suma de los tiros de cada equipo); la posesión y los tiros vienen de las estadísticas de equipo de la fuente de datos y un guion es un partido que no las trae. Los aplazados no tienen marcador; los anulados se
-        muestran atenuados y no cuentan en el resumen. Un partido aplazado figura en la fecha a la que pertenece.
-      </p>
+      <MethodNote>
+        <p>El xG es de nuestro modelo (suma de los tiros de cada equipo). La posesión y los tiros vienen de las estadísticas de equipo de la fuente de datos; un guion es un partido que no las trae.</p>
+        <p>Los aplazados no tienen marcador y figuran en su fecha; los anulados se muestran atenuados y no cuentan en el resumen.</p>
+      </MethodNote>
     </div>
   );
 }

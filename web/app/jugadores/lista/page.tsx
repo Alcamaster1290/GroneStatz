@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import Pills from "@/components/Pills";
 import PlayersTable from "@/components/PlayersTable";
 import { getJson } from "@/lib/api";
@@ -34,10 +35,7 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
   return (
     <div>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">Lista corta · {view.season}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">
-          Los jugadores que marcaste con ★. La lista se guarda en este navegador; la dirección de esta página lleva los jugadores, así que puedes copiarla y compartirla.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">Lista corta · {view.season}</h1>
         <nav aria-label="Pantallas relacionadas" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
             Todos los jugadores de {view.season}
@@ -79,7 +77,7 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
           </div>
           {data.rows.length >= 2 ? (
             <p className="mb-3 text-sm">
-              <Link href={playerCompareHref(data.rows.slice(0, MAX_COMPARED).map((row) => row.player_id), view.season)} className="rounded-md border border-line bg-surface px-3 py-1.5 hover:text-ink">
+              <Link href={playerCompareHref(data.rows.slice(0, MAX_COMPARED).map((row) => row.player_id), view.season)} className="btn btn-secondary">
                 Comparar {Math.min(data.rows.length, MAX_COMPARED)} jugadores
               </Link>
               <span className="ml-2 text-xs text-muted">Hay que elegir jugadores de la misma posición.</span>
@@ -91,7 +89,10 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
               {missing === 1 ? "1 jugador marcado no tiene" : `${missing} jugadores marcados no tienen`} estadísticas en {view.season}; prueba con otra temporada.
             </p>
           ) : null}
-          <p className="mt-3 max-w-4xl text-xs text-muted">Un guion es una estadística que la fuente no registró esa temporada, no un cero. Para ver el perfil por posición de cada uno, entra a su ficha.</p>
+          <MethodNote title="Sobre la lista">
+            <p>La lista se guarda en este navegador. La dirección de esta página lleva los jugadores: cópiala para compartirla.</p>
+            <p>Un guion es una estadística que la fuente no registró esa temporada, no un cero.</p>
+          </MethodNote>
         </>
       )}
     </div>

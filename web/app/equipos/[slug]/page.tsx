@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
 import MatchStrip from "@/components/MatchStrip";
@@ -8,16 +9,17 @@ import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import StatCard from "@/components/StatCard";
 import TeamContexts from "@/components/TeamContexts";
+import TeamHistory from "@/components/TeamHistory";
 import TeamStyle from "@/components/TeamStyle";
 import TitleChart from "@/components/TitleChart";
 import { ALTITUDE_CAUTION, pctText, recordText } from "@/lib/altitude";
-import { getJson } from "@/lib/api";
+import { getJson, getJsonSafe } from "@/lib/api";
 import { idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
-import type { SeasonInfo, TeamMatches, TeamPlayers, TeamStyle as TeamStyleData, TitleRace } from "@/lib/types";
+import type { SeasonInfo, TeamHistoryData, TeamMatches, TeamPlayers, TeamStyle as TeamStyleData, TitleRace } from "@/lib/types";
 
 type Props = { params: { slug: string }; searchParams: { season?: string; torneo?: string } };
 
@@ -45,9 +47,15 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const team = strip.team;
   const tournaments = Object.keys(strip.tournaments);
   const tournament = searchParams.torneo && tournaments.includes(searchParams.torneo) ? searchParams.torneo : tournaments.includes("Clausura") ? "Clausura" : tournaments[0];
-  const [race, style] = tournament
-    ? await Promise.all([getJson<TitleRace>(`/v1/teams/${id}/seasons/${season}/title-race?tournament=${tournament}`), getJson<TeamStyleData>(`/v1/teams/${id}/seasons/${season}/style?tournament=${tournament}`)])
-    : [null, null];
+  const [race, style, history] = tournament
+    ? await Promise.all([
+        getJson<TitleRace>(`/v1/teams/${id}/seasons/${season}/title-race?tournament=${tournament}`),
+        getJson<TeamStyleData>(`/v1/teams/${id}/seasons/${season}/style?tournament=${tournament}`),
+        getJsonSafe<TeamHistoryData>(`/v1/teams/${id}/history?tournament=${tournament}`), // si falla, la ficha sigue sin el historial
+      ])
+    : [null, null, null];
+  const historySeasons = history?.ok && history.data.seasons.length > 1 ? history.data.seasons : [];
+  const historyHref = (value: number) => `/equipos/${slug(team.team_id, team.name)}?season=${value}&torneo=${tournament}`;
   const matches = tournament ? strip.tournaments[tournament] : [];
   const played = matches.filter((match) => match.result !== null && match.status !== "annulled"); // un partido anulado no cuenta en ninguna tabla
   const wins = played.filter((match) => match.result === "G").length;
@@ -72,7 +80,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
       <header className="mb-5 flex flex-wrap items-center gap-4">
         <Crest team={team} size={64} />
         <div className="min-w-0">
-          <h1 className="text-2xl font-bold tracking-tight" style={{ borderBottom: `3px solid ${team.color ?? "var(--accent)"}`, display: "inline-block" }}>
+          <h1 className="text-2xl font-semibold tracking-tight" style={{ borderBottom: `3px solid ${team.color ?? "var(--accent)"}`, display: "inline-block" }}>
             {team.name}
           </h1>
           <p className="mt-1 text-sm text-muted">
@@ -121,9 +129,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
               <h2 id="por-altura" className="mb-1 text-lg font-semibold">
                 Según la altitud de la sede · {tournament}
               </h2>
-              <p className="mb-3 max-w-3xl text-sm text-muted">
-                Cómo le fue a {team.name} por la altitud del estadio donde se jugó: llano es menos de {thousands(strip.altitude?.cuts.llano_max_m ?? 1500)} m y altura, {thousands(strip.altitude?.cuts.altura_min_m ?? 2000)} m o más.
-              </p>
+              <div className="mb-3" />
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 {([["llano", "En el llano"], ["altura", "En la altura"]] as const).map(([band, label]) => {
                   const there = split[band];
@@ -145,13 +151,23 @@ export default async function TeamPage({ params, searchParams }: Props) {
                   );
                 })}
               </div>
-              <p className="mt-2 max-w-3xl text-xs text-muted">
-                {ALTITUDE_CAUTION}
-                {split.unknown > 0 ? ` ${split.unknown} ${split.unknown === 1 ? "partido jugado no tiene" : "partidos jugados no tienen"} altitud de la sede y no ${split.unknown === 1 ? "entra" : "entran"} en ninguno de los dos.` : ""}{" "}
-                <Link href={href("/altura", { season, torneo: tournament })} className="underline hover:text-ink">
+              <p className="mt-2 text-xs">
+                <Link href={href("/altura", { season, torneo: tournament })} className="text-muted underline hover:text-ink">
                   Ver el ranking de altura
                 </Link>
               </p>
+              {historySeasons.length > 0 ? (
+                <div className="mt-4">
+                  <TeamHistory block="altitud" seasons={historySeasons} current={season} team={team.name} hrefFor={historyHref} />
+                </div>
+              ) : null}
+              <MethodNote>
+                <p>{ALTITUDE_CAUTION}</p>
+                <p>
+                  Llano: menos de {thousands(strip.altitude?.cuts.llano_max_m ?? 1500)} m. Altura: {thousands(strip.altitude?.cuts.altura_min_m ?? 2000)} m o más.
+                  {split.unknown > 0 ? ` ${split.unknown} ${split.unknown === 1 ? "partido jugado no tiene" : "partidos jugados no tienen"} altitud de la sede y no ${split.unknown === 1 ? "entra" : "entran"} en ninguno de los dos.` : ""}
+                </p>
+              </MethodNote>
             </section>
           ) : null}
 
@@ -160,10 +176,15 @@ export default async function TeamPage({ params, searchParams }: Props) {
               <h2 id="contextos" className="mb-1 text-lg font-semibold">
                 Según el rival y la importancia · {tournament}
               </h2>
-              <p className="mb-3 max-w-3xl text-sm text-muted">
-                Cómo le fue a {team.name} contra cada nivel de rival (el nivel es fijo por club) y según cuántas derrotas podía permitirse para seguir llegando a los puntos que suele necesitar el campeón.
-              </p>
-              <TeamContexts team={team.name} rivalLevel={contexts.rival_level} importance={contexts.importance} unknownLevel={contexts.unknown_level} unknownImportance={contexts.unknown_importance} />
+              <div className="mb-3" />
+              <TeamContexts team={team.name} rivalLevel={contexts.rival_level} importance={contexts.importance} unknownLevel={contexts.unknown_level} unknownImportance={contexts.unknown_importance}>
+                {historySeasons.length > 0 ? (
+                  <div className="mt-5 grid grid-cols-1 gap-5 lg:grid-cols-2">
+                    <TeamHistory block="rival" seasons={historySeasons} current={season} team={team.name} hrefFor={historyHref} />
+                    <TeamHistory block="importancia" seasons={historySeasons} current={season} team={team.name} hrefFor={historyHref} />
+                  </div>
+                ) : null}
+              </TeamContexts>
             </section>
           ) : null}
 
@@ -172,7 +193,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
               <h2 id="estilo" className="mb-1 text-lg font-semibold">
                 Estilo de juego · {tournament}
               </h2>
-              <p className="mb-3 max-w-3xl text-sm text-muted">Cómo juega {team.name} y cómo cambia de un tramo del torneo a otro, en bloques de cinco partidos.</p>
+              <div className="mb-3" />
               <TeamStyle data={style} season={season} />
             </section>
           ) : null}
@@ -190,10 +211,10 @@ export default async function TeamPage({ params, searchParams }: Props) {
 
           <section className="mt-10">
             <h2 className="mb-1 text-lg font-semibold">Partido a partido · {tournament}</h2>
-            <p className="mb-3 max-w-3xl text-sm text-muted">
-              La importancia dice cuántas derrotas puede permitirse el equipo para seguir llegando a los 40 puntos que suele necesitar el campeón. Un * indica que ya no llegaba a 40 pero sí a 37, el campeón más bajo
-              observado. ⚠ marca la formación declarada cuando el número de defensas de los 11 titulares no coincide con ella.
-            </p>
+            <MethodNote title="Qué significan la importancia y las marcas">
+              <p>La importancia dice cuántas derrotas puede permitirse el equipo para seguir llegando a los 40 puntos que suele necesitar el campeón. Un * indica que ya no llegaba a 40 pero sí a 37, el campeón más bajo observado.</p>
+              <p>⚠ marca la formación declarada cuando el número de defensas de los 11 titulares no coincide con ella.</p>
+            </MethodNote>
             <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Bandas de importancia">
               {BAND_NAMES.map((name, index) => (
                 <li key={name} className="flex items-center gap-1.5">

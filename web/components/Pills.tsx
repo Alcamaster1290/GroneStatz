@@ -16,8 +16,8 @@ export default function Pills({ items, label, keepScroll = false }: { items: Pil
           href={item.href}
           scroll={keepScroll ? false : undefined}
           aria-current={item.active ? "page" : undefined}
-          className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-            item.active ? "border-accent bg-accent font-semibold text-white" : "border-line bg-surface text-muted hover:text-ink"
+          className={`rounded-md border px-3 py-1 text-sm transition-colors duration-150 ${
+            item.active ? "border-primary bg-primary font-medium text-primary-ink" : "border-line-strong bg-surface text-muted hover:bg-wash hover:text-ink"
           }`}
         >
           {item.label}

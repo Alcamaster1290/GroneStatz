@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import MethodNote from "@/components/MethodNote";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import { number, pct, slug } from "@/lib/format";
 import { NET_PITCH, SYNERGY_CAUTION, VERDICT_COLOR, VERDICT_LABEL, type Scope, edgeWidth, netPoint, pointsPair, synergyText, zoneText, zoneVerdict } from "@/lib/teammates";
@@ -216,7 +217,7 @@ export default function Teammates({ playerName, season, seasonData, career, init
                   setHover(null);
                   setAll(false);
                 }}
-                className={`rounded-full border px-2.5 py-0.5 ${scope === value ? "border-accent bg-accent font-semibold text-white" : "border-line bg-surface text-muted hover:text-ink"}`}
+                className={`rounded-md border px-2.5 py-0.5 transition-colors duration-150 ${scope === value ? "border-primary bg-primary font-medium text-primary-ink" : "border-line-strong bg-surface text-muted hover:bg-wash hover:text-ink"}`}
               >
                 {label}
               </button>
@@ -225,8 +226,11 @@ export default function Teammates({ playerName, season, seasonData, career, init
         ) : null}
         <p className="text-sm">
           <span className="num font-semibold">{data.total}</span> compañeros {careerScope ? "en toda su carrera" : `en ${data.season}`}
-          {data.total > mates.length ? `; se muestran los ${mates.length} con más minutos juntos` : ""}. La sinergia compara cómo le fue al equipo con los dos en la cancha frente a cuando solo estaba uno.
+          {data.total > mates.length ? `; se muestran los ${mates.length} con más minutos juntos` : ""}.
         </p>
+        <MethodNote title="Qué es la sinergia">
+          <p>Compara cómo le fue al equipo con los dos en la cancha frente a cuando solo estaba uno.</p>
+        </MethodNote>
         <ul className="mt-2 flex flex-col gap-1" aria-label="Compañeros">
           {listed.map((mate) => {
             const expanded = open === mate.player_id;
@@ -246,7 +250,7 @@ export default function Teammates({ playerName, season, seasonData, career, init
                   <PlayerPhoto name={mate.name} photo={mate.photo} color={mate.team?.color} size={28} />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-medium">{mate.name}</span>
-                    <span className="num block truncate text-muted">
+                    <span className="num block text-muted">
                       {number(mate.minutes_together)} min juntos · {mate.n_with} {mate.n_with === 1 ? "partido" : "partidos"}
                       {mate.eligible ? "" : " · pocos partidos"}
                     </span>
@@ -271,7 +275,7 @@ export default function Teammates({ playerName, season, seasonData, career, init
           })}
         </ul>
         {mates.length > FIRST ? (
-          <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="mt-2 rounded-md border border-line px-3 py-1 text-xs text-muted hover:text-ink">
+          <button type="button" onClick={() => setAll(!all)} aria-expanded={all} className="btn btn-secondary mt-2 px-3 py-0.5 text-xs">
             {all ? "Ver solo los 10 con más minutos" : `Ver los ${mates.length} compañeros`}
           </button>
         ) : null}

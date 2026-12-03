@@ -76,8 +76,8 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
             role="tab"
             aria-selected={item.tournament === current.tournament}
             onClick={() => pickTab(item.tournament)}
-            className={`rounded-full border px-3 py-1 text-sm transition-colors ${
-              item.tournament === current.tournament ? "border-accent bg-accent font-semibold text-white" : "border-line bg-surface text-muted hover:text-ink"
+            className={`rounded-md border px-3 py-1 text-sm transition-colors ${
+              item.tournament === current.tournament ? "border-primary bg-primary font-medium text-primary-ink" : "border-line-strong bg-surface text-muted hover:bg-wash hover:text-ink"
             }`}
           >
             {item.tournament === "Acumulada" ? "Acumulado" : item.tournament}
@@ -199,14 +199,14 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
         />
         <span className="num w-36 text-right">{roundLabel(current, round ?? last)}</span>
         {chosen !== undefined ? (
-          <button type="button" onClick={() => setPicked(null)} className="rounded-md border border-line px-2 py-0.5 text-xs text-muted hover:text-ink">
+          <button type="button" onClick={() => setPicked(null)} className="btn btn-secondary px-2 py-0.5 text-xs">
             Quitar corte
           </button>
         ) : null}
       </div>
 
       <p className="num mb-1 mt-3 text-xs text-muted">
-        {chosen !== undefined ? `Probabilidades en el corte: ${roundLabel(current, chosen)}` : round !== undefined ? `Tras la fecha ${round}` : `Tras la fecha ${shown}${current.complete ? " (final)" : ""}`} · pulsa el gráfico para elegir la fecha o un equipo para destacarlo
+        {chosen !== undefined ? `Probabilidades en el corte: ${roundLabel(current, chosen)}` : round !== undefined ? `Tras la fecha ${round}` : `Tras la fecha ${shown}${current.complete ? " (final)" : ""}`}
       </p>
       <ol className="grid grid-cols-1 gap-x-6 text-sm sm:grid-cols-2">
         {rows.map((row) => {
@@ -220,7 +220,7 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
                 className={`flex w-full items-center gap-2 rounded px-1 py-0.5 text-left hover:bg-line/50 ${active ? "font-semibold" : ""}`}
               >
                 <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: visible(row.team.color) }} />
-                <span className="min-w-0 flex-1 truncate">{row.team.name}</span>
+                <span className="min-w-0 flex-1 break-words leading-tight">{row.team.name}</span>
                 <span className="num text-xs text-muted">{row.points} pts</span>
                 <span className="num w-14 text-right">{pct(row.p)}</span>
               </button>

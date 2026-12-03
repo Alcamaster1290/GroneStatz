@@ -1,5 +1,6 @@
 import { pctText, recordText } from "@/lib/altitude";
-import { bandHint, CONTEXT_CAUTION, isSmall, unknownNote } from "@/lib/contexts";
+import MethodNote from "@/components/MethodNote";
+import { bandHint, CONTEXT_CAUTION, unknownNote } from "@/lib/contexts";
 import type { ContextRow } from "@/lib/types";
 
 function Table({ title, caption, rows, hint, firstColumn }: { title: string; caption: string; rows: ContextRow[]; hint?: (key: string) => string | null; firstColumn: string }) {
@@ -23,16 +24,13 @@ function Table({ title, caption, rows, hint, firstColumn }: { title: string; cap
             {rows.map((row) => {
               const note = hint?.(row.key);
               return (
-                <tr key={row.key} className={`border-b border-line last:border-0 ${row.played === 0 || isSmall(row.played) ? "text-muted" : ""}`}>
+                <tr key={row.key} className={`border-b border-line last:border-0 ${row.played === 0 ? "text-muted" : ""}`}>
                   <th scope="row" className="px-3 py-2 text-left font-medium">
                     {row.key}
                     {note ? <span className="block text-xs font-normal text-muted">{note}</span> : null}
                   </th>
-                  <td className="num px-2 py-2 text-right">
-                    {row.played}
-                    {isSmall(row.played) ? <span className="block text-xs">muestra chica</span> : null}
-                  </td>
-                  <td className="num px-2 py-2 text-right">{row.played === 0 ? "—" : recordText(row)}</td>
+                  <td className="num px-2 py-2 text-right">{row.played}</td>
+                  <td className="num whitespace-nowrap px-2 py-2 text-right">{row.played === 0 ? "—" : recordText(row)}</td>
                   <td className="num px-2 py-2 text-right">{row.played === 0 ? "—" : row.points}</td>
                   <td className="num px-2 py-2 text-right font-semibold">{row.played === 0 ? "—" : pctText(row.pct)}</td>
                   <td className="num px-2 py-2 text-right">{row.played === 0 ? "—" : `${row.goals_for}–${row.goals_against}`}</td>
@@ -53,12 +51,15 @@ export default function TeamContexts({
   importance,
   unknownLevel,
   unknownImportance,
+  children,
 }: {
   team: string;
   rivalLevel: ContextRow[];
   importance: ContextRow[];
   unknownLevel: number;
   unknownImportance: number;
+  /** Lo que va entre las tablas y la nota de método (el historial por temporada). */
+  children?: React.ReactNode;
 }) {
   const notes = [unknownNote(unknownLevel, "nivel del rival"), unknownNote(unknownImportance, "banda de importancia")].filter(Boolean);
   return (
@@ -67,10 +68,11 @@ export default function TeamContexts({
         <Table title="Según el nivel del rival" caption={`Récord de ${team} contra cada nivel de rival`} rows={rivalLevel} firstColumn="Rival" />
         <Table title="Según la importancia del partido" caption={`Récord de ${team} en cada banda de importancia`} rows={importance} hint={bandHint} firstColumn="Importancia" />
       </div>
-      <p className="mt-2 max-w-3xl text-xs text-muted">
-        {CONTEXT_CAUTION}
-        {notes.length ? ` ${notes.join(" ")}` : ""}
-      </p>
+      {children}
+      <MethodNote title="Cómo leer estas tablas">
+        <p>{CONTEXT_CAUTION}</p>
+        {notes.length ? <p>{notes.join(" ")}</p> : null}
+      </MethodNote>
     </div>
   );
 }

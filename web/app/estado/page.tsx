@@ -41,8 +41,7 @@ export default async function StatusPage() {
   return (
     <div>
       <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}` }, { label: "Estado de los datos" }]} />
-      <h1 className="text-2xl font-bold tracking-tight">Estado de los datos</h1>
-      <p className="mt-1 max-w-3xl text-sm text-muted">Qué hay, qué falta y por qué. Un hueco explicado no es una alarma: se registra con su motivo y su fuente.</p>
+      <h1 className="text-2xl font-semibold tracking-tight">Estado de los datos</h1>
       <nav aria-label="Pantallas relacionadas" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
         <Link href={`/partidos?season=${latest.season}`} className="text-muted underline hover:text-ink">
           Partidos de {latest.season}
@@ -68,7 +67,7 @@ export default async function StatusPage() {
 
       <section className="mt-10">
         <h2 className="mb-1 text-lg font-semibold">Cobertura por temporada</h2>
-        <p className="mb-3 text-sm text-muted">Partidos que tienen cada dato, sobre los partidos jugados con marcador normal (sin anulados ni adjudicados).</p>
+        <p className="mb-3 text-xs text-muted">Sobre los partidos jugados con marcador normal, sin anulados ni adjudicados.</p>
         <div className="overflow-x-auto rounded-lg border border-line bg-surface">
           <table className="w-full min-w-[720px] border-collapse text-sm">
             <caption className="sr-only">Cobertura de datos por temporada</caption>
@@ -116,9 +115,7 @@ export default async function StatusPage() {
 
       <section className="mt-10">
         <h2 className="mb-1 text-lg font-semibold">Qué falta y por qué</h2>
-        <p className="mb-3 max-w-3xl text-sm text-muted">
-          Cada hueco de cobertura se clasifica con el registro de scrapeo. Si la fuente respondió 404, el dato no existe en origen y no se puede recuperar. Los demás estados sí son accionables.
-        </p>
+        <p className="mb-3 text-xs text-muted">Si la fuente respondió 404, el dato no existe en origen y no se puede recuperar.</p>
         {status.actionable.length > 0 ? (
           <p className="mb-3 rounded-lg border border-loss/40 bg-loss/10 px-4 py-2 text-sm">
             Hay <span className="num font-semibold">{status.actionable.reduce((sum, row) => sum + row.pending + row.failed + row.blocked, 0)}</span> huecos recuperables (nunca pedidos, con error o bloqueados).

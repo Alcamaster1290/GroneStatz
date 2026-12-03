@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import AveragePositions from "@/components/AveragePositions";
 import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
@@ -8,15 +9,17 @@ import KeeperSaves from "@/components/KeeperSaves";
 import MatchStats from "@/components/MatchStats";
 import { ImportanceChip } from "@/components/MatchStrip";
 import MomentumChart from "@/components/MomentumChart";
+import StintsTimeline from "@/components/StintsTimeline";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import ShotMap from "@/components/ShotMap";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref, matchHref } from "@/lib/matches";
-import { keepersOf, tvMetrics } from "@/lib/matchView";
+import { keepersOf, MOMENTUM_WIDTH, momentumLayout, tvMetrics } from "@/lib/matchView";
 import { simHref } from "@/lib/simulator";
-import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData } from "@/lib/types";
+import { markersFrom, stintText, stintTitle } from "@/lib/stints";
+import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData, MatchStintsData, StintPlayer } from "@/lib/types";
 
 type Props = { params: { id: string } };
 
@@ -85,17 +88,22 @@ export default async function MatchPage({ params }: Props) {
   const { home, away } = match;
   const teamLink = (team: MatchSide["team"]) => (team ? `/equipos/${slug(team.team_id, team.name)}?season=${match.season}&torneo=${match.tournament}` : "#");
   // los demás partidos de la misma fecha, para pasar de uno a otro sin volver al catálogo
-  const [round, statsResult, momentumResult, positionsResult] = await Promise.all([
+  const [round, statsResult, momentumResult, positionsResult, stintsResult] = await Promise.all([
     match.round_number !== null
       ? getJson<MatchCatalog>(`/v1/seasons/${match.season}/matches?tournament=${match.tournament}&round=${match.round_number}&sort=date&order=asc&limit=30`)
       : Promise.resolve(null),
     getJsonSafe<MatchStatsData>(`/v1/matches/${id}/stats`),
     getJsonSafe<MatchMomentumData>(`/v1/matches/${id}/momentum`),
     getJsonSafe<MatchPositionsData>(`/v1/matches/${id}/positions`),
+    getJsonSafe<MatchStintsData>(`/v1/matches/${id}/stints`), // si falla o el partido no trae minutos, la ficha sigue sin esa parte
   ]);
   const stats = statsResult.ok && statsResult.data.available ? statsResult.data : null;
   const momentum = momentumResult.ok && momentumResult.data.available ? momentumResult.data : null;
   const positions = positionsResult.ok && positionsResult.data.available ? positionsResult.data : null;
+  const stints = stintsResult.ok && stintsResult.data.available ? stintsResult.data : null;
+  const stintOf = new Map((stints ? [...stints.players.home, ...stints.players.away] : []).map((item) => [item.player_id, item] as [number, StintPlayer]));
+  const markers = markersFrom(stints, shots);
+  const momentumScale = momentum ? momentumLayout(momentum.points, momentum.max_abs ?? 0, MOMENTUM_WIDTH, 220).xMax : 91;
   const homeId = home.team?.team_id;
   const awayId = away.team?.team_id;
   const homeName = home.team?.name ?? "Local";
@@ -118,17 +126,17 @@ export default async function MatchPage({ params }: Props) {
       <h1 className="sr-only">
         {home.team?.name} contra {away.team?.name}
       </h1>
-      <div className="my-4 grid grid-cols-[1fr_auto_1fr] items-center gap-4 rounded-lg border border-line bg-surface p-5">
-        <Link href={teamLink(home.team)} className="flex items-center justify-end gap-3 text-right text-lg font-semibold hover:underline sm:text-2xl">
-          <span className="min-w-0 truncate">{home.team?.name}</span>
+      <div className="my-4 grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 rounded-lg border border-line bg-surface p-3 sm:gap-4 sm:p-5">
+        <Link href={teamLink(home.team)} className="flex min-w-0 flex-col-reverse items-center gap-2 text-center text-base font-semibold hover:underline sm:flex-row sm:justify-end sm:gap-3 sm:text-right sm:text-2xl">
+          <span className="min-w-0 break-words">{home.team?.name}</span>
           <Crest team={home.team} size={48} />
         </Link>
-        <p className="num text-3xl font-bold sm:text-4xl" aria-label={`Marcador ${home.score ?? "sin dato"} a ${away.score ?? "sin dato"}`}>
+        <p className="num text-3xl font-semibold sm:text-4xl" aria-label={`Marcador ${home.score ?? "sin dato"} a ${away.score ?? "sin dato"}`}>
           {home.score ?? "–"} – {away.score ?? "–"}
         </p>
-        <Link href={teamLink(away.team)} className="flex items-center gap-3 text-lg font-semibold hover:underline sm:text-2xl">
+        <Link href={teamLink(away.team)} className="flex min-w-0 flex-col items-center gap-2 text-center text-base font-semibold hover:underline sm:flex-row sm:gap-3 sm:text-left sm:text-2xl">
           <Crest team={away.team} size={48} />
-          <span className="min-w-0 truncate">{away.team?.name}</span>
+          <span className="min-w-0 break-words">{away.team?.name}</span>
         </Link>
       </div>
       <p className="text-sm text-muted">
@@ -186,12 +194,11 @@ export default async function MatchPage({ params }: Props) {
         <h2 id="transmision-titulo" className="mb-1 text-lg font-semibold">
           En la transmisión
         </h2>
-        <p className="mb-3 text-sm text-muted">Lo que se ve en pantalla durante el partido: posesión, xG, tiros, tiros al arco, córners, atajadas, faltas y amarillas.</p>
         {stats && headline.length > 0 ? (
           <div className="max-w-3xl">
             <DuelLegend home={home} away={away} />
             <MatchStats metrics={headline} label="Estadísticas de la transmisión" />
-            {!stats.detailed ? <p className="mt-2 text-xs text-muted">Este partido solo trae las estadísticas básicas de la fuente de datos: faltan las atajadas, los pases, los duelos y la defensa.</p> : null}
+            {!stats.detailed ? <p className="mt-2 text-xs text-muted">Solo estadísticas básicas: faltan atajadas, pases, duelos y defensa.</p> : null}
           </div>
         ) : (
           <Empty>Este partido no tiene estadísticas de equipo en el origen.</Empty>
@@ -202,8 +209,16 @@ export default async function MatchPage({ params }: Props) {
         <h2 id="impulso-titulo" className="mb-1 text-lg font-semibold">
           Quién llevó el partido
         </h2>
-        <p className="mb-3 text-sm text-muted">Impulso minuto a minuto según la fuente de datos: cuánto empujó cada equipo, no los goles.</p>
-        {momentum ? <MomentumChart data={momentum} home={homeName} away={awayName} /> : <Empty>Este partido no tiene curva de impulso en el origen.</Empty>}
+        <div className="max-w-[936px]">
+          {momentum ? (
+            <div className="sm:pl-[11rem]">
+              <MomentumChart data={momentum} home={homeName} away={awayName} markers={markers} />
+            </div>
+          ) : (
+            <Empty>Este partido no tiene curva de impulso en el origen.</Empty>
+          )}
+          {stints ? <StintsTimeline data={stints} home={homeName} away={awayName} season={match.season} xMax={momentumScale} /> : null}
+        </div>
       </section>
 
       <section className="mt-10 scroll-mt-4" id="tiros">
@@ -242,10 +257,10 @@ export default async function MatchPage({ params }: Props) {
         <h2 id="estadisticas-titulo" className="mb-1 text-lg font-semibold">
           Todas las estadísticas
         </h2>
-        <p className="mb-3 text-sm text-muted">
-          Las estadísticas de equipo de la fuente de datos por grupo y el xG de nuestro modelo. Un guion es que el partido no trae ese dato; la fuente omite lo que vale cero y aquí se cuenta como 0 solo en los partidos con estadísticas
-          detalladas. Si menos es mejor (faltas, tarjetas, pérdidas), la barra más corta gana.
-        </p>
+        <MethodNote>
+          <p>Estadísticas de equipo de la fuente de datos por grupo y xG de nuestro modelo. Un guion es que el partido no trae ese dato.</p>
+          <p>La fuente omite lo que vale cero; aquí se cuenta como 0 solo en los partidos con estadísticas detalladas. Si menos es mejor (faltas, tarjetas, pérdidas), la barra más corta gana.</p>
+        </MethodNote>
         {stats ? (
           <>
             <DuelLegend home={home} away={away} />
@@ -288,7 +303,7 @@ export default async function MatchPage({ params }: Props) {
                       <th scope="col" className="px-3 py-1.5">
                         Jugador
                       </th>
-                      {["Min", "G", "A", "Rating"].map((heading) => (
+                      {["Min", ...(stints ? ["Entró/Salió"] : []), "G", "A", "Rating"].map((heading) => (
                         <th key={heading} scope="col" className="px-2 py-1.5 text-right">
                           {heading}
                         </th>
@@ -303,11 +318,16 @@ export default async function MatchPage({ params }: Props) {
                           <td className="px-3 py-1.5">
                             <Link href={`/jugadores/${slug(player.player_id, player.name)}?season=${match.season}`} className="flex items-center gap-2 hover:underline">
                               <PlayerPhoto name={player.name} photo={player.photo} color={side.team?.color} size={26} />
-                              <span className="truncate">{player.name}</span>
+                              <span className="break-words">{player.name}</span>
                               <span className="text-xs text-muted">{player.position ? (POSITION_LABEL[player.position] ?? player.position) : ""}</span>
                             </Link>
                           </td>
                           <td className="num px-2 py-1.5 text-right">{number(player.minutesplayed)}</td>
+                          {stints ? (
+                            <td className="num px-2 py-1.5 text-right text-xs" title={stintOf.has(player.player_id) ? stintTitle(stintOf.get(player.player_id)!) : undefined}>
+                              {stintOf.has(player.player_id) ? stintText(stintOf.get(player.player_id)!).move || "—" : "—"}
+                            </td>
+                          ) : null}
                           {/* quien no entró no tiene goles ni asistencias que mostrar: un 0 sería un dato inventado */}
                           <td className="num px-2 py-1.5 text-right">{(player.minutesplayed ?? 0) > 0 ? number(player.goals) : "—"}</td>
                           <td className="num px-2 py-1.5 text-right">{(player.minutesplayed ?? 0) > 0 ? number(player.assists) : "—"}</td>
@@ -337,11 +357,11 @@ export default async function MatchPage({ params }: Props) {
                 >
                   <span className="flex min-w-0 items-center gap-1.5">
                     <Crest team={other.home} size={18} />
-                    <span className="truncate">{other.home.name}</span>
+                    <span className="break-words">{other.home.name}</span>
                   </span>
-                  <span className="num shrink-0 font-bold">{other.home_score !== null && other.away_score !== null ? `${other.home_score} – ${other.away_score}` : "vs"}</span>
+                  <span className="num shrink-0 font-semibold">{other.home_score !== null && other.away_score !== null ? `${other.home_score} – ${other.away_score}` : "vs"}</span>
                   <span className="flex min-w-0 items-center justify-end gap-1.5">
-                    <span className="truncate">{other.away.name}</span>
+                    <span className="break-words">{other.away.name}</span>
                     <Crest team={other.away} size={18} />
                   </span>
                 </Link>

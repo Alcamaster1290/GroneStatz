@@ -69,7 +69,7 @@ export default function PointsRace({ data, season }: { data: PointsRaceData; sea
           <button
             type="button"
             onClick={toggle}
-            className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90"
+            className="btn btn-primary"
             aria-label={playing ? "Pausar la animación" : frame >= total ? "Reproducir la animación desde la primera jornada" : "Reproducir la animación"}
           >
             {playing ? "❚❚ Pausa" : frame >= total ? "▶ Reproducir" : "▶ Seguir"}
@@ -80,14 +80,14 @@ export default function PointsRace({ data, season }: { data: PointsRaceData; sea
               setPlaying(false);
               setFrame(1);
             }}
-            className="rounded-md border border-line px-3 py-1.5 text-sm text-muted hover:text-ink"
+            className="btn btn-secondary"
             aria-label="Volver a la primera jornada"
           >
             ⏮ Inicio
           </button>
           <label className="flex items-center gap-1 text-xs text-muted">
             Velocidad
-            <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))} className="rounded-md border border-line bg-surface px-1.5 py-1 text-sm text-ink">
+            <select value={speed} onChange={(event) => setSpeed(Number(event.target.value))} className="field py-1">
               {SPEEDS.map((value) => (
                 <option key={value} value={value}>
                   {value}×
@@ -121,13 +121,13 @@ export default function PointsRace({ data, season }: { data: PointsRaceData; sea
               >
                 <span className="num w-5 shrink-0 text-right text-xs text-muted">{team.pos[index]}</span>
                 <Crest team={team} size={20} />
-                <span className="w-24 shrink-0 truncate text-xs font-medium sm:w-44 sm:text-sm">{team.name}</span>
+                <span className="w-24 shrink-0 break-words text-xs font-medium leading-tight sm:w-44 sm:text-sm">{team.name}</span>
                 <span className="relative flex h-5 min-w-0 flex-1 items-center">
                   <span
                     className="block h-full rounded-r-sm"
                     style={{ width: `${barWidth(points, maxPoints)}%`, minWidth: 2, background: visible(team.color), transition: widthTransition, outline: focus === team.team_id ? "2px solid var(--ink)" : "none", outlineOffset: 1 }}
                   />
-                  <span className="num ml-1.5 shrink-0 text-xs font-bold sm:text-sm">{points}</span>
+                  <span className="num ml-1.5 shrink-0 text-xs font-semibold sm:text-sm">{points}</span>
                   {game ? (
                     <span className={`num ml-1.5 shrink-0 rounded px-1 text-[11px] ${game.pts === 3 ? "bg-win/15 text-win" : game.pts === 1 ? "bg-draw/15 text-muted" : "bg-loss/15 text-loss"}`} title={summarize(data, team, frame)}>
                       {gainText(game)}
@@ -181,13 +181,11 @@ export default function PointsRace({ data, season }: { data: PointsRaceData; sea
           </>
         ) : leader ? (
           <span className="text-muted">
-            Líder tras la jornada {frame}: <strong className="text-ink">{leader.name}</strong> con {leader.points[frame - 1]} puntos. Pulsa un equipo para seguirlo.
+            Líder tras la jornada {frame}: <strong className="text-ink">{leader.name}</strong> con {leader.points[frame - 1]} puntos.
           </span>
         ) : null}
       </p>
-      <p className="mt-1 text-xs text-muted">
-        {data.note} Los puestos desempatan por diferencia de gol y goles a favor; el último cuadro es la tabla oficial.
-      </p>
+      <p className="mt-1 text-xs text-muted">{data.note}</p>
     </section>
   );
 }

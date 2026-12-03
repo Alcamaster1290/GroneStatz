@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
 import { ALTITUDE_CAUTION, effectText, pctText, recordText } from "@/lib/altitude";
@@ -128,11 +129,7 @@ export default async function AlturaPage({ searchParams }: { searchParams: RawSe
   return (
     <div>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">Partidos en altura · {season}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">
-          Cómo les va a los clubes de altura cuando juegan en el llano y a los de llano cuando juegan en la altura. Cada partido cuenta según la altitud del estadio donde se jugó: llano es menos de {thousands(report.cuts.llano_max_m)} m y altura,{" "}
-          {thousands(report.cuts.altura_min_m)} m o más.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">Partidos en altura · {season}</h1>
         <nav aria-label="Más sobre la altura" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
           <Link href={`/liga/${season}/${tournament}?altura=llano`} className="text-muted underline hover:text-ink">
             Tabla de la liga solo con partidos de llano
@@ -168,7 +165,7 @@ export default async function AlturaPage({ searchParams }: { searchParams: RawSe
         <h2 id="altos" className="text-lg font-semibold">
           Clubes de altura en el llano
         </h2>
-        <p className="mb-3 mt-1 max-w-3xl text-sm text-muted">Clubes con sede habitual de {thousands(report.cuts.altura_min_m)} m o más, contando solo sus partidos en estadios de llano. Pulsa un club para ver sus partidos.</p>
+        <p className="mb-3 mt-1 text-xs text-muted">Sede habitual de {thousands(report.cuts.altura_min_m)} m o más · solo sus partidos en el llano</p>
         <ClubList
           clubs={report.high_clubs}
           report={report}
@@ -181,7 +178,7 @@ export default async function AlturaPage({ searchParams }: { searchParams: RawSe
         <h2 id="bajos" className="text-lg font-semibold">
           Clubes de llano en la altura
         </h2>
-        <p className="mb-3 mt-1 max-w-3xl text-sm text-muted">Clubes con sede habitual de menos de {thousands(report.cuts.llano_max_m)} m, contando solo sus partidos en estadios de altura.</p>
+        <p className="mb-3 mt-1 text-xs text-muted">Sede habitual de menos de {thousands(report.cuts.llano_max_m)} m · solo sus partidos en la altura</p>
         <ClubList
           clubs={report.low_clubs}
           report={report}
@@ -190,11 +187,16 @@ export default async function AlturaPage({ searchParams }: { searchParams: RawSe
         />
       </section>
 
-      <p className="max-w-3xl text-xs text-muted">
-        {ALTITUDE_CAUTION} Un efecto positivo quiere decir que el club saca menos puntos en ese contexto que de local; si un club no tiene partidos de local en una sede de su tipo, no hay efecto. Se consideraron {report.matches_considered} partidos jugados
-        {report.unknown_matches > 0 ? `; ${report.unknown_matches} ${report.unknown_matches === 1 ? "no tiene" : "no tienen"} altitud de la sede y no ${report.unknown_matches === 1 ? "entra" : "entran"} en ningún contexto` : ""}. La sede habitual es la mediana de la altitud de los
-        partidos de local del club en la temporada.
-      </p>
+      <MethodNote>
+        <p>
+          {ALTITUDE_CAUTION} Llano: menos de {thousands(report.cuts.llano_max_m)} m. Altura: {thousands(report.cuts.altura_min_m)} m o más, según la altitud del estadio donde se jugó.
+        </p>
+        <p>Un efecto positivo quiere decir que el club saca menos puntos en ese contexto que de local; sin partidos de local en una sede de su tipo no hay efecto. La sede habitual es la mediana de la altitud de sus partidos de local.</p>
+        <p>
+          Se consideraron {report.matches_considered} partidos jugados
+          {report.unknown_matches > 0 ? `; ${report.unknown_matches} ${report.unknown_matches === 1 ? "no tiene" : "no tienen"} altitud de la sede y no ${report.unknown_matches === 1 ? "entra" : "entran"} en ningún contexto` : ""}.
+        </p>
+      </MethodNote>
     </div>
   );
 }

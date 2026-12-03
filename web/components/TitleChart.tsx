@@ -63,7 +63,7 @@ export default function TitleChart({ teams, highlightId }: { teams: TitleSeries[
           {teams.map((team) => (
             <li key={team.team_id} className={`flex items-center gap-2 ${team.team_id === highlightId ? "font-semibold" : ""}`}>
               <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: visible(team.color) }} />
-              <span className="min-w-0 flex-1 truncate">{team.name}</span>
+              <span className="min-w-0 flex-1 break-words leading-tight">{team.name}</span>
               <span className="num text-muted">{team.final_points ?? "—"} pts</span>
               <span className="num w-14 text-right">{pct(team.series[team.series.length - 1].p_title)}</span>
             </li>

@@ -35,7 +35,7 @@ function Candidate({ row, season, href, chosen, full }: { row: PlayersData["rows
       ) : full ? (
         <span className="text-xs text-muted">máximo</span>
       ) : (
-        <Link href={href} className="rounded-md border border-line px-2 py-1 text-xs hover:border-accent hover:text-ink" aria-label={`Comparar con ${row.name}`}>
+        <Link href={href} className="btn btn-secondary px-2 py-0.5 text-xs" aria-label={`Comparar con ${row.name}`}>
           Comparar
         </Link>
       )}
@@ -113,7 +113,7 @@ export default function PeerCompare({
       <div>
         <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-muted">Con quién comparar</h3>
         <p className="mb-2 text-xs text-muted">
-          Los sugeridos son los {peers.role_label?.toLowerCase()}s de la temporada con el perfil por 90 más cercano. Pulsa uno para quitarlo o ponerlo; hasta {peers.max_peers} a la vez.
+          Los {peers.role_label?.toLowerCase()}s con el perfil por 90 más cercano; hasta {peers.max_peers} a la vez.
         </p>
         {peers.suggested.length > 0 ? (
           <ul className="flex flex-wrap gap-2" aria-label="Jugadores parecidos sugeridos">
@@ -136,7 +136,7 @@ export default function PeerCompare({
             })}
           </ul>
         ) : (
-          <p className="text-sm text-muted">Sin parecidos sugeridos: se buscan solo entre quienes tienen minutos suficientes en su posición. Igual puedes elegir a otros abajo.</p>
+          <p className="text-sm text-muted">Sin parecidos sugeridos. Puedes elegir a otros abajo.</p>
         )}
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
           <Link href={only(null)} className="text-muted underline hover:text-ink">
@@ -200,7 +200,7 @@ export default function PeerCompare({
               </h3>
               <PlayerCompareTable data={peers.stats} removeHref={(id) => (id === peers.player_id ? null : next(id))} />
               <p className="mt-2 text-xs text-muted">
-                El percentil es frente a su propia posición en la temporada ({peers.stats.min_minutes}+ minutos). El mejor de cada fila va resaltado.{" "}
+                Percentil frente a su posición ({peers.stats.min_minutes}+ minutos); el mejor de cada fila va resaltado.{" "}
                 <Link href={`/comparador/jugadores?season=${season}&ids=${[peers.player_id, ...comparedIds].slice(0, 4).join(",")}`} className="underline hover:text-ink">
                   Abrir en el comparador
                 </Link>
@@ -214,7 +214,7 @@ export default function PeerCompare({
         <h3 id="parecidos-agregar" className="text-sm font-semibold">
           Comparar con otro jugador
         </h3>
-        <p className="mb-3 mt-1 text-xs text-muted">Busca a cualquier {peers.role_label?.toLowerCase()} de la temporada o elige de tu lista corta. Solo se compara con jugadores de la misma posición.</p>
+        <p className="mb-3 mt-1 text-xs text-muted">Busca a cualquier {peers.role_label?.toLowerCase()} de la temporada o elige de tu lista corta.</p>
         <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           <div>
             <form method="get" action={path} className="flex flex-wrap items-end gap-2">
@@ -223,9 +223,9 @@ export default function PeerCompare({
               {view.vs !== null ? <input type="hidden" name="vs" value={view.vs.length > 0 ? view.vs.join(",") : "-"} /> : null}
               <label className="min-w-0 flex-1 text-sm">
                 <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Buscar por nombre</span>
-                <input name="buscar" defaultValue={view.search} placeholder="Nombre del jugador" maxLength={60} className="w-full rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink" />
+                <input name="buscar" defaultValue={view.search} placeholder="Nombre del jugador" maxLength={60} className="field w-full" />
               </label>
-              <button type="submit" className="rounded-md bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:opacity-90">
+              <button type="submit" className="btn btn-primary">
                 Buscar
               </button>
             </form>

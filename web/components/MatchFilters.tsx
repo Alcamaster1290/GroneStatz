@@ -4,7 +4,6 @@ import type { MatchView } from "@/lib/matches";
 import { href } from "@/lib/query";
 import type { Team } from "@/lib/types";
 
-const field = "rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink placeholder:text-muted";
 const label = "flex flex-col gap-1 text-xs uppercase tracking-wide text-muted";
 
 /** Formulario GET: funciona sin JavaScript y deja los filtros en la URL. La condición, el resultado y el rival son del equipo elegido. */
@@ -18,11 +17,11 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       {view.dir !== "desc" ? <input type="hidden" name="dir" value={view.dir} /> : null}
       <label className={`${label} min-w-[12rem] flex-1`}>
         Buscar
-        <input type="search" name="q" defaultValue={view.q} maxLength={80} placeholder="Equipo, estadio, ciudad o árbitro" className={field} />
+        <input type="search" name="q" defaultValue={view.q} maxLength={80} placeholder="Equipo, estadio, ciudad o árbitro" className="field" />
       </label>
       <label className={label}>
         Torneo
-        <select name="torneo" defaultValue={view.tournament ?? ""} className={field}>
+        <select name="torneo" defaultValue={view.tournament ?? ""} className="field">
           <option value="">Toda la temporada</option>
           <option value="Apertura">Apertura</option>
           <option value="Clausura">Clausura</option>
@@ -30,7 +29,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Fecha
-        <select name="fecha" defaultValue={view.round ?? ""} className={field}>
+        <select name="fecha" defaultValue={view.round ?? ""} className="field">
           <option value="">Todas</option>
           {Array.from({ length: rounds }, (_, index) => index + 1).map((round) => (
             <option key={round} value={round}>
@@ -41,7 +40,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Equipo
-        <select name="equipo" defaultValue={view.team ?? ""} className={field}>
+        <select name="equipo" defaultValue={view.team ?? ""} className="field">
           <option value="">Todos</option>
           {teams.map((team) => (
             <option key={team.team_id} value={team.team_id}>
@@ -52,7 +51,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Contra
-        <select name="rival" defaultValue={view.rival ?? ""} className={field} title="Solo con un equipo elegido">
+        <select name="rival" defaultValue={view.rival ?? ""} className="field" title="Solo con un equipo elegido">
           <option value="">Cualquiera</option>
           {teams.map((team) => (
             <option key={team.team_id} value={team.team_id}>
@@ -63,7 +62,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Condición
-        <select name="cond" defaultValue={view.cond} className={field} title="Solo con un equipo elegido">
+        <select name="cond" defaultValue={view.cond} className="field" title="Solo con un equipo elegido">
           <option value="general">Local y visita</option>
           <option value="local">De local</option>
           <option value="visita">De visita</option>
@@ -71,7 +70,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Altura de la sede
-        <select name="altura" defaultValue={view.alt} className={field} title={ALTITUDE_HINT}>
+        <select name="altura" defaultValue={view.alt} className="field" title={ALTITUDE_HINT}>
           {ALTITUDES.map(([key, name]) => (
             <option key={key} value={key}>
               {name}
@@ -81,7 +80,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Resultado
-        <select name="res" defaultValue={view.res ? resultUrl[view.res] : ""} className={field} title="Del equipo elegido">
+        <select name="res" defaultValue={view.res ? resultUrl[view.res] : ""} className="field" title="Del equipo elegido">
           <option value="">Cualquiera</option>
           <option value="ganado">Ganó</option>
           <option value="empatado">Empató</option>
@@ -90,7 +89,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Estado
-        <select name="estado" defaultValue={stateUrl[view.state]} className={field}>
+        <select name="estado" defaultValue={stateUrl[view.state]} className="field">
           <option value="todos">Todos</option>
           <option value="jugados">Jugados</option>
           <option value="pendientes">Pendientes</option>
@@ -98,21 +97,20 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
       </label>
       <label className={label}>
         Desde
-        <input type="date" name="desde" defaultValue={view.from} className={field} />
+        <input type="date" name="desde" defaultValue={view.from} className="field" />
       </label>
       <label className={label}>
         Hasta
-        <input type="date" name="hasta" defaultValue={view.to} className={field} />
+        <input type="date" name="hasta" defaultValue={view.to} className="field" />
       </label>
       <div className="flex items-center gap-3">
-        <button type="submit" className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90">
+        <button type="submit" className="btn btn-primary">
           Aplicar
         </button>
         <Link href={href(baseHref, { season: view.season })} className="text-sm text-muted underline hover:text-ink">
           Limpiar
         </Link>
       </div>
-      <p className="basis-full text-xs text-muted">La condición, el resultado y «contra» se aplican al equipo elegido. {ALTITUDE_HINT}</p>
     </form>
   );
 }

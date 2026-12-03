@@ -1,6 +1,6 @@
 import Link from "next/link";
 import StatCard from "@/components/StatCard";
-import { CLEAN_SHEET_CAUTION, cleanSheetsText, shareText, SMALL_WITHOUT, withoutHint } from "@/lib/cleanSheets";
+import { CLEAN_SHEET_CAUTION, cleanSheetsText, shareText, withoutHint } from "@/lib/cleanSheets";
 import { number, shortDate } from "@/lib/format";
 import { matchHref } from "@/lib/matches";
 import type { PlayerCleanSheets } from "@/lib/types";
@@ -10,8 +10,6 @@ export default function CleanSheets({ data, playerName, season }: { data: Player
   const summary = data.summary;
   if (summary === null) return <p className="text-muted">Sin partidos jugados de {playerName} en {season}.</p>;
   const { with: withHim, without } = summary;
-  const dimWith = withHim.matches < 6;
-  const dimWithout = without.matches < SMALL_WITHOUT;
   const games = data.games.filter((game) => game.season === season);
   return (
     <div>
@@ -19,12 +17,12 @@ export default function CleanSheets({ data, playerName, season }: { data: Player
         Partidos en que {playerName} jugó {data.min_minutes} minutos o más y su equipo no recibió gol.
       </p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <StatCard label="Vallas invictas" value={cleanSheetsText(withHim)} hint={withHim.matches === 0 ? `ningún partido con ${data.min_minutes}+ min` : `${shareText(withHim)} de los partidos con ${data.min_minutes}+ min`} dim={dimWith} />
-        <StatCard label="Goles recibidos con él" value={number(withHim.goals_against_per_match, 2)} hint={withHim.matches === 0 ? undefined : `por partido · ${withHim.goals_against} en ${withHim.matches}`} dim={dimWith} />
+        <StatCard label="Vallas invictas" value={cleanSheetsText(withHim)} hint={withHim.matches === 0 ? `ningún partido con ${data.min_minutes}+ min` : `${shareText(withHim)} de los partidos con ${data.min_minutes}+ min`} />
+        <StatCard label="Goles recibidos con él" value={number(withHim.goals_against_per_match, 2)} hint={withHim.matches === 0 ? undefined : `por partido · ${withHim.goals_against} en ${withHim.matches}`} />
         {without.matches > 0 ? (
           <>
-            <StatCard label="Vallas sin él" value={cleanSheetsText(without)} hint={withoutHint(without)} dim={dimWithout} />
-            <StatCard label="Goles recibidos sin él" value={number(without.goals_against_per_match, 2)} hint={`por partido · ${without.goals_against} en ${without.matches}`} dim={dimWithout} />
+            <StatCard label="Vallas sin él" value={cleanSheetsText(without)} hint={withoutHint(without)} />
+            <StatCard label="Goles recibidos sin él" value={number(without.goals_against_per_match, 2)} hint={`por partido · ${without.goals_against} en ${without.matches}`} />
           </>
         ) : null}
       </div>

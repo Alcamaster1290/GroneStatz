@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import MethodNote from "@/components/MethodNote";
 import { useState } from "react";
 import { formatDate, number, pct } from "@/lib/format";
 import { matchHref } from "@/lib/matches";
@@ -125,7 +126,7 @@ export default function PositionPitch({ season, seasonData, career }: { season: 
                   setHover(null);
                   setOpen(null);
                 }}
-                className={`rounded-full border px-2.5 py-0.5 ${scope === value ? "border-accent bg-accent font-semibold text-white" : "border-line bg-surface text-muted hover:text-ink"}`}
+                className={`rounded-md border px-2.5 py-0.5 transition-colors duration-150 ${scope === value ? "border-primary bg-primary font-medium text-primary-ink" : "border-line-strong bg-surface text-muted hover:bg-wash hover:text-ink"}`}
               >
                 {label}
               </button>
@@ -165,7 +166,7 @@ export default function PositionPitch({ season, seasonData, career }: { season: 
                 {expanded ? (
                   <div id={`partidos-${item.code}`} className="mt-1 rounded-md border border-line bg-surface">
                     <p className="px-2 pt-1.5 text-[11px] text-muted">
-                      Partidos como {item.label.toLowerCase()} en {scopeLabel}, del más reciente al más antiguo.
+                      Partidos como {item.label.toLowerCase()} en {scopeLabel}
                     </p>
                     <ul className="max-h-72 overflow-y-auto py-1">
                       {item.games.map((game) => {
@@ -210,10 +211,13 @@ export default function PositionPitch({ season, seasonData, career }: { season: 
       </div>
 
       <figcaption className="w-full text-xs text-muted">
-        Estimada con su posición promedio en cada partido (desde {data.min_minutes} minutos jugados): la fuente de datos solo dice defensa, mediocampista o delantero.
-        {skipped > 0 ? ` Se cuentan ${data.classified} de ${data.appearances} partidos en ${scopeLabel}; el resto no tiene posición promedio o fue de muy pocos minutos.` : ""} Los laterales son los dos defensas más
-        abiertos de su línea, los extremos y los interiores se separan por el carril, y el mediocentro, por qué tan arriba toca el balón.
+        Estimada con su posición promedio en cada partido (desde {data.min_minutes} minutos jugados).
+        {skipped > 0 ? ` Se cuentan ${data.classified} de ${data.appearances} partidos en ${scopeLabel}.` : ""}
       </figcaption>
+      <MethodNote title="Cómo se estima la posición">
+        <p>La fuente de datos solo dice defensa, mediocampista o delantero. Los laterales son los dos defensas más abiertos de su línea, los extremos y los interiores se separan por el carril, y el mediocentro, por qué tan arriba toca el balón.</p>
+        {skipped > 0 ? <p>El resto de partidos no tiene posición promedio o fue de muy pocos minutos.</p> : null}
+      </MethodNote>
     </figure>
   );
 }

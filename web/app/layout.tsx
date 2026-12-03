@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { IBM_Plex_Mono, IBM_Plex_Sans } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import Header from "@/components/Header";
@@ -7,6 +8,9 @@ import { formatDate } from "@/lib/format";
 import type { ReleaseInfo, SeasonInfo } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
+
+const sans = IBM_Plex_Sans({ subsets: ["latin"], weight: ["400", "500", "600"], display: "swap", variable: "--font-sans" });
+const mono = IBM_Plex_Mono({ subsets: ["latin"], weight: ["400", "500"], display: "swap", variable: "--font-mono" });
 
 export const metadata: Metadata = {
   title: { default: "GroneStats", template: "%s · GroneStats" },
@@ -18,7 +22,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const latest = seasons[0];
   const ligaHref = `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}`; // la portada es esta misma tabla
   return (
-    <html lang="es">
+    <html lang="es" className={`${sans.variable} ${mono.variable}`}>
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">
         <Header seasons={seasons.map((item) => ({ season: item.season, tournaments: item.tournaments }))} ligaHref={ligaHref} />
         <main className="mx-auto w-full max-w-7xl px-4 py-6">{children}</main>

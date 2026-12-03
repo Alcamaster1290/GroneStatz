@@ -1,4 +1,5 @@
 import Link from "next/link";
+import MethodNote from "@/components/MethodNote";
 import { pctText } from "@/lib/altitude";
 import { slug } from "@/lib/format";
 import { blockLabel, deltaText, STYLE_NOTE, valueText } from "@/lib/style";
@@ -88,11 +89,14 @@ export default function TeamStyle({ data, season }: { data: TeamStyleData; seaso
           </tbody>
         </table>
       </div>
-      <p className="mt-2 max-w-3xl text-xs text-muted">
-        Goles, xG y tiros van «a favor–en contra», por partido. {STYLE_NOTE}
-        {noStats ? " Este torneo no tiene estadísticas de equipo: solo se muestran los puntos y los goles." : overall.with_stats < overall.matches ? ` Las estadísticas de equipo salen de ${overall.with_stats} de ${overall.matches} partidos.` : ""} La figura es el jugador con mejor valoración media del bloque, con al menos dos
-        partidos de 45 minutos.
+      <p className="mt-2 text-xs text-muted">
+        Goles, xG y tiros: a favor–en contra, por partido.
+        {noStats ? " Este torneo no tiene estadísticas de equipo: solo se muestran los puntos y los goles." : overall.with_stats < overall.matches ? ` Estadísticas de equipo en ${overall.with_stats} de ${overall.matches} partidos.` : ""}
       </p>
+      <MethodNote>
+        <p>{STYLE_NOTE}</p>
+        <p>La figura es el jugador con mejor valoración media del bloque, con al menos dos partidos de 45 minutos.</p>
+      </MethodNote>
     </div>
   );
 }

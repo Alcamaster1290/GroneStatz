@@ -77,7 +77,7 @@ export default function AveragePositions({ data, home, away }: { data: MatchPosi
                 setView(value);
                 setPinned(null);
               }}
-              className={`rounded-full border px-2.5 py-0.5 ${view === value ? "border-accent bg-accent font-semibold text-white" : "border-line bg-surface text-muted hover:text-ink"}`}
+              className={`rounded-md border px-2.5 py-0.5 transition-colors duration-150 ${view === value ? "border-primary bg-primary font-medium text-primary-ink" : "border-line-strong bg-surface text-muted hover:bg-wash hover:text-ink"}`}
             >
               {label}
             </button>
@@ -219,7 +219,7 @@ export default function AveragePositions({ data, home, away }: { data: MatchPosi
         )}
       </div>
       <figcaption className="mt-2 max-w-3xl text-xs text-muted">
-        Posición media de todos sus toques con el balón, no una formación fija; cada equipo va hacia el arco que ataca. La zona punteada es la forma del equipo (sin el arquero). Pasa el cursor por un jugador o por la lista, o púlsalo para fijarlo.
+        Posición media de sus toques con el balón, no una formación fija; cada equipo ataca hacia su arco. La zona punteada es la forma del equipo, sin el arquero.
       </figcaption>
     </figure>
   );

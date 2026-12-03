@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import CompareTabs from "@/components/CompareTabs";
 import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
@@ -18,7 +19,6 @@ import type { ComparePlayersData, PlayerRow, PlayersData, SeasonInfo } from "@/l
 export const metadata: Metadata = { title: "Comparador de jugadores" };
 
 const BASE = "/comparador/jugadores";
-const field = "rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink placeholder:text-muted";
 const COLORS = ["var(--cmp-1)", "var(--cmp-2)", "var(--cmp-3)", "var(--cmp-4)"];
 
 export default async function ComparadorJugadoresPage({ searchParams }: { searchParams: RawSearch }) {
@@ -44,10 +44,7 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
   return (
     <div>
       <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">Comparador · Jugadores {view.season}</h1>
-        <p className="mt-1 max-w-3xl text-sm text-muted">
-          De dos a cuatro jugadores de la misma posición, lado a lado: sus cifras por 90 minutos y su percentil frente a los de su posición en la temporada. Se comparan jugadores de la misma posición porque el percentil se calcula contra ella.
-        </p>
+        <h1 className="text-2xl font-semibold tracking-tight">Comparador · Jugadores {view.season}</h1>
       </header>
 
       <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
@@ -104,9 +101,9 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
             {view.ids.length > 0 ? <input type="hidden" name="ids" value={view.ids.join(",")} /> : null}
             <label className="flex min-w-[14rem] flex-1 flex-col gap-1 text-xs uppercase tracking-wide text-muted">
               {chosen.length === 0 ? "Buscar un jugador" : `Agregar otro jugador${role ? ` (${POSITION_LABEL[role].toLowerCase()})` : ""}`}
-              <input type="search" name="q" defaultValue={view.q} maxLength={80} placeholder="Nombre del jugador" className={field} />
+              <input type="search" name="q" defaultValue={view.q} maxLength={80} placeholder="Nombre del jugador" className="field" />
             </label>
-            <button type="submit" className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90">
+            <button type="submit" className="btn btn-primary">
               Buscar
             </button>
             <CompareShortlistLink season={view.season} />
@@ -157,10 +154,13 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
       ) : (
         <section aria-label="Comparación">
           <PlayerCompareTable data={comparison.data} />
-          <p className="mt-3 max-w-4xl text-xs text-muted">
-            Percentil frente a los {comparison.data.role_label.toLowerCase()}s de {comparison.data.season} con al menos {number(comparison.data.min_minutes)} minutos (la raya marca el 50); más alto siempre es mejor, incluso donde menos es mejor.
-            Resalta al mejor de cada fila por percentil. Quien no llega a los minutos mínimos aparece con sus cifras y sin percentil. Una métrica que la fuente no registró en {comparison.data.season} no aparece.
-          </p>
+          <MethodNote>
+            <p>
+              Percentil frente a los {comparison.data.role_label.toLowerCase()}s de {comparison.data.season} con al menos {number(comparison.data.min_minutes)} minutos (la raya marca el 50); más alto siempre es mejor, incluso donde menos es mejor. Se resalta al mejor
+              de cada fila por percentil.
+            </p>
+            <p>Quien no llega a los minutos mínimos aparece con sus cifras y sin percentil. Una métrica que la fuente no registró en {comparison.data.season} no aparece.</p>
+          </MethodNote>
         </section>
       )}
     </div>

@@ -1,23 +1,52 @@
-import { MAX_COMPARED, clubParams, metricText, parseClubView, parsePlayerCompare, playerCompareHref, playerCompareParams, sideShare, winner } from "./compare";
+import { MAX_COMPARED, clubParams, contextLabel, metricText, parseClubView, parsePlayerCompare, playerCompareHref, playerCompareParams, sideShare, winner, type ClubView } from "./compare";
+
+const view = (over: Partial<ClubView> = {}): ClubView => ({ season: 2026, a: 7, b: 9, tournament: "Acumulada", side: "favor", condA: "general", condB: "general", altA: "todas", altB: "todas", ...over });
 
 describe("parseClubView", () => {
-  it("sin parámetros usa la temporada dada, toda la temporada, general y a favor", () => {
-    expect(parseClubView({}, 2026)).toEqual({ season: 2026, a: null, b: null, tournament: "Acumulada", condition: "general", side: "favor" });
+  it("sin parámetros usa la temporada dada, toda la temporada, general en los dos clubes, todas las sedes y a favor", () => {
+    expect(parseClubView({}, 2026)).toEqual({ season: 2026, a: null, b: null, tournament: "Acumulada", side: "favor", condA: "general", condB: "general", altA: "todas", altB: "todas" });
   });
-  it("lee cada filtro válido", () => {
-    expect(parseClubView({ season: "2025", a: "7", b: "9", torneo: "Clausura", cond: "local", lado: "contra" }, 2026)).toEqual({ season: 2025, a: 7, b: 9, tournament: "Clausura", condition: "local", side: "contra" });
+  it("cond y altura valen para los dos clubes (los enlaces antiguos siguen funcionando)", () => {
+    expect(parseClubView({ season: "2025", a: "7", b: "9", torneo: "Clausura", cond: "local", lado: "contra", altura: "llano" }, 2026)).toEqual(
+      view({ season: 2025, tournament: "Clausura", side: "contra", condA: "local", condB: "local", altA: "llano", altB: "llano" }),
+    );
+  });
+  it("cond_a, cond_b, altura_a y altura_b anulan lo compartido, cada uno en su club", () => {
+    expect(parseClubView({ a: "7", b: "9", cond: "local", cond_b: "visita", altura_b: "llano" }, 2026)).toEqual(view({ condA: "local", condB: "visita", altB: "llano" }));
+    expect(parseClubView({ a: "7", b: "9", altura: "altura", altura_a: "todas" }, 2026)).toEqual(view({ altA: "todas", altB: "altura" }));
   });
   it("un valor inválido vuelve al valor por defecto", () => {
-    expect(parseClubView({ season: "x", a: "-3", b: "uno", torneo: "Verano", cond: "neutral", lado: "ambos" }, 2026)).toEqual(parseClubView({}, 2026));
+    expect(parseClubView({ season: "x", a: "-3", b: "uno", torneo: "Verano", cond: "neutral", lado: "ambos", cond_a: "x", altura: "cielo", altura_b: "?" }, 2026)).toEqual(parseClubView({}, 2026));
   });
 });
 
 describe("clubParams", () => {
   it("omite los valores por defecto pero conserva la temporada y los clubes", () => {
-    expect(clubParams({ season: 2026, a: 7, b: 9, tournament: "Acumulada", condition: "general", side: "favor" })).toEqual({ season: 2026, a: 7, b: 9 });
+    expect(clubParams(view())).toEqual({ season: 2026, a: 7, b: 9 });
   });
-  it("conserva lo que no es el valor por defecto", () => {
-    expect(clubParams({ season: 2026, a: 7, b: 9, tournament: "Clausura", condition: "visita", side: "contra" })).toEqual({ season: 2026, a: 7, b: 9, torneo: "Clausura", cond: "visita", lado: "contra" });
+  it("conserva lo que no es el valor por defecto y usa la forma corta cuando los dos clubes coinciden", () => {
+    expect(clubParams(view({ tournament: "Clausura", side: "contra", condA: "visita", condB: "visita", altA: "llano", altB: "llano" }))).toEqual({ season: 2026, a: 7, b: 9, torneo: "Clausura", cond: "visita", altura: "llano", lado: "contra" });
+  });
+  it("usa los parámetros de cada club cuando los contextos difieren", () => {
+    expect(clubParams(view({ condA: "local", condB: "visita", altB: "llano" }))).toEqual({ season: 2026, a: 7, b: 9, cond_a: "local", cond_b: "visita", altura_b: "llano" });
+  });
+  it("lo que se escribe se lee igual: ida y vuelta en todas las combinaciones de contexto", () => {
+    const conditions = ["general", "local", "visita"];
+    const heights = ["todas", "llano", "altura"];
+    for (const condA of conditions) for (const condB of conditions) for (const altA of heights) for (const altB of heights) {
+      const original = view({ condA, condB, altA, altB, tournament: "Clausura", side: "contra" });
+      const params = Object.fromEntries(Object.entries(clubParams(original)).map(([key, value]) => [key, String(value)]));
+      expect(parseClubView(params, 2026)).toEqual(original);
+    }
+  });
+});
+
+describe("contextLabel", () => {
+  it("dice la condición y la altura de las sedes, y sin filtros dice todos los partidos", () => {
+    expect(contextLabel("general", "todas")).toBe("Todos sus partidos");
+    expect(contextLabel("local", "todas")).toBe("De local");
+    expect(contextLabel("visita", "llano")).toBe("De visita · sedes de llano");
+    expect(contextLabel("general", "altura")).toBe("Sedes de altura");
   });
 });
 

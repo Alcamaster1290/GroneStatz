@@ -86,7 +86,7 @@ export default function MatchesTable({ rows, view, baseHref, offset }: { rows: M
                   <TeamCell team={row.home} season={row.season} tournament={row.tournament} align="right" />
                 </td>
                 <td className="px-2 py-2 text-center">
-                  <Link href={matchHref(row.match_id, row.season)} className="num inline-block min-w-[4.5rem] rounded-md border border-line px-2 py-1 font-bold hover:border-accent hover:text-accent" aria-label={`Ver el partido ${row.home.name} contra ${row.away.name}`}>
+                  <Link href={matchHref(row.match_id, row.season)} className="num inline-block min-w-[4.5rem] rounded-md border border-line px-2 py-1 font-semibold hover:border-accent hover:text-accent" aria-label={`Ver el partido ${row.home.name} contra ${row.away.name}`}>
                     {played ? `${row.home_score} – ${row.away_score}` : "vs"}
                   </Link>
                   {label ? <span className="mt-1 block text-xs text-muted">{label}</span> : null}
