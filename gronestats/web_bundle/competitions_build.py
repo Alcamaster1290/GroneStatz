@@ -15,10 +15,11 @@ from typing import Iterable
 
 import pandas as pd
 
+from gronestats.analysis.standings import tournament_table
 from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
 
-from .competitions_schema import COLUMN_TYPES, LIGAS, PALETTE
-from .competitions_structure import slugify
+from .competitions_schema import COLUMN_TYPES, LIGAS, PALETTE, PHASE_NAMES
+from .competitions_structure import Group, assign_groups, slugify
 
 SOURCE_TABLES = ("matches", "goals", "lineups", "cards", "coaches")
 
@@ -238,3 +239,111 @@ def build_teams(names: Iterable[str]) -> pd.DataFrame:
         by_key.setdefault(club_key(name), str(name))
     rows = [{"club_key": key, "name": by_key[key], "color": club_color(key)} for key in sorted(by_key)]
     return _typed(pd.DataFrame(rows), "teams")
+
+
+# --- fases, grupos y posiciones -----------------------------------------
+
+def phase_name(phase: str) -> tuple[str, bool]:
+    """Nombre visible de una fase y si hubo que humanizar un slug desconocido (el constructor avisa)."""
+    if phase in PHASE_NAMES:
+        return PHASE_NAMES[phase], False
+    text = phase.replace("-", " ").strip()
+    return (text[:1].upper() + text[1:]), True
+
+
+def assign_matches(built: MatchTables, groups: Iterable[Group], exceptions: dict[tuple[str, int, str], tuple[str, str]]) -> tuple[pd.DataFrame, tuple[str, ...]]:
+    """`matches` con `phase` y `group_key` asignados por la estructura; los partidos que no caben quedan con ambos nulos y sus errores se devuelven."""
+    matches = built.tables["matches"].copy()
+    if built.raw.empty:
+        return matches, ()
+    assignment = assign_groups(built.raw.rename(columns={"season": "season"}), list(groups), exceptions)
+    placed = assignment.matches.set_index("match_id")[["phase", "group_key"]]
+    matches["phase"] = matches["match_id"].map(placed["phase"]).astype("string")
+    matches["group_key"] = matches["match_id"].map(placed["group_key"]).astype("string")
+    return matches, assignment.errors
+
+
+@dataclass
+class StructureTables:
+    phases: pd.DataFrame
+    groups: pd.DataFrame
+    group_teams: pd.DataFrame
+    standings: pd.DataFrame
+    errors: list[str] = field(default_factory=list)
+    warnings: list[str] = field(default_factory=list)
+
+
+def _group_standings(group: Group, games: pd.DataFrame, adjustments: pd.DataFrame, errors: list[str]) -> pd.DataFrame:
+    """La tabla de un grupo con `tournament_table` (ids enteros efímeros por orden de `club_key`)."""
+    keys = sorted(group.club_keys)
+    ids = {key: number for number, key in enumerate(keys, start=1)}
+    scored = games.dropna(subset=["home_score", "away_score"])
+    int_matches = pd.DataFrame({
+        "home_id": scored["home_key"].map(ids).astype(int), "away_id": scored["away_key"].map(ids).astype(int),
+        "home_score": scored["home_score"].astype(int), "away_score": scored["away_score"].astype(int),
+    })
+    mine = adjustments[(adjustments["liga"] == group.liga) & (adjustments["season"] == group.season) & (adjustments["phase"] == group.phase) & (adjustments["group_key"] == group.key)]
+    counters = ("pj", "pg", "pe", "pp", "gf", "gc")
+    rows = [{"season": 0, "tournament": "g", "team_id": number, "team": key, **{c: 0 for c in counters}, "points": 0, "motivo": "", "fuente": ""} for key, number in ids.items()]   # los clubes sin partidos salen con ceros
+    for row in mine.itertuples():
+        key = club_key(row.club)
+        if key not in ids:
+            errors.append(f"{group.liga} {group.season} {group.phase} «{group.name}»: ajuste sobre un club ajeno al grupo ({row.club})")
+            continue
+        rows.append({"season": 0, "tournament": "g", "team_id": ids[key], "team": key, **{c: int(getattr(row, c)) for c in counters}, "points": int(row.puntos), "motivo": row.motivo, "fuente": row.fuente})
+    table = tournament_table(int_matches, pd.DataFrame(rows), season=0, tournament="g")
+    names = {number: key for key, number in ids.items()}
+    out = table.assign(club_key=table["team_id"].map(names)).drop(columns="team_id")
+    notes: dict[str, list[str]] = {}
+    points: dict[str, int] = {}
+    for row in mine.itertuples():
+        key = club_key(row.club)
+        if key in ids:
+            points[key] = points.get(key, 0) + int(row.puntos)
+            notes.setdefault(key, []).append(row.motivo)
+    out["adj_pts"] = out["club_key"].map(points)
+    out["adj_note"] = out["club_key"].map(lambda key: "; ".join(notes[key]) if key in notes else None)
+    for column, value in (("liga", group.liga), ("season", group.season), ("phase", group.phase), ("group_key", group.key)):
+        out[column] = value
+    return out
+
+
+def build_structure_tables(matches: pd.DataFrame, groups: Iterable[Group], adjustments: pd.DataFrame) -> StructureTables:
+    """`phases`, `groups`, `group_teams` y `standings` (solo de los grupos `tabla`) a partir de los partidos ya asignados."""
+    groups = list(groups)
+    errors: list[str] = []
+    warnings: list[str] = []
+    placed = matches.dropna(subset=["phase", "group_key"])
+    phase_rows, group_rows, team_rows, standing_frames = [], [], [], []
+    firsts: dict[tuple[str, int, str], int] = {}
+    for position, group in enumerate(groups):
+        firsts.setdefault((group.liga, group.season, group.phase), position)
+    for (liga, season, phase), first in sorted(firsts.items(), key=lambda item: item[1]):
+        mine = placed[(placed["liga"] == liga) & (placed["season"] == season) & (placed["phase"] == phase)]
+        dates = mine["date"].dropna()
+        name, guessed = phase_name(phase)
+        if guessed:
+            warnings.append(f"{liga} {season}: fase {phase!r} sin nombre conocido; se muestra «{name}»")
+        phase_rows.append({"liga": liga, "season": season, "phase": phase, "name": name, "n_matches": len(mine),
+                           "first_date": dates.min() if len(dates) else None, "last_date": dates.max() if len(dates) else None, "_first": first})
+    phases = pd.DataFrame(phase_rows)
+    if len(phases):
+        phases["_sort"] = phases["first_date"].fillna("9999-99-99")
+        phases = phases.sort_values(["liga", "season", "_sort", "_first"], kind="stable")
+        phases["ordinal"] = phases.groupby(["liga", "season"]).cumcount() + 1
+    ordinals: dict[tuple[str, int, str], int] = {}
+    for group in groups:
+        key = (group.liga, group.season, group.phase)
+        ordinals[key] = ordinals.get(key, 0) + 1
+        games = placed[(placed["liga"] == group.liga) & (placed["season"] == group.season) & (placed["phase"] == group.phase) & (placed["group_key"] == group.key)]
+        group_rows.append({
+            "liga": group.liga, "season": group.season, "phase": group.phase, "group_key": group.key, "name": group.name, "kind": group.kind, "legs": group.legs,
+            "ordinal": ordinals[key], "n_clubs": len(group.clubs), "n_matches": len(games), "n_expected": group.n_expected,
+        })
+        team_rows.extend({"liga": group.liga, "season": group.season, "phase": group.phase, "group_key": group.key, "club_key": club_key(club)} for club in group.clubs)
+        if group.kind == "tabla":
+            standing_frames.append(_group_standings(group, games, adjustments, errors))
+    standings = pd.concat(standing_frames, ignore_index=True) if standing_frames else pd.DataFrame()
+    return StructureTables(
+        _typed(phases, "phases"), _typed(pd.DataFrame(group_rows), "groups"), _typed(pd.DataFrame(team_rows), "group_teams"), _typed(standings, "standings"), errors, warnings,
+    )

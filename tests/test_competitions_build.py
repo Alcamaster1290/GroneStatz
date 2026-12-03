@@ -197,3 +197,117 @@ def test_el_resultado_es_determinista(tmp_path: Path) -> None:
     first, second = _tables(tmp_path / "a"), _tables(tmp_path / "b")
     for name, frame in first.tables.items():
         pd.testing.assert_frame_equal(frame, second.tables[name])
+
+
+# --- fases, grupos y posiciones (T6) -------------------------------------
+
+from gronestats.analysis import standings as analysis_standings  # noqa: E402
+from gronestats.web_bundle import competitions_structure as cst  # noqa: E402
+
+
+def _structured(tmp_path: Path, adjustments: pd.DataFrame | None = None, mutate_groups=None) -> tuple[cb.MatchTables, cb.StructureTables, list[cst.Group]]:
+    inputs = make_competition_inputs(tmp_path)
+    built = _tables_from(inputs)
+    structure = cst.load_structure(inputs.support_dir / "competiciones_estructura.csv", inputs.alias_path)
+    groups = list(structure.groups)
+    if mutate_groups:
+        groups = mutate_groups(groups)
+    exceptions = cst.load_match_exceptions(inputs.support_dir / "competiciones_partidos.csv")
+    matches, errors = cb.assign_matches(built, groups, exceptions)
+    assert errors == ()
+    adjust = cst.load_adjustments(inputs.support_dir / "competiciones_ajustes_tabla.csv", inputs.alias_path) if adjustments is None else adjustments
+    return built, cb.build_structure_tables(matches, groups, adjust), groups
+
+
+def _tables_from(inputs) -> cb.MatchTables:
+    sources = [cb.load_source(inputs.data_root, liga, SEASON) for liga in ("liga-2", "liga-3")]
+    return cb.build_match_tables(sources, cb.club_aliases(inputs.alias_path))
+
+
+def test_phases_y_groups_con_orden_tipo_vueltas_y_partidos_esperados(tmp_path: Path) -> None:
+    _, built, _ = _structured(tmp_path)
+    phases = built.phases[built.phases["liga"] == "liga-2"].set_index("phase")
+    assert list(phases.sort_values("ordinal").index) == ["fase-regional", "fase-grupos", "definiciones"]
+    assert list(phases["name"].loc[["fase-regional", "fase-grupos", "definiciones"]]) == ["Fase regional", "Fase de grupos", "Play-offs"]
+    assert phases.loc["fase-regional", "n_matches"] == 9 and phases.loc["fase-regional", "first_date"] == "2025-04-05"
+    groups = built.groups[built.groups["liga"] == "liga-2"].set_index(["phase", "group_key"])
+    assert groups.loc[("fase-regional", "grupo-1"), ["kind", "legs", "n_clubs", "n_matches", "n_expected"]].tolist() == ["tabla", 2, 4, 6, 12]
+    assert groups.loc[("fase-regional", "grupo-2"), ["kind", "legs", "n_expected", "n_matches"]].tolist() == ["tabla", 1, 3, 3]
+    assert groups.loc[("definiciones", "final"), ["kind", "n_expected", "n_matches"]].tolist() == ["serie", 2, 2]
+    assert groups.loc[("definiciones", "semifinal-b"), ["kind", "n_expected", "n_matches"]].tolist() == ["serie", 2, 1]
+    assert len(built.group_teams[(built.group_teams["liga"] == "liga-2") & (built.group_teams["group_key"] == "grupo-1")]) == 4
+    assert "eta-fc" in set(built.group_teams["club_key"])
+
+
+def test_un_slug_de_fase_desconocido_se_humaniza_y_avisa() -> None:
+    assert cb.phase_name("fase-final") == ("Fase final", False)
+    assert cb.phase_name("fase-rara-uno") == ("Fase rara uno", True)
+
+
+def test_standings_con_orden_ajustes_y_club_sin_partidos(tmp_path: Path) -> None:
+    _, built, _ = _structured(tmp_path)
+    table = built.standings
+    grupo1 = table[(table["liga"] == "liga-2") & (table["group_key"] == "grupo-1")].sort_values("pos")
+    assert list(grupo1["club_key"]) == ["alfa-fc", "beta-fc", "gamma-fc", "delta-fc"]
+    assert grupo1.iloc[0][["pj", "pg", "pe", "pp", "gf", "gc", "dg", "pts"]].tolist() == [4, 3, 1, 0, 6, 2, 4, 10]
+    assert grupo1.iloc[1]["pts"] == 5                                      # el de oficio (0-3) cuenta
+    assert grupo1.iloc[3][["pj", "pts"]].tolist() == [0, 0]                # Delta FC: retirado, aparece con ceros
+    assert grupo1["adj_pts"].isna().all() and grupo1["adj_note"].isna().all()
+    camp = table[(table["liga"] == "liga-2") & (table["group_key"] == "campeonato-a")].sort_values("pos").set_index("club_key")
+    assert list(camp.index) == ["alfa-fc", "epsilon-fc", "beta-fc"]
+    assert camp.loc["alfa-fc", ["pts", "adj_pts"]].tolist() == [6, 2] and "bonificación" in camp.loc["alfa-fc", "adj_note"]
+    assert camp.loc["beta-fc", ["pts", "adj_pts"]].tolist() == [-2, -2] and pd.isna(camp.loc["epsilon-fc", "adj_pts"])
+    assert camp.loc["epsilon-fc", "pts"] == 4
+
+
+def test_el_orden_desempata_por_diferencia_goles_y_nombre(tmp_path: Path) -> None:
+    def trim(groups: list[cst.Group]) -> list[cst.Group]:
+        return groups
+
+    _, built, _ = _structured(tmp_path, adjustments=pd.DataFrame(columns=cst.ADJUSTMENT_COLUMNS), mutate_groups=trim)
+    liga3 = built.standings[(built.standings["liga"] == "liga-3") & (built.standings["group_key"] == "grupo-1")].sort_values("pos")
+    # Pegaso 6 pts; Quimera 1 pt (2-2 y 0-1); Ranger 1 pt: misma diferencia (-1) y goles (2): gana el nombre (quimera < ranger)
+    assert list(liga3["club_key"]) == ["pegaso-fc", "quimera-fc", "ranger-fc"] and list(liga3["pts"]) == [6, 1, 1]
+    assert (liga3["adj_pts"].isna()).all()
+
+
+def test_las_series_no_generan_filas_de_standings(tmp_path: Path) -> None:
+    _, built, _ = _structured(tmp_path)
+    assert not built.standings["group_key"].isin(["final", "semifinal-b"]).any()
+    assert len(built.standings) == 4 + 3 + 3 + 3 + 3
+
+
+def test_un_ajuste_sobre_un_club_ajeno_al_grupo_es_error(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    built = _tables_from(inputs)
+    groups = list(cst.load_structure(inputs.support_dir / "competiciones_estructura.csv", inputs.alias_path).groups)
+    matches, _ = cb.assign_matches(built, groups, cst.load_match_exceptions(inputs.support_dir / "competiciones_partidos.csv"))
+    bad = pd.DataFrame([{"liga": "liga-2", "season": SEASON, "phase": "fase-grupos", "group_key": "campeonato-a", "club": "Zeta FC", **{c: 0 for c in ("pj", "pg", "pe", "pp", "gf", "gc")}, "puntos": -3, "motivo": "x", "fuente": "y"}])
+    result = cb.build_structure_tables(matches, groups, bad)
+    assert any("Zeta FC" in e and "ajeno" in e for e in result.errors)
+    assert not (result.standings["pts"] == -3).any()
+
+
+def test_tournament_table_recibe_ids_enteros_marcadores_y_ajustes_del_grupo_y_el_id_no_se_filtra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    calls = []
+    real = analysis_standings.tournament_table
+
+    def spy(matches, adjustments=None, **kwargs):
+        calls.append((matches.copy(), adjustments.copy(), kwargs))
+        return real(matches, adjustments, **kwargs)
+
+    monkeypatch.setattr(cb, "tournament_table", spy)
+    _, built, _ = _structured(tmp_path)
+    assert calls and all(pd.api.types.is_integer_dtype(m["home_id"]) and m["home_score"].notna().all() and m["away_score"].notna().all() for m, _, _ in calls)
+    assert all(set(a["team_id"]) <= set(range(1, 10)) and set(a["season"]) == {0} and set(a["tournament"]) == {"g"} for _, a, _ in calls)
+    assert all(kwargs == {"season": 0, "tournament": "g"} for _, _, kwargs in calls)
+    assert "team_id" not in built.standings.columns and list(built.standings.columns) == list(COLUMN_TYPES["standings"])
+    campeonato = next(a for m, a, _ in calls if (a["points"] != 0).any())
+    assert sorted(campeonato["points"]) == [-2, 0, 0, 0, 2]   # 3 filas de ceros (una por club) y los 2 ajustes de ESE grupo
+
+
+def test_las_tablas_de_estructura_vacias_conservan_dtypes() -> None:
+    built = cb.build_structure_tables(cb.build_match_tables([], {}).tables["matches"], [], pd.DataFrame(columns=cst.ADJUSTMENT_COLUMNS))
+    for name in ("phases", "groups", "group_teams", "standings"):
+        frame = getattr(built, name)
+        assert len(frame) == 0 and {c: str(t) for c, t in frame.dtypes.items()} == dict(COLUMN_TYPES[name]), name
