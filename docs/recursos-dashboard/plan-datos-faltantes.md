@@ -210,3 +210,8 @@ Secuencia para Alvaro (nada de esto se ha ejecutado):
 - Los cambios traen solo `player_in_id` y `player_out_id` (sin nombre): hay que cruzar con la tabla de jugadores. Las tarjetas y los goles sí traen nombre abreviado y `player_id`.
 - **Minuto de los descuentos:** `minute` es el del reloj (45 o 90) y `added_time` el descuento (`45'+8`). DeChalaca escribe 53' y 92' para esos casos, es decir `minute + added_time`: es la convención que debe seguir la ingesta.
 - Tiempo por partido: no hay base para estimar el total (35,6 s pudo incluir el arranque de la sesión).
+
+**Segunda prueba (2026-12-03, `16281109`, Alianza Lima 2–1 Sport Huancayo).** `status: ok`, 1 llamada, 10,4 s (la primera tardó 35,6 s: era el arranque de la sesión). 20 incidentes: 7 amarillas, 1 roja, 9 cambios y 3 goles.
+- **Goles confirmados con datos reales:** Luján 18' (asistencia de Magallanes), Castillo 33' (sin asistencia) y Castillo 61' (asistencia de Huamán). Coinciden exactamente con `goals` y `assists` de `player_match` (los 4 jugadores). Todos de clase `regular`: los penales y autogoles siguen sin verse con datos reales.
+- **Amarillas y cambios:** 7 y 9, iguales a los de la ficha de DeChalaca y a las amarillas de `team_cards` (4 + 3).
+- **La roja no es de un jugador:** `minute: -5`, `player_id` nulo, lado visitante. Es una tarjeta a un integrante del cuerpo técnico o del banquillo antes del partido; `team_cards` tiene 0 rojas en ese partido. **Regla para la ingesta:** una tarjeta sin `player_id` no se atribuye a ningún jugador, y un minuto negativo no entra a los minutos en cancha.
