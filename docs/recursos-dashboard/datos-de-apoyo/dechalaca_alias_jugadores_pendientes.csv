@@ -1,0 +1,149 @@
+﻿liga,temporada,club,variante_a,variante_b,parecido,dorsales_a,dorsales_b,partidos_a,partidos_b,razon,impacto
+Liga 3 Peru,2026,Universitario B,"Neumann, Tomy","Neuman, Tony | Neumann, Tony",0.92,13,13,1,22,varias_palabras,23
+Liga 3 Peru,2026,Pacífico FC,"Chumpitaz, Nicolas | Chumpitaz, Nicolás","Chunpitaz, Nicolás",0.94,1,1,21,1,sustitucion,22
+Liga 2 Peru,2026,Alianza Universidad,"Cuero, José Adalberto","Cuero, José Alberto",0.95,18,18,19,2,otro,21
+Liga 2 Peru,2025,Bentín Tacna Heroica,"De La Cruz, Pedro | De la Cruz, Pedro","De la Cruz, Piero",0.94,15,15,19,2,otro,21
+Liga 3 Peru,2026,Sporting Cristal B,"Sifuente, Édinson","Sifuentes, Edinson | Sifuentes, Edison | Sifuentes, Édinson",0.97,15,15,1,20,letra_extremo,21
+Liga 3 Peru,2025,Estudiantil CNI,"OIiveira, Reyler","Oliveira, Reyler | Olivera, Reyler",0.93,2,2,1,20,sustitucion,21
+Liga 3 Peru,2026,Ecosem Pasco,"Cayetano, Romario","Cayetano, Rosario",0.94,25,25,20,1,sustitucion,21
+Liga 3 Peru,2026,Juventud Cautivo,"Bastarrachea, Gonzalo","Bastarrechea, Gonzalo",0.95,1,1,20,1,sustitucion,21
+Liga 3 Peru,2025,Juventud Alfa,"Pacherres, Emerson | Pacherres, Émerson","Pacherres, Jeferson",0.91,6,6,19,1,otro,20
+Liga 3 Peru,2025,Sport Huancayo B,"Valdeavellano, Giussepe | Valdeavellano, Giusseppe | Valdevellano, Giussepe","Valveavellano, Giussepe",0.95,2 18,18,19,1,sustitucion,20
+Liga 3 Peru,2026,Sporting Cristal B,"Balllumbrosio, Duham | Ballumbrosio, Duham","Ballumbrosio, Duhan",0.94,2,2,19,1,varias_palabras,20
+Liga 3 Peru,2026,Sporting Cristal B,"Mellán, José María","Mellán, Josemaria | Mellán, Josemaría",0.97,20,20,2,18,varias_palabras,20
+Liga 2 Peru,2023,Ayacucho FC,"Vílchez, Jean Pier","Vílchez, Jean Pierre",0.94,16,16,9,11,otro,20
+Liga 3 Peru,2025,Unión Santo Domingo,"Sanchez, Gian Marco | Sánchez , Gian Marco | Sánchez, Gian Marco","Sánchez, Gian Marcos",0.97,1,1,19,1,letra_extremo,20
+Liga 3 Peru,2026,Valle Sagrado FC,"Huamán, Jherson","Huamaní, Jherson",0.97,12,12,18,1,letra_extremo,19
+Liga 3 Peru,2025,Nuevo San Cristóbal,"Gavilán, Yarud","Gavilán, Yarul",0.92,18,18,2,17,sustitucion,19
+Liga 3 Peru,2026,Cultural Volante,"Dadonseca, Hernán","Dafonseca, Hernán",0.94,24,15 24,1,18,sustitucion,19
+Liga 3 Peru,2025,Estudiantil CNI,"Ríos, Patrick","Rojas, Patrick",0.88,3,29,1,17,otro,18
+Liga 2 Peru,2025,Pirata FC,"Antón, Pedro","Antón, Piero",0.91,23,20 23,1,17,otro,18
+Liga 2 Peru,2026,Carlos A. Mannucci,"Solar, Alfred","Solar, Alfredo",0.96,19,19,1,17,letra_extremo,18
+Liga 3 Peru,2026,Alianza Lima B,"Paladines, Brando","Paladines, Brandon",0.97,9 22,22,17,1,letra_extremo,18
+Liga 3 Peru,2026,UDA,"Gomez, Yder | Gomez, Ýder | Gómez, Yder | Gómez, Ýder","Gomez, Yoer",0.9,1 12,12,17,1,sustitucion,18
+Liga 3 Peru,2025,Amazon Callao,"Zúñiga, Edu","Zúñiga, Edy",0.9,1,1 21,1,17,sustitucion,18
+Liga 3 Peru,2026,Deportivo Coopsol,"Gutiérrez, Christofer | Gutiérrez, Cristofer","Gutierrez, Christoper | Gutiérrez, Christoper",0.95,25,25,13,4,sustitucion,17
+Liga 3 Peru,2026,Juventud Huracán,"Enriquez, Jimmy | Enríquez, Jimmy","Enríquez, Yimmy",0.93,3,3,16,1,sustitucion,17
+Liga 3 Peru,2026,Juventud Huracán,"Mendoza, D'Alessandro | Mendoza, D´alessandro","Mendoza, Alessandro",0.95,30,30,13,4,varias_palabras,17
+Liga 3 Peru,2025,Deportivo Municipal,"Gonzales, Tarijk","Gonzales, Taruk",0.9,42,42,16,1,otro,17
+Liga 3 Peru,2026,Universitario B,"Beuzeville, Ethiene | Beuzeville, Etienne | Beuzeville, Ettiene","Bevzeville, Ettiene",0.89,77,77,16,1,varias_palabras,17
+Liga 2 Peru,2026,Academia Cantolao,"Salem, Jiries","Salen, Jiries",0.92,77,77,15,2,sustitucion,17
+Liga 2 Peru,2024,Carlos Stein,"Murillo, Álex","Murillo, Arley",0.88,31,31,13,4,otro,17
+Liga 2 Peru,2026,Pirata FC,"Hoyos, Jeison","Hoyos, Yeison",0.92,5,5,1,16,sustitucion,17
+Liga 2 Peru,2025,Academia Cantolao,"Oliva, Guillermo","Oliva, Guillerno",0.93,11,11,15,1,sustitucion,16
+Liga 3 Peru,2025,FCR San Antonio,"Vitula, Joel","Vitulas, Joel",0.96,29,29,1,15,letra_extremo,16
+Liga 3 Peru,2025,Nuevo San Cristóbal,"Amaya, Romel","Anaya, Romel",0.91,14,14,2,14,sustitucion,16
+Liga 2 Peru,2026,ADA Jaén,"Cassiano, Franchesko","Cassiano, Franshesko",0.95,21,21,2,14,sustitucion,16
+Liga 3 Peru,2026,Alianza Lima B,"Alarcón, Rait","Alarcón, Ralt",0.92,27,7,15,1,sustitucion,16
+Liga 3 Peru,2025,Centro Social Pariacoto,"Vargas, Aldair","Vargas, Odair",0.88,12,12,1,15,otro,16
+Liga 3 Peru,2026,AD Tahuishco,"Rivas, Feyson","Rivas, Greyson",0.88,26,26,15,1,otro,16
+Liga 3 Peru,2025,Universidad César Vallejo B,"Rodríguez, Mihail | Rodríguez, Mihaíl","Rodríguez, Mijail",0.94,5,5,15,1,sustitucion,16
+Liga 3 Peru,2025,Juan Aurich,"Rodríguez, Jihnson","Rodríguez, Jhonson | Rodríguez, Johnson",0.94,12,12,1,15,otro,16
+Liga 3 Peru,2026,Pacífico FC,"Irigoin, D'Alessadnro | Irigoin, D'Alessandro | Irigoin, D’Alessandro","Irigoin, Dalessandro",0.92,15,15,15,1,varias_palabras,16
+Liga 3 Peru,2025,Unión Santo Domingo,"Romero, William","Romero, Williams",0.97,12,12,13,2,letra_extremo,15
+Liga 3 Peru,2025,Unión Huaral,"Uriarte, Roimer | Uriarte, Roiner","Uriarte, Roinier",0.97,17 18,18,12,3,otro,15
+Liga 2 Peru,2026,Deportivo Binacional,"Mosquera, Abley","Mosquera, Arley",0.93,30,30,1,14,sustitucion,15
+Liga 3 Peru,2025,Centro Social Pariacoto,"Deza, Patrick","Meza, Patrick",0.92,,22,1,14,sustitucion,15
+Liga 2 Peru,2025,Universidad San Martín,"Vega, Faride","Vera, Faride",0.91,29,39,1,14,sustitucion,15
+Liga 3 Peru,2026,Municipal de Pangoa,"Jara, Francesco","Jara, Francisco",0.93,27,27,1,14,sustitucion,15
+Liga 3 Peru,2025,Alto Rendimiento,"Uculmana, Maykel","Uculmana, Mayker",0.93,19,19,1,14,sustitucion,15
+Liga 3 Peru,2026,Juventud Huracán,"Mendoza, D'Alessandro | Mendoza, D´alessandro","Mendoza, Dalessandro",0.92,30,30,13,1,varias_palabras,14
+Liga 3 Peru,2025,Juventud Santo Domingo,"Ramírez, Ángel","Ramírez, Ángelo",0.96,30,30,1,13,letra_extremo,14
+Liga 3 Peru,2025,Juan Aurich,"Cabrejos, Eduardo","Cabrejos, Edward",0.9,27,27,1,13,otro,14
+Liga 3 Peru,2026,Deportivo Coopsol,"Huaripata, Juan Carlo","Huaripata, Juan Carlos",0.98,24,24,1,13,letra_extremo,14
+Liga 3 Peru,2026,Municipal de Pangoa,"Goyoneche, Brandy","Goyonoche, Brandy",0.94,12,12,13,1,sustitucion,14
+Liga 3 Peru,2026,Ecosem Pasco,"Montes, Jorde","Montes, Jordi",0.92,28,28,1,13,sustitucion,14
+Liga 3 Peru,2026,Sport Boys B,"Zegarra, Zaid","Zegarra, Zair",0.92,26,26,2,11,sustitucion,13
+Liga 3 Peru,2026,Unión Huaral,"Zuloaga, José | Zuloaga, José Mauricio","Zuolaga, Josè Mauricio",0.95,20,20,12,1,varias_palabras,13
+Liga 3 Peru,2026,UDA,"Azueza, Cristhian","Azurza, Christian | Azurza, Cristhian",0.94,15,15,1,12,varias_palabras,13
+Liga 3 Peru,2026,UDA,"Chumpitaz, Mario","Chumpitaz, Mauro",0.93,7,7,1,12,otro,13
+Liga 3 Peru,2025,Universidad César Vallejo B,"Antinori, Diego","Antonori, Diego",0.93,9,9,11,2,sustitucion,13
+Liga 3 Peru,2025,Ecosem Pasco,"Jáuregui, Lenin","Jauregui, Lenis | Jáuregui, Lenis | Jáuregui. Lenis",0.93,28,28,2,10,sustitucion,12
+Liga 3 Peru,2026,Deportivo Coopsol,"Tello, Harol","Tello, Jarol",0.91,22,22,1,11,sustitucion,12
+Liga 3 Peru,2025,Alto Rendimiento,"Lavado, Pablo","Lavado, Paolo",0.92,14,14,1,11,sustitucion,12
+Liga 3 Peru,2025,UDA,"Gómez, Yder | Gómez, Ýder","Gómez, Yoer",0.9,12,12,10,2,sustitucion,12
+Liga 3 Peru,2026,Juventud Santo Domingo,"Luna, Eduardo","Luna, Estuardo",0.88,9,9,2,10,otro,12
+Liga 3 Peru,2026,ANBA Perú,"Huanca, Dedied","Huanca, Dedier",0.92,20,20,11,1,sustitucion,12
+Liga 3 Peru,2026,Municipal de Pangoa,"Ávila, Rudbel | Ávila, Rudbiel","Avila, Rudbet | Ávila, Rudbet",0.92,7,7,8,4,sustitucion,12
+Liga 3 Peru,2026,Nuevo San Cristóbal,"Barzola, Esteven","Barzola, Steven",0.97,24,24,2,10,letra_extremo,12
+Liga 2 Peru,2025,Deportivo Coopsol,"Cassiano, Franchesko","Cassiano, Franshesko",0.95,13,13,5,6,sustitucion,11
+Liga 3 Peru,2026,Sport Boys B,"Medina, Alejandro","Medina, Alessandro",0.91,15,15,10,1,otro,11
+Liga 3 Peru,2026,Deportivo Coopsol,"Alguedas, Sandier","Alguedes, Sandier",0.94,19,19,9,2,sustitucion,11
+Liga 3 Peru,2026,Deportivo Coopsol,"Borja, Adriano","Borjas, Adriano",0.96,15,15,6,5,letra_extremo,11
+Liga 3 Peru,2025,FCR San Antonio,"Sacacahua, Jeremi","Sucacahua, Jeremi",0.94,4,4,1,10,sustitucion,11
+Liga 3 Peru,2025,FCR San Antonio,"Rojas, Adrián","Rojas, Adriano",0.96,1,1,10,1,letra_extremo,11
+Liga 3 Peru,2025,FBC Melgar B,"García, Gian Carlo","García, Gian Carlos",0.97,10,10,10,1,letra_extremo,11
+Liga 3 Peru,2026,AD Tahuishco,"Rojas, Ricardo","Rosas, Ricardo",0.92,1,1,2,9,sustitucion,11
+Liga 3 Peru,2026,Centro Social Pariacoto,"Alfonso, Patrick | Alfonso, Patrik","Alfonso, Patriv",0.93,16,16,10,1,otro,11
+Liga 3 Peru,2026,ANBA Perú,"Pacsi, Jose Luis | Pacsi, José Luis","Pacsi, José Luos",0.93,17,17,10,1,sustitucion,11
+Liga 2 Peru,2026,Sport Huancayo B,"Valdeaveliano, Giussepe","Valdeavellano, Giuseppe | Valdeavellano, Giussepe",0.95,7,7 19 89,1,9,varias_palabras,10
+Liga 2 Peru,2026,Academia Cantolao,"Lojas, Sebastián","Rojas, Sebastian | Rojas, Sebastián",0.93,35,30 35,1,9,sustitucion,10
+Liga 3 Peru,2026,Universidad César Vallejo B,"Valiente, Angel","Valiente, Ángelo",0.97,16,16,1,9,letra_extremo,10
+Liga 3 Peru,2026,Juan Aurich,"Ágreda, André","Ágreda, Andrés",0.96,34,34,8,2,letra_extremo,10
+Liga 3 Peru,2026,Patriotas FC,"Eyzaguirre, Juan Diego","Eyzaquirre, Juan Diego",0.95,26,26,9,1,sustitucion,10
+Liga 3 Peru,2026,Juan Aurich,"Morales, Alessandro","Rosales, Alessandro",0.89,24,6,1,9,otro,10
+Liga 3 Peru,2026,Cienciano B,"Rodríguez, Harol","Rodríguez, Harold",0.97,19,19,8,1,letra_extremo,9
+Liga 3 Peru,2026,Centro Social Pariacoto,"Portella, Andy","Portilla, Andy",0.92,19,19,8,1,sustitucion,9
+Liga 3 Peru,2026,Juventus Huamachuco,"Carrión, Dayvi","Carrión, Deyvi",0.92,28,24 28,1,8,sustitucion,9
+Liga 3 Peru,2025,Construcción Civil,"Camacho, Kenji","Camacho, Kenyi",0.92,13,13,1,8,sustitucion,9
+Liga 3 Peru,2025,Deportivo Ucrania,"Flores, Alejandro","Flores, Alesandro",0.94,23,23,1,8,sustitucion,9
+Liga 3 Peru,2025,Deportivo Ucrania,"Flores, Alesandro","Flores, Alexandro",0.94,23,23,8,1,sustitucion,9
+Liga 3 Peru,2025,Deportivo Ucrania,"Flores, Alejandro","Flores, Alessandro",0.91,23,5 23,1,7,otro,8
+Liga 3 Peru,2026,Deportivo Lute,"Edquén, Cesar","Esquén, César",0.92,23,23,1,7,sustitucion,8
+Liga 2 Peru,2023,Unión Huaral,"Carmelos, Julián","Carnelos, Julián",0.93,3,3,1,7,sustitucion,8
+Liga 3 Peru,2026,Juventud Cautivo,"Juárez, Fabricio","Juarez, Frabrizio",0.9,17,17,7,1,otro,8
+Liga 3 Peru,2026,Municipal de Pangoa,"Cisneros, Alejandro","Cisneros, Alessandro",0.92,18,18,7,1,otro,8
+Liga 3 Peru,2025,Deportivo Ucrania,"Flores, Alessandro","Flores, Alexandro",0.91,5 23,23,7,1,otro,8
+Liga 3 Peru,2026,Amazon Callao,"Chiroque, Joau","Chiroque, Josué",0.89,2 28 29,28,6,1,otro,7
+Liga 2 Peru,2025,ADA Jaén,"Cassiano, Franchesko","Cassiano, Franshesko",0.95,32,32,1,6,sustitucion,7
+Liga 2 Peru,2024,Deportivo Coopsol,"Carbonel, Vladimir | Carbonell, Vladimir","Carbonell, Vlademir",0.91,22,22,3,4,varias_palabras,7
+Liga 2 Peru,2025,Academia Cantolao,"Rodríguez, Domenik","Rodríguez, Dominick",0.91,17,17,6,1,otro,7
+Liga 3 Peru,2026,Patriotas FC,"Ojeda, David","Ojeda, Davis",0.91,13,13 29,5,2,sustitucion,7
+Liga 2 Peru,2026,Universidad César Vallejo,"Barreda, Santiago","Barrera, Santiago",0.94,9,9,2,5,sustitucion,7
+Liga 2 Peru,2026,Bentín Tacna Heroica,"Espinoza, Adrián","Espinoza, Adriano",0.97,11,11,1,6,letra_extremo,7
+Liga 2 Peru,2026,Estudiantil CNI,"Torre, José Manuel","Torres, Josué Manuel",0.94,38,38,1,6,varias_palabras,7
+Liga 3 Peru,2026,Centro Social Pariacoto,"Méndez, Andi","Mendiz, Andi | Méndiz, Andi",0.91,23,23,1,6,sustitucion,7
+Liga 3 Peru,2026,Nacional FBC,"Núñez, Euder","Núñez, Eyder",0.91,7,7,5,2,sustitucion,7
+Liga 3 Peru,2026,Ucayali FC,"Publisevich, Him","Puglisevich, Him",0.93,23,23 25,2,5,sustitucion,7
+Liga 3 Peru,2026,Amazon Callao,"Chiroque, Joao","Chiroque, Joau",0.92,28,2 28 29,1,6,sustitucion,7
+Liga 3 Peru,2025,Sport Huancayo B,"Cotache, Ángelo","Cotache, Anyelo | Cotache, Ányelo",0.93,30,30,2,5,sustitucion,7
+Liga 3 Peru,2026,Ucayali FC,"Loarte, Jhon","Toarte, Jhon",0.91,18 30,30,5,1,sustitucion,6
+Liga 3 Peru,2026,Sport Boys B,"Malca, Renato","Malea, Renato",0.92,16,16,3,3,sustitucion,6
+Liga 3 Peru,2026,Juventud Huracán,"Torres, Lauren","Torres, Louren",0.92,12,12,3,3,sustitucion,6
+Liga 2 Peru,2025,Deportivo Coopsol,"Cassiano, Francesco","Cassiano, Franchesko",0.92,13,13,1,5,otro,6
+Liga 3 Peru,2026,Juventud Santo Domingo,"Vargas, Josep","Vargas, Joseph",0.96,10,10,1,5,letra_extremo,6
+Liga 3 Peru,2026,Ecosem Pasco,"Poquioma, Yorky","Roquioma, Yorky",0.93,7,7,4,2,sustitucion,6
+Liga 3 Peru,2025,Unión Santo Domingo,"Poquioma, York","Poquioma, Yorki",0.96,18,18,2,4,letra_extremo,6
+Liga 3 Peru,2026,Nuevo San Cristóbal,"Carrasco, Justi","Carrasco, Justin | Carrasco, Justín",0.97,27,27,1,5,letra_extremo,6
+Liga 3 Peru,2026,Unión Huaral,"Carrol, Taylor","Carroll, Tylor",0.92,1,12 30,1,4,varias_palabras,5
+Liga 2 Peru,2025,Bentín Tacna Heroica,"Peña, Edilson","Peña, Édinson",0.92,4,4,3,2,sustitucion,5
+Liga 2 Peru,2024,Universidad San Martín,"Falconí, Jeampiero","Falconí, Jeanpiero",0.94,31,31,2,3,sustitucion,5
+Liga 3 Peru,2026,Juventud Huracán,"Mendoza, Alessandro","Mendoza, Dalessandro",0.97,30,30,4,1,letra_extremo,5
+Liga 3 Peru,2025,Deportivo Ucrania,"Mendoza, Jheremil","Mendoza, Jherenil",0.94,16,16,1,4,sustitucion,5
+Liga 3 Peru,2025,Juventud Cautivo,"Castillo, Carlos Manuel","Castillo, Carlos Miguel",0.91,25,25,4,1,otro,5
+Liga 3 Peru,2026,Sporting Company,"Hilari, José","Hilario, José",0.96,27,27,3,2,letra_extremo,5
+Liga 3 Peru,2026,UDA,"Espinoza, Alexander","Espinoza, Alexandro",0.94,6,6,2,3,otro,5
+Liga 2 Peru,2023,Unión Huaral,"Gamarra, Eden","Gamarra, Éder",0.92,32,32,3,1,sustitucion,4
+Liga 3 Peru,2026,Patriotas FC,"Santos, Yhery","Santos, Ynery",0.92,11 20 27,27,3,1,sustitucion,4
+Liga 3 Peru,2026,Universitario B,"Sotelo, Ghian Lucca","Sotelo, Gianluca",0.91,28,28,3,1,varias_palabras,4
+Liga 3 Peru,2025,Nuevo San Cristóbal,"Romero, Demmer","Romero, Denmer",0.92,10,10,1,3,sustitucion,4
+Liga 3 Peru,2026,Ecosem Pasco,"Castillo, Brat","Castillo, Bray",0.92,12,12,1,3,sustitucion,4
+Liga 3 Peru,2026,Universitario B,"Tello, Adrián","Tello, Adriano",0.96,66,66,1,3,letra_extremo,4
+Liga 3 Peru,2026,Deportivo Coopsol,"Navarro, William","Navarro, Willian",0.93,17,17,3,1,sustitucion,4
+Liga 3 Peru,2026,Corazón de León,"Cusacani, Milckelson","Cusacani, Milkenson",0.92,21,1 21,2,2,otro,4
+Liga 3 Peru,2026,UDA,"Hijaripata, Jose","Huaripata, Jose | Huaripata, José",0.9,26,26,1,3,otro,4
+Liga 3 Peru,2026,Unión Huaral,"Ulloa, Hared","Ulloa, Jared",0.91,17,17,1,3,sustitucion,4
+Liga 2 Peru,2026,Deportivo Llacuabamba,"Chinga, Robert","Chinga, Roger",0.88,7,7,1,2,otro,3
+Liga 3 Peru,2026,AD Tahuishco,"Bravo, Aarom","Bravo, Aarón",0.91,23,23,1,2,sustitucion,3
+Liga 3 Peru,2026,ANBA Perú,"Cácares, Josué","Cáceres, Josué",0.92,25,25,1,2,sustitucion,3
+Liga 3 Peru,2026,Corazón de León,"Ayaucan, Sergio | Ayaucán, Sergio","Ayaucano, Sergio",0.97,20,20,2,1,letra_extremo,3
+Liga 3 Peru,2026,Corazón de León,"Cusacani, Mickelson","Cusacani, Milckelson",0.97,1,21,1,2,letra_interna_sin_dorsal_comun,3
+Liga 3 Peru,2026,Amazon Callao,"Hoyos, André","Hoyos, Andrés",0.96,16,16,1,2,letra_extremo,3
+Liga 3 Peru,2026,Patriotas FC,"Casavilca, Luis","Casavilca, Wis",0.89,18 22,6,2,1,otro,3
+Liga 3 Peru,2026,Corazón de León,"Cusacani, Mickelson","Cusacani, Milkenson",0.89,1,1 21,1,2,otro,3
+Liga 3 Peru,2026,Cienciano B,"Alaoz, Juan","Aráoz, Juan",0.9,19,14,1,2,sustitucion,3
+Liga 3 Peru,2025,Deportivo Ucrania,"Flores, Alejandro","Flores, Alexandro",0.94,23,23,1,1,sustitucion,2
+Liga 3 Peru,2025,Deportivo Municipal,"Orihuela, Francesco","Orihuela, Francisco",0.94,26,26,1,1,sustitucion,2
+Liga 3 Peru,2026,Municipal de Pangoa,"Díaz, Jefferson","Diaz, Jerferson",0.93,80,80,1,1,sustitucion,2
+Liga 3 Peru,2026,Sporting Cristal B,"Galdo, Manuel","Galoc, Manuel",0.92,12,22,1,1,otro,2
+Liga 3 Peru,2026,Patriotas FC,"Navarro, Aldair","Nayrro, Aldair",0.89,7,7,1,1,otro,2

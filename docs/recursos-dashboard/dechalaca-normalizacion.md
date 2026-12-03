@@ -18,6 +18,18 @@ Las fichas no traen identificadores: un jugador, un técnico o un partido es tex
 - **Persona (jugador o técnico).** Clave = las palabras del nombre sin tildes, en minúscula, sin puntuación y ordenadas, de modo que `Gallardo, Giordan`, `Gallardo Giordan` y `Giordan Gallardo` coinciden. Para jugadores la identidad es el par club + clave; un técnico se identifica sin club porque cambia de equipo. El nombre mostrado es la grafía más frecuente (a igualdad, la que lleva tildes) pasada de `Apellido, Nombre` a `Nombre Apellido`.
 - **Erratas de letras** (`Whilder` / `Wildher` / `Torrres`) **no se unen solas**: aparecen en `players_review.csv`. Dos grafías que juegan el mismo partido del mismo club son personas distintas y nunca se sugieren. La decisión se anota en `datos-de-apoyo/dechalaca_alias_jugadores.csv` (`club, variante, canonico, evidencia`), y se aplica en la siguiente corrida.
 
+## Alias de jugadores y técnicos (Liga 2 y Liga 3)
+
+`players_review.csv` lista las parejas de grafías de un club que podrían ser la misma persona (nunca las que juegan juntas un partido). `alias_proposals.propose_aliases` decide cuáles se unen solas con una regla de alta precisión y deja el resto en `datos-de-apoyo/dechalaca_alias_jugadores_pendientes.csv`, ordenado por impacto (partidos de las dos variantes). Se une una pareja cuando se cumplen las tres:
+
+1. mismo club y temporada, parecido de las claves >= 0,88;
+2. las claves difieren en una sola palabra y la diferencia es una errata tipográfica: letras cambiadas de sitio (`Whilder` / `Wildher`), una letra repetida de más o de menos (`Jeferson` / `Jefferson`), grafía fonética (`h`, `y`/`i`, `k`/`c`, `z`/`s`, `v`/`b`; `Brian` / `Bryan`, `Fabricio` / `Fabrizio`) o una letra interna de más o de menos (`Airthon` / `Airlthon`), esta última solo con un dorsal en común como apoyo (el dorsal nunca decide solo);
+3. no coinciden jamás en un partido del mismo equipo, ni siquiera por medio de otro miembro del grupo al que se unirían (ni en ninguna otra temporada ya descargada).
+
+No se unen solos: una letra sustituida por otra (`Rojas` / `Rosas`), una letra de más o de menos en un extremo de la palabra (`Marco` / `Marcos`, `Ángel` / `Ángelo`), varias palabras distintas (`José Mauricio` / `José`) ni lo que no cumple el punto 3. Las uniones entran como filas de `dechalaca_alias_jugadores.csv` con la evidencia en texto. Un alias vale también para un goleador que no sale en ninguna alineación de su club con esa grafía (`attach_player_keys` lo aplica antes de caer a la clave propia).
+
+Los técnicos tienen su propia tabla, `datos-de-apoyo/dechalaca_alias_tecnicos.csv` (`club, variante, canonico, evidencia`): el alias solo vale en los partidos de ese club, porque un técnico se identifica sin club y un homónimo de otro club no debe unirse (`Góngora` / `Guido Góngora` en Corazón de León, Liga 3 2026).
+
 ## Nombres de club (Liga 2 y Liga 3)
 
 El sitio escribe un mismo club de varias formas y, como los jugadores se resuelven por el club escrito, sin esto un jugador se parte entre las variantes. `datos-de-apoyo/dechalaca_alias_clubes.csv` (`liga, variante, club, evidencia`) las unifica: `build_parquets` aplica el alias a `local`, `visitante` y al `equipo` de goles, alineaciones y tarjetas antes de resolver jugadores, y el staging conserva lo que escribió el sitio. Los alias de jugadores y los dorsales sin asignar valen con cualquier grafía del club. Cada liga tiene sus filas (`Municipal` es Deportivo Municipal en Liga 2 y 3, pero en Liga 1 no se toca), y un nombre sin alias se deja como viene. El nombre del club es el de Wikipedia; `Los Chankas` reúne `Santa Rosa`, `Chankas` y `Chankas CYC` (el club se renombró el 19-08-2021).
