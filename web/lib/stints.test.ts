@@ -1,9 +1,9 @@
-import { changeText, markersFrom, stackMarkers, stintSpan, stintText, stintTitle } from "./stints";
+import { cardsOf, changeText, markersFrom, moveParts, stackMarkers, stintSpan, stintText, stintTitle } from "./stints";
 import type { MatchStintsData, Shot, StintPlayer } from "./types";
 
 const player = (over: Partial<StintPlayer> = {}): StintPlayer => ({
   player_id: 1, name: "Álex Valera", short_name: "A. Valera", photo: null, team_id: 10, shirt_number: 9, is_starter: true, minute_in: 0, minute_out: null, minutes: 90, exit_reason: null,
-  source: "dechalaca", review: false, position: "F", rating: 7.1, ...over,
+  source: "dechalaca", review: false, yellows: 0, position: "F", rating: 7.1, ...over,
 });
 
 describe("stintSpan", () => {
@@ -95,5 +95,37 @@ describe("stackMarkers", () => {
   });
   it("keeps the order and gives the x position of each", () => {
     expect(stackMarkers([marker(10)], (minute) => minute * 2, 10)[0]).toMatchObject({ minute: 10, x: 20, row: 0 });
+  });
+});
+
+describe("moveParts", () => {
+  it("separates each entry, exit and red so each one can be painted: green in, red out, red card", () => {
+    expect(moveParts("▲ 46' ▼ 75'")).toEqual([
+      { kind: "in", text: "▲ 46'" },
+      { kind: "text", text: " " },
+      { kind: "out", text: "▼ 75'" },
+    ]);
+    expect(moveParts("■ 88'")).toEqual([{ kind: "red", text: "■ 88'" }]);
+  });
+  it("keeps the approximate sign as plain text and returns nothing for an empty move", () => {
+    expect(moveParts("≈ ▼ 67'")).toEqual([
+      { kind: "text", text: "≈ " },
+      { kind: "out", text: "▼ 67'" },
+    ]);
+    expect(moveParts("")).toEqual([]);
+  });
+});
+
+describe("cardsOf", () => {
+  it("counts the yellow cards of the sheet and flags the red one (the exit by expulsion)", () => {
+    expect(cardsOf(player({ yellows: 2 }))).toEqual({ yellows: 2, red: false });
+    expect(cardsOf(player({ yellows: 1, exit_reason: "expulsion", minute_out: 80 }))).toEqual({ yellows: 1, red: true });
+  });
+  it("is null when there is nothing to show: no cards, or no sheet to say (unknown is not zero, but there is nothing to draw)", () => {
+    expect(cardsOf(player({ yellows: 0 }))).toBeNull();
+    expect(cardsOf(player({ yellows: null }))).toBeNull();
+  });
+  it("still shows a red card when the yellow count is unknown", () => {
+    expect(cardsOf(player({ yellows: null, exit_reason: "expulsion", minute_out: 55 }))).toEqual({ yellows: 0, red: true });
   });
 });

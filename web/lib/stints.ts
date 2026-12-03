@@ -24,6 +24,23 @@ export function stintText(player: StintPlayer): StintText {
   return { move: approx && move ? `≈ ${move}` : move, minutes: player.minutes === null ? "—" : `${player.minutes} min`, approx };
 }
 
+export type MovePart = { kind: "in" | "out" | "red" | "text"; text: string };
+
+/** El texto de entradas y salidas (`stintText().move`) partido en trozos para pintar cada uno: ▲ entra (verde), ▼ sale (rojo), ■ expulsión (rojo); el resto («≈ ») queda como texto. */
+export function moveParts(move: string): MovePart[] {
+  return move
+    .split(/([▲▼■] \d+')/)
+    .filter((text) => text !== "")
+    .map((text): MovePart => ({ kind: text.startsWith("▲") ? "in" : text.startsWith("▼") ? "out" : text.startsWith("■") ? "red" : "text", text }));
+}
+
+/** Las tarjetas de un jugador en el partido: las amarillas de la ficha y si lo expulsaron. `null` si no hay ninguna que dibujar (sin ficha no se sabe, pero tampoco se inventa un cero). */
+export function cardsOf(player: Pick<StintPlayer, "yellows" | "exit_reason">): { yellows: number; red: boolean } | null {
+  const yellows = player.yellows ?? 0;
+  const red = player.exit_reason === "expulsion";
+  return yellows > 0 || red ? { yellows, red } : null;
+}
+
 /** El mismo dato dicho con palabras, para el título de la fila y para quien no ve la barra. */
 export function stintTitle(player: StintPlayer): string {
   const approx = player.source === "estimado";

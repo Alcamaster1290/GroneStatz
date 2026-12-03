@@ -393,6 +393,8 @@ export interface StintPlayer {
   source: "dechalaca" | "estimado";
   /** La ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). */
   review: boolean;
+  /** Amarillas del jugador en el partido según la ficha: 0 si la ficha no lista ninguna; `null` sin ficha o con la pareja dudosa (no se sabe, no es cero). La roja es `exit_reason` «expulsion». */
+  yellows: number | null;
   position: string | null;
   rating: number | null;
 }

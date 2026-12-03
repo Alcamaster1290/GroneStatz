@@ -6,6 +6,7 @@ import AveragePositions from "@/components/AveragePositions";
 import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
 import KeeperSaves from "@/components/KeeperSaves";
+import { BallIcon, BootIcon, Cards, MoveText, Repeat } from "@/components/MatchIcons";
 import MatchStats from "@/components/MatchStats";
 import { ImportanceChip } from "@/components/MatchStrip";
 import MomentumChart from "@/components/MomentumChart";
@@ -324,7 +325,7 @@ export default async function MatchPage({ params }: Props) {
         ) : (
           <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
             {[home, away].map((side) => (
-              <div key={side.team?.team_id} className="overflow-x-auto rounded-lg border border-line bg-surface">
+              <div key={side.team?.team_id} className="relative overflow-x-auto rounded-lg border border-line bg-surface">
                 <table className="w-full min-w-[420px] border-collapse text-sm">
                   <caption className="px-3 py-2 text-left font-semibold">{side.team?.name}</caption>
                   <thead>
@@ -349,17 +350,22 @@ export default async function MatchPage({ params }: Props) {
                               <PlayerPhoto name={player.name} photo={player.photo} color={side.team?.color} size={26} />
                               <span className="break-words">{player.name}</span>
                               <span className="text-xs text-muted">{player.position ? (POSITION_LABEL[player.position] ?? player.position) : ""}</span>
+                              <Cards player={stintOf.get(player.player_id)} />
                             </Link>
                           </td>
                           <td className="num px-2 py-1.5 text-right">{number(player.minutesplayed)}</td>
                           {stints ? (
                             <td className="num px-2 py-1.5 text-right text-xs" title={stintOf.has(player.player_id) ? stintTitle(stintOf.get(player.player_id)!) : undefined}>
-                              {stintOf.has(player.player_id) ? stintText(stintOf.get(player.player_id)!).move || "—" : "—"}
+                              {stintOf.has(player.player_id) && stintText(stintOf.get(player.player_id)!).move ? <MoveText move={stintText(stintOf.get(player.player_id)!).move} /> : "—"}
                             </td>
                           ) : null}
                           {/* quien no entró no tiene goles ni asistencias que mostrar: un 0 sería un dato inventado */}
-                          <td className="num px-2 py-1.5 text-right">{(player.minutesplayed ?? 0) > 0 ? number(player.goals) : "—"}</td>
-                          <td className="num px-2 py-1.5 text-right">{(player.minutesplayed ?? 0) > 0 ? number(player.assists) : "—"}</td>
+                          <td className="num px-2 py-1.5 text-right">
+                            {(player.minutesplayed ?? 0) > 0 ? (player.goals ?? 0) > 0 ? <Repeat count={player.goals!} label={player.goals === 1 ? "gol" : "goles"}><BallIcon /></Repeat> : <span className="text-muted">{number(player.goals)}</span> : "—"}
+                          </td>
+                          <td className="num px-2 py-1.5 text-right">
+                            {(player.minutesplayed ?? 0) > 0 ? (player.assists ?? 0) > 0 ? <Repeat count={player.assists!} label={player.assists === 1 ? "asistencia" : "asistencias"}><BootIcon /></Repeat> : <span className="text-muted">{number(player.assists)}</span> : "—"}
+                          </td>
                           <td className="num px-2 py-1.5 text-right">{number(player.rating, 1)}</td>
                         </tr>
                       ))}
