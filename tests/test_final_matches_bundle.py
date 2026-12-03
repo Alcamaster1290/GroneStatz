@@ -41,6 +41,13 @@ def test_the_source_may_call_the_year_end_knockouts_playoffs_and_the_relegation_
     assert frame["match_id"].tolist() == [2] and (frame.loc[0, "home_score"], frame.loc[0, "away_score"]) == (0, 0)
 
 
+def test_the_filter_survives_other_spellings_of_the_source_and_keeps_every_promotion_or_relegation_tie_out(tmp_path: Path) -> None:
+    names = {1: "Liga 1, Play-offs", 2: "Liga 1, Playoff", 3: "Liga 1, Promotion Playoffs", 4: "Liga 1, Relegation Playoffs", 5: "Liga 1, Relegation/Promotion Playoffs", 6: "Liga 1, Clausura"}
+    root = _write(tmp_path, [_row(match_id, name, 0, 0) for match_id, name in names.items()])
+
+    assert sorted(build_final_matches(root, [2025])["match_id"].tolist()) == [1, 2]
+
+
 def test_a_shootout_is_split_from_the_regular_score(tmp_path: Path) -> None:
     root = _write(tmp_path, [_row(1, "Primera Division, Grand Final", 7, 8, "3 - 3")])
 
