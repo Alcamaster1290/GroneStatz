@@ -37,7 +37,7 @@ function positiveInt(value: string | undefined): number | null {
 }
 
 /** Una fecha AAAA-MM-DD real (2025-13-40 no lo es); si no, vacía. */
-function isoDay(value: string | undefined): string {
+export function isoDay(value: string | undefined): string {
   const match = value ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null;
   if (!match) return "";
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));

@@ -1,4 +1,4 @@
-import { contextSeason, navItems, sectionOf } from "./nav";
+import { competitionNavItems, contextSeason, ligaOf, navItems, sectionOf } from "./nav";
 
 const SEASONS = [
   { season: 2026, tournaments: ["Apertura", "Clausura"] },
@@ -58,5 +58,62 @@ describe("navItems", () => {
     expect(active("/equipos/x")).toEqual(["liga"]);
     expect(active("/jugadores/lista")).toEqual(["jugadores"]);
     expect(active("/estado")).toEqual([]);
+  });
+});
+
+describe("competiciones: sectionOf y ligaOf", () => {
+  it("sectionOf da null en las rutas de Liga 2 y Liga 3 (públicas y reescritas)", () => {
+    expect(sectionOf("/liga-2/2025")).toBeNull();
+    expect(sectionOf("/liga-3/2025/partidos")).toBeNull();
+    expect(sectionOf("/competicion/liga-2/2025")).toBeNull();
+  });
+  it("ligaOf reconoce la ruta pública y la reescrita, y nada más", () => {
+    expect(ligaOf("/liga-2")).toBe("liga-2");
+    expect(ligaOf("/liga-2/2025")).toBe("liga-2");
+    expect(ligaOf("/liga-3/2025/partidos/2025-05-10-a-b")).toBe("liga-3");
+    expect(ligaOf("/competicion/liga-3/2025/clubes/x")).toBe("liga-3");
+    expect(ligaOf("/liga/2025/Clausura")).toBeNull();
+    expect(ligaOf("/liga-4/2025")).toBeNull();
+    expect(ligaOf("/liga-22/2025")).toBeNull();
+    expect(ligaOf("/estado")).toBeNull();
+    expect(ligaOf("/")).toBeNull();
+  });
+});
+
+describe("competitionNavItems", () => {
+  const info = (season: number) => ({ season, n_matches: 1, n_clubs: 1, n_with_sheet: 1, n_expected: 1, data_as_of: null, phases: [] });
+  const index = {
+    release_id: "r",
+    schema_version: "1.0.0",
+    draft: false,
+    data_as_of: null,
+    fuente: { nombre: "DeChalaca", url: "https://dechalaca.com" },
+    ligas: [
+      { liga: "liga-2" as const, nombre: "Liga 2", temporadas: [info(2026), info(2025)] },
+      { liga: "liga-3" as const, nombre: "Liga 3", temporadas: [info(2026)] },
+    ],
+  };
+  it("fuera de Liga 2 y 3 no hay menú reducido", () => {
+    expect(competitionNavItems("/liga/2025/Clausura", index)).toBeNull();
+    expect(competitionNavItems("/estado", index)).toBeNull();
+  });
+  it("menú reducido: Tabla, Partidos y Estado, con la temporada que se mira", () => {
+    const items = competitionNavItems("/liga-2/2025", index)!;
+    expect(items.map((i) => [i.label, i.href, i.active])).toEqual([
+      ["Tabla", "/liga-2/2025", true],
+      ["Partidos", "/liga-2/2025/partidos", false],
+      ["Estado de los datos", "/estado", false],
+    ]);
+  });
+  it("la ficha de un partido y la lista marcan Partidos; el club marca Tabla", () => {
+    expect(competitionNavItems("/liga-2/2025/partidos", index)!.find((i) => i.active)!.label).toBe("Partidos");
+    expect(competitionNavItems("/competicion/liga-2/2025/partidos/2025-05-10-a-b", index)!.find((i) => i.active)!.label).toBe("Partidos");
+    expect(competitionNavItems("/liga-2/2025/clubes/x", index)!.find((i) => i.active)!.label).toBe("Tabla");
+  });
+  it("una temporada que no existe cae a la última de esa liga", () => {
+    expect(competitionNavItems("/liga-3/1999", index)![0].href).toBe("/liga-3/2026");
+  });
+  it("sin la liga en el índice, sin menú", () => {
+    expect(competitionNavItems("/liga-2/2025", { ...index, ligas: [index.ligas[1]] })).toBeNull();
   });
 });

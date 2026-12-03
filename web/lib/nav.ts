@@ -1,3 +1,4 @@
+import type { CompetitionsIndex, Liga } from "@/lib/competitionTypes";
 import { href } from "@/lib/query";
 
 export type Section = "liga" | "partidos" | "jugadores" | "comparador" | "simulador" | "estado";
@@ -51,4 +52,33 @@ export function navItems(pathname: string, search: { get(name: string): string |
     ["simulador", "Simulador", href("/simulador", { season })],
   ];
   return items.map(([section, label, target]) => ({ section, label, href: target, active: active === section }));
+}
+
+/** Liga de la ruta: la pública (`/liga-2/...`) o la reescrita por Next (`/competicion/liga-2/...`). `usePathname` puede dar una u otra según SSR o cliente. */
+export function ligaOf(pathname: string): Liga | null {
+  const found = /^\/(?:competicion\/)?(liga-[23])(?:\/|$)/.exec(pathname);
+  return found ? (found[1] as Liga) : null;
+}
+
+export interface CompNavItem {
+  key: "tabla" | "partidos" | "estado";
+  label: string;
+  href: string;
+  active: boolean;
+}
+
+/** Menú reducido bajo Liga 2 y Liga 3 (D7): Tabla, Partidos y Estado de los datos. `null` fuera de ellas o si la liga no está en el índice. */
+export function competitionNavItems(pathname: string, competitions: CompetitionsIndex): CompNavItem[] | null {
+  const liga = ligaOf(pathname);
+  const info = liga ? competitions.ligas.find((item) => item.liga === liga) : undefined;
+  if (!liga || !info || info.temporadas.length === 0) return null;
+  const rest = pathname.replace(/^\/competicion/, "").split("/"); // ["", "liga-2", "2025", "partidos", ...]
+  const asked = Number(rest[2]);
+  const season = info.temporadas.some((item) => item.season === asked) ? asked : info.temporadas[0].season;
+  const inMatches = rest[3] === "partidos";
+  return [
+    { key: "tabla", label: "Tabla", href: `/${liga}/${season}`, active: !inMatches },
+    { key: "partidos", label: "Partidos", href: `/${liga}/${season}/partidos`, active: inMatches },
+    { key: "estado", label: "Estado de los datos", href: "/estado", active: false },
+  ];
 }

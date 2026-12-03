@@ -1,0 +1,156 @@
+import {
+  aggregateLabel,
+  ATTRIBUTION,
+  clubHref,
+  compMatchesParams,
+  competitionHref,
+  defaultPhase,
+  gapCategoryLabel,
+  isLiga,
+  matchHref,
+  matchesHref,
+  minutesLabel,
+  NO_DATA,
+  parseCompMatchesView,
+  ratingLabel,
+} from "./competitions";
+import type { CompGroup, CompPhase, SeriesAggregate } from "./competitionTypes";
+
+describe("isLiga", () => {
+  it("solo acepta liga-2 y liga-3", () => {
+    expect(isLiga("liga-2")).toBe(true);
+    expect(isLiga("liga-3")).toBe(true);
+    expect(isLiga("liga-1")).toBe(false);
+    expect(isLiga("liga-4")).toBe(false);
+    expect(isLiga(undefined)).toBe(false);
+  });
+});
+
+describe("constructores de URL", () => {
+  it("usan siempre la URL pública", () => {
+    expect(competitionHref("liga-2", 2025)).toBe("/liga-2/2025");
+    expect(competitionHref("liga-3", 2026, "fase-regional")).toBe("/liga-3/2026?fase=fase-regional");
+    expect(matchesHref("liga-2", 2025)).toBe("/liga-2/2025/partidos");
+    expect(matchesHref("liga-2", 2025, { fase: "fase-grupos", pag: 2 })).toBe("/liga-2/2025/partidos?fase=fase-grupos&pag=2");
+    expect(matchHref("liga-2", 2025, "2025-05-10-juan-aurich-pirata-fc")).toBe("/liga-2/2025/partidos/2025-05-10-juan-aurich-pirata-fc");
+    expect(clubHref("liga-3", 2025, "deportivo-moquegua")).toBe("/liga-3/2025/clubes/deportivo-moquegua");
+  });
+  it("codifica lo que lo necesita", () => {
+    expect(clubHref("liga-2", 2025, "a b")).toBe("/liga-2/2025/clubes/a%20b");
+  });
+});
+
+describe("parseCompMatchesView", () => {
+  it("sin parámetros, todo vacío y página 1", () => {
+    expect(parseCompMatchesView({})).toEqual({ fase: "", grupo: "", club: "", desde: "", hasta: "", pag: 1 });
+  });
+  it("lee los filtros y toma el primer valor de una lista", () => {
+    expect(parseCompMatchesView({ fase: "fase-grupos", grupo: "grupo-a", club: ["x", "y"], desde: "2025-03-01", hasta: "2025-04-01", pag: "3" })).toEqual({
+      fase: "fase-grupos",
+      grupo: "grupo-a",
+      club: "x",
+      desde: "2025-03-01",
+      hasta: "2025-04-01",
+      pag: 3,
+    });
+  });
+  it("grupo sin fase se descarta", () => {
+    expect(parseCompMatchesView({ grupo: "grupo-a" }).grupo).toBe("");
+  });
+  it("fechas imposibles o mal escritas y página inválida vuelven al valor por defecto", () => {
+    const view = parseCompMatchesView({ desde: "2025-02-30", hasta: "ayer", pag: "0" });
+    expect(view.desde).toBe("");
+    expect(view.hasta).toBe("");
+    expect(view.pag).toBe(1);
+    expect(parseCompMatchesView({ pag: "x" }).pag).toBe(1);
+    expect(parseCompMatchesView({ pag: "2.5" }).pag).toBe(1);
+  });
+  it("desde posterior a hasta descarta el límite superior (la API lo rechazaría)", () => {
+    const view = parseCompMatchesView({ desde: "2025-05-01", hasta: "2025-04-01" });
+    expect(view.desde).toBe("2025-05-01");
+    expect(view.hasta).toBe("");
+  });
+  it("recorta los textos y limita su largo", () => {
+    expect(parseCompMatchesView({ fase: "  fase-grupos  " }).fase).toBe("fase-grupos");
+    expect(parseCompMatchesView({ club: "x".repeat(200) }).club.length).toBe(80);
+  });
+});
+
+describe("compMatchesParams", () => {
+  it("omite los valores por defecto", () => {
+    expect(compMatchesParams({ fase: "", grupo: "", club: "", desde: "", hasta: "", pag: 1 })).toEqual({});
+  });
+  it("incluye lo elegido, con los nombres en español", () => {
+    expect(compMatchesParams({ fase: "f", grupo: "g", club: "c", desde: "2025-01-01", hasta: "2025-02-01", pag: 4 })).toEqual({
+      fase: "f",
+      grupo: "g",
+      club: "c",
+      desde: "2025-01-01",
+      hasta: "2025-02-01",
+      pag: 4,
+    });
+  });
+});
+
+function table(group: string): CompGroup {
+  return { group, name: group, kind: "tabla", legs: 2, n_expected: 2, n_matches: 2, gaps: 0, table: [] };
+}
+function serie(group: string): CompGroup {
+  return { group, name: group, kind: "serie", legs: 2, n_expected: 2, n_matches: 2, gaps: 0, clubs: [], matches: [], aggregate: [], complete: true, leader: null, definition: null };
+}
+const phase = (key: string, ordinal: number, groups: CompGroup[]): CompPhase => ({ phase: key, name: key, ordinal, groups });
+
+describe("defaultPhase", () => {
+  it("es la última fase con un grupo de tabla", () => {
+    const phases = [phase("a", 1, [table("g")]), phase("b", 2, [table("g")]), phase("c", 3, [serie("s")])];
+    expect(defaultPhase(phases)).toBe("b");
+  });
+  it("sin tablas, la última fase; sin fases, vacío", () => {
+    expect(defaultPhase([phase("a", 1, [serie("s")]), phase("b", 2, [serie("s")])])).toBe("b");
+    expect(defaultPhase([])).toBe("");
+  });
+});
+
+const club = (key: string) => ({ key, name: key.toUpperCase(), color: "#111111" });
+
+describe("aggregateLabel", () => {
+  const base: SeriesAggregate = { aggregate: [{ club: club("a"), goals: 3 }, { club: club("b"), goals: 1 }], complete: true, leader: club("a"), definition: null };
+  it("serie completa con líder: global y ganador", () => {
+    expect(aggregateLabel(base)).toBe("A 3 – 1 B · pasa A");
+  });
+  it("serie completa empatada: no inventa ganador", () => {
+    expect(aggregateLabel({ ...base, aggregate: [{ club: club("a"), goals: 2 }, { club: club("b"), goals: 2 }], leader: null, definition: "definición no registrada en el origen" })).toBe(
+      "A 2 – 2 B · definición no registrada en el origen",
+    );
+  });
+  it("serie incompleta: global parcial y aviso", () => {
+    expect(aggregateLabel({ ...base, complete: false, leader: null })).toBe("A 3 – 1 B · serie incompleta");
+  });
+  it("sin clubes, sin dato", () => {
+    expect(aggregateLabel({ aggregate: [], complete: false, leader: null, definition: null })).toBe(NO_DATA);
+  });
+});
+
+describe("etiquetas de dato", () => {
+  it("la nota lleva coma decimal y sin dato dice sin dato en origen", () => {
+    expect(ratingLabel(14.5)).toBe("14,5");
+    expect(ratingLabel(0)).toBe("0,0");
+    expect(ratingLabel(null)).toBe(NO_DATA);
+  });
+  it("los minutos son enteros; el cero es liso y el nulo, sin dato", () => {
+    expect(minutesLabel(90)).toBe("90");
+    expect(minutesLabel(0)).toBe("0");
+    expect(minutesLabel(null)).toBe(NO_DATA);
+  });
+  it("categorías de hueco en español", () => {
+    expect(gapCategoryLabel("retiro")).toBe("Retiro");
+    expect(gapCategoryLabel("sin_explicar")).toBe("Sin explicar");
+    expect(gapCategoryLabel("por_jugar")).toBe("Por jugar");
+    expect(gapCategoryLabel(null)).toBe("Sin explicar");
+    expect(gapCategoryLabel("rara")).toBe("rara");
+  });
+  it("la atribución nombra a DeChalaca y la web nunca nombra a la otra fuente", () => {
+    expect(ATTRIBUTION).toMatch(/DeChalaca/);
+    for (const text of [ATTRIBUTION, NO_DATA, gapCategoryLabel("retiro"), gapCategoryLabel("no_disponible_en_origen")]) expect(text.toLowerCase()).not.toContain("sofascore");
+  });
+});
