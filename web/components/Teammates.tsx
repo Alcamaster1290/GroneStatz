@@ -237,6 +237,7 @@ export default function Teammates({ playerName, season, seasonData, career, init
                     y2={point.cy}
                     stroke={VERDICT_COLOR[mate.verdict]}
                     strokeWidth={edgeWidth(mate.minutes_together, maxMinutes)}
+                    strokeDasharray={edgeStyle(mate.verdict).dash}
                     strokeLinecap="round"
                     opacity={shown === null ? 0.7 : on ? 1 : 0.18}
                     pointerEvents="none"
@@ -267,7 +268,7 @@ export default function Teammates({ playerName, season, seasonData, career, init
                   }
                 }}
               >
-                <circle cx={point.cx} cy={point.cy} r={on ? 7.5 : 6} fill="var(--surface)" stroke={VERDICT_COLOR[mate.verdict]} strokeWidth={on ? 3 : 2.2} />
+                <circle cx={point.cx} cy={point.cy} r={on ? 7.5 : 6} fill="var(--surface)" stroke={VERDICT_COLOR[mate.verdict]} strokeWidth={on ? 3 : 2.2} strokeDasharray={edgeStyle(mate.verdict).dash} />
                 {on ? (
                   <text x={point.cx} y={point.cy - 10} textAnchor="middle" fontSize={8.5} fontWeight={700} fill="var(--ink)" stroke="var(--pitch)" strokeWidth={3} paintOrder="stroke" pointerEvents="none">
                     {mate.short_name ?? mate.name}

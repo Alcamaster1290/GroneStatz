@@ -21,7 +21,7 @@ import { playerCompareHref } from "@/lib/compare";
 import { formatDate, idFromSlug, number, signedNumber, signTone, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
-import { ALL_SEASONS, isAllSeasons, profileSeasonQuery, seasonPills } from "@/lib/playerSeason";
+import { ALL_SEASONS, isAllSeasons, isValidSeasonParam, profileSeasonQuery, seasonPills } from "@/lib/playerSeason";
 import type { RawSearch } from "@/lib/players";
 import { parseCompanions } from "@/lib/teammates";
 import type { Heatmap as HeatmapData, PlayerCleanSheets, PlayerPeers, PlayerPositions, PlayerProfile, PlayersData, PlayerScouting, PlayerShots, PlayerTeammates } from "@/lib/types";
@@ -34,14 +34,14 @@ type Props = { params: { slug: string }; searchParams: RawSearch & { season?: st
 
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const id = idFromSlug(params.slug);
-  if (id === null) return { title: "Jugador" };
+  if (id === null || !isValidSeasonParam(searchParams.season)) return { title: "Jugador" };
   const profile = await getJson<PlayerProfile>(`/v1/players/${id}${profileSeasonQuery(searchParams.season)}`);
   return { title: profile.player.name };
 }
 
 export default async function PlayerPage({ params, searchParams }: Props) {
   const id = idFromSlug(params.slug);
-  if (id === null) notFound();
+  if (id === null || !isValidSeasonParam(searchParams.season)) notFound();
   const profile = await getJson<PlayerProfile>(`/v1/players/${id}${profileSeasonQuery(searchParams.season)}`);
   const { player, seasons } = profile;
   const all = profile.scope === "career"; // ?season=todas: las temporadas juntas
@@ -168,8 +168,8 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             <StatCard className={STAT_ROW_ITEM} label="Asistencias" value={number(stats.assists)} hint={`${per90(stats.assists)} por 90`} />
             <StatCard className={STAT_ROW_ITEM} label="xG" value={number(stats.xg, 2)} hint={`${stats.shots} tiros`} />
             <StatCard className={STAT_ROW_ITEM} label="Goles − xG" value={signedNumber(stats.goals_minus_xg, 2)} tone={signTone(stats.goals_minus_xg, 2)} hint="sobre lo esperado" />
-            <StatCard className={STAT_ROW_ITEM} label="Amarillas" value={stats.yellow_cards === null ? "—" : String(stats.yellow_cards)} hint={stats.yellow_cards === null ? "sin ficha" : "fichas DeChalaca"} />
-            <StatCard className={STAT_ROW_ITEM} label="Rojas" value={stats.red_cards === null ? "—" : String(stats.red_cards)} hint={stats.red_cards === null ? "sin ficha" : "fichas DeChalaca"} />
+            <StatCard className={STAT_ROW_ITEM} label="Amarillas" value={stats.yellow_cards === null ? "—" : String(stats.yellow_cards)} hint={stats.yellow_cards === null ? "sin registro" : "registradas"} />
+            <StatCard className={STAT_ROW_ITEM} label="Rojas" value={stats.red_cards === null ? "—" : String(stats.red_cards)} hint={stats.red_cards === null ? "sin registro" : "registradas"} />
           </section>
 
           <section className="mt-10" aria-labelledby="posiciones">
