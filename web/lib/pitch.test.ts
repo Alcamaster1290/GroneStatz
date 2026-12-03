@@ -1,4 +1,4 @@
-import { HALF, LANES, OPTA, THIRDS, averagePositionToPitch, bandRange, convexHull, heatCell, heatColor, penaltyArc, shotToHalfPitch, zoneOf, zoneShares } from "./pitch";
+import { HALF, LANES, OPTA, THIRDS, aheadOfRoleNote, averagePositionToPitch, bandRange, convexHull, heatCell, heatColor, penaltyArc, shotToHalfPitch, zoneOf, zoneShares } from "./pitch";
 
 describe("shotToHalfPitch", () => {
   it("pone el punto de penal en el centro del ancho y a 11,5 de la línea de gol", () => {
@@ -149,5 +149,15 @@ describe("bandRange", () => {
       const { start, end } = bandRange(zoneOf(ix, 0, 20, 14).third, 20);
       expect(ix >= start && ix < end).toBe(true);
     }
+  });
+});
+
+describe("aheadOfRoleNote", () => {
+  it("explica al defensa que fue el punto más adelantado de su equipo", () => {
+    expect(aheadOfRoleNote({ position: "D", ahead_of_role: true })).toBe("Defensa declarado que fue el punto más adelantado de su equipo: jugó de atacante como mínimo");
+  });
+  it("no dice nada de quien no está marcado", () => {
+    expect(aheadOfRoleNote({ position: "D", ahead_of_role: false })).toBeNull();
+    expect(aheadOfRoleNote({ position: "F", ahead_of_role: false })).toBeNull();
   });
 });

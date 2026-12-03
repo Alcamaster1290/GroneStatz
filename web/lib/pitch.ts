@@ -95,6 +95,11 @@ export function heatColor(t: number): { color: string; alpha: number } {
   return { color: `rgb(${mix(low.rgb[0], high.rgb[0])}, ${mix(low.rgb[1], high.rgb[1])}, ${mix(low.rgb[2], high.rgb[2])})`, alpha: Number((low.alpha + (high.alpha - low.alpha) * k).toFixed(3)) };
 }
 
+/** Lo que se dice de un defensa cuyo promedio lo deja como el punto más adelantado de su equipo; nada si no está marcado. */
+export function aheadOfRoleNote(player: { position: string | null; ahead_of_role: boolean }): string | null {
+  return player.ahead_of_role ? "Defensa declarado que fue el punto más adelantado de su equipo: jugó de atacante como mínimo" : null;
+}
+
 export const THIRDS = ["Tercio defensivo", "Tercio medio", "Tercio ofensivo"] as const;
 /** Carriles vistos desde el jugador que ataca hacia la derecha: `y` = 0 (abajo del dibujo) es su derecha. */
 export const LANES = ["Carril derecho", "Carril central", "Carril izquierdo"] as const;

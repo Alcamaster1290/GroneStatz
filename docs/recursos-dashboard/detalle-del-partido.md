@@ -92,3 +92,11 @@ Los partidos de las llaves de fin de año (semifinales y final; la fuente los ll
 - El bundle incluye sus filas en las tablas de detalle por partido (impulso, posiciones, estadísticas y tarjetas de equipo, minutos) con `with_final_matches`; los agregados siguen usando solo `matches`.
 - La API resuelve el partido con `_match_source`: busca en `matches` y, si no está, en `final_matches`, con `tournament = «Fase final»` y `arbitro` nulo. Importancia y probabilidad de título salen vacías. Los penales, si los hubo, van en `match.penalties`.
 - La ficha no muestra fecha, importancia ni probabilidad de título, y enlaza a las llaves finales en lugar de a la tabla o al simulador por fecha. Se llega desde la ida o la vuelta jugada en «Llaves finales» del simulador.
+
+## Defensa que jugó de atacante (posiciones promedio)
+
+La posición media de cada jugador (`average_x`: 0 arco propio, 100 arco rival) debe cuadrar con la que declara la alineación (G, D, M, F). Auditado en 3.158 equipos-partido de 2022 a 2026: la orientación es correcta (el arquero queda en x ≈ 9, correlación 0,86) y la posición declarada es idéntica en `average_positions` y `player_match`. El punto **más adelantado** de cada equipo (el más largo, `x` máximo entre los de campo) es delantero en el 64,6 %, medio en el 34,6 % y defensa en el 0,8 %.
+
+`flag_ahead_of_role` (API, `match_positions`) marca con `ahead_of_role` al **defensa declarado que es el punto más adelantado de su equipo**: jugó de atacante como mínimo. Condiciones: al menos 20 toques y 30 minutos (el promedio de un tramo corto no dice dónde jugó), sin empate en lo más adelantado y sin contar al arquero. Un medio o un delantero adelantado es lo normal y no se marca. Salen 18 de 3.160 equipos-partido (0,57 %): laterales que juegan de carrilero o extremo. La ficha los dibuja con un anillo punteado y ↑, en la lista y en la nota del cursor.
+
+**El punto más ancho no sirve como criterio**: es un defensa en el 82 % de los equipos y el 100 % de ellos juega en la banda (`y` < 25 o > 75), porque los laterales son lo más ancho por naturaleza.

@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { PitchGround, PitchLines } from "@/components/PitchLines";
 import { POSITION_LABEL } from "@/lib/labels";
 import { COLOR_OUTLINE, DEFAULT_DUEL_COLORS, type DuelColors, strategyText } from "@/lib/matchView";
-import { FULL_PITCH, averagePositionToPitch, convexHull } from "@/lib/pitch";
+import { FULL_PITCH, aheadOfRoleNote, averagePositionToPitch, convexHull } from "@/lib/pitch";
 import type { MatchPositionsData, PositionPlayer } from "@/lib/types";
 
 const { width: WIDTH, height: HEIGHT } = FULL_PITCH;
@@ -140,10 +140,16 @@ export default function AveragePositions({ data, home, away, colors = DEFAULT_DU
                       }}
                     >
                       <circle cx={cx} cy={cy} r={DOT + 6} fill={color} fillOpacity={on ? 0.28 : 0} className="motion-safe:transition-[fill-opacity]" />
+                      {player.ahead_of_role ? <circle cx={cx} cy={cy} r={DOT + 4} fill="none" stroke="var(--ink)" strokeWidth={1.4} strokeDasharray="2.5 2" pointerEvents="none" /> : null}
                       <circle cx={cx} cy={cy} r={on ? DOT + 2 : DOT} fill={color} fillOpacity={0.94} stroke="var(--ink)" strokeOpacity={pinned === id ? 1 : 0.4} strokeWidth={pinned === id ? 2.4 : 1.2} className="motion-safe:transition-[r]" />
                       {player.shirt_number !== null ? (
                         <text x={cx} y={cy + 3.6} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff" stroke="rgba(0,0,0,0.55)" strokeWidth={2.2} paintOrder="stroke" pointerEvents="none">
                           {player.shirt_number}
+                        </text>
+                      ) : null}
+                      {player.ahead_of_role ? (
+                        <text x={cx + DOT} y={cy - DOT + 1} textAnchor="middle" fontSize={11} fontWeight={800} fill="var(--ink)" stroke="var(--pitch)" strokeWidth={3} paintOrder="stroke" pointerEvents="none">
+                          ↑
                         </text>
                       ) : null}
                       {label ? (
@@ -180,6 +186,7 @@ export default function AveragePositions({ data, home, away, colors = DEFAULT_DU
             <p className="num mt-0.5 text-muted">
               {[focusedSide.name, focused.player.shirt_number !== null ? `camiseta ${focused.player.shirt_number}` : null, focused.player.position ? (POSITION_LABEL[focused.player.position] ?? focused.player.position) : null].filter(Boolean).join(" · ")}
             </p>
+            {aheadOfRoleNote(focused.player) ? <p className="mt-0.5 font-medium">↑ {aheadOfRoleNote(focused.player)}</p> : null}
             <p className="num text-muted">{[focused.player.points_count !== null ? `${focused.player.points_count} toques` : null, focused.player.minutes !== null ? `${focused.player.minutes} min` : null].filter(Boolean).join(" · ") || "Sin más datos"}</p>
           </div>
         ) : null}
@@ -210,6 +217,12 @@ export default function AveragePositions({ data, home, away, colors = DEFAULT_DU
                       style={active === id ? { background: "color-mix(in srgb, var(--accent) 22%, var(--surface))" } : undefined}
                     >
                       <span className="num">{player.shirt_number ?? "–"}</span> {surname(player.name)}
+                      {player.ahead_of_role ? (
+                        <span aria-label={aheadOfRoleNote(player) ?? undefined} title={aheadOfRoleNote(player) ?? undefined}>
+                          {" "}
+                          ↑
+                        </span>
+                      ) : null}
                     </button>
                   </li>
                 ))}
@@ -220,6 +233,7 @@ export default function AveragePositions({ data, home, away, colors = DEFAULT_DU
       </div>
       <figcaption className="mt-2 max-w-3xl text-xs text-muted">
         Posición media de sus toques con el balón, no una formación fija; cada equipo ataca hacia su arco. La zona punteada es la forma del equipo, sin el arquero.
+        {sides.some(({ side }) => side.players.some((player) => player.ahead_of_role)) ? " ↑ Defensa declarado que fue el punto más adelantado de su equipo: jugó de atacante como mínimo." : ""}
       </figcaption>
     </figure>
   );

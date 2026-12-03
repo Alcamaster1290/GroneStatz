@@ -432,6 +432,8 @@ export interface PositionPlayer {
   y: number;
   points_count: number | null;
   minutes: number | null;
+  /** Defensa declarado que fue el punto más adelantado de su equipo, con toques y minutos que lo respaldan. */
+  ahead_of_role: boolean;
 }
 
 export interface PositionSide {
