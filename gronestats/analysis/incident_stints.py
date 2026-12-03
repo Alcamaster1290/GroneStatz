@@ -1,0 +1,140 @@
+"""Minutos de entrada y salida de cada jugador con los incidentes de SofaScore (``/event/{id}/incidents``): exactos y emparejados por ``player_id``.
+
+Módulo puro, hermano de ``stints.py``. Recibe, para un equipo y un partido, los jugadores con minutos de SofaScore (``player_id, shirt_number, is_starter, minutesplayed``) y los
+incidentes de ese equipo, y devuelve las filas de ``player_stints`` con ``source = "sofascore"``. Es la fuente que manda donde existe (decisión del usuario: SofaScore manda).
+
+Medido con datos reales (ver ``docs/recursos-dashboard/plan-datos-faltantes.md``, sección 13):
+
+* El minuto efectivo es ``minute + added_time`` (45'+8 es el 53'), como lo escribe la ficha de DeChalaca.
+* Un cambio trae solo ``player_in_id`` y ``player_out_id``, sin nombre: todo se empareja por id, nunca por dorsal ni por nombre.
+* Una tarjeta sin ``player_id`` (con minuto negativo) es de un integrante del banquillo o del cuerpo técnico: no es de ningún jugador ni cuenta como minuto en cancha.
+* ``yellowRed`` (segunda amarilla) cuenta una amarilla y la roja. Los penales, autogoles y tandas no se han visto aún en datos reales y no intervienen en los minutos.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import pandas as pd
+
+from gronestats.analysis.stints import MATCH_MINUTES, STINT_COLUMNS, _consistent, _frame, _int, estimate_from_minutes
+
+RED_CLASSES = ("red", "yellowRed")
+YELLOW_CLASSES = ("yellow", "yellowRed")
+
+
+def effective_minute(incident: dict[str, Any]) -> int | None:
+    """Minuto en que ocurrió: el reglamentario más el descuento (nulo si el incidente no trae minuto)."""
+    minute = _int(incident.get("minute"))
+    if minute is None:
+        return None
+    added = _int(incident.get("added_time"))
+    return minute + (added or 0)
+
+
+def team_incidents(incidents: list[dict[str, Any]], is_home: bool) -> list[dict[str, Any]]:
+    """Los incidentes de un lado (``is_home``); los que no dicen de qué lado son se descartan."""
+    return [item for item in incidents if item.get("is_home") is is_home]
+
+
+def _count_yellows(incidents: list[dict[str, Any]]) -> dict[int, int]:
+    counts: dict[int, int] = {}
+    for item in incidents:
+        player = _int(item.get("player_id"))
+        if item.get("type") == "card" and item.get("class") in YELLOW_CLASSES and player is not None:
+            counts[player] = counts.get(player, 0) + 1
+    return counts
+
+
+def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
+    """Una fila por jugador que jugó. Devuelve ``(filas, notas)``; cada nota es ``{"player_id", "motivo"}`` de algo que los incidentes y los minutos no resuelven.
+
+    * Titular: ``minute_in`` 0. Quien entra de cambio: ``minute_in`` es el minuto efectivo del cambio. Quien sale: ``minute_out`` es el del cambio (``exit_reason`` «cambio») o el de la roja («expulsion»).
+    * Si SofaScore no dice quién fue titular, lo es quien jugó los 90 o sale en un cambio sin haber entrado; quien entra en un cambio no lo es.
+    * ``review`` cuando el tiempo en cancha deducido no cuadra con ``minutesplayed`` (tolerancia de ``stints``), cuando un titular figura entrando, o cuando un jugador del cambio no tiene
+      minutos en SofaScore (se marca a su compañero de cambio).
+    * Quien jugó, no es titular y ningún cambio lo trae no se inventa: se estima con ``estimate_from_minutes`` (``source`` «estimado») y se anota. Sus amarillas sí se cuentan (salen por id).
+    * ``yellows`` cuenta las amarillas de cada jugador (cero si hay incidentes y no tiene)."""
+    playing = sofa[sofa["minutesplayed"].fillna(0) > 0]
+    known = {int(row.player_id): row for row in playing.itertuples(index=False)}
+    notes: list[dict[str, Any]] = []
+    entered: dict[int, int] = {}  # jugador -> minuto efectivo en que entró
+    left: dict[int, tuple[int, str]] = {}  # jugador -> (minuto, motivo)
+    flagged: set[int] = set()
+    unknown_noted: set[tuple[int, str]] = set()
+
+    def note_unknown(player: int, kind: str) -> None:
+        if (player, kind) not in unknown_noted:
+            unknown_noted.add((player, kind))
+            notes.append({"player_id": player, "motivo": f"jugador de {kind} sin minutos en SofaScore"})
+
+    for item in incidents:
+        kind = item.get("type")
+        minute = effective_minute(item)
+        if minute is None or minute < 0:
+            continue  # sin minuto no hay dato; negativo es el banquillo o el cuerpo técnico
+        if kind == "substitution":
+            player_in, player_out = _int(item.get("player_in_id")), _int(item.get("player_out_id"))
+            missing = [player for player in (player_in, player_out) if player is not None and player not in known]
+            for player in missing:
+                note_unknown(player, "un cambio")
+            if player_in is not None and player_in in known:
+                entered[player_in] = minute
+            if player_out is not None and player_out in known:
+                left[player_out] = (minute, "cambio")
+            if missing:
+                flagged.update(player for player in (player_in, player_out) if player is not None and player in known)
+        elif kind == "card" and item.get("class") in RED_CLASSES:
+            player = _int(item.get("player_id"))
+            if player is None:
+                continue
+            if player in known:
+                left[player] = (minute, "expulsion")
+            else:
+                note_unknown(player, "una tarjeta")
+        elif kind == "card":
+            player = _int(item.get("player_id"))
+            if player is not None and player not in known:
+                note_unknown(player, "una tarjeta")
+
+    yellows = _count_yellows(incidents)
+    rows: list[dict[str, Any]] = []
+    fallback: list[int] = []
+    for player, row in known.items():
+        minutes = int(row.minutesplayed)
+        flag = player in flagged
+        listed = None if pd.isna(row.is_starter) else bool(row.is_starter)
+        if listed is None:
+            if player in entered:
+                starter = False
+            elif minutes >= MATCH_MINUTES or player in left:
+                starter = True
+            else:
+                starter = None
+        else:
+            starter = listed
+        if starter is True:
+            if player in entered:
+                flag = True  # SofaScore lo da titular y un cambio lo hace entrar
+            minute_in = 0
+        elif player in entered:
+            minute_in = entered[player]
+        else:
+            fallback.append(player)
+            continue
+        minute_out, reason = left.get(player, (None, None))
+        if minute_out is not None and minute_out < minute_in:
+            flag = True  # sale antes de entrar: los incidentes se contradicen
+        rows.append({
+            "player_id": player, "shirt_number": _int(row.shirt_number), "is_starter": starter if starter is not None else (False if player in entered else None),
+            "minute_in": minute_in, "minute_out": minute_out, "minutes": minutes, "exit_reason": reason, "source": "sofascore",
+            "review": flag or not _consistent(minute_in, minute_out, minutes), "yellows": yellows.get(player, 0),
+        })
+    if fallback:
+        estimated = estimate_from_minutes(playing[playing["player_id"].isin(fallback)])
+        estimated["yellows"] = estimated["player_id"].map(lambda player: yellows.get(int(player), 0)).astype("Int64")
+        rows.extend(estimated.to_dict("records"))
+        notes.extend({"player_id": player, "motivo": "jugó sin cambio en los incidentes"} for player in fallback)
+    frame = _frame(rows)
+    order = frame.assign(_in=frame["minute_in"].fillna(999).astype(int), _shirt=frame["shirt_number"].fillna(999).astype(int)).sort_values(["_in", "_shirt"], kind="stable")
+    return _frame(order[STINT_COLUMNS].to_dict("records")), notes
