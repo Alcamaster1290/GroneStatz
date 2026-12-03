@@ -136,7 +136,23 @@ def with_final_matches(matches: pd.DataFrame, final_matches: pd.DataFrame) -> pd
     return pd.concat([matches, finals], ignore_index=True)
 
 
-def build_teams(data_dir: Path, seasons: Iterable[int], reference_dir: Path) -> pd.DataFrame:
+TEAM_COLORS_FILE = ("master_data", "BD Alkagrone 2025.xlsx")  # el Excel base, junto a las carpetas de liga: su hoja «Equipos» asigna el color de cada club
+HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
+
+
+def _base_excel_colors(colors_file: Path | None) -> dict[int, str]:
+    """El color de cada club en la hoja «Equipos» del Excel base, en minúsculas. Un valor que no es ``#rrggbb`` se ignora."""
+    if colors_file is None or not colors_file.exists():
+        return {}
+    sheet = pd.read_excel(colors_file, sheet_name="Equipos", usecols=["ID_Equipo", "Color"])
+    colors: dict[int, str] = {}
+    for row in sheet.itertuples(index=False):
+        if pd.notna(row.ID_Equipo) and isinstance(row.Color, str) and HEX_COLOR.match(row.Color.strip()):
+            colors[int(row.ID_Equipo)] = row.Color.strip().lower()
+    return colors
+
+
+def build_teams(data_dir: Path, seasons: Iterable[int], reference_dir: Path, colors_file: Path | None = None) -> pd.DataFrame:
     sources = (("name", "short_name"), ("full_name", "full_name"), ("color", "team_colors"), ("level", "competitiveness_level"), ("stadium", "stadium_name_city"), ("department", "department"), ("region", "region"))
     teams: dict[int, dict] = {}
     for season in sorted(seasons):
@@ -150,6 +166,9 @@ def build_teams(data_dir: Path, seasons: Iterable[int], reference_dir: Path) -> 
     if reference.exists():
         for row in pd.read_csv(reference, encoding="utf-8-sig").itertuples():
             teams.setdefault(int(row.team_id), {}).setdefault("level", row.nivel_asignado)  # solo completa: no pisa un nivel que sí trae una temporada
+    for team_id, color in _base_excel_colors(colors_file).items():
+        if team_id in teams:
+            teams[team_id]["color"] = color  # el Excel base manda sobre lo que traiga cada temporada, y no agrega clubes
     rows = [{"team_id": team_id, **{column: values.get(column) for column in TABLES["teams"].columns if column != "team_id"}} for team_id, values in teams.items()]
     for row in rows:
         row["name"] = row["name"] or str(row["team_id"])
@@ -566,7 +585,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
 
     tables: dict[str, pd.DataFrame] = {
         "matches": matches,
-        "teams": build_teams(data_dir, seasons, reference_dir),
+        "teams": build_teams(data_dir, seasons, reference_dir, data_dir.parent.joinpath(*TEAM_COLORS_FILE)),
         "players": build_players(data_dir, seasons, images_dir),
         "player_match": _typed(fill_omitted_zeros(_concat_seasons(data_dir, seasons, "player_match", ["match_id", "player_id", "team_id", "position", "minutesplayed", "goals", "assists", "yellowcards", "redcards", "saves", "rating"])), "player_match"),
         "shot_events": _typed(xg_shots, "shot_events"),

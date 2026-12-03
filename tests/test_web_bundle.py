@@ -130,6 +130,36 @@ def test_team_level_is_completed_from_the_reference_even_if_a_season_lacks_it(bu
     assert teams["level"].notna().all()
 
 
+def _write_colors_workbook(inputs, rows: list[tuple[int, object]]) -> None:
+    folder = inputs.data_dir.parent / "master_data"
+    folder.mkdir(parents=True, exist_ok=True)
+    with pd.ExcelWriter(folder / "BD Alkagrone 2025.xlsx") as writer:
+        pd.DataFrame({"ID_Equipo": [team for team, _ in rows], "Nombre_Corto": ["x"] * len(rows), "Color": [color for _, color in rows]}).to_excel(writer, sheet_name="Equipos", index=False)
+
+
+def test_the_team_color_comes_from_the_base_excel_over_the_seasons_and_fills_the_clubs_that_had_none(tmp_path: Path) -> None:
+    inputs = make_web_inputs(tmp_path / "inputs")
+    _write_colors_workbook(inputs, [(1, "#123456"), (4, "#ABCDEF"), (99, "#ffffff")])  # 1 y 4 existen; 99 no es de ningún club del bundle
+
+    release = build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, tmp_path / "web", seasons=SEASONS, images_dir=inputs.images_dir)
+    teams = _table(release, "teams").set_index("team_id")
+
+    assert teams.loc[1, "color"] == "#123456"  # el Excel gana a lo que traía la temporada (#112548)
+    assert teams.loc[4, "color"] == "#abcdef"  # en minúsculas, como el resto
+    assert teams.loc[2, "color"] == "#aa0000" and teams.loc[3, "color"] == "#007a33"  # los que el Excel no menciona conservan el de la temporada
+    assert 99 not in teams.index  # el Excel no inventa clubes
+
+
+def test_a_value_of_the_excel_that_is_not_a_hex_color_is_ignored(tmp_path: Path) -> None:
+    inputs = make_web_inputs(tmp_path / "inputs")
+    _write_colors_workbook(inputs, [(1, "rojo"), (2, None), (3, "#12345")])
+
+    release = build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, tmp_path / "web", seasons=SEASONS, images_dir=inputs.images_dir)
+    teams = _table(release, "teams").set_index("team_id")
+
+    assert teams.loc[1, "color"] == "#112548" and teams.loc[2, "color"] == "#aa0000" and teams.loc[3, "color"] == "#007a33"
+
+
 def test_players_carry_the_photo_file_only_when_it_exists(built) -> None:
     _, _, release = built
     players = _table(release, "players").set_index("player_id")
