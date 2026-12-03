@@ -8,12 +8,49 @@ Requiere la API (127.0.0.1:8000) y la web (127.0.0.1:3000) en marcha:
 
 from __future__ import annotations
 
+import html
+import re
 import sys
 
 import httpx
 
 WEB = "http://127.0.0.1:3000"
 API = "http://127.0.0.1:8000"
+
+
+def visible_text(page: str) -> str:
+    """Lo que ve la persona: sin scripts, estilos ni etiquetas (los atributos como href no cuentan)."""
+    page = re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>", " ", page))
+
+
+def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], tuple[str, ...]]:
+    """Liga 2 y Liga 3: temporada (tabla, método), partidos, ficha, club, una serie y /estado. Se salta si la API no tiene competiciones (404)."""
+    index = api.get("/v1/competiciones")
+    if index.status_code == 404:
+        print("-- competiciones: la API no tiene el bundle (404); se omiten sus comprobaciones")
+        return [], ()
+    index = index.json()
+    liga, season = "liga-2", next(item for item in index["ligas"] if item["liga"] == "liga-2")["temporadas"][0]["season"]
+    view = api.get(f"/v1/competiciones/{liga}/{season}").json()
+    club = next(g for p in view["phases"] for g in p["groups"] if g["kind"] == "tabla")["table"][0]["club"]
+    rows = api.get(f"/v1/competiciones/{liga}/{season}/partidos", params={"limit": 100}).json()["rows"]
+    match = next(row for row in rows if row["has_sheet"] and not row["walkover"])
+    serie = next((p["phase"] for p in view["phases"] if any(g["kind"] == "serie" for g in p["groups"])), None)
+    draft = ["Borrador: datos sin verificar"] if index["draft"] else []
+    checks = [
+        (f"/{liga}/{season}", ["PTS", "no incluye sanciones", "Tabla de", "Todos los partidos", "Liga 3"] + draft),
+        (f"/{liga}/{season}?fase=inventada", ["PTS"]),  # una fase inválida cae a la de por defecto
+        (f"/{liga}/{season}/partidos", ["Aplicar", "Siguiente →", "Partidos · "]),
+        (f"/{liga}/{season}/partidos?pag=2&club={club['key']}", ["Partidos · "]),
+        (f"/{liga}/{season}/partidos?fase=inventada", ["Los filtros no son válidos"]),  # la API responde 422 y la web lo explica
+        (f"/{liga}/{season}/partidos/{match['slug']}", ["Nota (0-20)", "Titulares", "Alineaciones", "min (est.)"]),
+        (f"/{liga}/{season}/clubes/{club['key']}", ["Plantel", "Técnicos", "Partido a partido", "Nota (0-20)"]),
+        ("/estado", ["Liga 2 y Liga 3", "Cobertura de Liga 2 y Liga 3 por temporada"]),
+    ]
+    if serie:
+        checks.append((f"/{liga}/{season}?fase={serie}", ["Global:"]))
+    return checks, (f"/{liga}/partidos", f"/{liga}/9999", "/liga-4/2025", f"/{liga}/{season}/partidos/no-existe", f"/{liga}/{season}/clubes/no-existe")
 
 
 def main() -> int:
@@ -113,14 +150,20 @@ def main() -> int:
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Por temporada · altitud de la sede", "Por temporada · nivel del rival", "Por temporada · importancia del partido", "Total"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
+    comp_checks, comp_404 = competition_checks(api)
+    comp_paths = {path for path, _ in comp_checks}
+    checks += comp_checks
     failures = 0
     for path, needles in checks:
         response = web.get(path)
         missing = [needle for needle in needles if needle not in response.text]
+        if path in comp_paths:  # la web de competiciones no nombra ninguna fuente de datos
+            named = re.findall(r"dechalaca|sofascore", visible_text(response.text), re.I)
+            missing += [f"(nombra la fuente: {named[0]})"] if named else []
         ok = response.status_code == 200 and not missing
         failures += not ok
         print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
-    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1")
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1") + comp_404
     for path in not_found:
         status = web.get(path).status_code
         failures += status != 404

@@ -42,9 +42,21 @@ EXPECTED = {
     "simulador": {"liga", "equipo", "partidos"},
     "partidos": {"partido", "equipo", "liga", "jugadores", "comparador-clubes"},
     "estado": {"liga", "partidos", "jugadores"},
+    # Liga 2 y Liga 3 (tipos `c-*`): solo se exigen si la API tiene el bundle de competiciones
+    "c-temporada": {"c-partidos", "c-club", "c-partido"},
+    "c-partidos": {"c-partido", "c-club", "c-temporada"},
+    "c-partido": {"c-club", "c-temporada", "c-partidos"},
+    "c-club": {"c-partido", "c-temporada", "c-partidos"},
 }
 
+# Secciones del encabezado en el contexto de Liga 2 y Liga 3 (menú reducido, D7).
+COMP_SECTIONS = {"c-temporada", "c-partidos", "estado"}
+
 KINDS = (
+    (r"^/liga-[23]/\d+/partidos/[^/?]+", "c-partido"),  # la ficha va primero: la lista comparte su prefijo
+    (r"^/liga-[23]/\d+/partidos", "c-partidos"),
+    (r"^/liga-[23]/\d+/clubes/[^/?]+", "c-club"),
+    (r"^/liga-[23]/\d+", "c-temporada"),
     (r"^/liga/\d+/[^/?]+", "liga"),
     (r"^/equipos/[^/?]+", "equipo"),
     (r"^/jugadores/lista", "lista"),
@@ -78,8 +90,14 @@ def links(body: str) -> set[str]:
     return found
 
 
+def visible_text(page: str) -> str:
+    """El texto que ve la persona: sin scripts, estilos ni etiquetas (los atributos como href tampoco cuentan)."""
+    page = re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>", " ", page))
+
+
 def season_of(path: str) -> str | None:
-    found = re.match(r"^/liga/(\d+)/", path) or re.search(r"[?&]season=(\d+)", path)
+    found = re.match(r"^/liga/(\d+)/", path) or re.match(r"^/liga-[23]/(\d+)", path) or re.search(r"[?&]season=(\d+)", path)
     return found.group(1) if found else None
 
 
@@ -98,12 +116,16 @@ def main() -> int:
     web = httpx.Client(base_url=WEB, timeout=60, follow_redirects=True)
     season = api.get("/v1/release").json()["seasons"][0]
     top = api.get(f"/v1/seasons/{season}/player-leaders", params={"limit": 3}).json()["categories"][0]["rows"]
-    queue = deque(
-        [
-            "/", f"/liga/{season}/Clausura", f"/liga/{season}/Acumulada", "/jugadores", f"/jugadores/lista?ids={top[0]['player_id']},{top[1]['player_id']}&season={season}",
-            "/comparador/clubes", "/comparador/jugadores", "/partidos", "/simulador", "/estado",
-        ]
-    )
+    seeds = [
+        "/", f"/liga/{season}/Clausura", f"/liga/{season}/Acumulada", "/jugadores", f"/jugadores/lista?ids={top[0]['player_id']},{top[1]['player_id']}&season={season}",
+        "/comparador/clubes", "/comparador/jugadores", "/partidos", "/simulador", "/estado",
+    ]
+    competitions = api.get("/v1/competiciones")
+    has_competitions = competitions.status_code == 200
+    if has_competitions:  # semillas de Liga 2 y Liga 3: la última temporada de cada una
+        seeds += [f"/{item['liga']}/{item['temporadas'][0]['season']}" for item in competitions.json()["ligas"] if item["temporadas"]]
+    queue = deque(seeds)
+    names_dechalaca: list[str] = []
     names_source: list[str] = []
     seen: set[str] = set()
     visited: dict[str, int] = defaultdict(int)
@@ -130,13 +152,19 @@ def main() -> int:
             continue
         if re.search(r"sofascore", response.text, re.I):  # la fuente de datos se nombra en el repositorio, no en la página pública
             names_source.append(path)
+        if kind.startswith("c-") and re.search(r"dechalaca|sofascore", visible_text(response.text), re.I):  # la web de competiciones no nombra ninguna fuente
+            names_dechalaca.append(path)
         head = {kind_of(target) for target in links(header_of(response.text))}
-        if SECTIONS - head:
-            no_header.append(f"{path} (falta {', '.join(sorted(SECTIONS - head))})")
+        needed = COMP_SECTIONS if kind.startswith("c-") else SECTIONS
+        if needed - head:
+            no_header.append(f"{path} (falta {', '.join(sorted(needed - head))})")
         if kind not in ("inicio", "otro") and "aria-current" not in header_of(response.text):
             no_active.append(path)
         shown = season_of(path)
-        if shown and shown != str(season) and not any(f"season={shown}" in target or f"/liga/{shown}/" in target for target in links(header_of(response.text))):
+        if shown and kind.startswith("c-"):  # el menú reducido conserva la temporada que se mira
+            if not any(re.match(rf"^/liga-[23]/{shown}(/|$)", target) and kind_of(target) != "c-partido" for target in links(header_of(response.text))):
+                lost_season.append(path)
+        elif shown and shown != str(season) and not any(f"season={shown}" in target or f"/liga/{shown}/" in target for target in links(header_of(response.text))):
             lost_season.append(path)  # miras una temporada anterior y el menú te devuelve a la última
         for target in sorted(links(f"{header_of(response.text)}{main_of(response.text)}")):
             if re.fullmatch(r"/partidos/\d+", target):
@@ -157,6 +185,8 @@ def main() -> int:
     print(f"{pages} páginas visitadas: " + ", ".join(f"{kind} {count}" for kind, count in sorted(visited.items())))
     failures = 0
     for kind, needed in EXPECTED.items():
+        if kind.startswith("c-") and not has_competitions:
+            continue
         if kind not in visited:
             print(f"FALLA  no se llegó a ninguna pantalla de tipo «{kind}»")
             failures += 1
@@ -182,6 +212,9 @@ def main() -> int:
     for path in names_source:
         failures += 1
         print(f"FALLA  la página pública nombra la fuente de datos: {path}")
+    for path in names_dechalaca:
+        failures += 1
+        print(f"FALLA  la página de competiciones nombra una fuente de datos: {path}")
     for origin, path, status in broken:
         failures += 1
         print(f"ROTO   {status} {path}  ({origin})")

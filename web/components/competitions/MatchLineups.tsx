@@ -35,7 +35,7 @@ function Row({ player }: { player: CompPlayerLine }) {
   );
 }
 
-/** Alineación de un club: titulares y suplentes por dorsal. Los minutos son una estimación (min (est.)) y la nota es la de DeChalaca, de 0 a 20. */
+/** Alineación de un club: titulares y suplentes por dorsal. Los minutos son una estimación (min (est.)) y la nota va de 0 a 20. */
 export default function MatchLineups({ club, players }: { club: CompClub | null; players: CompPlayerLine[] }) {
   const starters = players.filter((player) => player.starter);
   const subs = players.filter((player) => !player.starter);

@@ -8,8 +8,8 @@ import StatCard from "@/components/StatCard";
 import GroupTable from "@/components/competitions/GroupTable";
 import SeriesCard from "@/components/competitions/SeriesCard";
 import { getJson } from "@/lib/api";
-import type { CompetitionsIndex, CompSeasonView } from "@/lib/competitionTypes";
-import { competitionHref, defaultPhase, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
+import type { CompetitionsIndex, CompMatchList, CompSeasonView } from "@/lib/competitionTypes";
+import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matchesHref, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
 import { first, type RawSearch } from "@/lib/players";
 
@@ -23,7 +23,12 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
   const season = Number(params.temporada);
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
-  const [view, index] = await Promise.all([getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`), getJson<CompetitionsIndex>("/v1/competiciones")]);
+  const [view, index, latest] = await Promise.all([
+    getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
+    getJson<CompetitionsIndex>("/v1/competiciones"),
+    getOptional<CompMatchList>(`/v1/competiciones/${liga}/${season}/partidos?limit=1`),
+  ]);
+  const last = latest?.rows[0];
   const seasons = index.ligas.find((item) => item.liga === liga)?.temporadas ?? [];
   const info = seasons.find((item) => item.season === season);
   const asked = first(searchParams.fase);
@@ -46,6 +51,11 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
           {phase ? (
             <Link href={matchesHref(liga, season, { fase: phase.phase })} className="text-muted underline hover:text-ink">
               Partidos de {phase.name}
+            </Link>
+          ) : null}
+          {last ? (
+            <Link href={matchHref(liga, season, last.slug)} className="text-muted underline hover:text-ink">
+              Último partido: {last.home?.name ?? NO_DATA} contra {last.away?.name ?? NO_DATA}
             </Link>
           ) : null}
         </nav>
