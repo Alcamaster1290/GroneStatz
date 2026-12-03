@@ -454,3 +454,45 @@ def test_unknown_club_or_club_of_another_season_is_404(client: TestClient) -> No
     assert client.get(f"{BASE}/clubes/pegaso-fc").status_code == 404   # es de Liga 3
     assert client.get("/v1/competiciones/liga-2/2030/clubes/alfa-fc").status_code == 404
     assert client.get("/v1/competiciones/liga-3/2025/clubes/pegaso-fc").status_code == 200
+
+
+# ---------------------------------------------------------------- estado
+
+
+def test_status_reports_coverage_per_season_and_gaps_by_category(client: TestClient) -> None:
+    body = client.get("/v1/competiciones/estado").json()
+    seasons = {(s["liga"], s["season"]): s for s in body["seasons"]}
+
+    assert body["release_id"] and body["draft"] is False and body["warnings"] == []
+    assert [(s["liga"], s["season"]) for s in body["seasons"]] == [("liga-2", 2025), ("liga-2", 2024), ("liga-3", 2025)]
+    liga2 = seasons[("liga-2", 2025)]
+    assert (liga2["n_matches"], liga2["n_with_sheet"], liga2["n_expected"], liga2["n_missing"], liga2["open_quality_errors"]) == (15, 13, 22, 7, 1)
+    assert liga2["missing_by_category"] == {"por_jugar": 1, "retiro": 6}
+    assert liga2["n_matches"] + liga2["n_missing"] == liga2["n_expected"]
+    clean = seasons[("liga-3", 2025)]
+    assert (clean["n_missing"], clean["missing_by_category"], clean["open_quality_errors"], clean["n_with_sheet"]) == (0, {}, 0, 6)
+    assert seasons[("liga-2", 2024)]["n_with_sheet"] == 0
+
+
+def test_status_lists_every_gap_with_reason_and_source(client: TestClient) -> None:
+    gaps = client.get("/v1/competiciones/estado").json()["gaps"]
+    retiro = [g for g in gaps if g["category"] == "retiro"]
+    sheet = next(g for g in gaps if g["kind"] == "hoja_faltante" and g["season"] == 2025)
+    quality = next(g for g in gaps if g["kind"] == "error_calidad")
+
+    assert len(gaps) == 11 and len(retiro) == 6 and all(g["reason"] == "se retiró antes de empezar" and g["slug"] is None for g in retiro)
+    assert (sheet["slug"], sheet["home"]["name"], sheet["category"], sheet["source"]) == ("2025-05-03-beta-fc-gamma-fc", "Beta FC", "no_disponible_en_origen", "fixture")
+    assert quality["category"] is None and quality["source"] == "quality_report.csv" and quality["phase"] == "fase-regional"
+
+
+def test_a_draft_exposes_its_warnings_in_the_status(world, monkeypatch: pytest.MonkeyPatch) -> None:
+    root = world["root"] / "status_draft"
+    write_competitions_bundle(root, release_id="borrador", draft=True, warnings=["estructura sin verificar: liga-2 2023", "Eta sin alias"])
+    monkeypatch.setenv("GRONESTATS_COMPETITIONS_ALLOW_DRAFT", "1")
+    body = TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=root)).get("/v1/competiciones/estado").json()
+
+    assert body["draft"] is True and body["warnings"] == ["estructura sin verificar: liga-2 2023", "Eta sin alias"]
+
+
+def test_status_without_a_bundle_is_404(bare: TestClient) -> None:
+    assert bare.get("/v1/competiciones/estado").status_code == 404

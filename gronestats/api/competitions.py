@@ -350,6 +350,34 @@ def club_view(release: CompetitionRelease, liga: str, season: int, club: str) ->
     }
 
 
+def status_view(release: CompetitionRelease) -> dict[str, Any]:
+    """Estado de los datos: cobertura por temporada, huecos por categoría y, en un borrador, los avisos del constructor."""
+    competitions = release.q("SELECT * FROM competitions ORDER BY liga, season DESC")
+    expected = release.q("SELECT liga, season, SUM(n_expected) AS n FROM groups GROUP BY liga, season")
+    expected_of = {(r.liga, int(r.season)): _num(r.n) for r in expected.itertuples()}
+    gaps = release.q(
+        "SELECT k.*, m.slug FROM known_gaps k LEFT JOIN matches m USING (match_id) ORDER BY k.liga, k.season DESC, k.phase, k.group_key, k.kind, k.home_key, k.away_key"
+    )
+    seasons = []
+    for liga in LIGA_NAMES:
+        for c in competitions[competitions["liga"] == liga].itertuples():
+            mine = gaps[(gaps["liga"] == liga) & (gaps["season"] == c.season)]
+            missing = mine[mine["kind"] == "partido_faltante"]
+            seasons.append({
+                "liga": liga, "season": int(c.season), "n_matches": _num(c.n_matches), "n_with_sheet": _num(c.n_with_sheet), "n_expected": expected_of.get((liga, int(c.season))),
+                "n_missing": len(missing), "missing_by_category": {str(k): int(v) for k, v in missing["category"].fillna("sin_explicar").value_counts().sort_index().items()},
+                "open_quality_errors": int((mine["kind"] == "error_calidad").sum()),
+            })
+    return {
+        "release_id": release.release_id, "draft": release.draft, "warnings": [str(w) for w in release.manifest.get("warnings") or []], "seasons": seasons,
+        "gaps": [
+            {"liga": g.liga, "season": int(g.season), "phase": _py(g.phase), "group": _py(g.group_key), "kind": g.kind, "category": _py(g.category), "home": release.club(_py(g.home_key)),
+             "away": release.club(_py(g.away_key)), "slug": _py(g.slug), "scope": _py(g.scope), "reason": _py(g.reason), "source": _py(g.source)}
+            for g in gaps.itertuples()
+        ],
+    }
+
+
 def router(store: CompetitionStore) -> APIRouter:
     api = APIRouter(prefix="/v1/competiciones")
 
@@ -391,5 +419,9 @@ def router(store: CompetitionStore) -> APIRouter:
     @api.get("/{liga}/{temporada}/clubes/{club}")
     def competitions_club(liga: Liga, temporada: int, club: str) -> dict[str, Any]:
         return run(club_view, liga.value, temporada, club)
+
+    @api.get("/estado")
+    def competitions_status() -> dict[str, Any]:
+        return run(status_view)
 
     return api
