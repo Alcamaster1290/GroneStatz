@@ -1,7 +1,9 @@
 import Link from "next/link";
+import MethodNote from "@/components/MethodNote";
 import Crest from "@/components/Crest";
-import { aggregateGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
+import { aggregateGoals, legGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
 import { formatDate, pct, slug } from "@/lib/format";
+import ScoreInputs from "@/components/ScoreInputs";
 import { PICKS, PICK_LABEL, type Outcome } from "@/lib/simulator";
 import type { FinalLeg, FinalStageData, FinalTie, FinalTeam, Team } from "@/lib/types";
 
@@ -27,7 +29,7 @@ function TeamName({ team, fallback, align }: { team: Team | null; fallback: stri
   return (
     <span className={`flex min-w-0 items-center gap-1.5 ${align === "right" ? "justify-end text-right" : ""}`}>
       {align === "left" && team ? <Crest team={team} size={18} /> : null}
-      <span className={`truncate ${team ? "" : "text-muted"}`}>{team?.name ?? fallback ?? "Por definir"}</span>
+      <span className={`break-words ${team ? "" : "text-muted"}`}>{team?.name ?? fallback ?? "Por definir"}</span>
       {align === "right" && team ? <Crest team={team} size={18} /> : null}
     </span>
   );
@@ -41,7 +43,7 @@ function Leg({ tie, leg }: { tie: FinalTie; leg: FinalLeg }) {
   const baseTitle = played ? `Resultado real (${leg.score!.home}–${leg.score!.away})` : "Simular con el Elo";
   const title = `${leg.number === 1 ? "Ida" : "Vuelta"}`;
   return (
-    <li className={`rounded-lg border px-3 py-2 ${pick ? "border-accent bg-accent/5" : "border-line bg-surface"}`}>
+    <li className={`rounded-lg border px-3 py-2 ${pick || legGoals(leg) ? "border-accent bg-accent/5" : "border-line bg-surface"}`}>
       <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
         <span className="font-semibold uppercase tracking-wide">{title}</span>
         <span className="num">
@@ -56,7 +58,7 @@ function Leg({ tie, leg }: { tie: FinalTie; leg: FinalLeg }) {
         </legend>
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
           <TeamName team={leg.home} fallback={null} align="right" />
-          <span className="num min-w-[3.5rem] text-center text-base font-bold">{leg.score ? `${leg.score.home}–${leg.score.away}` : "vs"}</span>
+          <span className="num min-w-[3.5rem] text-center text-base font-semibold">{leg.score ? `${leg.score.home}–${leg.score.away}` : "vs"}</span>
           <TeamName team={leg.away} fallback={null} align="left" />
         </div>
         {leg.pens ? (
@@ -66,10 +68,13 @@ function Leg({ tie, leg }: { tie: FinalTie; leg: FinalLeg }) {
         ) : null}
         {leg.pickable ? (
           <div className="mt-2 flex flex-wrap items-center justify-center gap-1" role="presentation">
-            <Option name={name} value="" checked={pick === null} label={baseLabel} title={baseTitle} />
+            <Option name={name} value="" checked={pick === null && legGoals(leg) === null} label={baseLabel} title={baseTitle} />
             {PICKS.map((choice: Outcome) => (
               <Option key={choice} name={name} value={choice} checked={pick === choice} label={PICK_LABEL[choice].short} title={PICK_LABEL[choice].long} />
             ))}
+            <span className="ml-2">
+              <ScoreInputs name={name} home={leg.home?.name ?? "Local"} away={leg.away?.name ?? "Visita"} goals={legGoals(leg)} />
+            </span>
           </div>
         ) : (
           <p className="mt-1 text-center text-xs text-muted">Los equipos se conocen cuando termine la llave anterior.</p>
@@ -127,7 +132,7 @@ function Bar({ value, label }: { value: number; label: string }) {
       <span role="img" aria-label={`${label} ${pct(value)}`} className="block h-2 w-24 shrink-0 overflow-hidden rounded-full bg-line">
         <span className="block h-full rounded-full" style={{ width: `${Math.max(value * 100, value > 0 ? 2 : 0)}%`, background: "var(--accent)" }} />
       </span>
-      <span className="num w-14 shrink-0 text-right">{pct(value)}</span>
+      <span className="num w-16 shrink-0 whitespace-nowrap text-right">{pct(value)}</span>
     </div>
   );
 }
@@ -201,7 +206,7 @@ function rulesText(data: FinalStageData): string {
   const { winner_top: top, runner_up_playoff: parallel } = data.rules;
   const parts = [
     `El campeón es quien gana el Apertura y el Clausura; si son equipos distintos, lo deciden llaves a ida y vuelta entre los ganadores de cada torneo (solo si terminaron entre los ${top} primeros de la acumulada) y los dos mejores de la acumulada.`,
-    "Un ganador de torneo que además es uno de los dos mejores de la acumulada pasa directo a la final. Cada llave la gana quien suma más puntos en los dos partidos, luego la diferencia de gol y, si sigue igual, los penales.",
+    "Un ganador de torneo que además es uno de los dos mejores de la acumulada pasa directo a la final. Cada llave la gana quien suma más goles en los dos partidos y, si sigue igual, los penales.",
   ];
   if (parallel) parts.push("Si un mismo equipo gana los dos torneos, igual se juega una llave por el subcampeonato y los cupos a la Libertadores: tercero contra cuarto de la acumulada y el ganador contra el segundo.");
   return parts.join(" ");
@@ -226,12 +231,12 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
         ) : null}
         {picked > 0 ? (
           <p role="status" className="text-sm text-muted">
-            {picked === 1 ? "1 resultado elegido" : `${picked} resultados elegidos`}: las probabilidades cambian frente a lo real y al Elo.
+            {picked === 1 ? "1 resultado elegido" : `${picked} resultados elegidos`}.
           </p>
         ) : null}
         {data.ignored && data.ignored.length > 0 ? (
           <p role="status" className="text-sm text-muted">
-            {data.ignored.length === 1 ? "Se ignoró 1 resultado elegido" : `Se ignoraron ${data.ignored.length} resultados elegidos`} porque todavía no se saben los equipos de esos partidos.
+            {data.ignored.length === 1 ? "Se ignoró 1 resultado elegido" : `Se ignoraron ${data.ignored.length} resultados elegidos`} porque aún no se saben los equipos.
           </p>
         ) : null}
         {data.status === "pending" ? (
@@ -255,9 +260,7 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
           <h2 id="llaves-cruces" className="mb-1 text-lg font-semibold">
             Las llaves
           </h2>
-          <p className="mb-4 text-sm text-muted">
-            El equipo mejor ubicado en la acumulada juega la vuelta en casa. «Real» es el resultado que tuvo el partido; elige 1, X o 2 para cambiarlo o para fijar uno que falta. Las llaves siguientes se abren cuando la anterior queda decidida.
-          </p>
+          <p className="mb-4 text-sm text-muted">El mejor ubicado en la acumulada juega la vuelta en casa. Elige 1, X o 2, o escribe los goles, para fijar un resultado.</p>
           <div className="space-y-4">
             {data.ties.map((tie) => (
               <Tie key={tie.id} tie={tie} season={data.season} />
@@ -266,7 +269,7 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
         </section>
       ) : null}
 
-      <section className="max-w-3xl space-y-1 text-xs text-muted" aria-label="Cómo se define el campeonato">
+      <MethodNote title="Cómo se define el campeonato">
         <p>{rulesText(data)}</p>
         {data.rules.note ? <p>Nota sobre las bases de {data.season}: {data.rules.note}.</p> : null}
         {data.model ? (
@@ -275,7 +278,7 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
             estimación: no ve lesiones ni suspensiones.
           </p>
         ) : null}
-      </section>
+      </MethodNote>
     </>
   );
 }

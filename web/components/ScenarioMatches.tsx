@@ -1,6 +1,7 @@
 import Crest from "@/components/Crest";
+import ScoreInputs from "@/components/ScoreInputs";
 import { pct, shortDate } from "@/lib/format";
-import { groupByRound, pickOf, PICKS, PICK_LABEL, realText, type Outcome } from "@/lib/simulator";
+import { goalsOf, groupByRound, pickOf, PICKS, PICK_LABEL, realText, type Outcome } from "@/lib/simulator";
 import type { SimFixture } from "@/lib/types";
 
 /** Una opción del selector: un radio (que funciona sin JavaScript en un formulario GET) con aspecto de botón. */
@@ -28,25 +29,28 @@ function Fixture({ fixture, real }: { fixture: SimFixture; real: boolean }) {
   const baseLabel = real && hasReal ? "Real" : "Elo";
   const baseTitle = real && hasReal ? `Resultado real (${realText(fixture)})` : "Simular con el Elo";
   return (
-    <li className={`rounded-lg border px-3 py-2 ${pick ? "border-accent bg-accent/5" : "border-line bg-surface"}`}>
+    <li className={`rounded-lg border px-3 py-2 ${pick || goalsOf(fixture) ? "border-accent bg-accent/5" : "border-line bg-surface"}`}>
       <fieldset>
         <legend className="sr-only">
           Resultado de {homeName} contra {awayName}
         </legend>
-        <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm">
+        <div className="grid grid-cols-2 items-center gap-x-2 gap-y-2 text-sm sm:grid-cols-[1fr_auto_1fr]">
           <span className="flex min-w-0 items-center justify-end gap-1.5 text-right">
-            <span className="truncate">{homeName}</span>
+            <span className="break-words">{homeName}</span>
             <Crest team={fixture.home} size={18} />
           </span>
-          <span className="flex gap-1" role="presentation">
-            <Option name={name} value="" checked={pick === null} label={baseLabel} title={baseTitle} />
-            {PICKS.map((choice) => (
-              <Option key={choice} name={name} value={choice} checked={pick === choice} label={PICK_LABEL[choice].short} title={PICK_LABEL[choice].long} />
-            ))}
+          <span className="order-last col-span-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:order-none sm:col-span-1" role="presentation">
+            <span className="flex gap-1">
+              <Option name={name} value="" checked={pick === null && goalsOf(fixture) === null} label={baseLabel} title={baseTitle} />
+              {PICKS.map((choice) => (
+                <Option key={choice} name={name} value={choice} checked={pick === choice} label={PICK_LABEL[choice].short} title={PICK_LABEL[choice].long} />
+              ))}
+            </span>
+            <ScoreInputs name={name} home={homeName} away={awayName} goals={goalsOf(fixture)} />
           </span>
           <span className="flex min-w-0 items-center gap-1.5">
             <Crest team={fixture.away} size={18} />
-            <span className="truncate">{awayName}</span>
+            <span className="break-words">{awayName}</span>
           </span>
         </div>
         <p className="num mt-1 text-center text-xs text-muted">

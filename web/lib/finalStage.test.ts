@@ -1,4 +1,4 @@
-import { aggregateGoals, finalApiPath, finalHref, finalHypotheses, legPick, parseFinalPicks, reasonText, stateText } from "./finalStage";
+import { aggregateGoals, finalApiPath, finalHref, finalHypotheses, legGoals, legPick, parseFinalPicks, reasonText, stateText } from "./finalStage";
 import type { FinalLeg, FinalTie, Team } from "./types";
 
 const team = (id: number, name: string): Team => ({ team_id: id, name, full_name: null, color: null, level: null, stadium: null, department: null, region: null, crest: null });
@@ -68,7 +68,7 @@ describe("aggregateGoals", () => {
 describe("reasonText y stateText", () => {
   it("los penales llevan la tanda", () => {
     expect(reasonText(tie([leg(1, A, B, [1, 1]), leg(2, B, A, [3, 3], { pens: { home: 4, away: 5 } })], { reason: "penales" }))).toBe("penales (4–5)");
-    expect(reasonText(tie([], { reason: "diferencia de gol" }))).toBe("diferencia de gol");
+    expect(reasonText(tie([], { reason: "goles" }))).toBe("goles");
   });
   it("dice dónde está la fase final", () => {
     const base = { season: 2026, ties: [] as FinalTie[] };
@@ -77,5 +77,25 @@ describe("reasonText y stateText", () => {
     expect(stateText({ ...base, status: "ok", state: "in_progress", outcome: "playoffs" })).toContain("en juego");
     expect(stateText({ ...base, status: "ok", state: "complete", outcome: "same_winner" })).toContain("campeón sin jugar llaves");
     expect(stateText({ ...base, ties: [tie([])], status: "ok", state: "complete", outcome: "same_winner" })).toContain("subcampeonato");
+  });
+});
+
+describe("marcador en goles de las llaves", () => {
+  it("lee los campos de goles y manda sobre el botón; ignora lo inválido", () => {
+    expect(parseFinalPicks({ k_semi1_1h: "2", k_semi1_1a: "0", k_semi1_1: "V", k_semi1_2h: "1", k_final_1h: "x", k_final_1a: "1", k_final_2h: "-1", k_final_2a: "0" })).toEqual({ "semi1.1": "2-0" });
+  });
+  it("envía el marcador a la API y lo conserva en el enlace", () => {
+    expect(finalHypotheses({ "semi1.1": "2-0", "final.1": "L" })).toBe("final.1:1-0,semi1.1:2-0");
+    const url = finalHref(2026, { "semi1.1": "2-0", "final.1": "V" });
+    expect(url).toBe("/simulador?season=2026&torneo=Llaves&k_semi1_1h=2&k_semi1_1a=0&k_final_1=V");
+    expect(parseFinalPicks(Object.fromEntries(new URL(url, "http://x").searchParams.entries()))).toEqual({ "semi1.1": "2-0", "final.1": "V" });
+  });
+  it("legPick solo es botón con marcadores mínimos", () => {
+    expect(legPick(leg(1, A, B, [2, 0], { source: "hipotesis" }))).toBeNull();
+    expect(legGoals(leg(1, A, B, [2, 0], { source: "hipotesis" }))).toEqual({ home: 2, away: 0 });
+    expect(legGoals(leg(1, A, B, [1, 0], { source: "hipotesis" }))).toBeNull();
+  });
+  it("la razón dice «goles»", () => {
+    expect(reasonText(tie([], { reason: "goles" }))).toBe("goles");
   });
 });

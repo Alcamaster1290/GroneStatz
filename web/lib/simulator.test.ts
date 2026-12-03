@@ -1,4 +1,4 @@
-import { apiPath, clearScenario, deltaPoints, deltaText, groupByRound, hypothesesParam, parseSimView, pickOf, realText, roundLabel, simHref, simParams } from "./simulator";
+import { apiPath, clearScenario, deltaPoints, deltaText, groupByRound, goalsOf, hypothesesParam, parseSimView, pickOf, realText, roundLabel, simHref, simParams } from "./simulator";
 import type { SimFixture } from "./types";
 
 describe("parseSimView", () => {
@@ -87,5 +87,36 @@ describe("textos y agrupación", () => {
   it("agrupa por fecha en orden y deja al final lo que no tiene fecha", () => {
     const groups = groupByRound([{ round: 15, id: "a" }, { round: null, id: "z" }, { round: 14, id: "b" }, { round: 15, id: "c" }]);
     expect(groups.map((group) => [group.round, group.fixtures.map((item) => item.id)])).toEqual([[14, ["b"]], [15, ["a", "c"]], [null, ["z"]]]);
+  });
+});
+
+describe("marcador en goles", () => {
+  it("dos campos con valor fijan el marcador y mandan sobre el botón", () => {
+    const view = parseSimView({ m7: "V", m7h: "2", m7a: "1", m9h: "0", m9a: "0" }, 2026, "Clausura");
+    expect(view.picks).toEqual({ 7: "2-1", 9: "0-0" });
+  });
+  it("ignora campos vacíos, a medias, negativos, decimales o enormes", () => {
+    const view = parseSimView({ m1h: "", m1a: "", m2h: "3", m3h: "-1", m3a: "0", m4h: "1.5", m4a: "1", m5h: "99", m5a: "0", m6h: "x", m6a: "1", m8: "L", m8h: "", m8a: "2" }, 2026, "Clausura");
+    expect(view.picks).toEqual({ 8: "L" });
+  });
+  it("la API recibe el marcador tal cual", () => {
+    expect(hypothesesParam({ 3: "L", 11: "2-1", 20: "0-3" })).toBe("3:1-0,11:2-1,20:0-3");
+  });
+  it("el enlace conserva el marcador y se vuelve a leer igual", () => {
+    const view = { season: 2026, tournament: "Clausura", round: null, real: false, picks: { 5: "3-2", 8: "V" } } as ReturnType<typeof parseSimView>;
+    const params = simParams(view);
+    expect(params).toMatchObject({ m5h: 3, m5a: 2, m8: "V" });
+    expect(params).not.toHaveProperty("m5");
+    const query = Object.fromEntries(new URL(simHref(view), "http://x").searchParams.entries());
+    expect(parseSimView(query, 1, "Apertura")).toEqual(view);
+  });
+  it("el botón activo solo es 1, X o 2 con marcadores mínimos; otro marcador se enseña en los campos", () => {
+    const fixed = (home: number, away: number) => ({ fixed: { home, away, source: "hipotesis" as const } });
+    expect(pickOf(fixed(1, 0))).toBe("L");
+    expect(pickOf(fixed(0, 0))).toBe("E");
+    expect(pickOf(fixed(0, 1))).toBe("V");
+    expect(pickOf(fixed(2, 1))).toBeNull();
+    expect(goalsOf(fixed(2, 1))).toEqual({ home: 2, away: 1 });
+    expect(goalsOf(fixed(1, 0))).toBeNull();
   });
 });

@@ -76,7 +76,7 @@ export default function ScenarioTeams({ data }: { data: SimulatorData }) {
                   <span role="img" aria-label={`Probabilidad de campeonar ${pct(row.p_title)}`} className="block h-2 w-24 shrink-0 overflow-hidden rounded-full bg-line">
                     <span className="block h-full rounded-full" style={{ width: `${Math.max(row.p_title * 100, row.p_title > 0 ? 2 : 0)}%`, background: "var(--accent)" }} />
                   </span>
-                  <span className="num w-14 shrink-0 text-right font-semibold">{pct(row.p_title)}</span>
+                  <span className="num w-16 shrink-0 whitespace-nowrap text-right font-semibold">{pct(row.p_title)}</span>
                   {changed ? <Delta probability={row.p_title} base={row.p_title_base} /> : null}
                 </div>
               </td>

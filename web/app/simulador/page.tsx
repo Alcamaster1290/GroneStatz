@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
 import AutoSubmit from "@/components/AutoSubmit";
 import Breadcrumb from "@/components/Breadcrumb";
 import FinalStage from "@/components/FinalStage";
@@ -10,12 +11,11 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { FINAL_STAGE, FINAL_STAGE_LABEL, finalApiPath, finalHref, parseFinalPicks } from "@/lib/finalStage";
 import { catalogHref } from "@/lib/matches";
 import { first, type RawSearch } from "@/lib/players";
+import { defaultStage, LAST_STAGE } from "@/lib/stage";
 import { SIM_TOURNAMENTS, apiPath, clearScenario, parseSimView, roundLabel, simHref } from "@/lib/simulator";
 import type { FinalStageData, SeasonInfo, SimulatorData } from "@/lib/types";
 
 export const metadata: Metadata = { title: "Simulador del torneo" };
-
-const field = "rounded-md border border-line bg-surface px-2 py-1.5 text-sm text-ink";
 
 /** El torneo más reciente de una temporada entre los que el simulador admite. */
 function latestTournament(info: SeasonInfo): string {
@@ -28,13 +28,19 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
   const info = seasons.find((item) => item.season === view.season);
   if (!info) notFound();
   const tournaments = SIM_TOURNAMENTS.filter((name) => info.tournaments.includes(name));
-  const finals = first(searchParams.torneo) === FINAL_STAGE && tournaments.length === SIM_TOURNAMENTS.length; // las llaves existen cuando la temporada tiene los dos torneos
+  const hasFinalStage = tournaments.length === SIM_TOURNAMENTS.length; // las llaves existen cuando la temporada tiene los dos torneos
+  const requested = first(searchParams.torneo);
+  let finals = hasFinalStage && defaultStage(requested, true) === "finals"; // sin torneo en la URL se abre la última etapa del año: las llaves
   if (!tournaments.includes(view.tournament)) view = { ...view, tournament: latestTournament(info), picks: {} };
   const last = info.rounds[view.tournament];
   if (last !== undefined && view.round !== null && view.round > last) view = { ...view, round: null }; // una fecha de otro torneo no vale en este
   const finalPicks = finals ? parseFinalPicks(searchParams) : {};
-  const finalResult = finals ? await getJsonSafe<FinalStageData>(finalApiPath(view.season, finalPicks)) : null;
-  if (finalResult && !finalResult.ok && finalResult.status === 404) notFound();
+  let finalResult = finals ? await getJsonSafe<FinalStageData>(finalApiPath(view.season, finalPicks)) : null;
+  if (finalResult && !finalResult.ok && finalResult.status === 404) {
+    if (requested === FINAL_STAGE) notFound();
+    finals = false; // la última etapa por omisión no existe en esta temporada: se abre el último torneo
+    finalResult = null;
+  }
   const result = finals ? null : await getJsonSafe<SimulatorData>(apiPath(view));
   if (result && !result.ok && result.status === 404) notFound();
 
@@ -42,21 +48,13 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
     <div>
       <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${view.season}/${finals ? "Acumulada" : view.tournament}` }, { label: "Simulador" }]} />
       <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight">
+        <h1 className="text-2xl font-semibold tracking-tight">
           Simulador · {finals ? FINAL_STAGE_LABEL : view.tournament} {view.season}
         </h1>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          {finals ? (
-            <>
-              Las llaves de fin de año definen al campeón nacional cuando no lo decidieron los dos torneos. Aquí se ve quién clasificó, cada llave con sus partidos y la probabilidad de cada equipo de llegar a la final y ser campeón. Lo ya jugado es un
-              hecho; elige el resultado de un partido (1 gana el local, X empate, 2 gana la visita) para ver qué habría cambiado.
-            </>
-          ) : (
-            <>
-              ¿Y si ese partido terminaba distinto? Elige el resultado de los partidos que faltan (1 gana el local, X empate, 2 gana la visita) y mira cuánto cambia la probabilidad de campeonar de cada equipo. Lo que no elijas se simula con
-              el Elo.
-            </>
-          )}
+          {finals
+            ? "Quién clasificó a las llaves de fin de año, sus partidos y la probabilidad de llegar a la final y ser campeón. Elige 1, X o 2, o escribe los goles de un partido, para ver qué cambia."
+            : "Elige el resultado de los partidos que faltan (1 gana el local, X empate, 2 la visita); lo demás se simula con el Elo."}
         </p>
       </header>
 
@@ -64,7 +62,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
         <div className="flex flex-wrap items-end gap-x-5 gap-y-3 rounded-lg border border-line bg-surface p-4">
           <label className="text-sm">
             <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Temporada</span>
-            <select name="season" defaultValue={view.season} className={field}>
+            <select name="season" defaultValue={view.season} className="field">
               {seasons.map((item) => (
                 <option key={item.season} value={item.season}>
                   {item.season}
@@ -74,7 +72,8 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Torneo</span>
-            <select name="torneo" defaultValue={finals ? FINAL_STAGE : view.tournament} className={field}>
+            <select name="torneo" defaultValue={requested === undefined || !(["Apertura", "Clausura", FINAL_STAGE] as string[]).includes(requested) ? LAST_STAGE : finals ? FINAL_STAGE : view.tournament} className="field">
+              <option value={LAST_STAGE}>Última etapa</option>
               {tournaments.map((name) => (
                 <option key={name} value={name}>
                   {name}
@@ -86,7 +85,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
           {result && result.ok ? (
             <label className="text-sm">
               <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Desde</span>
-              <select name="fecha" defaultValue={result.data.round} key={`fecha-${result.data.season}-${result.data.tournament}-${result.data.round}`} className={field}>
+              <select name="fecha" defaultValue={result.data.round} key={`fecha-${result.data.season}-${result.data.tournament}-${result.data.round}`} className="field">
                 {Array.from({ length: result.data.rounds.last + 1 }, (_, round) => (
                   <option key={round} value={round}>
                     {roundLabel(round)}
@@ -101,7 +100,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
               Partir de los resultados reales
             </label>
           ) : null}
-          <button type="submit" className="rounded-md bg-accent px-4 py-1.5 text-sm font-semibold text-white hover:opacity-90">
+          <button type="submit" className="btn btn-primary">
             Simular
           </button>
           <Link href={finals ? finalHref(view.season) : simHref(clearScenario(view))} className="pb-1.5 text-sm text-muted underline hover:text-ink">
@@ -185,10 +184,7 @@ function Simulation({ data, view }: { data: SimulatorData; view: ReturnType<type
         <h2 id="partidos-titulo" className="mb-1 text-lg font-semibold">
           {data.complete ? "Partidos que faltaban" : "Partidos que faltan"}
         </h2>
-        <p className="mb-4 text-sm text-muted">
-          {data.real ? "«Real» es el resultado que tuvo el partido; elige 1, X o 2 para cambiarlo." : "«Elo» deja el partido a la simulación; elige 1, X o 2 para fijar su resultado."} Debajo de cada partido, la probabilidad de 1, X y 2
-          según el Elo.
-        </p>
+        <p className="mb-4 text-sm text-muted">Elige 1, X o 2, o escribe los goles, para fijar el resultado de un partido; debajo, su probabilidad según el Elo.</p>
         {open === 0 ? (
           <p className="rounded-lg border border-dashed border-line p-5 text-muted">En esta fecha no queda ningún partido por jugar: elige una fecha anterior para simular.</p>
         ) : (
@@ -196,7 +192,7 @@ function Simulation({ data, view }: { data: SimulatorData; view: ReturnType<type
         )}
       </section>
 
-      <section className="max-w-3xl space-y-1 text-xs text-muted" aria-label="Cómo se calcula">
+      <MethodNote>
         <p>
           Elo con altitud (K {data.model.k}, ventaja de local {data.model.home} y {data.model.altitude} puntos por cada 1.000 m que el estadio supera a la sede habitual del visitante), incertidumbre de rating σ = {data.model.sigma} y{" "}
           {data.model.n_sim.toLocaleString("es-PE")} simulaciones del resto del torneo. Es una estimación, no una predicción: no ve lesiones, plantillas ni suspensiones. Desempata la diferencia de gol; un resultado elegido vale como
@@ -212,7 +208,7 @@ function Simulation({ data, view }: { data: SimulatorData; view: ReturnType<type
             Tabla del {data.tournament}
           </Link>
         </p>
-      </section>
+      </MethodNote>
     </>
   );
 }
