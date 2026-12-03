@@ -19,16 +19,16 @@ from typing import Any
 
 import pandas as pd
 
-from gronestats.analysis.stints import LATEST_END, MATCH_MINUTES, MINUTES_TOLERANCE, STINT_COLUMNS, _frame, _int, estimate_from_minutes
+from gronestats.analysis.stints import _DTYPES, LATEST_END, MATCH_MINUTES, MINUTES_TOLERANCE, STINT_COLUMNS, _int, estimate_from_minutes
 
 RED_CLASSES = ("red", "yellowRed")
 YELLOW_CLASSES = ("yellow", "yellowRed")
 
 
 def effective_minute(incident: dict[str, Any]) -> int | None:
-    """Minuto en que ocurrió: el reglamentario más el descuento (nulo si el incidente no trae minuto)."""
+    """Minuto en que ocurrió: el reglamentario más el descuento. Nulo si el incidente no trae minuto o trae uno negativo (−5 es el centinela de «minuto desconocido»: no es un minuto)."""
     minute = _int(incident.get("minute"))
-    if minute is None:
+    if minute is None or minute < 0:
         return None
     added = _int(incident.get("added_time"))
     return minute + (added or 0)
@@ -47,11 +47,12 @@ def _fits(minute_in: int, minute_out: int | None, minutes: int, latest: int) -> 
     return MATCH_MINUTES - MINUTES_TOLERANCE <= minute_in + minutes <= latest
 
 
-def _count_yellows(incidents: list[dict[str, Any]]) -> dict[int, int]:
+def _count_cards(incidents: list[dict[str, Any]], classes: tuple[str, ...]) -> dict[int, int]:
+    """Tarjetas de esas clases por jugador. El minuto no importa: una tarjeta es del jugador aunque su minuto sea desconocido (−5) o ya hubiera salido en un cambio (así cuadra con ``team_cards``)."""
     counts: dict[int, int] = {}
     for item in incidents:
         player = _int(item.get("player_id"))
-        if item.get("type") == "card" and item.get("class") in YELLOW_CLASSES and player is not None:  # el minuto no importa: −5 es «minuto desconocido» y la tarjeta cuenta (cuadra con team_cards)
+        if item.get("type") == "card" and item.get("class") in classes and player is not None:
             counts[player] = counts.get(player, 0) + 1
     return counts
 
@@ -66,7 +67,9 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
     * Quien jugó menos de 85 minutos de lo que dura su tramo y ningún incidente lo saca conserva su entrada exacta, pero su salida se estima con sus minutos (``source`` «estimado») y se anota.
     * Quien jugó, no es titular y ningún cambio lo trae no se inventa: se estima con ``estimate_from_minutes`` (``source`` «estimado») y se anota. Sus amarillas sí se cuentan (salen por id).
     * Una roja con minuto desconocido (−5) deja ``exit_reason`` «expulsion», la salida estimada (``minute_in + minutes``, nula si llegó al final) y ``review``.
-    * ``yellows`` cuenta las amarillas de cada jugador (cero si hay incidentes y no tiene)."""
+    * ``yellows`` y ``reds`` cuentan las amarillas y las rojas de cada jugador por ``player_id`` (cero si hay incidentes y no tiene). Una ``yellowRed`` cuenta una de cada una. La roja de minuto desconocido (−5)
+      o de quien ya había salido en un cambio SÍ cuenta en ``reds``, pero no cambia cómo salió (``exit_reason`` sigue diciendo «cambio»)."""
+
     playing = sofa[sofa["minutesplayed"].fillna(0) > 0]
     known = {int(row.player_id): row for row in playing.itertuples(index=False)}
     notes: list[dict[str, Any]] = []
@@ -86,7 +89,7 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
     for item in incidents:
         kind = item.get("type")
         minute = effective_minute(item)
-        unknown = minute is None or minute < 0
+        unknown = minute is None  # nulo o −5: minuto desconocido
         if unknown and not (kind == "card" and item.get("class") in RED_CLASSES):
             continue  # un cambio sin minuto no sirve; una tarjeta amarilla sin minuto ya cuenta aparte
         if kind == "substitution":
@@ -109,7 +112,7 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             if player is None:
                 continue
             if player in known and unknown:
-                unknown_red.add(player)  # si además un cambio lo saca, la roja fue en el banquillo: manda el cambio (más abajo)
+                unknown_red.add(player)  # cuenta en ``reds``; si además un cambio lo saca, la salida es la del cambio (más abajo)
             elif player in known:
                 left[player] = (minute, "expulsion")
             else:
@@ -119,7 +122,8 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             if player is not None and player not in known:
                 note_unknown(player, "una tarjeta")
 
-    yellows = _count_yellows(incidents)
+    yellows = _count_cards(incidents, YELLOW_CLASSES)
+    reds = _count_cards(incidents, RED_CLASSES)
     ends = [minute for minute in (effective_minute(item) for item in incidents) if minute is not None]
     latest = max(LATEST_END, max(ends, default=0) + MINUTES_TOLERANCE)  # un partido con mucho descuento acaba más tarde que el 105 habitual
 
@@ -181,13 +185,15 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
         rows.append({
             "player_id": player, "shirt_number": _int(row.shirt_number), "is_starter": starter if starter is not None else (False if player in entered else None),
             "minute_in": minute_in, "minute_out": minute_out, "minutes": minutes, "exit_reason": reason, "source": source,
-            "review": flag or not _fits(minute_in, minute_out, minutes, latest), "yellows": yellows.get(player, 0),
+            "review": flag or not _fits(minute_in, minute_out, minutes, latest), "yellows": yellows.get(player, 0), "reds": reds.get(player, 0),
         })
     if fallback:
         estimated = estimate_from_minutes(playing[playing["player_id"].isin(fallback)])
         estimated["yellows"] = estimated["player_id"].map(lambda player: yellows.get(int(player), 0)).astype("Int64")
+        estimated["reds"] = estimated["player_id"].map(lambda player: reds.get(int(player), 0)).astype("Int64")
         rows.extend(estimated.to_dict("records"))
         notes.extend({"player_id": player, "motivo": "jugó sin cambio en los incidentes"} for player in fallback)
-    frame = _frame(rows)
+    columns = STINT_COLUMNS + ["reds"]
+    frame = pd.DataFrame(rows, columns=columns).astype({**_DTYPES, "reds": "Int64"})
     order = frame.assign(_in=frame["minute_in"].fillna(999).astype(int), _shirt=frame["shirt_number"].fillna(999).astype(int)).sort_values(["_in", "_shirt"], kind="stable")
-    return _frame(order[STINT_COLUMNS].to_dict("records")), notes
+    return pd.DataFrame(order[columns].to_dict("records"), columns=columns).astype({**_DTYPES, "reds": "Int64"}), notes

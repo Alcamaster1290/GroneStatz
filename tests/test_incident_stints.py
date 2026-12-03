@@ -45,13 +45,14 @@ def base_team() -> pd.DataFrame:
 def test_the_effective_minute_adds_the_stoppage_time() -> None:
     assert effective_minute({"minute": 45, "added_time": 8}) == 53 and effective_minute({"minute": 90, "added_time": 2}) == 92 and effective_minute({"minute": 70, "added_time": None}) == 70
     assert effective_minute({"minute": None, "added_time": None}) is None
+    assert effective_minute({"minute": -5, "added_time": None}) is None  # −5 es «minuto desconocido»: no es un minuto
 
 
 def test_substitutions_give_the_exact_minutes_by_player_id() -> None:
     frame, notes = from_incidents(base_team(), [sub(60, 1, 3)])
     rows = by_player(frame)
 
-    assert list(frame.columns) == STINT_COLUMNS and notes == []
+    assert list(frame.columns) == STINT_COLUMNS + ["reds"] and notes == []
     assert (rows[1]["minute_in"], rows[1]["minute_out"], rows[1]["exit_reason"], rows[1]["source"], bool(rows[1]["review"])) == (0, 60, "cambio", "sofascore", False)
     assert (rows[3]["minute_in"], rows[3]["is_starter"], rows[3]["source"], bool(rows[3]["review"])) == (60, False, "sofascore", False) and nan(rows[3]["minute_out"])
     assert (rows[2]["minute_in"], rows[2]["source"]) == (0, "sofascore") and nan(rows[2]["minute_out"]) and nan(rows[2]["exit_reason"])
@@ -79,7 +80,7 @@ def test_a_second_yellow_counts_one_yellow_and_the_red() -> None:
     assert rows[2]["yellows"] == 0  # con incidentes y sin tarjetas, cero (no nulo)
 
 
-def test_a_card_without_player_or_with_negative_minute_is_staff_and_touches_nobody() -> None:
+def test_a_card_without_player_id_is_staff_and_touches_nobody() -> None:
     team = sofa((1, 1, True, 90), (2, 2, True, 90))
     frame, notes = from_incidents(team, [card(-5, None, "yellow")])
     rows = by_player(frame)
@@ -105,6 +106,21 @@ def test_a_red_with_unknown_minute_never_becomes_the_exit_minute_and_is_marked_t
 def test_a_red_with_unknown_minute_of_a_player_who_did_not_play_has_no_row() -> None:
     frame, notes = from_incidents(sofa((1, 1, True, 90), (9, 9, False, 0)), [card(-5, 9, "red")])
     assert list(frame["player_id"]) == [1] and notes == [{"player_id": 9, "motivo": "jugador de una tarjeta sin minutos en SofaScore"}]
+
+
+def test_reds_count_every_red_of_the_player_whatever_the_minute_and_the_exit() -> None:
+    team = sofa((1, 1, True, 60), (2, 2, True, 90), (3, 3, False, 30), (4, 4, True, 70))
+    frame, _ = from_incidents(team, [sub(60, 1, 3), card(-5, 1, "red"), card(80, 2, "yellowRed"), card(30, 2, "yellow"), card(70, 4, "red")])
+    rows = by_player(frame)
+    assert rows[1]["reds"] == 1 and (rows[1]["minute_out"], rows[1]["exit_reason"]) == (60, "cambio")  # roja −5 de quien ya salió en cambio: cuenta, no cambia su salida
+    assert (rows[2]["reds"], rows[2]["yellows"]) == (1, 2)  # yellowRed: una roja y una amarilla (más la amarilla previa)
+    assert (rows[4]["reds"], rows[4]["exit_reason"]) == (1, "expulsion") and rows[3]["reds"] == 0
+
+
+def test_reds_of_a_player_estimated_for_lack_of_a_substitution_are_kept_too() -> None:
+    team = sofa((1, 1, True, 90), (5, 5, False, 20))
+    rows = by_player(from_incidents(team, [card(-5, 5, "red")])[0])
+    assert rows[5]["source"] == "estimado" and rows[5]["reds"] == 1
 
 
 def test_a_time_on_the_pitch_that_does_not_match_the_minutes_is_marked_to_check() -> None:
@@ -161,6 +177,67 @@ def test_a_substitution_with_an_unknown_id_is_paired_by_minutes_only_when_exactl
     late = sofa((1, 1, True, 45), (4, 4, False, 45))
     rows = by_player(from_incidents(late, [sub(45, 1, 999)])[0])
     assert (rows[4]["minute_in"], rows[4]["source"], bool(rows[4]["review"])) == (45, "sofascore", True) and rows[1]["minute_out"] == 45
+
+
+# ---- el emparejamiento por minutos de los cambios con id sin minutos: cada condición tiene su prueba ----
+
+def test_an_unknown_entry_with_two_candidates_is_not_paired() -> None:
+    team = sofa((1, 1, True, 45), (4, 4, False, 45), (5, 5, False, 45))  # 45 + 45 = 90 cuadra con los dos
+    rows = by_player(from_incidents(team, [sub(45, 1, 999)])[0])
+    assert rows[4]["source"] == "estimado" and rows[5]["source"] == "estimado"
+
+
+def test_an_unknown_entry_whose_only_candidate_does_not_reach_the_end_is_not_paired() -> None:
+    team = sofa((1, 1, True, 45), (4, 4, False, 20))  # 45 + 20 = 65: fuera de la ventana 85..final
+    rows = by_player(from_incidents(team, [sub(45, 1, 999)])[0])
+    assert rows[4]["source"] == "estimado" and rows[4]["minute_in"] == 70
+
+
+def test_the_adverse_case_a_wrong_identity_with_the_same_minute_is_paired_but_marked_to_check() -> None:
+    """LÍMITE conocido: entra un id desconocido al 60'; quien de verdad entró jugó 20 min (no cuadra con la ventana) y otro suplente sin explicar, de 30 min, recibe la entrada al 60'.
+    La identidad es errónea pero el minuto es el mismo que daría el estimado, y la fila queda en review (no se publica como limpia)."""
+    team = sofa((1, 1, True, 60), (6, 6, False, 20), (7, 7, False, 30), (2, 2, True, 90))
+    rows = by_player(from_incidents(team, [sub(60, 1, 999)])[0])
+    assert (rows[7]["source"], rows[7]["minute_in"], bool(rows[7]["review"])) == ("sofascore", 60, True)
+    assert (rows[6]["source"], rows[6]["minute_in"]) == ("estimado", 70)
+
+
+def test_an_unknown_entry_whose_only_candidate_would_end_after_the_match_is_not_paired() -> None:
+    team = sofa((1, 1, True, 60), (4, 4, False, 60))  # 60 + 60 = 120: pasa del final posible del partido (105)
+    frame, notes = from_incidents(team, [sub(60, 1, 999)])
+    assert by_player(frame)[4]["source"] == "estimado" and not any("emparejada por minutos" in note["motivo"] for note in notes)
+
+
+def test_an_unknown_exit_two_minutes_off_is_not_paired() -> None:
+    team = sofa((1, 1, True, 90), (2, 2, True, 83))  # sale al 85' (id desconocido) y el 2 jugó 83: 2 minutos de diferencia
+    rows = by_player(from_incidents(team, [sub(85, 999, None)])[0])
+    assert rows[2]["source"] == "estimado"  # 83 minutos sin salida explicada: se estima, no se empareja
+
+
+def test_an_unknown_exit_is_never_paired_with_a_non_starter_who_did_not_enter() -> None:
+    team = sofa((1, 1, True, 90), (4, 4, False, 30))  # 0 + 30 = 30 coincidiría, pero el 4 no entró en ningún cambio
+    frame, notes = from_incidents(team, [sub(30, 999, None)])
+    rows = by_player(frame)
+    assert rows[4]["source"] == "estimado" and rows[1]["source"] == "sofascore" and nan(rows[1]["minute_out"])
+    assert not any("emparejada por minutos" in note["motivo"] for note in notes)  # ningún emparejamiento: ni siquiera como nota
+
+
+def test_an_unknown_exit_can_be_paired_with_a_substitute_who_entered() -> None:
+    team = sofa((1, 1, True, 50), (3, 3, False, 40))  # el 3 entra al 50' y juega 40: sale al 90'
+    rows = by_player(from_incidents(team, [sub(50, 1, 3), sub(90, 999, None)])[0])
+    assert (rows[3]["minute_out"], rows[3]["exit_reason"], bool(rows[3]["review"])) == (90, "cambio", True)
+
+
+def test_an_unknown_exit_is_not_paired_with_someone_who_already_left() -> None:
+    team = sofa((1, 1, True, 70), (2, 2, True, 90))
+    rows = by_player(from_incidents(team, [sub(70, 1, None), sub(70, 999, None)])[0])
+    assert rows[1]["minute_out"] == 70 and nan(rows[2]["minute_out"])  # el 1 ya salió: el desconocido no se le suma, y el 2 (90') no cuadra
+
+
+def test_incidents_without_side_belong_to_neither_team() -> None:
+    items = [{**sub(60, 1, 3), "is_home": None}, {**card(10, 2), "is_home": None}, sub(70, 4, 5, home=True), sub(71, 6, 7, home=False)]
+    assert [item["minute"] for item in team_incidents(items, True)] == [70]
+    assert [item["minute"] for item in team_incidents(items, False)] == [71]
 
 
 def test_a_non_starter_who_never_enters_in_the_incidents_is_estimated_not_invented() -> None:
@@ -252,6 +329,7 @@ def test_real_own_goal_match_and_a_red_without_minute_of_a_substitute_who_did_no
 def test_real_red_without_minute_of_a_player_who_played_is_estimated_and_checked() -> None:
     team, items, _ = real(15714346, "away")  # 2445432: titular que sale en un cambio al 61' y tiene una roja −5 (del banquillo); 883396 ve la roja al 90'+7
     rows = by_player(from_incidents(team, items)[0])
+    assert rows[2445432]["reds"] == 1 and rows[883396]["reds"] == 1  # la roja de una persona es suya aunque su minuto sea desconocido o ya hubiera salido
     assert (rows[2445432]["minute_out"], rows[2445432]["exit_reason"], bool(rows[2445432]["review"])) == (61, "cambio", False)  # ya había salido en un cambio: la roja −5 fue en el banquillo y su amarilla/roja cuenta aparte
     assert (rows[883396]["minute_out"], rows[883396]["exit_reason"], rows[883396]["yellows"]) == (97, "expulsion", 1)  # minuto efectivo: 90 + 7
 
