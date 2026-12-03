@@ -97,5 +97,6 @@ def test_each_player_carries_his_yellow_cards_as_a_whole_number_or_null_when_the
 
     assert by_id[11]["yellows"] == 1 and type(by_id[11]["yellows"]) is int  # amarilla al 30'
     assert by_id[21]["yellows"] == 0  # con ficha y sin amarillas: cero
+    assert by_id[21]["reds"] == 1 and by_id[11]["reds"] == 0 and type(by_id[21]["reds"]) is int  # el expulsado de la ficha trae su roja; con ficha y sin roja es cero
     without = stints(world, world["played"][2026][2]).json()
     assert all(p["yellows"] is None for p in [*without["players"]["home"], *without["players"]["away"]])  # sin ficha: se ignora, no son ceros
