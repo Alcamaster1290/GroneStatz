@@ -1,0 +1,16 @@
+# Dependencias de Python para la CI (pruebas de la API, el bundle, el análisis y los scrapers). Versiones con las que el proyecto pasa su suite:
+# con pandas 3 y pyarrow 26 fallan 4 pruebas de escritura de parquet, así que se fijan.
+pandas==2.3.1
+pyarrow==21.0.0
+numpy==2.3.2
+scipy==1.16.1
+duckdb==0.10.2
+fastapi==0.165.0
+uvicorn>=0.29,<1
+httpx==0.27.0
+pytest==9.0.2
+beautifulsoup4==4.12.3
+requests==2.32.4
+lxml
+matplotlib==3.10.5
+openpyxl==3.1.2

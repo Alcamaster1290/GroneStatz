@@ -1,0 +1,49 @@
+# CI mínima de GroneStats: pruebas de Python (API, bundle, análisis, scrapers) y de la web (tipos y Jest).
+# No cubre el Streamlit antiguo (su pila pesada no entra en la CI) ni el humo contra datos reales, que necesita el bundle publicado.
+name: CI
+
+on:
+  push:
+    branches: [main, feat/web-v1]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    name: Pruebas de Python
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: requirements-ci.txt
+      - run: pip install -r requirements-ci.txt
+      - name: pytest
+        run: >
+          python -m pytest tests -q
+          --ignore-glob="tests/test_dashboard_*.py"
+          --ignore=tests/test_multiseason_contracts.py
+          --deselect tests/test_repo_contracts.py::test_legacy_wrappers_still_resolve
+
+  web:
+    name: Tipos y pruebas de la web
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
