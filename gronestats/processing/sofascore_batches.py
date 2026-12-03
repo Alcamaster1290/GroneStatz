@@ -527,8 +527,8 @@ def _player_ref(item: object, key: str) -> dict[str, Any]:
 def parse_incidents(payload: object) -> list[dict[str, Any]] | None:
     """De ``/event/{id}/incidents`` solo tarjetas, cambios y goles, normalizados; el resto de tipos se ignora.
 
-    ADVERTENCIA: la estructura esta basada en el formato publico conocido y aun no se confirmo con una respuesta real;
-    la prueba de un partido (``--match-ids``) debe confirmarla. Se espera ``{"incidents": [...]}`` con elementos:
+    La estructura esta CONFIRMADA con respuestas reales de 2022 a 2026 (tarjetas, cambios y goles regular, penalty y ownGoal). Notas medidas: una tarjeta sin ``player``
+    es del DT o del cuerpo tecnico; ``time`` -5 es «minuto desconocido» (tambien con jugador); el cambio solo trae ``playerIn`` y ``playerOut`` sin nombre. Se espera ``{"incidents": [...]}`` con elementos:
       - tarjeta:  ``{"incidentType": "card", "incidentClass": "yellow"|"red"|"yellowRed", "time": 37, "addedTime": 2?,
                     "isHome": true, "player": {"id", "name", "shortName"}, "reason"?}``
       - cambio:   ``{"incidentType": "substitution", "time": 70, "isHome": false, "playerIn": {...}, "playerOut": {...}, "injury"?}``
@@ -686,7 +686,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--pause", type=float, default=None, help="Segundos entre tandas (details: 20, heatmaps: 45).")
     parser.add_argument("--min-interval", type=float, default=0.6, help="Segundos minimos entre llamadas.")
     parser.add_argument("--limit", type=int, default=None, help="Maximo de partidos en esta ejecucion.")
-    parser.add_argument("--match-ids", default=None, help="Lista de match_id separados por coma (en vez de todos los pendientes); en player-images, de player_id.")
+    parser.add_argument("--match-ids", default=None, help="Lista de match_id separados por coma (en vez de todos los pendientes); en player-images, de player_id. REPITE el partido aunque ya este hecho (y vuelve a anexar su registro a raw/incidents.jsonl: vale la ultima linea).")
     parser.add_argument("--retry-empty", action="store_true", help="Reintenta los partidos que ya quedaron como 'vacio' en el registro.")
     parser.add_argument("--force", action="store_true", help="heatmaps: reescribe la hoja aunque ya tenga filas.")
     parser.add_argument("--max-failures", type=int, default=3, help="Corta tras N partidos seguidos sin progreso (un bloqueo corta siempre). Sube el valor al reintentar partidos que se espera que den 404.")
