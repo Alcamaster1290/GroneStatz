@@ -145,6 +145,7 @@ def test_without_enough_marked_starters_the_lineup_comes_from_the_minutes_played
     assert [item["player_id"] for item in players] == [home * 10 + 1, home * 10 + 2]  # de atrás hacia adelante, por la x en el sentido de ataque
     assert (players[0]["x"], players[0]["y"], players[0]["shirt_number"], players[0]["minutes"]) == (50.0 + home, 45.0, 1, 90)
     assert players[0]["name"] == f"Jugador {home}1"
+    assert all(isinstance(item["ahead_of_role"], bool) for side in ("home", "away") for item in body[side]["players"])  # cada jugador trae si jugó más adelantado que su posición
 
 
 def test_with_eight_or_more_marked_starters_only_they_are_shown(world) -> None:
