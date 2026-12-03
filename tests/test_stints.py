@@ -121,6 +121,15 @@ def test_when_the_sheet_and_sofascore_disagree_on_who_started_sofascore_decides_
     assert row["is_starter"] == False and row["review"]  # noqa: E712
 
 
+def test_when_sofascore_does_not_say_who_started_the_sheet_decides_without_a_warning() -> None:
+    for unknown in (None, np.nan, pd.NA):
+        frame, _ = from_dechalaca(sofa((1, "Pedro Ruiz", 7, unknown, 60), (2, "Juan Soto", 8, unknown, 20)), dech(("Ruiz, Pedro", 7, True, np.nan, 60.0), ("Soto, Juan", 8, False, 70.0, np.nan)), reds())
+        rows = by_player(frame)
+
+        assert rows[1]["is_starter"] == True and rows[1]["minute_in"] == 0 and not rows[1]["review"]  # noqa: E712
+        assert rows[2]["is_starter"] == False and rows[2]["minute_in"] == 70 and not rows[2]["review"]  # noqa: E712
+
+
 def test_a_unique_shirt_number_whose_names_share_no_word_is_kept_but_marked_to_check() -> None:
     # el dorsal 6 es único en SofaScore, pero la ficha lo da a otra persona: pasa a la tabla marcada, no como exacta limpia
     frame, unmatched = from_dechalaca(sofa((1, "Emilio Saba", 6, True, 90), (2, "Pedro Ruiz", 7, True, 90)), dech(("Viera, Gustavo", 6, True, np.nan, np.nan), ("Ruiz, Pedro", 7, True, np.nan, np.nan)), reds())
