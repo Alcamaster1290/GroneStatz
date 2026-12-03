@@ -413,3 +413,24 @@ def test_filas_repetidas_del_quality_report_no_duplican_huecos() -> None:
     gaps = _gaps(groups, [_game("a", "b")], quality=_quality(error, error, ("error", 1, "fecha", "fecha ilegible")))
     assert list(gaps["reason"].sort_values()) == ["fecha: fecha ilegible", "jugador_fuera_de_alineacion: gol de X (A)"]
     assert (gaps["category"] == "sin_explicar").sum() == 2
+
+
+# --- desempate de la tabla ---------------------------------------------------
+
+def _standing_order(results: list[tuple[str, str, int, int]]) -> list[str]:
+    group = _g("Grupo 1", ("A", "B", "C", "D"), 1)
+    games = pd.DataFrame([{**_game(h, a, mid=i + 1), "home_score": gh, "away_score": ga} for i, (h, a, gh, ga) in enumerate(results)])
+    frame = cb._typed(games, "matches")
+    table = cb.build_structure_tables(frame, [group], pd.DataFrame(columns=cst.ADJUSTMENT_COLUMNS)).standings.sort_values("pos")
+    return list(table["club_key"])
+
+
+def test_el_orden_es_puntos_luego_diferencia_luego_goles_a_favor() -> None:
+    # Mismos puntos (3): b tiene mejor diferencia (+3 contra +1) aunque a hizo más goles (7 contra 4): gana b.
+    order = _standing_order([("a", "d", 7, 5), ("c", "a", 1, 0), ("b", "d", 4, 0), ("c", "b", 1, 0)])
+    assert order.index("b") < order.index("a")
+    # Mismos puntos y misma diferencia (+2): gana quien hizo más goles (b, 4 contra 3), aunque a vaya antes por nombre.
+    order = _standing_order([("a", "d", 3, 0), ("c", "a", 1, 0), ("b", "d", 4, 1), ("c", "b", 1, 0)])
+    assert order.index("b") < order.index("a")
+    # Por puntos manda sobre todo lo demás: c gana dos y queda primero.
+    assert order[0] == "c"
