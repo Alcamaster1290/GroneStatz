@@ -80,6 +80,8 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             unknown_noted.add((player, kind))
             notes.append({"player_id": player, "motivo": f"jugador de {kind} sin minutos en SofaScore"})
 
+    orphan_out: list[int] = []  # minutos de los cambios cuyo jugador que sale no tiene minutos (en 2025 SofaScore repite a veces a un jugador con dos ids)
+    orphan_in: list[int] = []
     unknown_red: set[int] = set()  # expulsados cuya roja trae minuto desconocido (nulo o negativo)
     for item in incidents:
         kind = item.get("type")
@@ -92,6 +94,10 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             missing = [player for player in (player_in, player_out) if player is not None and player not in known]
             for player in missing:
                 note_unknown(player, "un cambio")
+            if player_out is not None and player_out not in known:
+                orphan_out.append(minute)
+            if player_in is not None and player_in not in known:
+                orphan_in.append(minute)
             if player_in is not None and player_in in known:
                 entered[player_in] = minute
             if player_out is not None and player_out in known:
@@ -116,6 +122,24 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
     yellows = _count_yellows(incidents)
     ends = [minute for minute in (effective_minute(item) for item in incidents) if minute is not None]
     latest = max(LATEST_END, max(ends, default=0) + MINUTES_TOLERANCE)  # un partido con mucho descuento acaba más tarde que el 105 habitual
+
+    def listed_starter(player: int) -> bool | None:
+        value = known[player].is_starter
+        return None if pd.isna(value) else bool(value)
+
+    # Un cambio con un id sin minutos se empareja con un jugador sin explicar SOLO si es el único que cuadra con sus minutos (y la fila queda en ``review``): no es por dorsal ni nombre.
+    for minute in orphan_out:
+        fits = [p for p in known if p not in left and (listed_starter(p) is True or p in entered) and abs((entered.get(p, 0) + int(known[p].minutesplayed)) - minute) <= 1]
+        if len(fits) == 1:
+            left[fits[0]] = (minute, "cambio")
+            flagged.add(fits[0])
+            notes.append({"player_id": fits[0], "motivo": "salida de un cambio con id sin minutos, emparejada por minutos"})
+    for minute in orphan_in:
+        fits = [p for p in known if p not in entered and listed_starter(p) is not True and MATCH_MINUTES - MINUTES_TOLERANCE <= minute + int(known[p].minutesplayed) <= latest]
+        if len(fits) == 1:
+            entered[fits[0]] = minute
+            flagged.add(fits[0])
+            notes.append({"player_id": fits[0], "motivo": "entrada de un cambio con id sin minutos, emparejada por minutos"})
     rows: list[dict[str, Any]] = []
     fallback: list[int] = []
     for player, row in known.items():

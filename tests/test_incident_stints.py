@@ -140,9 +140,27 @@ def test_a_starter_whose_substitution_names_an_unknown_player_gets_an_estimated_
     team = sofa(*[(n, n, True, 90) for n in range(1, 11)], (11, 11, True, 82), (12, 12, False, 8))
     frame, notes = from_incidents(team, [sub(82, 999, 12)])
     rows = by_player(frame)
-    assert (rows[11]["minute_out"], rows[11]["source"]) == (82, "estimado") and rows[12]["minute_in"] == 82 and rows[12]["review"]
+    assert (rows[11]["minute_out"], rows[11]["source"], bool(rows[11]["review"])) == (82, "sofascore", True) and rows[12]["minute_in"] == 82  # único que cuadra: se empareja por minutos y se revisa
     assert max(on_pitch(frame, minute) for minute in range(0, 121)) == 11
+    alone = sofa(*[(n, n, True, 90) for n in range(1, 11)], (11, 11, True, 80))  # sin ningún cambio que lo explique: salida estimada con sus minutos
+    row = by_player(from_incidents(alone, [card(10, 1)])[0])[11]
+    assert (row["minute_out"], row["source"]) == (80, "estimado")
     assert {"player_id": 999, "motivo": "jugador de un cambio sin minutos en SofaScore"} in notes
+
+
+def test_a_substitution_with_an_unknown_id_is_paired_by_minutes_only_when_exactly_one_player_fits() -> None:
+    # 2025 (14088133): sale el id 1597502 sin minutos, y el titular 1476736 (85 minutos) no tiene salida; entra otro al 85'
+    team = sofa((1, 1, True, 90), (2, 2, True, 85), (3, 3, False, 5))
+    rows = by_player(from_incidents(team, [sub(85, 999, 3)])[0])
+    assert (rows[2]["minute_out"], rows[2]["exit_reason"], rows[2]["source"], bool(rows[2]["review"])) == (85, "cambio", "sofascore", True)
+    assert rows[3]["minute_in"] == 85 and not rows[1]["review"]
+    two = sofa((1, 1, True, 85), (2, 2, True, 85), (3, 3, False, 5))  # dos candidatos: no se adivina
+    rows = by_player(from_incidents(two, [sub(85, 999, 3)])[0])
+    assert nan(rows[1]["minute_out"]) and nan(rows[2]["minute_out"])
+    # entra un id sin minutos y un único suplente sin explicar cuadra (45 + 45 = 90)
+    late = sofa((1, 1, True, 45), (4, 4, False, 45))
+    rows = by_player(from_incidents(late, [sub(45, 1, 999)])[0])
+    assert (rows[4]["minute_in"], rows[4]["source"], bool(rows[4]["review"])) == (45, "sofascore", True) and rows[1]["minute_out"] == 45
 
 
 def test_a_non_starter_who_never_enters_in_the_incidents_is_estimated_not_invented() -> None:
