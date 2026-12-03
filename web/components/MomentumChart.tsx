@@ -1,4 +1,4 @@
-import { COLOR_OUTLINE, DEFAULT_DUEL_COLORS, type DuelColors, dominanceText, inkOn, MOMENTUM_WIDTH, momentumLayout } from "@/lib/matchView";
+import { COLOR_OUTLINE, colorOutline, DEFAULT_DUEL_COLORS, type DuelColors, dominanceText, inkOn, isDarkFill, MOMENTUM_WIDTH, momentumLayout } from "@/lib/matchView";
 import { type MomentumMarker, stackMarkers } from "@/lib/stints";
 import type { MatchMomentumData } from "@/lib/types";
 
@@ -20,7 +20,7 @@ export default function MomentumChart({ data, home, away, markers = [], colors =
         <rect x={0} y={0} width={WIDTH} height={HEIGHT} fill="none" stroke="var(--line)" strokeWidth={1} />
         {data.points.length > 0
           ? layout.bars.map((bar) => (
-              <rect key={bar.minute} x={bar.x} y={bar.y} width={bar.width} height={bar.height} fill={bar.value >= 0 ? colors.home : colors.away} fillOpacity={0.55} stroke="var(--ink)" strokeOpacity={0.18} strokeWidth={0.5}>
+              <rect key={bar.minute} x={bar.x} y={bar.y} width={bar.width} height={bar.height} fill={bar.value >= 0 ? colors.home : colors.away} fillOpacity={0.55} stroke={isDarkFill(bar.value >= 0 ? colors.home : colors.away) ? "#ffffff" : "var(--ink)"} strokeOpacity={isDarkFill(bar.value >= 0 ? colors.home : colors.away) ? 0.9 : 0.18} strokeWidth={0.5}>
                 <title>{`Minuto ${String(bar.minute).replace(".", ",")} · ${bar.value > 0 ? `domina ${home}` : bar.value < 0 ? `domina ${away}` : "sin dominio"} (${bar.value > 0 ? "+" : ""}${Math.round(bar.value)})`}</title>
               </rect>
             ))
@@ -48,7 +48,7 @@ export default function MomentumChart({ data, home, away, markers = [], colors =
                 <rect x={marker.x - 4.5} y={y - 6.5} width={9} height={13} rx={1.5} fill="var(--loss)" stroke="var(--surface)" strokeWidth={1.2} />
               ) : (
                 <g>
-                  <rect x={marker.x - 8} y={y - 7} width={16} height={14} rx={3} fill={color} stroke={COLOR_OUTLINE} strokeWidth={1} />
+                  <rect x={marker.x - 8} y={y - 7} width={16} height={14} rx={3} fill={color} stroke={colorOutline(color)} strokeWidth={1} />
                   <path d={`M ${marker.x - 3.5} ${y + 3} L ${marker.x - 3.5} ${y - 3} M ${marker.x - 5.7} ${y - 0.8} L ${marker.x - 3.5} ${y - 3.2} L ${marker.x - 1.3} ${y - 0.8}`} stroke={inkOn(color)} strokeWidth={1.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
                   <path d={`M ${marker.x + 3.5} ${y - 3} L ${marker.x + 3.5} ${y + 3} M ${marker.x + 1.3} ${y + 0.8} L ${marker.x + 3.5} ${y + 3.2} L ${marker.x + 5.7} ${y + 0.8}`} stroke={inkOn(color)} strokeWidth={1.4} fill="none" strokeLinecap="round" strokeLinejoin="round" />
                 </g>
@@ -61,20 +61,20 @@ export default function MomentumChart({ data, home, away, markers = [], colors =
             {minute}&apos;
           </text>
         ))}
-        <text x={-6} y={14} textAnchor="end" fontSize={11} fill={colors.home} stroke={COLOR_OUTLINE} strokeWidth={0.8} paintOrder="stroke">
+        <text x={-6} y={14} textAnchor="end" fontSize={11} fill={colors.home} stroke={colorOutline(colors.home)} strokeWidth={0.8} paintOrder="stroke">
           ▲
         </text>
-        <text x={-6} y={HEIGHT - 6} textAnchor="end" fontSize={11} fill={colors.away} stroke={COLOR_OUTLINE} strokeWidth={0.8} paintOrder="stroke">
+        <text x={-6} y={HEIGHT - 6} textAnchor="end" fontSize={11} fill={colors.away} stroke={colorOutline(colors.away)} strokeWidth={0.8} paintOrder="stroke">
           ▼
         </text>
       </svg>
       <figcaption className="mt-1 max-w-3xl text-xs text-muted">
         <span className="font-semibold text-ink">
-          <span aria-hidden className="inline-block h-2 w-2 rounded-full align-baseline" style={{ background: colors.home, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} /> ▲ {home}
+          <span aria-hidden className="inline-block h-2 w-2 rounded-full align-baseline" style={{ background: colors.home, boxShadow: `0 0 0 1px ${colorOutline(colors.home)}` }} /> ▲ {home}
         </span>{" "}
         arriba ·{" "}
         <span className="font-semibold text-ink">
-          <span aria-hidden className="inline-block h-2 w-2 rounded-full align-baseline" style={{ background: colors.away, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} /> ▼ {away}
+          <span aria-hidden className="inline-block h-2 w-2 rounded-full align-baseline" style={{ background: colors.away, boxShadow: `0 0 0 1px ${colorOutline(colors.away)}` }} /> ▼ {away}
         </span>{" "}
         abajo. {summary} La línea es la media móvil de 5 puntos.{markers.length > 0 ? " ◉ gol · ⇅ cambio · ▮ roja." : ""}
       </figcaption>

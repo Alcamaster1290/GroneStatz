@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { COLOR_OUTLINE, DEFAULT_DUEL_COLORS, type DuelColors, MOMENTUM_WIDTH } from "@/lib/matchView";
+import { colorOutline, DEFAULT_DUEL_COLORS, type DuelColors, isDarkFill, MOMENTUM_WIDTH } from "@/lib/matchView";
 import { slug } from "@/lib/format";
 import { stintSpan, stintText, stintTitle } from "@/lib/stints";
 import type { MatchStintsData, StintPlayer } from "@/lib/types";
@@ -21,7 +21,7 @@ function Bar({ player, side, xMax, colors }: { player: StintPlayer; side: "home"
       ))}
       {span ? (
         <>
-          <rect x={x(span.from)} y={2} width={Math.max(x(span.to) - x(span.from), 2)} height={ROW_HEIGHT - 4} rx={2} fill={color} fillOpacity={approx ? 0.5 : 1} stroke="var(--ink)" strokeOpacity={approx ? 0.45 : 0.22} strokeWidth={0.8} strokeDasharray={approx ? "3 2" : undefined} />
+          <rect x={x(span.from)} y={2} width={Math.max(x(span.to) - x(span.from), 2)} height={ROW_HEIGHT - 4} rx={2} fill={color} fillOpacity={approx ? 0.5 : 1} stroke={isDarkFill(color) ? "#ffffff" : "var(--ink)"} strokeOpacity={isDarkFill(color) ? (approx ? 0.7 : 0.9) : approx ? 0.45 : 0.22} strokeWidth={0.8} strokeDasharray={approx ? "3 2" : undefined} />
           {span.from > 0 ? <line x1={x(span.from)} x2={x(span.from)} y1={0} y2={ROW_HEIGHT} stroke="var(--ink)" strokeWidth={1.5} /> : null}
           {player.minute_out !== null ? (
             player.exit_reason === "expulsion" ? (
@@ -41,7 +41,7 @@ function Team({ name, side, players, season, xMax, colors }: { name: string; sid
   return (
     <div className="mt-4">
       <h4 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
-        <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colors[side], boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} />
+        <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colors[side], boxShadow: `0 0 0 1px ${colorOutline(colors[side])}` }} />
         {name}
       </h4>
       <ul className="divide-y divide-line">

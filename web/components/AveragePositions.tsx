@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { PitchGround, PitchLines } from "@/components/PitchLines";
 import { POSITION_LABEL } from "@/lib/labels";
-import { COLOR_OUTLINE, DEFAULT_DUEL_COLORS, type DuelColors, strategyText } from "@/lib/matchView";
+import { colorOutline, DEFAULT_DUEL_COLORS, type DuelColors, strategyText } from "@/lib/matchView";
 import { FULL_PITCH, aheadOfRoleNote, averagePositionToPitch, behindDefenseNote, convexHull } from "@/lib/pitch";
 import type { MatchPositionsData, PositionPlayer } from "@/lib/types";
 
@@ -180,7 +180,7 @@ export default function AveragePositions({ data, home, away, colors = DEFAULT_DU
             }}
           >
             <p className="flex items-center gap-1.5 font-semibold">
-              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: focusedSide.color, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} />
+              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: focusedSide.color, boxShadow: `0 0 0 1px ${colorOutline(focusedSide.color)}` }} />
               {focused.player.name ?? "Jugador sin nombre"}
             </p>
             <p className="num mt-0.5 text-muted">
@@ -199,7 +199,7 @@ export default function AveragePositions({ data, home, away, colors = DEFAULT_DU
             <div key={key}>
               <p className="mb-1 text-xs">
                 <span className="font-semibold">
-                  <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full align-baseline" style={{ background: color, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} /> {name}
+                  <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full align-baseline" style={{ background: color, boxShadow: `0 0 0 1px ${colorOutline(color)}` }} /> {name}
                 </span>{" "}
                 <span className="text-muted">({strategyText(side.strategy)})</span>
               </p>

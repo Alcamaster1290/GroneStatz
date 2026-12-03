@@ -1,4 +1,4 @@
-import { COLOR_OUTLINE, cellDetail, cellText, DEFAULT_DUEL_COLORS, type DuelColors, duelShare, duelWinner } from "@/lib/matchView";
+import { cellDetail, colorOutline, cellText, DEFAULT_DUEL_COLORS, type DuelColors, duelShare, duelWinner } from "@/lib/matchView";
 import type { MatchStatMetric } from "@/lib/types";
 
 function Side({ metric, side, wins }: { metric: MatchStatMetric; side: "home" | "away"; wins: boolean }) {
@@ -27,8 +27,8 @@ function Row({ metric, colors }: { metric: MatchStatMetric; colors: DuelColors }
           <span role="img" aria-label={label} className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-line">
             {share !== null ? (
               <>
-                <span style={{ width: `${share * 100}%`, background: colors.home, boxShadow: `inset 0 0 0 1px ${COLOR_OUTLINE}`, opacity: best === "away" ? 0.55 : 1 }} />
-                <span style={{ width: `${(1 - share) * 100}%`, background: colors.away, boxShadow: `inset 0 0 0 1px ${COLOR_OUTLINE}`, opacity: best === "home" ? 0.55 : 1 }} />
+                <span style={{ width: `${share * 100}%`, background: colors.home, boxShadow: `inset 0 0 0 1px ${colorOutline(colors.home)}`, opacity: best === "away" ? 0.55 : 1 }} />
+                <span style={{ width: `${(1 - share) * 100}%`, background: colors.away, boxShadow: `inset 0 0 0 1px ${colorOutline(colors.away)}`, opacity: best === "home" ? 0.55 : 1 }} />
               </>
             ) : null}
           </span>

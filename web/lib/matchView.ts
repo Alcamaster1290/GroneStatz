@@ -131,6 +131,28 @@ export const DEFAULT_DUEL_COLORS: DuelColors = { home: "var(--cmp-1)", away: "va
 /** Un borde fino para que un color muy claro (el crema de Universitario) se vea sobre fondo claro y uno muy oscuro (el azul de Alianza Lima) sobre fondo oscuro. */
 export const COLOR_OUTLINE = "color-mix(in srgb, var(--ink) 50%, transparent)";
 
+/** El brillo relativo (WCAG) de un color `#rrggbb`; `null` si no lo es (una variable de respaldo cambia con el tema). */
+function luminanceOf(color: string): number | null {
+  const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!match) return null;
+  const [r, g, b] = [0, 2, 4].map((index) => {
+    const value = parseInt(match[1].slice(index, index + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** Un relleno oscuro: contrasta menos de 3:1 con el fondo del tema oscuro (#0e1218), así que sin un borde claro casi no se ve (el azul marino de Alianza Lima). */
+export function isDarkFill(color: string): boolean {
+  const luminance = luminanceOf(color);
+  return luminance !== null && (luminance + 0.05) / (0.006 + 0.05) < 3;
+}
+
+/** El borde de lo que se rellena con un color de club: blanco y fino sobre un relleno oscuro; el borde de tinta de siempre sobre los demás. */
+export function colorOutline(color: string): string {
+  return isDarkFill(color) ? "#ffffff" : COLOR_OUTLINE;
+}
+
 /** Los penales de un partido que terminó igualado, si los hubo: «Penales 4–5». */
 export function penaltiesText(penalties: { home: number; away: number } | null | undefined): string | null {
   return penalties ? `Penales ${penalties.home}–${penalties.away}` : null;

@@ -17,7 +17,7 @@ import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref, matchHref } from "@/lib/matches";
 import { assignColors } from "@/lib/duelColors";
-import { COLOR_OUTLINE, type DuelColors, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, tvMetrics } from "@/lib/matchView";
+import { colorOutline, type DuelColors, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, tvMetrics } from "@/lib/matchView";
 import { simHref } from "@/lib/simulator";
 import { markersFrom, stintText, stintTitle } from "@/lib/stints";
 import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData, MatchStintsData, StintPlayer } from "@/lib/types";
@@ -73,7 +73,7 @@ const SWAPPED_NOTE = "color distinto al de su club para no confundirlo con el ri
 
 /** Quién es cada color en las barras, el impulso y las posiciones: el del club en el Excel base, o uno distinto si se confundía con el rival. El color nunca es lo único que lo dice: van el escudo y el nombre. */
 function DuelLegend({ home, away, colors, awaySwapped }: { home: MatchSide; away: MatchSide; colors: DuelColors; awaySwapped: boolean }) {
-  const dot = (color: string) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} />;
+  const dot = (color: string) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 0 1px ${colorOutline(color)}` }} />;
   return (
     <p className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
       <span className="flex items-center gap-1.5 font-semibold">

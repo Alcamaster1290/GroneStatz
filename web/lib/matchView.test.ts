@@ -1,4 +1,4 @@
-import { COLOR_OUTLINE, cellDetail, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, penaltiesText, strategyText, tvMetrics } from "./matchView";
+import { COLOR_OUTLINE, cellDetail, colorOutline, isDarkFill, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, penaltiesText, strategyText, tvMetrics } from "./matchView";
 import type { MatchPlayer, MatchStatMetric } from "./types";
 
 const metric = (patch: Partial<MatchStatMetric> & { key: string }): MatchStatMetric => ({
@@ -149,6 +149,21 @@ describe("COLOR_OUTLINE", () => {
   it("mixes at least half of the ink, which keeps the border at 3:1 or more on both themes (30% gave 1.9:1 on light and 2.4:1 on dark)", () => {
     const share = Number(/var\(--ink\) (\d+)%/.exec(COLOR_OUTLINE)?.[1]);
     expect(share).toBeGreaterThanOrEqual(50);
+  });
+});
+
+describe("isDarkFill y colorOutline", () => {
+  it("un color que no llega a 3:1 contra el fondo oscuro (el azul de Alianza Lima) es oscuro y lleva borde blanco", () => {
+    for (const color of ["#112548", "#000000", "#0b1f4d"]) {
+      expect(isDarkFill(color)).toBe(true);
+      expect(colorOutline(color)).toBe("#ffffff");
+    }
+  });
+  it("los demás colores (claros, rojos, variables de respaldo) conservan el borde de siempre", () => {
+    for (const color of ["#e6e879", "#cc0000", "#ff8200", "var(--cmp-1)", "no es un color"]) {
+      expect(isDarkFill(color)).toBe(false);
+      expect(colorOutline(color)).toBe(COLOR_OUTLINE);
+    }
   });
 });
 
