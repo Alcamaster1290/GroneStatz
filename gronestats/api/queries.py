@@ -692,10 +692,7 @@ def team_players(release: Release, team_id: int, season: int) -> dict[str, Any]:
 
 
 def match_detail(release: Release, match_id: int) -> dict[str, Any]:
-    frame = release.q("SELECT m.*, v.altitud_msnm AS altitude_m FROM matches m LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad WHERE m.match_id = ?", [match_id])
-    if frame.empty:
-        raise NotFound(f"no existe el partido {match_id}")
-    row = frame.iloc[0]
+    row = _match_source(release, match_id)
     season, tournament = int(row["season"]), str(row["tournament"])
     shots = release.q("SELECT s.shot_id, s.player_id, p.name AS player_name, s.team_id, s.is_home, s.minute, s.x, s.y, s.xg, s.is_goal, s.situation, s.body_part, s.shot_type FROM shot_events s LEFT JOIN players p ON p.player_id = s.player_id WHERE s.match_id = ? ORDER BY s.minute", [match_id])
     lineups = {str(item.side): item for item in release.q("SELECT side, formation, defenders_ok FROM lineups WHERE match_id = ?", [match_id]).itertuples()}
@@ -720,6 +717,8 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
         "match_id": match_id, "season": season, "tournament": tournament, "round_number": _int(row["round_number"]), "date": _iso(row["date"]), "status": _py(row["status"]),
         "estadio": _py(row["estadio"]), "ciudad": _py(row["ciudad"]), "arbitro": _py(row["arbitro"]), "altitude_m": _py(row["altitude_m"]), "home": side("home"), "away": side("away"),
     }
+    if pd.notna(row["pens_home"]) and pd.notna(row["pens_away"]):  # solo la fase final se define por penales
+        match["penalties"] = {"home": int(row["pens_home"]), "away": int(row["pens_away"])}
     return {
         "release_id": release.release_id,
         "match": match,
@@ -734,11 +733,32 @@ LINEUP_SIZE = 11
 MIN_STARTERS = 8  # con menos titulares marcados en el origen, la alineación sale de los minutos jugados
 
 
-def _match_row(release: Release, match_id: int) -> pd.Series:
-    frame = release.q("SELECT match_id, season, tournament, home_id, away_id FROM matches WHERE match_id = ?", [match_id])
+FINAL_STAGE_TOURNAMENT = "Fase final"
+
+
+def _match_source(release: Release, match_id: int) -> pd.Series:
+    """El partido de la ficha: de ``matches`` o, si no está, de ``final_matches`` (llaves de fin de año, que no son de ningún torneo corto y no entran en ningún listado ni agregado).
+    Las dos salen con las mismas columnas; ``tournament`` de la fase final es «Fase final», ``arbitro`` nulo y ``pens_*`` solo los trae ella."""
+    frame = release.q(
+        "SELECT m.match_id, m.season, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.estadio, m.ciudad, m.arbitro, "
+        "CAST(NULL AS INTEGER) AS pens_home, CAST(NULL AS INTEGER) AS pens_away, v.altitud_msnm AS altitude_m "
+        "FROM matches m LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad WHERE m.match_id = ?",
+        [match_id],
+    )
+    if frame.empty:
+        frame = release.q(
+            f"SELECT m.match_id, m.season, '{FINAL_STAGE_TOURNAMENT}' AS tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.estadio, m.ciudad, "
+            "CAST(NULL AS VARCHAR) AS arbitro, m.pens_home, m.pens_away, v.altitud_msnm AS altitude_m "
+            "FROM final_matches m LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad WHERE m.match_id = ?",
+            [match_id],
+        )
     if frame.empty:
         raise NotFound(f"no existe el partido {match_id}")
     return frame.iloc[0]
+
+
+def _match_row(release: Release, match_id: int) -> pd.Series:
+    return _match_source(release, match_id)
 
 
 def _match_base(release: Release, row: pd.Series) -> dict[str, Any]:
