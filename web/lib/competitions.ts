@@ -4,12 +4,10 @@ import { isoDay } from "@/lib/matches";
 import { first, type RawSearch } from "@/lib/players";
 import { href, type Params } from "@/lib/query";
 
-/** Texto de atribución de la fuente: una sola constante (decisión abierta 6.1 del plan; cambiarlo es de una línea). */
-export const ATTRIBUTION = "Datos de Liga 2 y Liga 3: DeChalaca (dechalaca.com), usados con su permiso.";
 export const NO_DATA = "Sin dato en origen";
 export const DRAFT_NOTICE = "Borrador: datos sin verificar";
-/** Rótulo de la nota de cada jugador: la escala de DeChalaca va de 0 a 20. */
-export const RATING_SCALE = "nota DeChalaca (0-20)";
+/** Rótulo de la nota de cada jugador (escala de 0 a 20); no nombra la fuente. */
+export const RATING_SCALE = "Nota (0-20)";
 export const COMP_PAGE_SIZE = 40;
 
 export const LIGA_LABEL: Record<Liga, string> = { "liga-2": "Liga 2", "liga-3": "Liga 3" };
@@ -115,4 +113,9 @@ export async function getOptional<T>(path: string): Promise<T | null> {
   } catch {
     return null;
   }
+}
+
+/** Texto de la API listo para mostrar: la web no nombra a la fuente de los datos, así que su nombre (que aparece en algunos motivos y avisos) se sustituye por «la fuente». */
+export function scrub(text: string | null | undefined): string {
+  return (text ?? "").replace(/dechalaca(\.com)?/gi, "la fuente");
 }

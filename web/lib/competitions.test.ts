@@ -1,7 +1,9 @@
 import {
   aggregateLabel,
-  ATTRIBUTION,
   clubHref,
+  DRAFT_NOTICE,
+  gapKindLabel,
+  RATING_SCALE,
   getOptional,
   compMatchesParams,
   competitionHref,
@@ -14,6 +16,7 @@ import {
   NO_DATA,
   parseCompMatchesView,
   ratingLabel,
+  scrub,
 } from "./competitions";
 import type { CompGroup, CompPhase, SeriesAggregate } from "./competitionTypes";
 
@@ -150,9 +153,12 @@ describe("etiquetas de dato", () => {
     expect(gapCategoryLabel(null)).toBe("Sin explicar");
     expect(gapCategoryLabel("rara")).toBe("rara");
   });
-  it("la atribución nombra a DeChalaca y la web nunca nombra a la otra fuente", () => {
-    expect(ATTRIBUTION).toMatch(/DeChalaca/);
-    for (const text of [ATTRIBUTION, NO_DATA, gapCategoryLabel("retiro"), gapCategoryLabel("no_disponible_en_origen")]) expect(text.toLowerCase()).not.toContain("sofascore");
+  it("la nota se rotula «Nota (0-20)» y ninguna cadena de la web nombra una fuente", () => {
+    expect(RATING_SCALE).toBe("Nota (0-20)");
+    const categories = ["retiro", "descalificacion", "no_disponible_en_origen", "sin_descargar", "por_jugar", "sin_explicar"];
+    for (const text of [RATING_SCALE, NO_DATA, DRAFT_NOTICE, ...categories.map(gapCategoryLabel), gapKindLabel("hoja_faltante")]) {
+      expect(text.toLowerCase()).not.toMatch(/dechalaca|sofascore/);
+    }
   });
 });
 
@@ -172,5 +178,14 @@ describe("getOptional", () => {
     expect(await getOptional("/v1/competiciones")).toBeNull();
     global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }) as unknown as typeof fetch;
     expect(await getOptional("/v1/competiciones")).toBeNull();
+  });
+});
+
+describe("scrub", () => {
+  it("quita el nombre de la fuente de los textos de la API", () => {
+    expect(scrub("la ficha de dechalaca no trae hoja")).toBe("la ficha de la fuente no trae hoja");
+    expect(scrub("Ver https://DeChalaca.com/x")).not.toMatch(/dechalaca/i);
+    expect(scrub(null)).toBe("");
+    expect(scrub("FC San Marcos se retiró")).toBe("FC San Marcos se retiró");
   });
 });

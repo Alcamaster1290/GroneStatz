@@ -1,4 +1,4 @@
-import { DRAFT_NOTICE } from "@/lib/competitions";
+import { DRAFT_NOTICE, scrub } from "@/lib/competitions";
 
 /** Aviso de un release `draft`: los datos no están verificados. Con avisos del constructor, los lista plegados. */
 export default function DraftNotice({ warnings }: { warnings: string[] }) {
@@ -14,7 +14,7 @@ export default function DraftNotice({ warnings }: { warnings: string[] }) {
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">
             {warnings.map((warning) => (
               <li key={warning} className="break-words">
-                {warning}
+                {scrub(warning)}
               </li>
             ))}
           </ul>
