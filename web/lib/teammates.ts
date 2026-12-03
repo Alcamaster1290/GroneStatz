@@ -23,6 +23,62 @@ export function edgeWidth(minutes: number, maxMinutes: number): number {
   return 1 + 4 * Math.sqrt(Math.min(Math.max(minutes / maxMinutes, 0), 1));
 }
 
+/** Recuadro del diagrama de red (unidades del SVG): el jugador al centro y los compañeros en una elipse; `rx` y `ry` dejan sitio a los rótulos a los lados. */
+export const NETWORK_BOX = { width: 340, height: 300, rx: 88, ry: 108 };
+export const LABEL_MAX_CHARS = 12;
+export const LABEL_CHAR_WIDTH = 5.6; // ancho medio por carácter con la letra del diagrama (10 unidades), por exceso
+const LABEL_GAP = 11;
+
+export interface NetworkNode {
+  x: number;
+  y: number;
+  /** Dónde se pone el rótulo y hacia dónde crece el texto: hacia afuera del centro. */
+  lx: number;
+  ly: number;
+  anchor: "start" | "middle" | "end";
+}
+
+/**
+ * Posiciones de `count` compañeros en una elipse alrededor del centro del recuadro: el primero arriba y el resto en sentido horario.
+ * El rótulo queda hacia afuera (a la derecha en el lado derecho, a la izquierda en el izquierdo, encima o debajo en el eje vertical).
+ */
+export function networkLayout(count: number, box: { width: number; height: number; rx: number; ry: number } = NETWORK_BOX): NetworkNode[] {
+  const cx = box.width / 2;
+  const cy = box.height / 2;
+  return Array.from({ length: count }, (_, index) => {
+    const angle = -Math.PI / 2 + (2 * Math.PI * index) / count;
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    const x = cx + box.rx * cos;
+    const y = cy + box.ry * sin;
+    if (cos > 0.25) return { x, y, lx: x + LABEL_GAP, ly: y + 3.5, anchor: "start" as const };
+    if (cos < -0.25) return { x, y, lx: x - LABEL_GAP, ly: y + 3.5, anchor: "end" as const };
+    return { x, y, lx: x, ly: sin < 0 ? y - 13 : y + 19, anchor: "middle" as const };
+  });
+}
+
+/** Recorta un nombre a `max` caracteres con puntos suspensivos al final. */
+export function clipName(name: string, max: number = LABEL_MAX_CHARS): string {
+  return name.length <= max ? name : `${name.slice(0, max - 1).trimEnd()}…`;
+}
+
+/** Los compañeros que se dibujan en el diagrama: los `max` con más minutos juntos. */
+export function networkMates<T extends { minutes_together: number }>(mates: T[], max = 12): T[] {
+  return [...mates].sort((first, second) => second.minutes_together - first.minutes_together).slice(0, max);
+}
+
+/** Trazo de la conexión: solo «mejor» y «peor» llevan color de veredicto y línea continua; el resto va gris y a trazos, y un signo dentro del nodo no deja el significado solo al color. */
+export function edgeStyle(verdict: SynergyVerdict): { color: string; dash: string | undefined; opacity: number; glyph: string } {
+  if (verdict === "better") return { color: VERDICT_COLOR.better, dash: undefined, opacity: 1, glyph: "+" };
+  if (verdict === "worse") return { color: VERDICT_COLOR.worse, dash: undefined, opacity: 1, glyph: "−" };
+  return { color: VERDICT_COLOR[verdict], dash: "4 3", opacity: 0.85, glyph: "" };
+}
+
+/** Texto accesible de una conexión: nombre, veredicto, minutos y partidos juntos. */
+export function connectionLabel(mate: Pick<Teammate, "name" | "verdict" | "minutes_together" | "n_with">): string {
+  return `${mate.name}: ${VERDICT_LABEL[mate.verdict]}, ${number(mate.minutes_together)} minutos juntos, ${mate.n_with} ${mate.n_with === 1 ? "partido" : "partidos"}`;
+}
+
 export const VERDICT_LABEL: Record<SynergyVerdict, string> = {
   better: "Mejor juntos",
   worse: "Peor juntos",

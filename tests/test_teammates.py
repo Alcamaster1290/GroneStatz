@@ -11,6 +11,7 @@ import pytest
 from gronestats.analysis.teammates import (
     CAREER,
     GRID,
+    INTERVAL_LEVEL,
     cosine,
     heat_grids,
     interval,
@@ -67,6 +68,27 @@ def test_the_interval_is_wide_when_the_matches_are_noisy_and_crosses_zero() -> N
     noisy = shrunk_difference(np.array([3.0, 0.0, 3.0, 0.0, 3.0, 0.0]), np.array([0.0, 3.0, 0.0, 3.0, 0.0, 1.0]))
 
     assert noisy[1] < 0 < noisy[2]
+
+
+def test_the_interval_uses_welch_t_at_the_calibrated_level_not_a_normal_z() -> None:
+    from scipy import stats
+
+    together, apart = np.array([3.0, 0.0, 3.0, 0.0, 3.0, 0.0]), np.array([0.0, 3.0, 0.0, 3.0, 0.0, 1.0])
+    _, low, high = shrunk_difference(together, apart)
+    vt, va = np.var(together, ddof=1) / 6, np.var(apart, ddof=1) / 6
+    df = (vt + va) ** 2 / (vt**2 / 5 + va**2 / 5)
+    quantile = stats.t.ppf(0.5 + INTERVAL_LEVEL / 2, df)
+    factor = 6.0 / (6.0 + 6.0)  # media armónica de 6 y 6 = 6, con SHRINK 6
+
+    assert INTERVAL_LEVEL == 0.90
+    assert quantile > 1.645  # con pocos partidos la t es más ancha que la normal
+    assert (high - low) / 2 == pytest.approx(quantile * math.sqrt(vt + va) * factor)
+
+
+def test_a_group_without_variance_does_not_break_the_interval() -> None:
+    difference, low, high = shrunk_difference(np.array([3.0, 3.0, 3.0]), np.array([0.0, 0.0, 0.0]))
+
+    assert low == pytest.approx(high) == pytest.approx(difference)
 
 
 # --- resultados sobre lo esperado -------------------------------------------------------------------------------------------

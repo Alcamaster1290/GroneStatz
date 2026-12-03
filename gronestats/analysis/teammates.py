@@ -7,7 +7,7 @@ La fuente no trae pases entre jugadores ni el minuto de los cambios, así que lo
   en irse): «juntos» si los dos jugaron ``MIN_MINUTES`` o más y «uno solo» si solo uno de los dos lo hizo. No hay datos por minuto, así que la comparación es por partido.
 - **Sobre lo esperado.** Los puntos de cada partido se miden contra los que el Elo (con altitud, el mismo del simulador) esperaba antes de jugarlo, para que enfrentar a los mejores
   no castigue a nadie. La sinergia es la diferencia de esos puntos sobre lo esperado entre «juntos» y «uno solo», encogida hacia cero cuando hay pocos partidos
-  (``n / (n + SHRINK)`` con n la media armónica de los dos grupos) y con un intervalo del 95 %: si el intervalo cruza el cero no se dice mejor ni peor.
+  (``n / (n + SHRINK)`` con n la media armónica de los dos grupos) y con un intervalo del 90 % (t de Welch): si el intervalo cruza el cero no se dice mejor ni peor.
 - **Zona.** Distancia entre las posiciones medias en los partidos que jugaron juntos y similitud (coseno) entre sus heatmaps.
 
 Una asociación no es una causa: los dos suelen coincidir porque el entrenador los pone juntos, y lo que cambia cuando falta uno también depende de quién lo reemplaza.
@@ -21,12 +21,14 @@ from dataclasses import dataclass, field
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
 from gronestats.analysis.title_race import Elo, EloParams, _edge, chronological
 
 MIN_MINUTES = 20  # minutos para contar un partido como «jugó»
 SHRINK = 6.0  # partidos de «peso» del encogimiento de la sinergia hacia cero
-GRID = 20  # la cuadrícula del heatmap (cuadros de 5 unidades de la cancha de 100 × 100)
+INTERVAL_LEVEL = 0.90  # nivel del intervalo de la sinergia (t de Welch); medido en datos reales, ver ``shrunk_difference``
+GRID = 20 # la cuadrícula del heatmap (cuadros de 5 unidades de la cancha de 100 × 100)
 FIELD_M = (105.0, 68.0)  # metros: largo (x) y ancho (y)
 CAREER = 0  # ``season`` de la fila que junta todas las temporadas
 
@@ -91,15 +93,34 @@ def cosine(first: np.ndarray, second: np.ndarray) -> float | None:
 
 
 def shrunk_difference(together: np.ndarray, apart: np.ndarray, shrink: float = SHRINK) -> tuple[float, float, float] | None:
-    """Media de ``together`` menos media de ``apart``, encogida hacia cero según el tamaño de los dos grupos, con su intervalo del 95 %. Hacen falta dos partidos en cada grupo."""
+    """Media de ``together`` menos media de ``apart``, encogida hacia cero según el tamaño de los dos grupos, con su intervalo del ``INTERVAL_LEVEL`` (t de Welch). Hacen falta dos partidos en cada grupo.
+
+    Medido con los datos reales de Liga 1 (2022-2026; parejas con 5 o más partidos juntos y 3 o más con uno solo): el encogimiento (``SHRINK``) multiplica el centro y los
+    dos extremos por el mismo factor positivo, así que no cambia qué parejas salen claras. Lo que decide es el nivel y la forma del intervalo. Con la normal del 95 % salía
+    «sin diferencia clara» el 90,7 %, pero al repartir al azar los mismos partidos entre «juntos» y «uno solo» ya salían «claras» el 7,9 %: la normal queda corta con
+    pocos partidos. La t de Welch del 90 % deja 88,1 % sin diferencia clara, acierta el signo de la mitad siguiente de la temporada el 57,5 % de las veces (azar: 50 %) y
+    su tasa de falsos positivos bajo reparto al azar es 10,4 %, la nominal. La señal real es pequeña: la sinergia verdadera entre parejas ronda 0,16 puntos por
+    partido contra un error típico de 0,64, y la correlación entre mitades de temporada es 0,04."""
     n_together, n_apart = len(together), len(apart)
     if n_together < 2 or n_apart < 2:
         return None
     difference = float(np.mean(together) - np.mean(apart))
-    error = math.sqrt(float(np.var(together, ddof=1)) / n_together + float(np.var(apart, ddof=1)) / n_apart)
+    var_together, var_apart = float(np.var(together, ddof=1)) / n_together, float(np.var(apart, ddof=1)) / n_apart
+    error = math.sqrt(var_together + var_apart)
     weight = 2 * n_together * n_apart / (n_together + n_apart)
     factor = weight / (weight + shrink)
-    return difference * factor, (difference - 1.96 * error) * factor, (difference + 1.96 * error) * factor
+    half = interval_quantile(var_together, var_apart, n_together, n_apart) * error
+    return difference * factor, (difference - half) * factor, (difference + half) * factor
+
+
+def interval_quantile(var_together: float, var_apart: float, n_together: int, n_apart: int, level: float = INTERVAL_LEVEL) -> float:
+    """Cuantil de la t de Welch (grados de libertad de Welch-Satterthwaite) para el intervalo bilateral de ``level``. Con pocos partidos la normal queda corta y
+    daba «claras» de más: bajo un reparto al azar de los mismos partidos, el intervalo «del 95 %» normal marcaba 7,9 % de las parejas y el de la t, 5,7 %."""
+    spread = var_together + var_apart
+    if spread == 0:
+        return 0.0
+    df = spread**2 / (var_together**2 / (n_together - 1) + var_apart**2 / (n_apart - 1))
+    return float(stats.t.ppf(0.5 + level / 2, df))
 
 
 @dataclass
