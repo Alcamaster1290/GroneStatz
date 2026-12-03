@@ -80,7 +80,11 @@ export default async function CompetitionMatchPage({ params }: Props) {
             <dd>{match.referee ?? NO_DATA}</dd>
           </div>
         </dl>
-        {match.walkover ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">Partido adjudicado de oficio (3-0): no tiene hoja, goles ni alineaciones.</p> : null}
+        {match.walkover ? (
+          <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">
+            {match.has_sheet ? "Partido adjudicado de oficio (3-0): el resultado se dio por decisión del torneo; se muestran las alineaciones de la hoja que existe." : "Partido adjudicado de oficio (3-0): no tiene hoja, goles ni alineaciones."}
+          </p>
+        ) : null}
         {!match.has_sheet && !match.walkover ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{NO_DATA}: este partido no tiene hoja, así que faltan goles, alineaciones y tarjetas.</p> : null}
       </section>
 

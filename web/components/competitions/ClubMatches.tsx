@@ -4,7 +4,8 @@ import type { CompClubMatch, Liga } from "@/lib/competitionTypes";
 import { matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
 
-const CHIP = { G: "bg-win/15 text-win", E: "bg-draw/15 text-muted", P: "bg-loss/15 text-loss" } as const;
+/** Fondos suaves para que el texto de color llegue a 4,5:1 en los dos temas (con 15 % el verde del claro daba 4,36 y el rojo del oscuro 4,16). */
+const CHIP = { G: "bg-win/10 text-win", E: "bg-draw/15 text-muted", P: "bg-loss/5 text-loss" } as const;
 const WORD = { G: "Ganó", E: "Empató", P: "Perdió" } as const;
 
 /** Partido a partido del club en la temporada: resultado escrito (G, E, P), condición, rival y marcador con enlace a la ficha. */

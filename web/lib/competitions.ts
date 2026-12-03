@@ -78,7 +78,8 @@ export function defaultPhase(phases: CompPhase[]): string {
 export function aggregateLabel(series: SeriesAggregate): string {
   if (series.aggregate.length === 0) return NO_DATA;
   const [one, two] = series.aggregate;
-  const base = two ? `${one.club?.name} ${one.goals} – ${two.goals} ${two.club?.name}` : `${one.club?.name} ${one.goals}`;
+  const name = (club: { name: string } | null | undefined) => club?.name ?? NO_DATA;
+  const base = two ? `${name(one.club)} ${one.goals} – ${two.goals} ${name(two.club)}` : `${name(one.club)} ${one.goals}`;
   if (series.leader) return `${base} · pasa ${series.leader.name}`;
   return `${base} · ${series.complete ? (series.definition ?? "definición no registrada en el origen") : "serie incompleta"}`;
 }

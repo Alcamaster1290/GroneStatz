@@ -107,7 +107,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
 
       <MethodNote>
         <p>{view.note}.</p>
-        <p>Un ◆ junto a los puntos marca un ajuste (descuento o bonificación); su motivo figura bajo la tabla. Los partidos «de oficio» cuentan 3-0 y no tienen hoja.</p>
+        <p>Un ◆ junto a los puntos marca un ajuste (descuento o bonificación); su motivo figura bajo la tabla. Los partidos «de oficio» cuentan 3-0; algunos tienen hoja y otros no.</p>
       </MethodNote>
     </div>
   );

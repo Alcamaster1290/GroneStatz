@@ -111,6 +111,17 @@ describe("aggregateLabel", () => {
   it("serie incompleta: global parcial y aviso", () => {
     expect(aggregateLabel({ ...base, complete: false, leader: null })).toBe("A 3 – 1 B · serie incompleta");
   });
+  it("serie completa empatada sin definición registrada: lo dice, no dice «incompleta»", () => {
+    expect(aggregateLabel({ ...base, aggregate: [{ club: club("a"), goals: 2 }, { club: club("b"), goals: 2 }], leader: null, definition: null })).toBe("A 2 – 2 B · definición no registrada en el origen");
+  });
+  it("serie incompleta: dice «serie incompleta» aunque la API traiga una definición", () => {
+    expect(aggregateLabel({ ...base, complete: false, leader: null, definition: "definición no registrada en el origen" })).toBe("A 3 – 1 B · serie incompleta");
+  });
+  it("un club sin dato no imprime «undefined»", () => {
+    const label = aggregateLabel({ ...base, aggregate: [{ club: null, goals: 3 }, { club: club("b"), goals: 1 }], leader: null, definition: null });
+    expect(label).not.toContain("undefined");
+    expect(label).toContain(NO_DATA);
+  });
   it("sin clubes, sin dato", () => {
     expect(aggregateLabel({ aggregate: [], complete: false, leader: null, definition: null })).toBe(NO_DATA);
   });

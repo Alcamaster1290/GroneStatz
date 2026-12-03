@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
 import Pills from "@/components/Pills";
 import CompetitionFilters from "@/components/competitions/CompetitionFilters";
@@ -9,7 +9,7 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import type { CompClub, CompMatchList, CompSeasonView, CompetitionsIndex } from "@/lib/competitionTypes";
 import { compMatchesParams, competitionHref, isLiga, LIGA_LABEL, matchesHref, parseCompMatchesView } from "@/lib/competitions";
 import { number } from "@/lib/format";
-import type { RawSearch } from "@/lib/players";
+import { first, type RawSearch } from "@/lib/players";
 
 type Props = { params: { liga: string; temporada: string }; searchParams: RawSearch };
 
@@ -34,6 +34,10 @@ export default async function CompetitionMatchesPage({ params, searchParams }: P
   const groupNames = Object.fromEntries(seasonView.phases.flatMap((phase) => phase.groups.map((group) => [`${phase.phase}/${group.group}`, group.name])));
   const label = LIGA_LABEL[liga];
   const pageHref = (pag: number) => matchesHref(liga, season, compMatchesParams({ ...view, pag }));
+  if (result.ok && result.data.total > 0 && result.data.pag > result.data.paginas) redirect(pageHref(result.data.paginas)); // ?pag=999 lleva a la última página en vez de «39921–39920»
+  const rawSince = first(searchParams.desde);
+  const rawUntil = first(searchParams.hasta);
+  const droppedUntil = Boolean(rawSince && rawUntil && !view.hasta && rawUntil < rawSince); // «hasta» anterior a «desde»: se ignora, y se dice
 
   return (
     <div>
@@ -48,6 +52,12 @@ export default async function CompetitionMatchesPage({ params, searchParams }: P
       </div>
 
       <CompetitionFilters liga={liga} season={season} view={view} phases={seasonView.phases} clubs={[...clubs.values()].sort((a, b) => a.name.localeCompare(b.name, "es"))} />
+
+      {droppedUntil ? (
+        <p className="mb-3 text-sm text-muted" role="status">
+          La fecha «hasta» es anterior a «desde», así que se ignoró.
+        </p>
+      ) : null}
 
       {!result.ok ? (
         <p role="alert" className="rounded-lg border border-loss/40 bg-loss/10 px-4 py-3 text-sm">
