@@ -53,9 +53,8 @@ body {
   color: var(--ink);
 }
 
-/* Cifras: Plex Mono y tabulares, para que las columnas se alineen. */
+/* Cifras: Plex Sans y tabulares, para que las columnas se alineen y el cero salga liso (el de Plex Mono lleva un punto por dentro). */
 .num {
-  font-family: var(--font-mono), ui-monospace, Consolas, monospace;
   font-variant-numeric: tabular-nums;
 }
 

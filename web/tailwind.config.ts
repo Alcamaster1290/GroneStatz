@@ -24,7 +24,7 @@ const config: Config = {
       },
       fontFamily: {
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "Segoe UI", "sans-serif"],
-        mono: ["var(--font-mono)", "ui-monospace", "Consolas", "monospace"],
+        mono: ["ui-monospace", "Consolas", "monospace"],
       },
     },
   },
