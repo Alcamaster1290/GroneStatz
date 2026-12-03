@@ -574,14 +574,22 @@ export interface PlayerSeason {
   shots: number;
   xg: number;
   goals_minus_xg: number;
+  /** Amarillas y rojas de las fichas de DeChalaca (~95 % de los partidos): `null` si el jugador no tiene ninguna ficha con dato en esa temporada (no es un cero). */
+  yellow_cards: number | null;
+  red_cards: number | null;
 }
+
+/** Las cifras de la ficha: una temporada o, en «Todas», la suma de todas (`season` `null`). */
+export type PlayerStats = Omit<PlayerSeason, "season"> & { season: number | null };
 
 export interface PlayerProfile {
   release_id: string;
   player: { player_id: number; name: string; short_name: string | null; position: string | null; team: Team | null; photo: string | null };
   seasons: PlayerSeason[];
+  /** «season» (una temporada) o «career» (`?season=todas`: `selected_season` es `null` y `season_stats` suma todas). */
+  scope: "season" | "career";
   selected_season: number | null;
-  season_stats: PlayerSeason | null;
+  season_stats: PlayerStats | null;
   missing_reason: string | null;
 }
 
