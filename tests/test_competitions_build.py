@@ -311,3 +311,97 @@ def test_las_tablas_de_estructura_vacias_conservan_dtypes() -> None:
     for name in ("phases", "groups", "group_teams", "standings"):
         frame = getattr(built, name)
         assert len(frame) == 0 and {c: str(t) for c, t in frame.dtypes.items()} == dict(COLUMN_TYPES[name]), name
+
+
+# --- known_gaps (T7) -------------------------------------------------------
+
+def _rule(**kw) -> cst.GapRule:
+    base = dict(liga="liga-2", season=SEASON, tipo="pareja", phase="", group_key="", club="", rival="", match_key="", category="retiro", reason="r", evidence="e")
+    return cst.GapRule(**{**base, **kw})
+
+
+def _quality(*rows: tuple) -> pd.DataFrame:
+    """(severity, match_id, check, detail) de Liga 2 2025."""
+    return pd.DataFrame([{"liga": "liga-2", "season": SEASON, "severity": s, "match_id": m, "check": c, "detail": d} for s, m, c, d in rows], columns=["liga", "season", "severity", "match_id", "check", "detail"])
+
+
+def _game(home: str, away: str, group: str = "grupo-1", sheet: bool = True, walkover: bool = False, mid: int = 1) -> dict:
+    return {"match_id": mid, "liga": "liga-2", "season": SEASON, "phase": "fase-regional", "group_key": group, "match_key": f"k{mid}", "home_key": home, "away_key": away,
+            "has_sheet": sheet, "walkover": walkover}
+
+
+def _gaps(groups, games, rules=(), quality=None) -> pd.DataFrame:
+    frame = cb._typed(pd.DataFrame(games), "matches")
+    return cb.build_known_gaps(groups, frame, list(rules), _quality() if quality is None else quality)
+
+
+def _g(name: str, clubs: tuple[str, ...], legs: int, phase: str = "fase-regional") -> cst.Group:
+    return cst.Group("liga-2", SEASON, phase, name, legs, clubs)
+
+
+def test_ida_y_vuelta_espera_parejas_ordenadas_y_una_rueda_no_ordenadas() -> None:
+    two = _gaps([_g("Grupo 1", ("A", "B", "C"), 2)], [_game("a", "b", mid=1), _game("b", "a", mid=2), _game("a", "c", mid=3)])
+    missing = {(r.home_key, r.away_key) for r in two.itertuples() if r.kind == "partido_faltante"}
+    assert missing == {("c", "a"), ("b", "c"), ("c", "b")}
+    one = _gaps([_g("Grupo 1", ("A", "B", "C"), 1)], [_game("b", "a", mid=1), _game("c", "a", mid=2)])
+    assert {frozenset((r.home_key, r.away_key)) for r in one.itertuples()} == {frozenset(("b", "c"))}
+
+
+def test_una_serie_de_ida_y_vuelta_con_un_solo_partido_deja_un_hueco() -> None:
+    gaps = _gaps([_g("Semifinal", ("A", "B"), 2, "definiciones")], [{**_game("a", "b"), "phase": "definiciones", "group_key": "semifinal"}])
+    assert len(gaps) == 1 and (gaps.iloc[0]["home_key"], gaps.iloc[0]["away_key"]) == ("b", "a") and gaps.iloc[0]["group_key"] == "semifinal"
+
+
+def test_un_partido_repetido_no_es_hueco() -> None:
+    gaps = _gaps([_g("Grupo 1", ("A", "B", "C"), 1)], [_game("a", "b", mid=1), _game("a", "b", mid=2)])
+    assert {frozenset((r.home_key, r.away_key)) for r in gaps.itertuples()} == {frozenset(("a", "c")), frozenset(("b", "c"))}
+
+
+def test_la_regla_mas_especifica_gana_y_por_defecto_es_sin_explicar() -> None:
+    groups = [_g("Grupo 1", ("A", "B", "C"), 1)]
+    games = [_game("a", "b")]
+    by_club = _rule(club="C", category="retiro", reason="se retiró")
+    by_pair = _rule(club="C", rival="A", category="descalificacion", reason="descalificado ante A")
+    gaps = _gaps(groups, games, [by_club, by_pair]).set_index(["home_key", "away_key"])
+    assert gaps.loc[("a", "c"), "category"] == "descalificacion" and gaps.loc[("b", "c"), "category"] == "retiro"
+    assert gaps.loc[("b", "c"), "reason"] == "se retiró" and gaps.loc[("b", "c"), "source"] == "e"
+    assert list(_gaps(groups, games)["category"]) == ["sin_explicar", "sin_explicar"]
+    scoped = _gaps(groups, games, [_rule(club="C", group_key="grupo-9")])        # otra fase o grupo: no aplica
+    assert set(scoped["category"]) == {"sin_explicar"}
+
+
+def test_por_jugar_por_regla_de_grupo() -> None:
+    gaps = _gaps([_g("Final", ("A", "B"), 2, "definiciones")], [], [_rule(phase="definiciones", group_key="final", category="por_jugar", reason="se juega después")])
+    assert len(gaps) == 2 and set(gaps["category"]) == {"por_jugar"}
+
+
+def test_hoja_faltante_salvo_walkover_y_la_regla_por_partido_la_explica() -> None:
+    groups = [_g("Grupo 1", ("A", "B"), 1)]
+    sheetless = _gaps(groups, [_game("a", "b", sheet=False)])
+    assert list(sheetless["kind"]) == ["hoja_faltante"] and sheetless.iloc[0]["category"] == "sin_explicar" and sheetless.iloc[0]["match_id"] == 1
+    assert _gaps(groups, [_game("a", "b", sheet=False, walkover=True)]).empty
+    explained = _gaps(groups, [_game("a", "b", sheet=False)], [_rule(tipo="partido", match_key="k1", category="no_disponible_en_origen", reason="sin hoja")])
+    assert explained.iloc[0]["category"] == "no_disponible_en_origen" and explained.iloc[0]["reason"] == "sin hoja"
+
+
+def test_un_error_de_calidad_es_hueco_y_un_aviso_no() -> None:
+    groups = [_g("Grupo 1", ("A", "B"), 1)]
+    gaps = _gaps(groups, [_game("a", "b")], quality=_quality(("error", 1, "marcador_distinto", "A: marcador 1, goles listados 0"), ("warn", 1, "dorsal_repetido", "x")))
+    assert list(gaps["kind"]) == ["error_calidad"] and gaps.iloc[0]["match_id"] == 1 and "marcador 1" in gaps.iloc[0]["reason"] and gaps.iloc[0]["category"] == "sin_explicar"
+    assert gaps.iloc[0]["phase"] == "fase-regional" and gaps.iloc[0]["group_key"] == "grupo-1"
+
+
+def test_known_gaps_vacio_conserva_dtypes() -> None:
+    gaps = _gaps([], [])
+    assert gaps.empty and {c: str(t) for c, t in gaps.dtypes.items()} == dict(COLUMN_TYPES["known_gaps"])
+
+
+def test_el_fixture_completo_da_los_huecos_esperados(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    built = _tables_from(inputs)
+    groups = list(cst.load_structure(inputs.support_dir / "competiciones_estructura.csv", inputs.alias_path).groups)
+    matches, _ = cb.assign_matches(built, groups, cst.load_match_exceptions(inputs.support_dir / "competiciones_partidos.csv"))
+    sources = [cb.load_source(inputs.data_root, liga, SEASON) for liga in ("liga-2", "liga-3")]
+    gaps = cb.build_known_gaps(groups, matches, cst.load_gap_rules(inputs.support_dir / "competiciones_huecos.csv", inputs.alias_path), cb.quality_frame(sources, built.uid_to_id))
+    counts = gaps.groupby(["kind", "category"]).size().to_dict()
+    assert counts == {("partido_faltante", "retiro"): 6, ("partido_faltante", "por_jugar"): 1, ("hoja_faltante", "no_disponible_en_origen"): 1, ("error_calidad", "sin_explicar"): 1}

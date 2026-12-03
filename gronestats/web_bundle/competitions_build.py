@@ -19,7 +19,7 @@ from gronestats.analysis.standings import tournament_table
 from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
 
 from .competitions_schema import COLUMN_TYPES, LIGAS, PALETTE, PHASE_NAMES
-from .competitions_structure import Group, assign_groups, slugify
+from .competitions_structure import GapRule, Group, assign_groups, slugify
 
 SOURCE_TABLES = ("matches", "goals", "lineups", "cards", "coaches")
 
@@ -347,3 +347,83 @@ def build_structure_tables(matches: pd.DataFrame, groups: Iterable[Group], adjus
     return StructureTables(
         _typed(phases, "phases"), _typed(pd.DataFrame(group_rows), "groups"), _typed(pd.DataFrame(team_rows), "group_teams"), _typed(standings, "standings"), errors, warnings,
     )
+
+
+# --- huecos conocidos ----------------------------------------------------
+
+UNEXPLAINED = "sin_explicar"
+
+
+def quality_frame(sources: Iterable[Source], uid_to_id: dict[tuple[str, int, str], int]) -> pd.DataFrame:
+    """Las filas de `quality_report.csv` de todas las temporadas, con `match_id` (nulo si la ficha no está en el bundle)."""
+    frames = []
+    for source in sources:
+        quality = source.quality
+        if quality.empty:
+            continue
+        ids = quality["match_uid"].map(lambda uid: uid_to_id.get((source.liga, source.season, uid)))
+        frames.append(pd.DataFrame({"liga": source.liga, "season": source.season, "severity": quality["severity"], "match_id": ids, "check": quality["check"], "detail": quality["detail"]}))
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=["liga", "season", "severity", "match_id", "check", "detail"])
+
+
+def _pair_rule(rules: list[GapRule], group: Group, home: str, away: str) -> GapRule | None:
+    """La regla `pareja` más específica (más campos fijados) que cubre a la pareja; a igualdad, la primera del archivo."""
+    best: tuple[int, GapRule] | None = None
+    for rule in rules:
+        if rule.tipo != "pareja" or rule.liga != group.liga or rule.season != group.season:
+            continue
+        if rule.phase and rule.phase != group.phase or rule.group_key and rule.group_key != group.key:
+            continue
+        names = {home, away}
+        if rule.club and club_key(rule.club) not in names or rule.rival and club_key(rule.rival) not in names:
+            continue
+        weight = sum(bool(x) for x in (rule.phase, rule.group_key, rule.club, rule.rival))
+        if best is None or weight > best[0]:
+            best = (weight, rule)
+    return best[1] if best else None
+
+
+def _match_rule(rules: list[GapRule], liga: str, season: int, match_key: str) -> GapRule | None:
+    return next((r for r in rules if r.tipo == "partido" and r.liga == liga and r.season == season and r.match_key == match_key), None)
+
+
+def _gap(group: object, kind: str, rule: GapRule | None, scope: str, home: object = None, away: object = None, match_id: object = None, fallback: str = "") -> dict:
+    liga, season, phase, key = group
+    return {
+        "liga": liga, "season": season, "phase": phase, "group_key": key, "kind": kind, "category": rule.category if rule else UNEXPLAINED, "home_key": home, "away_key": away,
+        "match_id": match_id, "scope": scope, "reason": rule.reason if rule else fallback, "source": rule.evidence if rule else None,
+    }
+
+
+def build_known_gaps(groups: Iterable[Group], matches: pd.DataFrame, rules: list[GapRule], quality: pd.DataFrame) -> pd.DataFrame:
+    """Los huecos del bundle: parejas esperadas sin partido, fichas sin hoja y errores de calidad abiertos (los avisos `warn` no son huecos).
+
+    * Parejas esperadas: un grupo con 2 vueltas espera cada pareja ordenada (local, visitante); con 1 vuelta, cada pareja sin orden. Una pareja repetida
+      más veces de las que prevé el formato no es hueco: la validación la señala como error.
+    * Motivo: la regla más específica de `competiciones_huecos.csv`; sin regla, `sin_explicar`."""
+    rows: list[dict] = []
+    placed = matches.dropna(subset=["phase", "group_key"])
+    for group in groups:
+        mine = placed[(placed["liga"] == group.liga) & (placed["season"] == group.season) & (placed["phase"] == group.phase) & (placed["group_key"] == group.key)]
+        played = {(r.home_key, r.away_key) for r in mine.itertuples()}
+        keys = [club_key(c) for c in group.clubs]
+        ident = (group.liga, group.season, group.phase, group.key)
+        for i, a in enumerate(keys):
+            for b in keys[i + 1:]:
+                pairs = [(a, b), (b, a)] if group.legs == 2 else [(a, b)]
+                for home, away in pairs:
+                    present = (home, away) in played if group.legs == 2 else bool({(a, b), (b, a)} & played)
+                    if not present:
+                        rows.append(_gap(ident, "partido_faltante", _pair_rule(rules, group, home, away), "pareja", home, away))
+    for row in placed[~placed["has_sheet"].astype(bool) & ~placed["walkover"].astype(bool)].itertuples():
+        rule = _match_rule(rules, row.liga, int(row.season), row.match_key)
+        rows.append(_gap((row.liga, row.season, row.phase, row.group_key), "hoja_faltante", rule, "partido", row.home_key, row.away_key, row.match_id, "la ficha no trae hoja de alineaciones"))
+    by_id = matches.set_index("match_id")
+    for row in quality[quality["severity"] == "error"].itertuples():
+        known = not pd.isna(row.match_id) and int(row.match_id) in by_id.index
+        match = by_id.loc[int(row.match_id)] if known else None
+        rule = _match_rule(rules, row.liga, int(row.season), match["match_key"]) if known else None
+        ident = (row.liga, row.season, match["phase"] if known else None, match["group_key"] if known else None)
+        rows.append(_gap(ident, "error_calidad", rule, "partido", match["home_key"] if known else None, match["away_key"] if known else None,
+                         int(row.match_id) if known else None, f"{row.check}: {row.detail}"))
+    return _typed(pd.DataFrame(rows), "known_gaps")
