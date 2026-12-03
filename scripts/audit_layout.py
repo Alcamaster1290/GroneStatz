@@ -33,7 +33,7 @@ from websocket import create_connection
 
 WEB = "http://127.0.0.1:3000"
 API = "http://127.0.0.1:8000"
-PORT = 9223
+PORT = int(os.environ.get("AUDIT_PORT", "9223"))  # AUDIT_PORT permite correr varios auditores a la vez
 EDGE = os.environ.get("EDGE", r"C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe")
 ERRORS = {"desborde-pagina", "fuera-de-pantalla", "texto-superpuesto", "lineas-pegadas", "texto-cortado"}
 
@@ -172,6 +172,33 @@ def launch_edge(profile: Path) -> subprocess.Popen:
     raise RuntimeError("Edge no abrió el puerto de depuración")
 
 
+def competition_routes(api: httpx.Client) -> list[tuple[str, str]]:
+    """Páginas de Liga 2 y Liga 3 (nombres `competicion-*`); vacío si la API no tiene el bundle de competiciones."""
+    index = api.get("/v1/competiciones")
+    if index.status_code != 200:
+        return []
+    ligas = {item["liga"]: item["temporadas"] for item in index.json()["ligas"]}
+    liga, season = "liga-2", ligas["liga-2"][0]["season"]
+    view = api.get(f"/v1/competiciones/{liga}/{season}").json()
+    club = next(g for phase in view["phases"] for g in phase["groups"] if g["kind"] == "tabla")["table"][0]["club"]["key"]
+    played = api.get(f"/v1/competiciones/{liga}/{season}/partidos", params={"limit": 100}).json()["rows"]
+    match = next(row for row in played if row["has_sheet"] and not row["walkover"])
+    serie = next((phase["phase"] for phase in view["phases"] if any(g["kind"] == "serie" for g in phase["groups"])), None)
+    pages = [
+        ("competicion-temporada", f"/{liga}/{season}"),
+        ("competicion-temporada-liga3", f"/liga-3/{ligas['liga-3'][0]['season']}"),
+        ("competicion-partidos", f"/{liga}/{season}/partidos"),
+        ("competicion-partidos-filtros", f"/{liga}/{season}/partidos?club={club}&desde=2026-03-01&hasta=2026-12-31"),
+        ("competicion-partido", f"/{liga}/{season}/partidos/{match['slug']}"),
+        ("competicion-club", f"/{liga}/{season}/clubes/{club}"),
+        ("competicion-estado", "/estado"),
+        ("competicion-no-encontrada", f"/{liga}/{season}/clubes/no-existe"),
+    ]
+    if serie:
+        pages.insert(1, ("competicion-temporada-serie", f"/{liga}/{season}?fase={serie}"))
+    return pages
+
+
 def routes() -> list[tuple[str, str]]:
     """Páginas representativas con ids reales de la API: (nombre corto, ruta)."""
     api = httpx.Client(base_url=API, timeout=30)
@@ -205,7 +232,7 @@ def routes() -> list[tuple[str, str]]:
         ("altura", f"/altura?season={season}"),
         ("estado", "/estado"),
         ("no-encontrada", "/equipos/abc"),
-    ]
+    ] + competition_routes(api)
 
 
 def main() -> int:
