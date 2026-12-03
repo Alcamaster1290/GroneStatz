@@ -11,9 +11,9 @@ function Side({ cell, metric, wins, align, matches }: { cell: ClubCell; metric: 
   return (
     <div className={align === "right" ? "text-right" : "text-left"}>
       <span className={`num block text-base ${wins ? "font-semibold text-ink" : "font-medium text-muted"}`}>{metricText(cell.value, metric.unit, metric.digits)}</span>
-      <span className="block text-xs text-muted" title={cell.rank !== null ? `Puesto ${cell.rank} de ${cell.n_clubs} clubes (1 es el mejor)` : "Sin dato"}>
+      <span className="block text-xs text-muted" title={`${cell.rank !== null ? `Puesto ${cell.rank} de ${cell.n_clubs} clubes (1 es el mejor)` : "Sin dato"}${cell.n > 0 && cell.n < matches ? `. Calculado con ${cell.n} partidos (PJ), no con todos` : ""}`}>
         {cell.rank !== null ? `#${cell.rank}` : " "}
-        {cell.n > 0 && cell.n < matches ? ` · n=${cell.n}` : ""}
+        {cell.n > 0 && cell.n < matches ? ` · ${cell.n} PJ` : ""}
       </span>
     </div>
   );

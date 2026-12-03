@@ -6,11 +6,12 @@ import { matchHref } from "@/lib/matches";
 import type { PlayerCleanSheets } from "@/lib/types";
 
 /** Las vallas invictas de un jugador en una temporada: cuántas con él en la cancha, cómo le va al equipo sin él y el detalle partido a partido. */
-export default function CleanSheets({ data, playerName, season }: { data: PlayerCleanSheets; playerName: string; season: number }) {
+export default function CleanSheets({ data, playerName, season }: { data: PlayerCleanSheets; playerName: string; season: number | null }) {
   const summary = data.summary;
-  if (summary === null) return <p className="text-muted">Sin partidos jugados de {playerName} en {season}.</p>;
+  const scope = season === null ? "toda su carrera" : `en ${season}`; // null: todas las temporadas juntas
+  if (summary === null) return <p className="text-muted">Sin partidos jugados de {playerName} {scope}.</p>;
   const { with: withHim, without } = summary;
-  const games = data.games.filter((game) => game.season === season);
+  const games = season === null ? data.games : data.games.filter((game) => game.season === season);
   return (
     <div>
       <p className="mb-3 text-sm text-muted">
@@ -26,7 +27,7 @@ export default function CleanSheets({ data, playerName, season }: { data: Player
           </>
         ) : null}
       </div>
-      {without.matches === 0 ? <p className="mt-2 text-xs text-muted">El equipo no jugó ningún partido sin {playerName} en {season}, así que no hay con qué comparar.</p> : null}
+      {without.matches === 0 ? <p className="mt-2 text-xs text-muted">El equipo no jugó ningún partido sin {playerName} {scope}, así que no hay con qué comparar.</p> : null}
       {summary.partial > 0 ? (
         <p className="mt-2 text-xs text-muted">
           {summary.partial === 1 ? "1 partido" : `${summary.partial} partidos`} con menos de {data.min_minutes} minutos no cuenta{summary.partial === 1 ? "" : "n"} ni con ni sin él.
@@ -39,7 +40,7 @@ export default function CleanSheets({ data, playerName, season }: { data: Player
           <summary className="cursor-pointer px-4 py-2 text-sm font-medium">Partido a partido ({games.length})</summary>
           <div className="overflow-x-auto border-t border-line">
             <table className="w-full min-w-[520px] border-collapse text-sm">
-              <caption className="sr-only">Partidos de {playerName} en {season} y si el equipo dejó la valla en cero</caption>
+              <caption className="sr-only">Partidos de {playerName} {scope} y si el equipo dejó la valla en cero</caption>
               <thead>
                 <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
                   <th scope="col" className="px-3 py-2">Fecha</th>

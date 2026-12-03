@@ -1,4 +1,4 @@
-import { DEFAULT_MIN_MINUTES, nextPlayerDirection, parsePlayerView, playerParams, shortlistHref } from "./players";
+import { DEFAULT_MIN_MINUTES, PLAYER_SORTS, nextPlayerDirection, parsePlayerView, playerParams, shortlistHref } from "./players";
 
 describe("parsePlayerView", () => {
   it("sin parámetros usa la temporada dada y los valores por defecto", () => {
@@ -11,6 +11,12 @@ describe("parsePlayerView", () => {
   it("un valor inválido vuelve al valor por defecto en vez de romper la página", () => {
     const view = parsePlayerView({ season: "abc", equipo: "-1", rol: "X", min: "-5", edad_min: "3", edad_max: "x", valores: "mucho", orden: "magia", dir: "arriba", pag: "0" }, 2026);
     expect(view).toEqual(parsePlayerView({}, 2026));
+  });
+  it("un enlace viejo con orden=rating (la nota de SofaScore ya no se ordena) cae al orden por defecto sin error", () => {
+    expect(PLAYER_SORTS).not.toContain("rating");
+    const view = parsePlayerView({ orden: "rating", dir: "asc" }, 2026);
+    expect(view.sort).toBe("goals");
+    expect(playerParams(view).orden).toBeUndefined();
   });
   it("toma el primer valor cuando un parámetro se repite", () => {
     expect(parsePlayerView({ rol: ["F", "D"] }, 2026).role).toBe("F");

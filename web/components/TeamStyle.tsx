@@ -1,7 +1,5 @@
-import Link from "next/link";
 import MethodNote from "@/components/MethodNote";
 import { pctText } from "@/lib/altitude";
-import { slug } from "@/lib/format";
 import { blockLabel, deltaText, STYLE_NOTE, valueText } from "@/lib/style";
 import type { StyleBlock, StyleStats, TeamStyle as TeamStyleData } from "@/lib/types";
 
@@ -28,7 +26,7 @@ export default function TeamStyle({ data, season }: { data: TeamStyleData; seaso
   return (
     <div>
       <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-        <table className="w-full min-w-[760px] border-collapse text-sm">
+        <table className="w-full min-w-[640px] border-collapse text-sm">
           <caption className="sr-only">Estilo de juego de {data.team.name} por bloques de {data.block_size} partidos</caption>
           <thead>
             <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
@@ -40,7 +38,6 @@ export default function TeamStyle({ data, season }: { data: TeamStyleData; seaso
               <th scope="col" className="px-2 py-2 text-right">Posesión</th>
               <th scope="col" className="px-2 py-2 text-right">Tiros</th>
               <th scope="col" className="px-2 py-2 text-right">Pases</th>
-              <th scope="col" className="px-3 py-2">Figura</th>
             </tr>
           </thead>
           <tbody>
@@ -60,18 +57,6 @@ export default function TeamStyle({ data, season }: { data: TeamStyleData; seaso
                   <Cell value={s.possession === null ? "—" : `${valueText(s.possession, 0)} %`} delta={deltaText(s.possession, overall.possession, 0)} />
                   <Cell value={pair(s.shots_for, s.shots_against, 1)} />
                   <Cell value={pctText(s.pass_pct)} delta={passDelta(s, overall)} />
-                  <td className="px-3 py-2">
-                    {block.figure ? (
-                      <Link href={`/jugadores/${slug(block.figure.player_id, block.figure.name ?? "jugador")}?season=${season}`} className="hover:underline">
-                        {block.figure.name ?? "—"}
-                        <span className="num block text-xs text-muted">
-                          {valueText(block.figure.rating, 2)} · {block.figure.matches} partidos
-                        </span>
-                      </Link>
-                    ) : (
-                      <span className="text-muted">—</span>
-                    )}
-                  </td>
                 </tr>
               );
             })}
@@ -84,7 +69,6 @@ export default function TeamStyle({ data, season }: { data: TeamStyleData; seaso
               <Cell value={overall.possession === null ? "—" : `${valueText(overall.possession, 0)} %`} />
               <Cell value={pair(overall.shots_for, overall.shots_against, 1)} />
               <Cell value={pctText(overall.pass_pct)} />
-              <td className="px-3 py-2" />
             </tr>
           </tbody>
         </table>
@@ -95,7 +79,6 @@ export default function TeamStyle({ data, season }: { data: TeamStyleData; seaso
       </p>
       <MethodNote>
         <p>{STYLE_NOTE}</p>
-        <p>La figura es el jugador con mejor valoración media del bloque, con al menos dos partidos de 45 minutos.</p>
       </MethodNote>
     </div>
   );

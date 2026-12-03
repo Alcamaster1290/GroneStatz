@@ -22,7 +22,6 @@ interface Column {
 const SUMMARY: Column[] = [
   { key: "matches", label: "PJ", title: "Partidos con minutos registrados", kind: "int" },
   { key: "minutes", label: "Min", title: "Minutos jugados", kind: "int" },
-  { key: "rating", label: "Nota", title: "Valoración media por partido", kind: "decimal", digits: [2, 2] },
 ];
 
 /** Lo que se ve en una transmisión. */

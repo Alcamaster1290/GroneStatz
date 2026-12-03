@@ -90,6 +90,19 @@ PlayerSort = Enum("PlayerSort", {key: key for key in queries.PLAYER_SORTS}, type
 MAX_IDS = 50
 
 
+ALL_SEASONS = "todas"
+
+
+def _season_or_career(value: str | None) -> int | None:
+    """El año pedido, o ``None`` para toda la carrera (sin parámetro o «todas»). Cualquier otro texto es un 422, como lo era con ``season: int``."""
+    if value is None or value.strip().lower() == ALL_SEASONS:
+        return None
+    try:
+        return int(value)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail="season debe ser un año o «todas»") from exc
+
+
 def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -> FastAPI:
     root = Path(__file__).resolve().parents[1]
     bundle_dir = Path(bundle_dir or os.getenv("GRONESTATS_WEB_BUNDLE") or root / "data" / "Liga 1 Peru" / "web")
@@ -302,24 +315,25 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
         return run(queries.match_positions, match_id)
 
     @app.get("/v1/players/{player_id}")
-    def player(player_id: int, season: int | None = None) -> dict[str, Any]:
-        return run(queries.player_profile, player_id, season)
+    def player(player_id: int, season: str | None = Query(default=None, description="un año o «todas» para sumar todas las temporadas")) -> dict[str, Any]:
+        year = _season_or_career(season)
+        return run(queries.player_profile, player_id, year, season is not None and year is None)
 
     @app.get("/v1/players/{player_id}/scouting")
     def player_scouting(player_id: int, season: int | None = None) -> dict[str, Any]:
         return run(queries.player_scouting, player_id, season)
 
     @app.get("/v1/players/{player_id}/shots")
-    def player_shots(player_id: int, season: int | None = None) -> dict[str, Any]:
-        return run(queries.player_shots, player_id, season)
+    def player_shots(player_id: int, season: str | None = None) -> dict[str, Any]:
+        return run(queries.player_shots, player_id, _season_or_career(season))
 
     @app.get("/v1/players/{player_id}/heatmap")
-    def player_heatmap(player_id: int, season: int | None = None) -> dict[str, Any]:
-        return run(queries.player_heatmap, player_id, season)
+    def player_heatmap(player_id: int, season: str | None = None) -> dict[str, Any]:
+        return run(queries.player_heatmap, player_id, _season_or_career(season))
 
     @app.get("/v1/players/{player_id}/teammates")
-    def player_teammates(player_id: int, season: int | None = None, limit: int = Query(default=queries.TEAMMATE_LIMIT, ge=1, le=100)) -> dict[str, Any]:
-        return run(queries.player_teammates, player_id, season, limit)
+    def player_teammates(player_id: int, season: str | None = None, limit: int = Query(default=queries.TEAMMATE_LIMIT, ge=1, le=100)) -> dict[str, Any]:
+        return run(queries.player_teammates, player_id, _season_or_career(season), limit)
 
     @app.get("/v1/players/{player_id}/peers")
     def player_peers(
@@ -334,12 +348,12 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
         return run(queries.player_peers, player_id, season, wanted)
 
     @app.get("/v1/players/{player_id}/positions")
-    def player_positions(player_id: int, season: int | None = None) -> dict[str, Any]:
-        return run(queries.player_positions, player_id, season)
+    def player_positions(player_id: int, season: str | None = None) -> dict[str, Any]:
+        return run(queries.player_positions, player_id, _season_or_career(season))
 
     @app.get("/v1/players/{player_id}/clean-sheets")
-    def player_clean_sheets(player_id: int, season: int | None = None) -> dict[str, Any]:
-        return run(queries.player_clean_sheets, player_id, season)
+    def player_clean_sheets(player_id: int, season: str | None = None) -> dict[str, Any]:
+        return run(queries.player_clean_sheets, player_id, _season_or_career(season))
 
     @app.post("/internal/reload")
     def reload(request: Request):

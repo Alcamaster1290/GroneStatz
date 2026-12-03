@@ -13,17 +13,21 @@ import PositionPitch from "@/components/PositionPitch";
 import ShotMap from "@/components/ShotMap";
 import SimilarPlayers from "@/components/SimilarPlayers";
 import { ShortlistToggle } from "@/components/Shortlist";
-import StatCard from "@/components/StatCard";
+import StatCard, { STAT_ROW, STAT_ROW_ITEM, TONE_CLASS } from "@/components/StatCard";
 import Teammates from "@/components/Teammates";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { showsCleanSheets } from "@/lib/cleanSheets";
 import { playerCompareHref } from "@/lib/compare";
-import { formatDate, idFromSlug, number, slug } from "@/lib/format";
+import { formatDate, idFromSlug, number, signedNumber, signTone, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
+import { ALL_SEASONS, isAllSeasons, profileSeasonQuery, seasonPills } from "@/lib/playerSeason";
 import type { RawSearch } from "@/lib/players";
 import { parseCompanions } from "@/lib/teammates";
 import type { Heatmap as HeatmapData, PlayerCleanSheets, PlayerPeers, PlayerPositions, PlayerProfile, PlayersData, PlayerScouting, PlayerShots, PlayerTeammates } from "@/lib/types";
+
+/** Lo que aún no tiene la ficha. «Pases y zonas» salió: no hay redes de pases. Sin pendientes, la sección no se dibuja. */
+const COMING_SOON: [string, string][] = [];
 
 type Props = { params: { slug: string }; searchParams: RawSearch & { season?: string } };
 
@@ -31,33 +35,50 @@ type Props = { params: { slug: string }; searchParams: RawSearch & { season?: st
 export async function generateMetadata({ params, searchParams }: Props): Promise<Metadata> {
   const id = idFromSlug(params.slug);
   if (id === null) return { title: "Jugador" };
-  const profile = await getJson<PlayerProfile>(`/v1/players/${id}${searchParams.season ? `?season=${searchParams.season}` : ""}`);
+  const profile = await getJson<PlayerProfile>(`/v1/players/${id}${profileSeasonQuery(searchParams.season)}`);
   return { title: profile.player.name };
 }
 
 export default async function PlayerPage({ params, searchParams }: Props) {
   const id = idFromSlug(params.slug);
   if (id === null) notFound();
-  const profile = await getJson<PlayerProfile>(`/v1/players/${id}${searchParams.season ? `?season=${searchParams.season}` : ""}`);
+  const profile = await getJson<PlayerProfile>(`/v1/players/${id}${profileSeasonQuery(searchParams.season)}`);
   const { player, seasons } = profile;
-  const selected = profile.selected_season;
+  const all = profile.scope === "career"; // ?season=todas: las temporadas juntas
+  const selected = profile.selected_season; // null en «Todas»
   const stats = profile.season_stats;
+  const scopeLabel = all ? "· todas las temporadas" : String(selected); // sufijo de los títulos
+  const inScope = all ? "en todas las temporadas" : `en ${selected}`;
+  const latest = seasons[0]?.season ?? 0; // los componentes que aún piden una temporada concreta (enlaces) usan la más reciente en «Todas»
   const companions = parseCompanions(searchParams);
   const peersQuery = companions.vs === null ? "" : `&vs=${companions.vs.join(",")}`;
   const [shots, heat, scouting, seasonPositions, careerPositions, seasonMates, careerMates, peersResult, cleanResult] =
-    selected !== null
-      ? await Promise.all([
-          getJson<PlayerShots>(`/v1/players/${id}/shots?season=${selected}`),
-          getJson<HeatmapData>(`/v1/players/${id}/heatmap?season=${selected}`),
-          getJson<PlayerScouting>(`/v1/players/${id}/scouting?season=${selected}`),
-          getJson<PlayerPositions>(`/v1/players/${id}/positions?season=${selected}`),
-          getJson<PlayerPositions>(`/v1/players/${id}/positions`),
-          getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates?season=${selected}`),
-          getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates`),
-          getJsonSafe<PlayerPeers>(`/v1/players/${id}/peers?season=${selected}${peersQuery}`),
-          getJsonSafe<PlayerCleanSheets>(`/v1/players/${id}/clean-sheets?season=${selected}`),
-        ])
-      : [null, null, null, null, null, null, null, null, null];
+    stats === null
+      ? [null, null, null, null, null, null, null, null, null]
+      : all
+        ? // «Todas»: tiros, mapa de calor, posiciones, compañeros y vallas son de toda la carrera; el perfil de scouting y los parecidos son por temporada y no se piden
+          await Promise.all([
+            getJson<PlayerShots>(`/v1/players/${id}/shots?season=${ALL_SEASONS}`),
+            getJson<HeatmapData>(`/v1/players/${id}/heatmap?season=${ALL_SEASONS}`),
+            null,
+            null,
+            getJson<PlayerPositions>(`/v1/players/${id}/positions?season=${ALL_SEASONS}`),
+            null,
+            getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates?season=${ALL_SEASONS}`),
+            null,
+            getJsonSafe<PlayerCleanSheets>(`/v1/players/${id}/clean-sheets?season=${ALL_SEASONS}`),
+          ])
+        : await Promise.all([
+            getJson<PlayerShots>(`/v1/players/${id}/shots?season=${selected}`),
+            getJson<HeatmapData>(`/v1/players/${id}/heatmap?season=${selected}`),
+            getJson<PlayerScouting>(`/v1/players/${id}/scouting?season=${selected}`),
+            getJson<PlayerPositions>(`/v1/players/${id}/positions?season=${selected}`),
+            getJson<PlayerPositions>(`/v1/players/${id}/positions`),
+            getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates?season=${selected}`),
+            getJsonSafe<PlayerTeammates>(`/v1/players/${id}/teammates`),
+            getJsonSafe<PlayerPeers>(`/v1/players/${id}/peers?season=${selected}${peersQuery}`),
+            getJsonSafe<PlayerCleanSheets>(`/v1/players/${id}/clean-sheets?season=${selected}`),
+          ]);
   const peers = peersResult && peersResult.ok ? peersResult.data : null;
   const clean = cleanResult && cleanResult.ok ? cleanResult.data : null;
   const cleanRole = clean?.role ?? scouting?.role ?? player.position; // la de la temporada que se mira; la letra del jugador si esa no está
@@ -132,7 +153,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
 
       {seasons.length > 0 ? (
         <div className="mb-6">
-          <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: `${playerHref}?season=${item.season}`, active: item.season === selected }))} />
+          <Pills label="Temporada" items={seasonPills(seasons.map((item) => item.season), playerHref, selected, all)} />
         </div>
       ) : null}
 
@@ -140,15 +161,15 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         <p className="rounded-lg border border-dashed border-line p-6 text-muted">Sin datos de {player.name} en {searchParams.season ?? "ninguna temporada"}. Elige otra temporada.</p>
       ) : (
         <>
-          <section aria-label="Resumen de la temporada" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <StatCard label="Partidos" value={String(stats.matches)} hint={`n=${stats.matches}`} />
-            <StatCard label="Minutos" value={number(stats.minutes)} />
-            <StatCard label="Goles" value={number(stats.goals)} hint={`${per90(stats.goals)} cada 90`} />
-            <StatCard label="Asistencias" value={number(stats.assists)} hint={`${per90(stats.assists)} cada 90`} />
-            <StatCard label="xG" value={number(stats.xg, 2)} hint={`${stats.shots} tiros · ${per90(stats.xg)} cada 90`} />
-            <StatCard label="Goles − xG" value={`${stats.goals_minus_xg > 0 ? "+" : ""}${number(stats.goals_minus_xg, 2)}`} hint="rinde sobre lo esperado si es positivo" />
-            <StatCard label="Rating" value={number(stats.rating, 2)} hint="promedio por partido" />
-            <StatCard label="Tarjetas" value="sin dato" hint="no vienen por jugador; las del equipo están en su página" />
+          <section aria-label={all ? "Resumen de todas las temporadas" : "Resumen de la temporada"} className={STAT_ROW}>
+            <StatCard className={STAT_ROW_ITEM} label="Partidos" value={String(stats.matches)} />
+            <StatCard className={STAT_ROW_ITEM} label="Minutos" value={number(stats.minutes)} />
+            <StatCard className={STAT_ROW_ITEM} label="Goles" value={number(stats.goals)} hint={`${per90(stats.goals)} por 90`} />
+            <StatCard className={STAT_ROW_ITEM} label="Asistencias" value={number(stats.assists)} hint={`${per90(stats.assists)} por 90`} />
+            <StatCard className={STAT_ROW_ITEM} label="xG" value={number(stats.xg, 2)} hint={`${stats.shots} tiros`} />
+            <StatCard className={STAT_ROW_ITEM} label="Goles − xG" value={signedNumber(stats.goals_minus_xg, 2)} tone={signTone(stats.goals_minus_xg, 2)} hint="sobre lo esperado" />
+            <StatCard className={STAT_ROW_ITEM} label="Amarillas" value={stats.yellow_cards === null ? "—" : String(stats.yellow_cards)} hint={stats.yellow_cards === null ? "sin ficha" : "fichas DeChalaca"} />
+            <StatCard className={STAT_ROW_ITEM} label="Rojas" value={stats.red_cards === null ? "—" : String(stats.red_cards)} hint={stats.red_cards === null ? "sin ficha" : "fichas DeChalaca"} />
           </section>
 
           <section className="mt-10" aria-labelledby="posiciones">
@@ -156,7 +177,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               Posiciones en la cancha
             </h2>
             {seasonPositions?.positions.length || careerPositions?.positions.length ? (
-              <PositionPitch season={selected!} seasonData={seasonPositions} career={careerPositions} />
+              <PositionPitch season={selected ?? latest} seasonData={seasonPositions} career={careerPositions} />
             ) : (
               <p className="text-muted">Sin posición promedio en esta temporada: la fuente no la trae.</p>
             )}
@@ -193,12 +214,21 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             </section>
           ) : null}
 
+          {all ? (
+            <section className="mt-10" aria-labelledby="scouting">
+              <h2 id="scouting" className="text-lg font-semibold">
+                Perfil de scouting y parecidos
+              </h2>
+              <p className="mt-2 text-sm text-muted">Los percentiles y los jugadores parecidos se calculan dentro de cada temporada, así que no se suman. Elige una temporada para verlos.</p>
+            </section>
+          ) : null}
+
           {showClean && clean ? (
             <section className="mt-10" aria-labelledby="vallas">
               <h2 id="vallas" className="mb-1 text-lg font-semibold">
-                Vallas invictas {selected}
+                Vallas invictas {scopeLabel}
               </h2>
-              <CleanSheets data={clean} playerName={player.name} season={selected!} />
+              <CleanSheets data={clean} playerName={player.name} season={selected} />
             </section>
           ) : null}
 
@@ -209,52 +239,54 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             {(seasonMates?.ok && seasonMates.data.teammates.length > 0) || (careerMates?.ok && careerMates.data.teammates.length > 0) ? (
               <Teammates
                 playerName={player.name}
-                season={selected!}
+                season={selected ?? latest}
                 seasonData={seasonMates?.ok ? seasonMates.data : null}
                 career={careerMates?.ok ? careerMates.data : null}
                 initialScope={companions.scope}
               />
             ) : (
-              <p className="text-muted">Sin compañeros con minutos en común esta temporada.</p>
+              <p className="text-muted">Sin compañeros con minutos en común {all ? "en ninguna temporada" : "esta temporada"}.</p>
             )}
           </section>
 
-          <section className="mt-10" aria-labelledby="parecidos">
-            <h2 id="parecidos" className="mb-1 text-lg font-semibold">
-              Frente a sus parecidos {selected}
-            </h2>
-            {peers && peers.available ? (
-              <PeerCompare
-                peers={peers}
-                path={playerHref}
-                season={selected!}
-                view={companions}
-                found={found && found.ok ? found.data : null}
-                fromList={fromList && fromList.ok ? fromList.data : null}
-              />
-            ) : (
-              <p className="text-muted">
-                {peers?.missing_reason === "no_role" ? "La fuente de datos no registró una posición para este jugador, así que no se compara." : "Sin estadísticas de scouting en esta temporada para comparar."}
-              </p>
-            )}
-          </section>
+          {all ? null : (
+            <section className="mt-10" aria-labelledby="parecidos">
+              <h2 id="parecidos" className="mb-1 text-lg font-semibold">
+                Frente a sus parecidos {selected}
+              </h2>
+              {peers && peers.available ? (
+                <PeerCompare
+                  peers={peers}
+                  path={playerHref}
+                  season={selected!}
+                  view={companions}
+                  found={found && found.ok ? found.data : null}
+                  fromList={fromList && fromList.ok ? fromList.data : null}
+                />
+              ) : (
+                <p className="text-muted">
+                  {peers?.missing_reason === "no_role" ? "La fuente de datos no registró una posición para este jugador, así que no se compara." : "Sin estadísticas de scouting en esta temporada para comparar."}
+                </p>
+              )}
+            </section>
+          )}
 
           <section className="mt-10 grid grid-cols-1 gap-8 lg:grid-cols-2">
             <div>
-              <h2 className="mb-3 text-lg font-semibold">Mapa de tiros {selected}</h2>
+              <h2 className="mb-3 text-lg font-semibold">Mapa de tiros {scopeLabel}</h2>
               {shots && shots.shots.length > 0 ? (
                 <ShotMap
-                  caption={`Tiros de ${player.name} en ${selected}`}
+                  caption={`Tiros de ${player.name} ${inScope}`}
                   shots={shots.shots.map((shot) => ({ x: shot.x, y: shot.y, xg: shot.xg, is_goal: shot.is_goal, minute: shot.minute, shot_type: shot.shot_type, body_part: shot.body_part, situation: shot.situation, goal_mouth_y: shot.goal_mouth_y, goal_mouth_z: shot.goal_mouth_z, goal_mouth_zone: shot.goal_mouth_zone, label: shot.rival ? `vs ${shot.rival}${shot.date ? ` (${formatDate(shot.date)})` : ""}` : null }))}
                 />
               ) : (
-                <p className="text-muted">Sin tiros registrados en esta temporada ({shots?.missing_reason ?? "sin dato"}).</p>
+                <p className="text-muted">Sin tiros registrados {all ? "en ninguna temporada" : "en esta temporada"} ({shots?.missing_reason ?? "sin dato"}).</p>
               )}
             </div>
             <div>
-              <h2 className="mb-3 text-lg font-semibold">Dónde jugó {selected}</h2>
+              <h2 className="mb-3 text-lg font-semibold">Dónde jugó {scopeLabel}</h2>
               {heat && heat.total > 0 ? (
-                <Heatmap cells={heat.cells} cols={heat.cols} rows={heat.rows} total={heat.total} matches={heat.matches} caption={`Heatmap de ${player.name} en ${selected}`} />
+                <Heatmap cells={heat.cells} cols={heat.cols} rows={heat.rows} total={heat.total} matches={heat.matches} caption={`Heatmap de ${player.name} ${inScope}`} />
               ) : (
                 <p className="text-muted">Sin heatmap en esta temporada: la fuente no lo trae.</p>
               )}
@@ -277,7 +309,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                   <th scope="col" className="px-2 py-2">
                     Equipo
                   </th>
-                  {["PJ", "Min", "G", "A", "xG", "G − xG", "Rating", ...(showClean ? ["Vallas"] : [])].map((heading) => (
+                  {["PJ", "Min", "G", "A", "xG", "G − xG", "Am", "Roj", ...(showClean ? ["Vallas"] : [])].map((heading) => (
                     <th key={heading} scope="col" className="px-2 py-2 text-right">
                       {heading}
                     </th>
@@ -286,7 +318,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
               </thead>
               <tbody>
                 {seasons.map((item) => (
-                  <tr key={item.season} className={`border-b border-line last:border-0 ${item.season === selected ? "bg-accent/10" : ""}`}>
+                  <tr key={item.season} className={`border-b border-line last:border-0 ${!all && item.season === selected ? "bg-accent/10" : ""}`}>
                     <td className="num px-3 py-2 font-medium">
                       <Link href={`${playerHref}?season=${item.season}`} className="hover:underline">
                         {item.season}
@@ -298,8 +330,9 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                     <td className="num px-2 py-2 text-right">{number(item.goals)}</td>
                     <td className="num px-2 py-2 text-right">{number(item.assists)}</td>
                     <td className="num px-2 py-2 text-right">{number(item.xg, 2)}</td>
-                    <td className="num px-2 py-2 text-right">{`${item.goals_minus_xg > 0 ? "+" : ""}${number(item.goals_minus_xg, 2)}`}</td>
-                    <td className="num px-2 py-2 text-right">{number(item.rating, 2)}</td>
+                    <td className={`num px-2 py-2 text-right font-medium ${TONE_CLASS[signTone(item.goals_minus_xg, 2) ?? "even"]}`}>{signedNumber(item.goals_minus_xg, 2)}</td>
+                    <td className="num px-2 py-2 text-right" title="Amarillas de las fichas de DeChalaca">{number(item.yellow_cards)}</td>
+                    <td className="num px-2 py-2 text-right" title="Rojas de las fichas de DeChalaca">{number(item.red_cards)}</td>
                     {showClean ? <td className="num px-2 py-2 text-right">{cleanBySeason.has(item.season) ? cleanBySeason.get(item.season)!.clean_sheets : "—"}</td> : null}
                   </tr>
                 ))}
@@ -309,19 +342,19 @@ export default async function PlayerPage({ params, searchParams }: Props) {
         </section>
       ) : null}
 
-      <section className="mt-10" aria-label="Próximamente">
-        <h2 className="mb-3 text-lg font-semibold">Próximamente</h2>
-        <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {[
-            ["Pases y zonas", "Inicio y fin de pases, take-ons y zonas defensivas."],
-          ].map(([title, text]) => (
-            <li key={title} className="rounded-lg border border-dashed border-line p-4 text-sm">
-              <p className="font-semibold">{title}</p>
-              <p className="mt-1 text-muted">{text}</p>
-            </li>
-          ))}
-        </ul>
-      </section>
+      {COMING_SOON.length > 0 ? (
+        <section className="mt-10" aria-label="Próximamente">
+          <h2 className="mb-3 text-lg font-semibold">Próximamente</h2>
+          <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {COMING_SOON.map(([title, text]) => (
+              <li key={title} className="rounded-lg border border-dashed border-line p-4 text-sm">
+                <p className="font-semibold">{title}</p>
+                <p className="mt-1 text-muted">{text}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
     </div>
   );
 }
