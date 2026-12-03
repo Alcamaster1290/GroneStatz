@@ -139,15 +139,15 @@ def simulate_final_stage(
             away_team = teams[visitor[0]] if bool((visitor == visitor[0]).all()) else None
             score = (leg_real.home_goals, leg_real.away_goals) if leg_real and leg_real.home_goals is not None and leg_real.away_goals is not None else None
             source = "real" if score is not None else None
-            if (spec.tie_id, number) in picks:
-                if constant and known:
-                    score, source = picks[(spec.tie_id, number)], "hipotesis"
-                    used_picks.add((spec.tie_id, number))
+            pickable = constant and known and score is None  # lo ya jugado es fijo: una hipótesis no lo pisa (se ignora y se informa)
+            if (spec.tie_id, number) in picks and pickable:
+                score, source = picks[(spec.tie_id, number)], "hipotesis"
+                used_picks.add((spec.tie_id, number))
             legs.append(
                 LegResult(
                     number, home_team, away_team, match_id=leg_real.match_id if leg_real else None, date=leg_real.date if leg_real else None, status=leg_real.status if leg_real else None,
                     score=score, source=source, pens=(leg_real.pens_home, leg_real.pens_away) if leg_real and score is not None and leg_real.pens_home is not None and leg_real.pens_away is not None else None,
-                    pickable=constant and known,
+                    pickable=pickable,
                 )
             )
             fixed.append(score)

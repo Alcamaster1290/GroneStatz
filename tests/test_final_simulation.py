@@ -103,11 +103,21 @@ def test_a_pick_in_a_match_whose_teams_are_not_known_yet_is_ignored() -> None:
     assert result.ignored == [("final", 1)] and tie(result, "final").legs[0].source is None
 
 
-def test_a_pick_can_change_a_match_that_was_played() -> None:
+def test_a_pick_cannot_change_a_match_that_was_played_and_is_reported_as_ignored() -> None:
+    baseline = run(PLAN_2022, RANK_2022, REAL_2022)
     result = run(PLAN_2022, RANK_2022, REAL_2022, picks={("final", 2): (0, 3)})
 
-    final = tie(result, "final")
-    assert final.legs[1].source == "hipotesis" and final.winner == MELGAR and result.champion == {MELGAR: 1.0}
+    final, base_final = tie(result, "final"), tie(baseline, "final")
+    assert final.legs[1].source == "real" and final.legs[1].score == base_final.legs[1].score and not final.legs[1].pickable
+    assert final.winner == base_final.winner and result.champion == baseline.champion
+    assert result.ignored == [("final", 2)]
+
+
+def test_a_leg_without_a_score_yet_stays_pickable_even_when_its_match_exists() -> None:
+    real = {frozenset({MELGAR, CRISTAL}): [leg(1, MELGAR, CRISTAL, 0, 0), leg(2, CRISTAL, MELGAR)]}
+    semi = tie(run(PLAN_2022, RANK_2022, real), "semi1")
+
+    assert not semi.legs[0].pickable and semi.legs[1].pickable  # la ida jugada es fija; la vuelta pendiente se puede elegir
 
 
 def test_a_series_tied_on_everything_is_decided_by_a_coin_flip_when_there_is_no_shootout_in_the_data() -> None:
