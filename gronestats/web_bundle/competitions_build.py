@@ -21,7 +21,7 @@ from gronestats.analysis.standings import tournament_table
 from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
 
 from .competitions_schema import COLUMN_TYPES, LIGA_NAMES, LIGAS, PALETTE, PHASE_NAMES
-from .competitions_structure import GapRule, Group, MatchAction, assign_groups, slugify
+from .competitions_structure import GapRule, Group, MatchAction, assign_groups, slugify, where
 
 SOURCE_TABLES = ("matches", "goals", "lineups", "cards", "coaches")
 
@@ -233,7 +233,7 @@ def build_match_tables(sources: Iterable[Source], aliases: dict[str, dict[str, s
         lineups = lineups.assign(club_key=lineups["equipo"].map(lambda name: club_key(canonical_club(name, alias))))
         repeated = int(lineups.duplicated(["match_id", "club_key", "player_key"]).sum())
         if repeated:
-            notes.append(f"{source.liga} {source.season}: {repeated} alineaciones repetidas (misma persona, club y partido); se deja la primera")
+            notes.append(f"{where(source.liga, source.season)}: {repeated} alineaciones repetidas (misma persona, club y partido); se deja la primera")
             lineups = lineups.drop_duplicates(["match_id", "club_key", "player_key"])
         for row in lineups.itertuples():
             played = bool(row.es_titular) or not pd.isna(row.min_entra)
@@ -330,7 +330,7 @@ def _group_standings(group: Group, games: pd.DataFrame, adjustments: pd.DataFram
     for row in mine.itertuples():
         key = club_key(row.club)
         if key not in ids:
-            errors.append(f"{group.liga} {group.season} {group.phase} «{group.name}»: ajuste sobre un club ajeno al grupo ({row.club})")
+            errors.append(f"{where(group.liga, group.season, group.phase, group.name)}: ajuste sobre un club ajeno al grupo ({row.club})")
             continue
         rows.append({"season": 0, "tournament": "g", "team_id": ids[key], "team": key, **{c: int(getattr(row, c)) for c in counters}, "points": int(row.puntos), "motivo": row.motivo, "fuente": row.fuente})
     table = tournament_table(int_matches, pd.DataFrame(rows), season=0, tournament="g")
@@ -365,7 +365,7 @@ def build_structure_tables(matches: pd.DataFrame, groups: Iterable[Group], adjus
         dates = mine["date"].dropna()
         name, guessed = phase_name(phase)
         if guessed:
-            warnings.append(f"{liga} {season}: fase {phase!r} sin nombre conocido; se muestra «{name}»")
+            warnings.append(f"{where(liga, season)}: la fase «{phase}» no tiene nombre conocido; se muestra «{name}»")
         phase_rows.append({"liga": liga, "season": season, "phase": phase, "name": name, "n_matches": len(mine),
                            "first_date": dates.min() if len(dates) else None, "last_date": dates.max() if len(dates) else None, "_first": first})
     phases = pd.DataFrame(phase_rows)
@@ -529,7 +529,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
         for year in years:
             source = load_source(data_root, liga, year)
             if source is None:
-                problems.append(f"{liga} {year}: no hay parquets curated en {curated_dir(data_root, liga, year)}")
+                problems.append(f"{where(liga, year)}: faltan los datos descargados (parquets curated en {curated_dir(data_root, liga, year)})")
                 continue
             sources.append(source)
             for table in (*SOURCE_TABLES, "quality_report"):
@@ -556,7 +556,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
     unassigned = matches["phase"].isna() | matches["group_key"].isna()
     dropped: set[int] = set()
     if unassigned.any():
-        warnings.append(f"{int(unassigned.sum())} partidos sin grupo quedan fuera del bundle")
+        warnings.append(f"{int(unassigned.sum())} partidos no caben en ningún grupo y se omiten del borrador")
         dropped = {int(i) for i in matches.loc[unassigned, "match_id"]}
         matches = matches[~unassigned].reset_index(drop=True)
     parts = build_structure_tables(matches, groups, adjustments)

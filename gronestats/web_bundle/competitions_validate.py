@@ -153,23 +153,23 @@ def _content(t: dict[str, pd.DataFrame], manifest: dict, out: list[str]) -> None
     away = sheet.apply(lambda r: int(count.get((r["match_id"], r["away_key"]), 0)) != int(r["away_score"]), axis=1) if len(sheet) else pd.Series(dtype=bool)
     wrong = int((home | away).sum()) if len(sheet) else 0
     if wrong:
-        out.append(f"goles: en {wrong} partidos con hoja los goles por club no igualan al marcador")
+        out.append(f"{wrong} partidos con hoja tienen goles por club distintos del marcador")
     rating = lineups["rating"].dropna()
     outside = int(((rating < 0) | (rating > 20)).sum())
     if outside:
-        out.append(f"nota fuera de 0-20 en {outside} filas de alineaciones")
+        out.append(f"{outside} notas fuera de la escala 0-20 de DeChalaca")
     both = lineups.dropna(subset=["minute_in", "minute_out"])
     inverted = int((both["minute_in"] > both["minute_out"]).sum())
     if inverted:
-        out.append(f"minuto de entrada posterior al de salida en {inverted} filas de alineaciones")
+        out.append(f"{inverted} alineaciones con el minuto de entrada posterior al de salida")
     unexplained = int((t["known_gaps"]["category"] == "sin_explicar").sum())
     if unexplained:
-        out.append(f"known_gaps: {unexplained} huecos sin_explicar")
+        out.append(f"{unexplained} partidos o errores de calidad sin explicar (falta su motivo en el CSV de huecos)")
     unverified = manifest.get("unverified") or {}
     if unverified.get("structure"):
-        out.append(f"estructura: {unverified['structure']} filas sin verificar (evidencia que empieza por «sin verificar»)")
+        out.append(f"{unverified['structure']} filas de la estructura de grupos sin verificar")
     if unverified.get("adjustments"):
-        out.append(f"ajustes de tabla: {unverified['adjustments']} filas sin verificar")
+        out.append(f"{unverified['adjustments']} filas de ajustes de tabla sin verificar")
 
 
 def check_competitions(path: Path, *, strict: bool = True) -> Report:

@@ -25,11 +25,32 @@ import pandas as pd
 
 from gronestats.scrapers.dechalaca.normalize import canonical_club, fold, load_club_aliases
 
-from .competitions_schema import LIGAS
+from .competitions_schema import LIGA_NAMES, LIGAS, PHASE_NAMES
 
 UNVERIFIED = "sin verificar"
 ADJUSTMENT_COLUMNS = ["liga", "season", "phase", "group_key", "club", "pj", "pg", "pe", "pp", "gf", "gc", "puntos", "motivo", "fuente"]
 _COUNTERS = ("pj", "pg", "pe", "pp", "gf", "gc", "puntos")
+
+
+_MONTHS = ("ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic")
+
+
+def spanish_date(iso: object) -> str:
+    """`2025-10-12` -> `12 oct 2025`; lo que no sea una fecha ISO (o falte) -> `sin fecha`."""
+    parts = str(iso or "").split("-")
+    if len(parts) == 3 and all(p.isdigit() for p in parts) and 1 <= int(parts[1]) <= 12:
+        return f"{int(parts[2])} {_MONTHS[int(parts[1]) - 1]} {parts[0]}"
+    return "sin fecha"
+
+
+def where(liga: object, season: object, phase: str | None = None, group: str | None = None) -> str:
+    """`Liga 2 2025, Play-offs, «Cuartos 3»`: dónde ocurre un aviso, en palabras y no con identificadores internos."""
+    parts = [f"{LIGA_NAMES.get(str(liga), liga)} {season}"]
+    if phase:
+        parts.append(PHASE_NAMES.get(phase, phase.replace("-", " ")))
+    if group:
+        parts.append(f"«{group}»")
+    return ", ".join(parts)
 
 
 def slugify(text: object) -> str:
@@ -118,7 +139,7 @@ def load_structure(path: Path | None, alias_path: Path | None = None) -> Structu
     grouped: dict[tuple[str, int, str, str], dict] = {}
     for row in _rows(path):
         liga, name = row["liga"].strip(), row["grupo"].strip()
-        label = f"{liga} {row['temporada']} {row['fase']} «{name}»"
+        label = where(liga, row["temporada"], row["fase"].strip(), name)
         if liga not in LIGAS:
             errors.append(f"{label}: liga desconocida")
             continue
@@ -137,7 +158,7 @@ def load_structure(path: Path | None, alias_path: Path | None = None) -> Structu
         group["unverified"] += int((row.get("evidencia") or "").strip().casefold().startswith(UNVERIFIED))
     groups: list[Group] = []
     for (liga, season, phase, name), data in grouped.items():
-        label = f"{liga} {season} {phase} «{name}»"
+        label = where(liga, season, phase, name)
         if len(data["legs"]) > 1:
             errors.append(f"{label}: vueltas inconsistentes en el grupo ({sorted(data['legs'])})")
         if not data["legs"] <= {1, 2}:
@@ -154,7 +175,7 @@ def load_structure(path: Path | None, alias_path: Path | None = None) -> Structu
     for (liga, season, phase, club_key), names in in_tables.items():
         if len(names) > 1:
             club = next(c for g in groups for c in g.clubs if slugify(c) == club_key)
-            errors.append(f"{liga} {season} {phase}: {club} está en más de un grupo de tabla ({', '.join(names)})")
+            errors.append(f"{where(liga, season, phase)}: {club} está en más de un grupo de tabla ({', '.join(names)})")
     return Structure(tuple(groups), tuple(errors))
 
 
@@ -255,14 +276,14 @@ def assign_groups(matches: pd.DataFrame, groups: Iterable[Group], exceptions: di
     keys: list[str | None] = []
     for row in matches.itertuples():
         home, away = slugify(row.local), slugify(row.visitante)
-        who = f"{row.liga} {row.season} {row.fase}: partido {row.match_key}"
+        who = f"{where(row.liga, row.season, row.fase)}: partido {row.local} – {row.visitante}, {spanish_date(str(row.match_key).split('|')[0])}"
         target = exceptions.get((row.liga, row.season, row.match_key))
         if target is not None:
             group = by_key.get((row.liga, row.season, *target))
             if group is None:
-                errors.append(f"{who}: la excepción apunta a un grupo que no existe ({target[0]} / {target[1]})")
+                errors.append(f"{who}: la excepción del CSV de partidos apunta a un grupo que no existe ({PHASE_NAMES.get(target[0], target[0])}, «{target[1]}»)")
             elif not {home, away} <= group.club_keys:
-                errors.append(f"{who}: la excepción apunta a un grupo que no contiene a los dos clubes ({target[0]} / {target[1]})")
+                errors.append(f"{who}: la excepción del CSV de partidos apunta a un grupo que no contiene a los dos clubes ({PHASE_NAMES.get(target[0], target[0])}, «{target[1]}»)")
             else:
                 phases.append(group.phase)
                 keys.append(group.key)
@@ -274,11 +295,11 @@ def assign_groups(matches: pd.DataFrame, groups: Iterable[Group], exceptions: di
                 keys.append(candidates[0].key)
                 continue
             if len(candidates) > 1:
-                errors.append(f"{who}: ambiguo, cabe en {', '.join(g.name for g in candidates)}; usar competiciones_partidos.csv")
+                errors.append(f"{who}: ambiguo, cabe en {', '.join(g.name for g in candidates)}; indicar el grupo en el CSV de partidos")
             else:
-                errors.append(f"{who}: fuera de grupo ({row.local} - {row.visitante})")
+                errors.append(f"{who}: partido fuera de su grupo (ningún grupo de la fase tiene a los dos clubes)")
                 known = set().union(*(g.club_keys for g in by_phase.get((row.liga, row.season, row.fase), [])), set())
-                errors.extend(f"{row.liga} {row.season} {row.fase}: club sin asignar ({club})" for club, key in ((row.local, home), (row.visitante, away)) if key not in known)
+                errors.extend(f"{where(row.liga, row.season, row.fase)}: club sin asignar a ningún grupo ({club})" for club, key in ((row.local, home), (row.visitante, away)) if key not in known)
         phases.append(None)
         keys.append(None)
     out = matches.copy()

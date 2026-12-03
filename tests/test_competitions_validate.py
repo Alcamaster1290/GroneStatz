@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Callable
 
@@ -220,7 +221,7 @@ def test_entrada_posterior_a_la_salida(bundle: Path) -> None:
 
 def test_huecos_sin_explicar(bundle: Path) -> None:
     _edit(bundle, "known_gaps", lambda f: f.assign(category="sin_explicar"))
-    _both(bundle, "sin_explicar")
+    _both(bundle, "sin explicar")
 
 
 def test_filas_de_estructura_sin_verificar(bundle: Path) -> None:
@@ -262,7 +263,7 @@ def test_el_borrador_se_publica_con_avisos_y_marca_draft(tmp_path: Path) -> None
     manifest = json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))
     assert release == out / "releases" / "r1" and manifest["draft"] is True and manifest["release_id"] == "r1"
     assert manifest["tables"]["matches"] == 21 and manifest["seasons"] == {"liga-2": [SEASON], "liga-3": [SEASON]}
-    assert any("sin_explicar" in w for w in manifest["warnings"]) and manifest["gaps"]["retiro"] == 6
+    assert any("sin explicar" in w for w in manifest["warnings"]) and manifest["gaps"]["retiro"] == 6
     assert manifest["source"]["name"] == "DeChalaca" and set(manifest["inputs"]) >= {"competiciones_estructura.csv", "dechalaca_alias_clubes.csv"}
     assert cv.check_competitions(out / "current", strict=False).errors == []
     log = pd.read_parquet(out / "current" / "release_log.parquet")
@@ -273,7 +274,7 @@ def test_el_estricto_falla_con_huecos_sin_explicar_y_no_toca_current(tmp_path: P
     inputs = make_competition_inputs(tmp_path)
     out = tmp_path / "out"
     cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r1", draft=True)
-    with pytest.raises(ValueError, match="sin_explicar"):
+    with pytest.raises(ValueError, match="sin explicar"):
         cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r2")
     assert json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))["release_id"] == "r1"
     assert not (out / "releases" / "r2").exists()
@@ -304,11 +305,11 @@ def test_un_partido_fuera_de_grupo_aborta_en_estricto_y_se_omite_en_borrador(tmp
     path = inputs.support_dir / "competiciones_estructura.csv"
     lines = [line for line in path.read_text(encoding="utf-8").splitlines(keepends=True) if "Sirena FC" not in line]
     path.write_text("".join(lines), encoding="utf-8")
-    with pytest.raises(ValueError, match="fuera de grupo"):
+    with pytest.raises(ValueError, match="fuera de su grupo"):
         cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "strict", seasons=_seasons(), release_id="r1")
     cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "draft", seasons=_seasons(), release_id="r1", draft=True)
     manifest = json.loads((tmp_path / "draft" / "current" / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["tables"]["matches"] == 19 and any("fuera de grupo" in w for w in manifest["warnings"])
+    assert manifest["tables"]["matches"] == 19 and any("fuera de su grupo" in w for w in manifest["warnings"])
     assert cv.check_competitions(tmp_path / "draft" / "current", strict=False).errors == []
 
 
@@ -348,7 +349,7 @@ def test_cli_estricto_devuelve_codigo_distinto_de_cero_y_no_publica(tmp_path: Pa
     inputs = make_competition_inputs(tmp_path)
     out = tmp_path / "out"
     code = cb.main(["--data-root", str(inputs.data_root), "--support-dir", str(inputs.support_dir), "--out", str(out), "--seasons", f"liga-2={SEASON},liga-3={SEASON}"])
-    assert code == 1 and not (out / "current").exists() and "sin_explicar" in capsys.readouterr().out
+    assert code == 1 and not (out / "current").exists() and "sin explicar" in capsys.readouterr().out
 
 
 def test_parse_seasons() -> None:
@@ -456,7 +457,7 @@ def test_un_partido_ajeno_es_fuera_de_grupo_salvo_que_se_excluya(tmp_path: Path)
     _explain_quality_error(inputs)
     key = _add_foreign_match(inputs)
     _set_actions(inputs)
-    with pytest.raises(ValueError, match="fuera de grupo|fuera de su grupo"):
+    with pytest.raises(ValueError, match="fuera de su grupo"):
         cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "a", seasons=_seasons(), release_id="r1")
     _set_actions(inputs, f"liga-3,{SEASON},{key},,,excluir,,,es de otra competición: juega un club que no es de la Liga 3, según la evidencia citada\n")
     out = tmp_path / "b"
@@ -475,3 +476,17 @@ def test_excluir_un_partido_que_no_existe_es_error(tmp_path: Path) -> None:
     inputs = make_competition_inputs(tmp_path)
     _set_actions(inputs, f"liga-3,{SEASON},1999-01-01|a|b,,,excluir,,,x\n")
     assert any("no existe" in p for p in cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=_seasons()).problems)
+
+
+def test_los_avisos_del_manifest_se_leen_sin_identificadores_internos(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    path = inputs.support_dir / "competiciones_estructura.csv"
+    path.write_text("".join(line for line in path.read_text(encoding="utf-8").splitlines(keepends=True) if "Sirena FC" not in line), encoding="utf-8")
+    current = _draft(inputs, tmp_path)
+    warnings = json.loads((current / "manifest.json").read_text(encoding="utf-8"))["warnings"]
+    assert warnings, "el fixture debe producir avisos"
+    for warning in warnings:
+        assert not re.search(r"liga-\d|known_gaps|sin_explicar|\||fase-|_", warning), warning        # ni slugs, ni tablas, ni claves, ni snake_case
+    joined = "\n".join(warnings)
+    assert "Liga 3 2025, Fase regional: partido Pegaso FC – Sirena FC, 24 may 2025: la excepción del CSV de partidos apunta a un grupo que no existe (Fase final, «grupo-a»)" in joined
+    assert "partidos o errores de calidad sin explicar" in joined and "no caben en ningún grupo" in joined

@@ -121,9 +121,9 @@ def test_un_partido_fuera_de_grupo_o_con_un_club_sin_asignar_es_error(tmp_path: 
     ajeno = cst.assign_groups(_matches(("fase-regional", "k2", "A", "Z")), structure.groups, {})
     otra_fase = cst.assign_groups(_matches(("fase-final", "k3", "A", "B")), structure.groups, {})
 
-    assert any("fuera de grupo" in e and "k1" in e for e in cruzado.errors)
-    assert any("fuera de grupo" in e for e in ajeno.errors) and any("club sin asignar" in e and "Z" in e for e in ajeno.errors)
-    assert any("fuera de grupo" in e for e in otra_fase.errors)
+    assert any("fuera de su grupo" in e and "k1" not in e for e in cruzado.errors)
+    assert any("fuera de su grupo" in e for e in ajeno.errors) and any("club sin asignar" in e and "Z" in e for e in ajeno.errors)
+    assert any("fuera de su grupo" in e for e in otra_fase.errors)
     assert cruzado.matches["group_key"].isna().all()
 
 
@@ -132,7 +132,7 @@ def test_un_partido_que_cabe_en_dos_grupos_es_ambiguo(tmp_path: Path) -> None:
 
     result = cst.assign_groups(_matches(("definiciones", "k1", "A", "B")), structure.groups, {})
 
-    assert any("ambiguo" in e and "competiciones_partidos.csv" in e for e in result.errors)
+    assert any("ambiguo" in e and "CSV de partidos" in e for e in result.errors)
 
 
 def test_la_excepcion_por_match_key_mueve_el_partido_a_otra_fase_y_grupo(tmp_path: Path) -> None:
@@ -145,7 +145,7 @@ def test_la_excepcion_por_match_key_mueve_el_partido_a_otra_fase_y_grupo(tmp_pat
     sin_excepcion = cst.assign_groups(matches, structure.groups, {})
     con_excepcion = cst.assign_groups(matches, structure.groups, exceptions)
 
-    assert any("fuera de grupo" in e for e in sin_excepcion.errors)
+    assert any("fuera de su grupo" in e for e in sin_excepcion.errors)
     assert con_excepcion.errors == () and con_excepcion.matches[["phase", "group_key"]].values.tolist() == [["fase-final", "grupo-a"]]
 
 
@@ -231,3 +231,21 @@ def test_excluir_no_genera_excepcion_y_exige_evidencia(tmp_path: Path) -> None:
 def test_acciones_mal_formadas_son_error(tmp_path: Path) -> None:
     _, errors, _ = _actions(tmp_path, ["liga-3,2025,k1,,,borrar,,,x\n", "liga-9,2025,k2,,,excluir,,,x\n", "liga-2,2025,k3,f,g,mover,liga-9,2025,x\n", "liga-2,2025,k4,f,g,mover,liga-3,abc,x\n"])
     assert len(errors) == 4 and any("borrar" in e for e in errors) and any("liga-9" in e for e in errors)
+
+
+# --- avisos legibles ------------------------------------------------------
+
+def test_spanish_date_y_where() -> None:
+    assert cst.spanish_date("2025-10-12") == "12 oct 2025" and cst.spanish_date("2025-01-05") == "5 ene 2025"
+    assert cst.spanish_date(None) == cst.spanish_date("") == cst.spanish_date("2025-13-01") == cst.spanish_date("k1") == "sin fecha"
+    assert cst.where("liga-2", 2025, "definiciones", "Cuartos 3") == "Liga 2 2025, Play-offs, «Cuartos 3»" and cst.where("liga-3", 2026) == "Liga 3 2026"
+    assert cst.where("liga-3", 2025, "fase-rara") == "Liga 3 2025, fase rara"
+
+
+def test_el_aviso_de_un_partido_fuera_de_grupo_se_lee_sin_identificadores_internos(tmp_path: Path) -> None:
+    structure = _structure(tmp_path, [_row("Grupo 1", c, fase="definiciones") for c in "ABC"])
+    matches = _matches(("definiciones", "2025-10-12|melgar b|defensor arguedas", "Melgar B", "Defensor Arguedas"))
+    errors = cst.assign_groups(matches, structure.groups, {}).errors
+    assert "Liga 2 2025, Play-offs: partido Melgar B – Defensor Arguedas, 12 oct 2025: partido fuera de su grupo (ningún grupo de la fase tiene a los dos clubes)" in errors
+    assert not any("|" in e or "liga-2" in e or "definiciones" in e for e in errors)
+    assert "Liga 2 2025, Play-offs: club sin asignar a ningún grupo (Melgar B)" in errors
