@@ -16,7 +16,7 @@ export default function PlayerPhoto({ name, photo, color, size = 40 }: { name: s
   const box = { width: size, height: size };
   if (src) {
     // eslint-disable-next-line @next/next/no-img-element
-    return <img src={src} alt={name} loading="lazy" className="shrink-0 rounded-full bg-line object-cover" style={box} />;
+    return <img src={src} alt={name} loading="lazy" className="shrink-0 rounded-full bg-white object-cover" style={box} />;
   }
   return (
     <span
