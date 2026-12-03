@@ -1,7 +1,7 @@
 import Link from "next/link";
 import MethodNote from "@/components/MethodNote";
 import Crest from "@/components/Crest";
-import { aggregateGoals, legGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
+import { aggregateGoals, aggregateSoFar, legGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
 import { formatDate, pct, slug } from "@/lib/format";
 import ScoreInputs from "@/components/ScoreInputs";
 import { PICKS, PICK_LABEL, type Outcome } from "@/lib/simulator";
@@ -98,6 +98,7 @@ function Leg({ tie, leg, season }: { tie: FinalTie; leg: FinalLeg; season: numbe
 
 function Tie({ tie, season }: { tie: FinalTie; season: number }) {
   const total = aggregateGoals(tie);
+  const sofar = aggregateSoFar(tie);
   const decided = tie.winner !== null;
   return (
     <article className="rounded-lg border border-line bg-surface p-4" aria-label={`${tie.stage} ${purposeLabel(tie)}`}>
@@ -107,7 +108,18 @@ function Tie({ tie, season }: { tie: FinalTie; season: number }) {
         </h3>
         <div className="mt-2 grid grid-cols-[1fr_auto_1fr] items-center gap-2 text-sm font-medium">
           <TeamName team={tie.a} fallback={tie.a_from} align="right" />
-          <span className="num min-w-[3.5rem] text-center text-xs text-muted">{total ? `${total.a}–${total.b}` : "global"}</span>
+          <span className="num min-w-[3.5rem] text-center text-xs text-muted">
+            {sofar ? (
+              <>
+                <span className="block text-base font-semibold text-ink">
+                  {sofar.a}–{sofar.b}
+                </span>
+                {total ? "global" : "tras la ida"}
+              </>
+            ) : (
+              "global"
+            )}
+          </span>
           <TeamName team={tie.b} fallback={tie.b_from} align="left" />
         </div>
         {decided ? (

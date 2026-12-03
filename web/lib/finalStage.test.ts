@@ -1,4 +1,4 @@
-import { aggregateGoals, finalApiPath, finalHref, finalHypotheses, legGoals, legPick, parseFinalPicks, reasonText, stateText } from "./finalStage";
+import { aggregateGoals, aggregateSoFar, finalApiPath, finalHref, finalHypotheses, legGoals, legPick, parseFinalPicks, reasonText, stateText } from "./finalStage";
 import type { FinalLeg, FinalTie, Team } from "./types";
 
 const team = (id: number, name: string): Team => ({ team_id: id, name, full_name: null, color: null, level: null, stadium: null, department: null, region: null, crest: null });
@@ -62,6 +62,18 @@ describe("aggregateGoals", () => {
   it("sin los dos marcadores o sin los dos equipos no hay global", () => {
     expect(aggregateGoals(tie([leg(1, B, A, [1, 0]), leg(2, A, B, null)]))).toBeNull();
     expect(aggregateGoals(tie([leg(1, B, A, [1, 0]), leg(2, A, B, [2, 0])], { b: null }))).toBeNull();
+  });
+});
+
+describe("aggregateSoFar", () => {
+  it("con solo la ida jugada da el acumulado hasta ahora, con 0-0 incluido", () => {
+    expect(aggregateSoFar(tie([leg(1, B, A, [0, 0]), leg(2, A, B, null)]))).toEqual({ a: 0, b: 0, played: 1 });
+    expect(aggregateSoFar(tie([leg(1, B, A, [1, 0]), leg(2, A, B, null)]))).toEqual({ a: 0, b: 1, played: 1 });
+  });
+  it("con los dos partidos cuenta los dos, y sin ninguno o sin equipos no hay acumulado", () => {
+    expect(aggregateSoFar(tie([leg(1, B, A, [1, 0]), leg(2, A, B, [2, 0])]))).toEqual({ a: 2, b: 1, played: 2 });
+    expect(aggregateSoFar(tie([leg(1, B, A, null), leg(2, A, B, null)]))).toBeNull();
+    expect(aggregateSoFar(tie([leg(1, B, A, [1, 0])], { a: null }))).toBeNull();
   });
 });
 

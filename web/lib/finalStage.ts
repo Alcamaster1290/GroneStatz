@@ -81,6 +81,22 @@ export function aggregateGoals(tie: Pick<FinalTie, "a" | "b" | "legs">): { a: nu
   return { a, b };
 }
 
+/** Goles de cada equipo de la llave en los partidos que ya tienen marcador (con solo la ida, el acumulado hasta ahora) y cuántos son; nulo si ninguno. */
+export function aggregateSoFar(tie: Pick<FinalTie, "a" | "b" | "legs">): { a: number; b: number; played: number } | null {
+  if (!tie.a || !tie.b) return null;
+  let a = 0;
+  let b = 0;
+  let played = 0;
+  for (const leg of tie.legs) {
+    if (!leg.score || !leg.home) continue;
+    const homeIsA = leg.home.team_id === tie.a.team_id;
+    a += homeIsA ? leg.score.home : leg.score.away;
+    b += homeIsA ? leg.score.away : leg.score.home;
+    played += 1;
+  }
+  return played > 0 ? { a, b, played } : null;
+}
+
 /** «goles», «penales (4–5)». */
 export function reasonText(tie: Pick<FinalTie, "reason" | "legs">): string {
   const last = [...tie.legs].reverse().find((leg) => leg.pens);
