@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { PitchGround, PitchLines } from "@/components/PitchLines";
 import { POSITION_LABEL } from "@/lib/labels";
-import { strategyText } from "@/lib/matchView";
+import { COLOR_OUTLINE, DEFAULT_DUEL_COLORS, type DuelColors, strategyText } from "@/lib/matchView";
 import { FULL_PITCH, averagePositionToPitch, convexHull } from "@/lib/pitch";
 import type { MatchPositionsData, PositionPlayer } from "@/lib/types";
 
@@ -21,12 +21,12 @@ function surname(name: string | null): string {
 }
 
 /**
- * Posición media de los jugadores en el partido sobre la cancha completa: el local (azul) ataca hacia la derecha y la visita (naranja) hacia la izquierda.
+ * Posición media de los jugadores en el partido sobre la cancha completa: el local ataca hacia la derecha y la visita hacia la izquierda, cada uno con el color de su club.
  * Es el dibujo de Streamlit (el local crudo y la visita reflejada) girado un cuarto de vuelta, sin espejo (`lib/pitch.ts`).
  * Es interactivo: se puede ver un equipo o los dos, ver su forma (envolvente de los jugadores de campo), cambiar el número por el apellido,
  * y destacar a un jugador desde el dibujo o desde la lista de abajo (al pasar el cursor, con el teclado o al pulsar para fijarlo).
  */
-export default function AveragePositions({ data, home, away }: { data: MatchPositionsData; home: string; away: string }) {
+export default function AveragePositions({ data, home, away, colors = DEFAULT_DUEL_COLORS }: { data: MatchPositionsData; home: string; away: string; colors?: DuelColors }) {
   const [view, setView] = useState<View>("both");
   const [shape, setShape] = useState(true);
   const [names, setNames] = useState(false);
@@ -34,8 +34,8 @@ export default function AveragePositions({ data, home, away }: { data: MatchPosi
   const [pinned, setPinned] = useState<string | null>(null);
 
   const sides = [
-    { key: "home" as const, name: home, color: "var(--cmp-1)", side: data.home },
-    { key: "away" as const, name: away, color: "var(--cmp-2)", side: data.away },
+    { key: "home" as const, name: home, color: colors.home, side: data.home },
+    { key: "away" as const, name: away, color: colors.away, side: data.away },
   ];
   const shown = sides.filter((item) => view === "both" || item.key === view);
   const idOf = (key: Key, player: PositionPlayer) => `${key}-${player.player_id}`;
@@ -140,7 +140,7 @@ export default function AveragePositions({ data, home, away }: { data: MatchPosi
                       }}
                     >
                       <circle cx={cx} cy={cy} r={DOT + 6} fill={color} fillOpacity={on ? 0.28 : 0} className="motion-safe:transition-[fill-opacity]" />
-                      <circle cx={cx} cy={cy} r={on ? DOT + 2 : DOT} fill={color} fillOpacity={0.94} stroke={pinned === id ? "var(--ink)" : "var(--surface)"} strokeWidth={pinned === id ? 2.4 : 1.5} className="motion-safe:transition-[r]" />
+                      <circle cx={cx} cy={cy} r={on ? DOT + 2 : DOT} fill={color} fillOpacity={0.94} stroke="var(--ink)" strokeOpacity={pinned === id ? 1 : 0.4} strokeWidth={pinned === id ? 2.4 : 1.2} className="motion-safe:transition-[r]" />
                       {player.shirt_number !== null ? (
                         <text x={cx} y={cy + 3.6} textAnchor="middle" fontSize={10} fontWeight={700} fill="#fff" stroke="rgba(0,0,0,0.55)" strokeWidth={2.2} paintOrder="stroke" pointerEvents="none">
                           {player.shirt_number}
@@ -174,7 +174,7 @@ export default function AveragePositions({ data, home, away }: { data: MatchPosi
             }}
           >
             <p className="flex items-center gap-1.5 font-semibold">
-              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: focusedSide.color }} />
+              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: focusedSide.color, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} />
               {focused.player.name ?? "Jugador sin nombre"}
             </p>
             <p className="num mt-0.5 text-muted">
@@ -190,8 +190,8 @@ export default function AveragePositions({ data, home, away }: { data: MatchPosi
           shown.some((item) => item.key === key) ? (
             <div key={key}>
               <p className="mb-1 text-xs">
-                <span className="font-semibold" style={{ color }}>
-                  ● {name}
+                <span className="font-semibold">
+                  <span aria-hidden className="inline-block h-2.5 w-2.5 rounded-full align-baseline" style={{ background: color, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} /> {name}
                 </span>{" "}
                 <span className="text-muted">({strategyText(side.strategy)})</span>
               </p>

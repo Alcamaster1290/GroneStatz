@@ -16,7 +16,8 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref, matchHref } from "@/lib/matches";
-import { keepersOf, MOMENTUM_WIDTH, momentumLayout, tvMetrics } from "@/lib/matchView";
+import { assignColors } from "@/lib/duelColors";
+import { COLOR_OUTLINE, type DuelColors, keepersOf, MOMENTUM_WIDTH, momentumLayout, tvMetrics } from "@/lib/matchView";
 import { simHref } from "@/lib/simulator";
 import { markersFrom, stintText, stintTitle } from "@/lib/stints";
 import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData, MatchStintsData, StintPlayer } from "@/lib/types";
@@ -68,17 +69,21 @@ function SideSummary({ side, label, knockout }: { side: MatchSide; label: string
   );
 }
 
-/** Quién es el azul y quién el naranja en las barras, el impulso y las posiciones; el color nunca es lo único que lo dice. */
-function DuelLegend({ home, away }: { home: MatchSide; away: MatchSide }) {
+const SWAPPED_NOTE = "color distinto al de su club para no confundirlo con el rival";
+
+/** Quién es cada color en las barras, el impulso y las posiciones: el del club en el Excel base, o uno distinto si se confundía con el rival. El color nunca es lo único que lo dice: van el escudo y el nombre. */
+function DuelLegend({ home, away, colors, awaySwapped }: { home: MatchSide; away: MatchSide; colors: DuelColors; awaySwapped: boolean }) {
+  const dot = (color: string) => <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color, boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} />;
   return (
     <p className="mb-2 flex flex-wrap items-center gap-x-5 gap-y-1 text-sm">
-      <span className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--cmp-1)" }}>
-        ● <Crest team={home.team} size={18} />
+      <span className="flex items-center gap-1.5 font-semibold">
+        {dot(colors.home)} <Crest team={home.team} size={18} />
         <span className="text-ink">{home.team?.name}</span> <span className="text-xs font-normal text-muted">local</span>
       </span>
-      <span className="flex items-center gap-1.5 font-semibold" style={{ color: "var(--cmp-2)" }}>
-        ● <Crest team={away.team} size={18} />
+      <span className="flex items-center gap-1.5 font-semibold" title={awaySwapped ? SWAPPED_NOTE : undefined}>
+        {dot(colors.away)} <Crest team={away.team} size={18} />
         <span className="text-ink">{away.team?.name}</span> <span className="text-xs font-normal text-muted">visita</span>
+        {awaySwapped ? <span className="text-xs font-normal text-muted"> · {SWAPPED_NOTE}</span> : null}
       </span>
     </p>
   );
@@ -115,6 +120,8 @@ export default async function MatchPage({ params }: Props) {
   const momentumScale = momentum ? momentumLayout(momentum.points, momentum.max_abs ?? 0, MOMENTUM_WIDTH, 220).xMax : 91;
   const homeId = home.team?.team_id;
   const awayId = away.team?.team_id;
+  const [homePaint, awayPaint] = assignColors([home.team?.color, away.team?.color]);
+  const colors: DuelColors = { home: homePaint.color, away: awayPaint.color };
   const homeName = home.team?.name ?? "Local";
   const awayName = away.team?.name ?? "Visita";
   const headline = stats ? tvMetrics(stats.groups) : [];
@@ -217,8 +224,8 @@ export default async function MatchPage({ params }: Props) {
         </h2>
         {stats && headline.length > 0 ? (
           <div className="max-w-3xl">
-            <DuelLegend home={home} away={away} />
-            <MatchStats metrics={headline} label="Estadísticas de la transmisión" />
+            <DuelLegend home={home} away={away} colors={colors} awaySwapped={awayPaint.swapped} />
+            <MatchStats metrics={headline} label="Estadísticas de la transmisión" colors={colors} />
             {!stats.detailed ? <p className="mt-2 text-xs text-muted">Solo estadísticas básicas: faltan atajadas, pases, duelos y defensa.</p> : null}
           </div>
         ) : (
@@ -233,12 +240,12 @@ export default async function MatchPage({ params }: Props) {
         <div className="max-w-[936px]">
           {momentum ? (
             <div className="sm:pl-[11rem]">
-              <MomentumChart data={momentum} home={homeName} away={awayName} markers={markers} />
+              <MomentumChart data={momentum} home={homeName} away={awayName} markers={markers} colors={colors} />
             </div>
           ) : (
             <Empty>Este partido no tiene curva de impulso en el origen.</Empty>
           )}
-          {stints ? <StintsTimeline data={stints} home={homeName} away={awayName} season={match.season} xMax={momentumScale} /> : null}
+          {stints ? <StintsTimeline data={stints} home={homeName} away={awayName} season={match.season} xMax={momentumScale} colors={colors} /> : null}
         </div>
       </section>
 
@@ -266,8 +273,8 @@ export default async function MatchPage({ params }: Props) {
         <p className="mb-3 text-sm text-muted">Dónde jugó cada uno en promedio, con el número de su camiseta.</p>
         {positions ? (
           <>
-            <DuelLegend home={home} away={away} />
-            <AveragePositions data={positions} home={homeName} away={awayName} />
+            <DuelLegend home={home} away={away} colors={colors} awaySwapped={awayPaint.swapped} />
+            <AveragePositions data={positions} home={homeName} away={awayName} colors={colors} />
           </>
         ) : (
           <Empty>Este partido no tiene posiciones promedio en el origen.</Empty>
@@ -284,12 +291,12 @@ export default async function MatchPage({ params }: Props) {
         </MethodNote>
         {stats ? (
           <>
-            <DuelLegend home={home} away={away} />
+            <DuelLegend home={home} away={away} colors={colors} awaySwapped={awayPaint.swapped} />
             <div className="lg:columns-2 lg:gap-x-12">
               {stats.groups.map((group) => (
                 <section key={group.group} aria-label={group.group} className="mb-6 break-inside-avoid">
                   <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{group.group}</h3>
-                  <MatchStats metrics={group.metrics} label={group.group} />
+                  <MatchStats metrics={group.metrics} label={group.group} colors={colors} />
                 </section>
               ))}
             </div>

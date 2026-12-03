@@ -1,4 +1,4 @@
-import { cellDetail, cellText, dominanceText, duelShare, duelWinner, keepersOf, momentumLayout, strategyText, tvMetrics } from "./matchView";
+import { cellDetail, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, strategyText, tvMetrics } from "./matchView";
 import type { MatchPlayer, MatchStatMetric } from "./types";
 
 const metric = (patch: Partial<MatchStatMetric> & { key: string }): MatchStatMetric => ({
@@ -142,5 +142,15 @@ describe("strategyText", () => {
     expect(strategyText("minutos")).toBe("los 11 con más minutos");
     expect(strategyText("todos")).toBe("los 11 con más toques");
     expect(strategyText("sin datos")).toBe("sin datos");
+  });
+});
+
+describe("inkOn", () => {
+  it("is dark on a light club color (Universitario) and white on a dark one (Alianza Lima)", () => {
+    expect(inkOn("#e6e879")).toBe("#111827");
+    expect(inkOn("#112548")).toBe("#ffffff");
+  });
+  it("is white on a fallback variable, which is a mid or dark tone", () => {
+    expect(inkOn("var(--cmp-2)")).toBe("#ffffff");
   });
 });

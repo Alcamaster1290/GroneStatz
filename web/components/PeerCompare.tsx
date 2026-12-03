@@ -1,14 +1,14 @@
 import Link from "next/link";
 import Crest from "@/components/Crest";
 import MiniHeat from "@/components/MiniHeat";
-import PlayerCompareTable from "@/components/PlayerCompareTable";
+import PlayerCompareTable, { SWAPPED_TITLE, playerColors, swatchStyle } from "@/components/PlayerCompareTable";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import ShortlistPeers from "@/components/ShortlistPeers";
+import type { AssignedColor } from "@/lib/duelColors";
 import { number, pct, slug } from "@/lib/format";
 import { type CompanionView, peersHref, toggledVs } from "@/lib/teammates";
 import type { PeerPlayer, PlayerPeers, PlayersData } from "@/lib/types";
 
-const COLORS = ["var(--cmp-1)", "var(--cmp-2)", "var(--cmp-3)", "var(--cmp-4)", "var(--cmp-1)", "var(--cmp-2)"];
 const REASON: Record<string, string> = {
   unknown: "no existe en los datos",
   no_data_for_season: "no tiene estadísticas en esta temporada",
@@ -43,10 +43,10 @@ function Candidate({ row, season, href, chosen, full }: { row: PlayersData["rows
   );
 }
 
-function HeatCard({ player, index, season, removeHref }: { player: PeerPlayer; index: number; season: number; removeHref: string | null }) {
+function HeatCard({ player, color, season, removeHref }: { player: PeerPlayer; color: AssignedColor; season: number; removeHref: string | null }) {
   return (
     <figure className="m-0 min-w-0">
-      <span className="mb-1 block h-1 rounded-full" style={{ background: COLORS[index] }} aria-hidden />
+      <span className="mb-1 block h-1 rounded-full" style={swatchStyle(color.color)} title={color.swapped ? SWAPPED_TITLE : undefined} aria-hidden />
       <MiniHeat uid={`mini-${player.player_id}`} cells={player.heat.cells} cols={player.heat.cols} rows={player.heat.rows} label={`Heatmap de ${player.name} en ${season}`} />
       <figcaption className="mt-1 text-xs">
         <span className="flex items-center gap-1.5">
@@ -99,6 +99,7 @@ export default function PeerCompare({
   found: PlayersData | null;
   fromList: PlayersData | null;
 }) {
+  const colors = playerColors(peers.compared); // el color del club de cada jugador, igual en los heatmaps y en la tabla
   const suggestedIds = peers.suggested.map((item) => item.player_id);
   const comparedIds = peers.compared.filter((item) => !item.is_self).map((item) => item.player_id);
   const next = (id: number) => peersHref(path, season, { ...view, vs: toggledVs(view.vs, suggestedIds, id) });
@@ -168,8 +169,8 @@ export default function PeerCompare({
               Dónde juegan
             </h3>
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {peers.compared.map((player, index) => (
-                <HeatCard key={player.player_id} player={player} index={index} season={season} removeHref={player.is_self ? null : next(player.player_id)} />
+              {peers.compared.map((player) => (
+                <HeatCard key={player.player_id} player={player} color={colors.get(player.player_id)!} season={season} removeHref={player.is_self ? null : next(player.player_id)} />
               ))}
               {peers.difference.length > 0 ? (
                 <figure className="m-0 min-w-0">
@@ -198,7 +199,7 @@ export default function PeerCompare({
               <h3 id="parecidos-stats" className="mb-2 text-sm font-semibold">
                 Estadísticas por 90
               </h3>
-              <PlayerCompareTable data={peers.stats} removeHref={(id) => (id === peers.player_id ? null : next(id))} />
+              <PlayerCompareTable data={peers.stats} colors={colors} removeHref={(id) => (id === peers.player_id ? null : next(id))} />
               <p className="mt-2 text-xs text-muted">
                 Percentil frente a su posición ({peers.stats.min_minutes}+ minutos); el mejor de cada fila va resaltado.{" "}
                 <Link href={`/comparador/jugadores?season=${season}&ids=${[peers.player_id, ...comparedIds].slice(0, 4).join(",")}`} className="underline hover:text-ink">

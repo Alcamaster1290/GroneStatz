@@ -1,6 +1,12 @@
 import { metricText, sideShare, winner } from "@/lib/compare";
 import type { ClubCell, ClubMetric, CompareClubsData } from "@/lib/types";
 
+/** Los colores de los dos clubes (A, B): el del Excel base de cada uno o, si se confundían, el de respaldo que asignó `assignColors`. */
+export type DuelColors = readonly [string, string];
+
+/** Un filo fino para que un color claro (el crema de Universitario) se vea sobre el fondo claro. */
+const RING = "0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent)";
+
 function Side({ cell, metric, wins, align, matches }: { cell: ClubCell; metric: ClubMetric; wins: boolean; align: "right" | "left"; matches: number }) {
   return (
     <div className={align === "right" ? "text-right" : "text-left"}>
@@ -13,7 +19,7 @@ function Side({ cell, metric, wins, align, matches }: { cell: ClubCell; metric: 
   );
 }
 
-function Row({ metric, matches, differ }: { metric: ClubMetric; matches: CompareClubsData["matches"]; differ: boolean }) {
+function Row({ metric, matches, differ, colors }: { metric: ClubMetric; matches: CompareClubsData["matches"]; differ: boolean; colors: DuelColors }) {
   const share = sideShare(metric.a.value, metric.b.value);
   const best = winner(metric.a.value, metric.b.value, metric.lower_is_better, metric.unit === "%" ? 1 : metric.digits);
   const text = (cell: ClubCell) => metricText(cell.value, metric.unit, metric.digits);
@@ -27,20 +33,20 @@ function Row({ metric, matches, differ }: { metric: ClubMetric; matches: Compare
             {metric.label}
             {metric.lower_is_better ? <span className="text-xs text-muted"> · menos es mejor</span> : null}
           </p>
-          <span role="img" aria-label={label} className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-line">
+          <span role="img" aria-label={label} className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-line" style={{ boxShadow: `inset ${RING}` }}>
             {share !== null ? (
               <>
-                <span style={{ width: `${share * 100}%`, background: "var(--cmp-1)", opacity: best === "b" ? 0.55 : 1 }} />
-                <span style={{ width: `${(1 - share) * 100}%`, background: "var(--cmp-2)", opacity: best === "a" ? 0.55 : 1 }} />
+                <span style={{ width: `${share * 100}%`, background: colors[0], opacity: best === "b" ? 0.55 : 1 }} />
+                <span style={{ width: `${(1 - share) * 100}%`, background: colors[1], opacity: best === "a" ? 0.55 : 1 }} />
               </>
             ) : null}
           </span>
           {differ ? (
             <p className="num mt-0.5 flex items-center justify-center gap-1.5 text-xs text-muted" title="Promedio de la liga en el contexto de cada club">
               Liga:
-              <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--cmp-1)" }} />
+              <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: colors[0], boxShadow: RING }} />
               {metricText(metric.a.league, metric.unit, metric.digits)}
-              <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: "var(--cmp-2)" }} />
+              <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: colors[1], boxShadow: RING }} />
               {metricText(metric.b.league, metric.unit, metric.digits)}
             </p>
           ) : (
@@ -54,7 +60,7 @@ function Row({ metric, matches, differ }: { metric: ClubMetric; matches: Compare
 }
 
 /** Las estadísticas de dos clubes frente a frente, con barras de dos lados como en una transmisión. */
-export default function ClubDuel({ data }: { data: CompareClubsData }) {
+export default function ClubDuel({ data, colors }: { data: CompareClubsData; colors: DuelColors }) {
   const differ = data.contexts.a.condition !== data.contexts.b.condition || data.contexts.a.altitude !== data.contexts.b.altitude;
   return (
     <div className="lg:columns-2 lg:gap-x-12">
@@ -63,7 +69,7 @@ export default function ClubDuel({ data }: { data: CompareClubsData }) {
           <h3 className="border-b border-line pb-1 text-xs font-semibold uppercase tracking-wide text-muted">{group.group}</h3>
           <ul className="divide-y divide-line">
             {group.metrics.map((metric) => (
-              <Row key={metric.key} metric={metric} matches={data.matches} differ={differ} />
+              <Row key={metric.key} metric={metric} matches={data.matches} differ={differ} colors={colors} />
             ))}
           </ul>
         </section>

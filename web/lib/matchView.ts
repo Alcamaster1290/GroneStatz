@@ -118,3 +118,26 @@ export function strategyText(strategy: string): string {
       return "sin datos";
   }
 }
+
+/** Los colores con que se pinta cada lado de la ficha: el del club en el Excel base, o el de respaldo si se confundía con el rival (`lib/duelColors.ts`). */
+export interface DuelColors {
+  home: string;
+  away: string;
+}
+
+/** Sin colores asignados, el azul y el naranja fijos de las comparaciones. */
+export const DEFAULT_DUEL_COLORS: DuelColors = { home: "var(--cmp-1)", away: "var(--cmp-2)" };
+
+/** Un borde fino para que un color muy claro (el crema de Universitario) se vea sobre fondo claro y uno muy oscuro (el azul de Alianza Lima) sobre fondo oscuro. */
+export const COLOR_OUTLINE = "color-mix(in srgb, var(--ink) 30%, transparent)";
+
+/** El color de lo que se dibuja encima de un relleno de club (flechas, números): oscuro sobre un color claro y blanco sobre uno oscuro. */
+export function inkOn(color: string): string {
+  const match = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (!match) return "#ffffff";
+  const [r, g, b] = [0, 2, 4].map((index) => {
+    const value = parseInt(match[1].slice(index, index + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "#111827" : "#ffffff";
+}

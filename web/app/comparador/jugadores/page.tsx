@@ -5,7 +5,7 @@ import MethodNote from "@/components/MethodNote";
 import CompareTabs from "@/components/CompareTabs";
 import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
-import PlayerCompareTable from "@/components/PlayerCompareTable";
+import PlayerCompareTable, { SWAPPED_TITLE, playerColors } from "@/components/PlayerCompareTable";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import { CompareShortlistLink } from "@/components/Shortlist";
 import { getJson, getJsonSafe } from "@/lib/api";
@@ -19,7 +19,6 @@ import type { ComparePlayersData, PlayerRow, PlayersData, SeasonInfo } from "@/l
 export const metadata: Metadata = { title: "Comparador de jugadores" };
 
 const BASE = "/comparador/jugadores";
-const COLORS = ["var(--cmp-1)", "var(--cmp-2)", "var(--cmp-3)", "var(--cmp-4)"];
 
 export default async function ComparadorJugadoresPage({ searchParams }: { searchParams: RawSearch }) {
   const { seasons } = await getJson<{ seasons: SeasonInfo[] }>("/v1/seasons");
@@ -32,6 +31,7 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
   const byId = new Map(chosenRows.map((row) => [row.player_id, row]));
   const chosen = view.ids.map((id) => byId.get(id)).filter((row): row is PlayerRow => row !== undefined);
   const missing = view.ids.length - chosen.length;
+  const colors = playerColors(chosen);
   const role = chosen[0]?.role ?? null;
 
   const comparison = chosen.length >= 2 ? await getJsonSafe<ComparePlayersData>(`/v1/seasons/${view.season}/compare/players?ids=${chosen.map((row) => row.player_id).join(",")}`) : null;
@@ -67,8 +67,8 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
       <section aria-label="Jugadores elegidos" className="mb-4">
         {chosen.length > 0 ? (
           <ul className="mb-3 flex flex-wrap gap-3">
-            {chosen.map((player, index) => (
-              <li key={player.player_id} className="flex items-center gap-2 rounded-lg border border-line bg-surface py-2 pl-3 pr-2" style={{ borderLeft: `4px solid ${COLORS[index]}` }}>
+            {chosen.map((player) => (
+              <li key={player.player_id} title={colors.get(player.player_id)!.swapped ? SWAPPED_TITLE : undefined} className="flex items-center gap-2 rounded-lg border border-line bg-surface py-2 pl-3 pr-2" style={{ borderLeft: `4px solid ${colors.get(player.player_id)!.color}` }}>
                 <PlayerPhoto name={player.name} photo={player.photo} color={player.team?.color} size={32} />
                 <span className="min-w-0">
                   <Link href={`/jugadores/${slug(player.player_id, player.name)}?season=${view.season}`} className="block text-sm font-medium hover:underline">
@@ -153,7 +153,7 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
         </p>
       ) : (
         <section aria-label="Comparación">
-          <PlayerCompareTable data={comparison.data} />
+          <PlayerCompareTable data={comparison.data} colors={colors} />
           <MethodNote>
             <p>
               Percentil frente a los {comparison.data.role_label.toLowerCase()}s de {comparison.data.season} con al menos {number(comparison.data.min_minutes)} minutos (la raya marca el 50); más alto siempre es mejor, incluso donde menos es mejor. Se resalta al mejor

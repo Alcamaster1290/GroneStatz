@@ -1,19 +1,18 @@
 import Link from "next/link";
 import { Fragment } from "react";
-import { MOMENTUM_WIDTH } from "@/lib/matchView";
+import { COLOR_OUTLINE, DEFAULT_DUEL_COLORS, type DuelColors, MOMENTUM_WIDTH } from "@/lib/matchView";
 import { slug } from "@/lib/format";
 import { stintSpan, stintText, stintTitle } from "@/lib/stints";
 import type { MatchStintsData, StintPlayer } from "@/lib/types";
 
 const ROW_HEIGHT = 14;
-const COLORS = { home: "var(--cmp-1)", away: "var(--cmp-2)" } as const;
 
 /** Una barra con el tiempo del jugador en cancha, en la misma escala de minutos y con los mismos márgenes que el gráfico de impulso. */
-function Bar({ player, side, xMax }: { player: StintPlayer; side: "home" | "away"; xMax: number }) {
+function Bar({ player, side, xMax, colors }: { player: StintPlayer; side: "home" | "away"; xMax: number; colors: DuelColors }) {
   const x = (minute: number) => (minute / xMax) * MOMENTUM_WIDTH;
   const span = stintSpan(player, xMax);
   const approx = player.source === "estimado";
-  const color = COLORS[side];
+  const color = colors[side];
   return (
     <svg viewBox={`-30 0 ${MOMENTUM_WIDTH + 40} ${ROW_HEIGHT}`} aria-hidden className="block h-auto w-full">
       <rect x={0} y={3} width={MOMENTUM_WIDTH} height={ROW_HEIGHT - 6} rx={2} fill="var(--line)" />
@@ -22,7 +21,7 @@ function Bar({ player, side, xMax }: { player: StintPlayer; side: "home" | "away
       ))}
       {span ? (
         <>
-          <rect x={x(span.from)} y={2} width={Math.max(x(span.to) - x(span.from), 2)} height={ROW_HEIGHT - 4} rx={2} fill={color} fillOpacity={approx ? 0.5 : 1} stroke={approx ? color : "none"} strokeDasharray={approx ? "3 2" : undefined} />
+          <rect x={x(span.from)} y={2} width={Math.max(x(span.to) - x(span.from), 2)} height={ROW_HEIGHT - 4} rx={2} fill={color} fillOpacity={approx ? 0.5 : 1} stroke="var(--ink)" strokeOpacity={approx ? 0.45 : 0.22} strokeWidth={0.8} strokeDasharray={approx ? "3 2" : undefined} />
           {span.from > 0 ? <line x1={x(span.from)} x2={x(span.from)} y1={0} y2={ROW_HEIGHT} stroke="var(--ink)" strokeWidth={1.5} /> : null}
           {player.minute_out !== null ? (
             player.exit_reason === "expulsion" ? (
@@ -37,12 +36,12 @@ function Bar({ player, side, xMax }: { player: StintPlayer; side: "home" | "away
   );
 }
 
-function Team({ name, side, players, season, xMax }: { name: string; side: "home" | "away"; players: StintPlayer[]; season: number; xMax: number }) {
+function Team({ name, side, players, season, xMax, colors }: { name: string; side: "home" | "away"; players: StintPlayer[]; season: number; xMax: number; colors: DuelColors }) {
   if (players.length === 0) return null;
   return (
     <div className="mt-4">
       <h4 className="mb-1 flex items-center gap-1.5 text-sm font-semibold">
-        <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: COLORS[side] }} />
+        <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colors[side], boxShadow: `0 0 0 1px ${COLOR_OUTLINE}` }} />
         {name}
       </h4>
       <ul className="divide-y divide-line">
@@ -67,7 +66,7 @@ function Team({ name, side, players, season, xMax }: { name: string; side: "home
                     ))}
                 </span>
               </div>
-              <Bar player={player} side={side} xMax={xMax} />
+              <Bar player={player} side={side} xMax={xMax} colors={colors} />
             </li>
           );
         })}
@@ -80,7 +79,7 @@ function Team({ name, side, players, season, xMax }: { name: string; side: "home
  * El XI y los cambios de cada equipo: una barra por jugador con su tiempo en cancha, a la misma escala de minutos que el impulso, para leer una sobre otra.
  * Una barra punteada es un minuto estimado con los de SofaScore; la raya negra marca cuándo entró o salió y el cuadrado rojo, una expulsión.
  */
-export default function StintsTimeline({ data, home, away, season, xMax }: { data: MatchStintsData; home: string; away: string; season: number; xMax: number }) {
+export default function StintsTimeline({ data, home, away, season, xMax, colors = DEFAULT_DUEL_COLORS }: { data: MatchStintsData; home: string; away: string; season: number; xMax: number; colors?: DuelColors }) {
   const total = data.sources.dechalaca + data.sources.estimado;
   return (
     <div className="mt-6">
@@ -89,8 +88,8 @@ export default function StintsTimeline({ data, home, away, season, xMax }: { dat
         Mismo eje de minutos que el impulso. ▲ entra · ▼ sale · ■ roja · ≈ estimado.{" "}
         {data.sources.dechalaca === 0 ? "Minutos estimados." : data.sources.estimado > 0 ? `${data.sources.estimado} de ${total} estimados.` : ""}
       </p>
-      <Team name={home} side="home" players={data.players.home} season={season} xMax={xMax} />
-      <Team name={away} side="away" players={data.players.away} season={season} xMax={xMax} />
+      <Team name={home} side="home" players={data.players.home} season={season} xMax={xMax} colors={colors} />
+      <Team name={away} side="away" players={data.players.away} season={season} xMax={xMax} colors={colors} />
     </div>
   );
 }

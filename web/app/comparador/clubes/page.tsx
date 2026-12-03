@@ -8,6 +8,7 @@ import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { ALTITUDES } from "@/lib/altitude";
+import { assignColors } from "@/lib/duelColors";
 import { clubParams, contextLabel, parseClubView, type ClubView } from "@/lib/compare";
 import { slug } from "@/lib/format";
 import { catalogHref } from "@/lib/matches";
@@ -21,6 +22,8 @@ const BASE = "/comparador/clubes";
 const TOURNAMENTS: [string, string][] = [["Acumulada", "Toda la temporada"], ["Apertura", "Apertura"], ["Clausura", "Clausura"]];
 const CONDITIONS: [string, string][] = [["general", "General"], ["local", "De local"], ["visita", "De visita"]];
 const SIDES: [string, string][] = [["favor", "Lo que hace"], ["contra", "Lo que le hacen"]];
+const RING = "0 0 0 1px color-mix(in srgb, var(--ink) 28%, transparent)"; // filo fino: un color claro se ve sobre el fondo claro
+const SWAPPED_NOTE = "Color distinto al de su club para no confundirlo con el rival";
 export default async function ComparadorClubesPage({ searchParams }: { searchParams: RawSearch }) {
   const { seasons } = await getJson<{ seasons: SeasonInfo[] }>("/v1/seasons");
   let view = parseClubView(searchParams, seasons[0].season);
@@ -38,6 +41,8 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
   const data = result?.ok ? result.data : null;
   const swap = view.a !== null && view.b !== null ? href(BASE, clubParams({ ...view, a: view.b, b: view.a, condA: view.condB, condB: view.condA, altA: view.altB, altB: view.altA })) : null;
   const differs = view.condA !== view.condB || view.altA !== view.altB;
+  // el color de cada club es el que tiene en el Excel base; solo si se confunden con el rival, el segundo pasa a uno de respaldo
+  const colors = assignColors([view.a, view.b].map((id) => teams.find((team) => team.team_id === id)?.color));
   const withContext = (next: Partial<ClubView>) => href(BASE, clubParams({ ...view, ...next }));
 
   return (
@@ -74,7 +79,7 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
         {(["a", "b"] as const).map((slot, index) => (
           <label key={slot} className="flex flex-col gap-1 text-xs uppercase tracking-wide text-muted">
             <span className="flex items-center gap-1.5">
-              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: index === 0 ? "var(--cmp-1)" : "var(--cmp-2)" }} />
+              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colors[index].color, boxShadow: RING }} title={colors[index].swapped ? SWAPPED_NOTE : undefined} />
               Club {slot.toUpperCase()}
             </span>
             <select name={slot} defaultValue={view[slot] ?? ""} className="field">
@@ -112,7 +117,7 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
         {(["a", "b"] as const).map((slot, index) => (
           <fieldset key={slot} className="min-w-0 rounded-lg border border-line bg-surface p-3">
             <legend className="flex items-center gap-1.5 px-1 text-xs uppercase tracking-wide text-muted">
-              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: index === 0 ? "var(--cmp-1)" : "var(--cmp-2)" }} />
+              <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: colors[index].color, boxShadow: RING }} title={colors[index].swapped ? SWAPPED_NOTE : undefined} />
               {teams.find((team) => team.team_id === view[slot])?.name ?? `Club ${slot.toUpperCase()}`}
             </legend>
             <div className="flex flex-wrap gap-x-6 gap-y-3">
@@ -148,8 +153,9 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
       ) : (
         <section aria-label="Comparación">
           <div className="mb-5 grid grid-cols-2 items-center gap-4 rounded-lg border border-line bg-surface p-4">
-            {([["a", "var(--cmp-1)", "right"], ["b", "var(--cmp-2)", "left"]] as const).map(([slot, color, align]) => {
+            {([["a", "right"], ["b", "left"]] as const).map(([slot, align], index) => {
               const team = data!.teams[slot];
+              const assigned = colors[index];
               return (
                 <div key={slot} className={`flex items-center gap-3 ${align === "right" ? "flex-row-reverse text-right" : ""}`}>
                   <Crest team={team} size={48} />
@@ -158,9 +164,10 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
                       {team.name}
                     </Link>
                     <p className="flex items-start gap-1.5 text-xs text-muted" style={{ justifyContent: align === "right" ? "flex-end" : "flex-start" }}>
-                      <span aria-hidden className="mt-0.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: color }} />
+                      <span aria-hidden className="mt-0.5 inline-block h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: assigned.color, boxShadow: RING }} />
                       {data!.matches[slot]} partidos con estadísticas
                     </p>
+                    {assigned.swapped ? <p className="text-xs text-muted">{SWAPPED_NOTE}</p> : null}
                     <p className="text-xs text-muted">{contextLabel(data!.contexts[slot].condition, data!.contexts[slot].altitude)}</p>
                   </div>
                 </div>
@@ -173,7 +180,7 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
           {data!.groups.length === 0 ? (
             <p className="rounded-lg border border-dashed border-line p-6 text-muted">Con estos filtros ninguno de los dos clubes tiene estadísticas de equipo. Prueba con otro torneo o condición.</p>
           ) : (
-            <ClubDuel data={data!} />
+            <ClubDuel data={data!} colors={[colors[0].color, colors[1].color]} />
           )}
 
           {data!.unavailable.length > 0 ? <p className="mt-6 text-xs text-muted">La fuente no registró en {view.season}, con estos filtros: {data!.unavailable.join(", ")}.</p> : null}

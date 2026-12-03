@@ -1,4 +1,4 @@
-import { cellDetail, cellText, duelShare, duelWinner } from "@/lib/matchView";
+import { COLOR_OUTLINE, cellDetail, cellText, DEFAULT_DUEL_COLORS, type DuelColors, duelShare, duelWinner } from "@/lib/matchView";
 import type { MatchStatMetric } from "@/lib/types";
 
 function Side({ metric, side, wins }: { metric: MatchStatMetric; side: "home" | "away"; wins: boolean }) {
@@ -11,7 +11,7 @@ function Side({ metric, side, wins }: { metric: MatchStatMetric; side: "home" | 
   );
 }
 
-function Row({ metric }: { metric: MatchStatMetric }) {
+function Row({ metric, colors }: { metric: MatchStatMetric; colors: DuelColors }) {
   const share = duelShare(metric);
   const best = duelWinner(metric);
   const label = `${metric.label}: ${cellText(metric.home, metric)} contra ${cellText(metric.away, metric)}`;
@@ -27,8 +27,8 @@ function Row({ metric }: { metric: MatchStatMetric }) {
           <span role="img" aria-label={label} className="mt-1 flex h-2.5 overflow-hidden rounded-full bg-line">
             {share !== null ? (
               <>
-                <span style={{ width: `${share * 100}%`, background: "var(--cmp-1)", opacity: best === "away" ? 0.55 : 1 }} />
-                <span style={{ width: `${(1 - share) * 100}%`, background: "var(--cmp-2)", opacity: best === "home" ? 0.55 : 1 }} />
+                <span style={{ width: `${share * 100}%`, background: colors.home, boxShadow: `inset 0 0 0 1px ${COLOR_OUTLINE}`, opacity: best === "away" ? 0.55 : 1 }} />
+                <span style={{ width: `${(1 - share) * 100}%`, background: colors.away, boxShadow: `inset 0 0 0 1px ${COLOR_OUTLINE}`, opacity: best === "home" ? 0.55 : 1 }} />
               </>
             ) : null}
           </span>
@@ -39,12 +39,12 @@ function Row({ metric }: { metric: MatchStatMetric }) {
   );
 }
 
-/** Las estadísticas de un partido con barras de dos lados como en una transmisión: el local a la izquierda (azul) y la visita a la derecha (naranja). */
-export default function MatchStats({ metrics, label }: { metrics: MatchStatMetric[]; label: string }) {
+/** Las estadísticas de un partido con barras de dos lados como en una transmisión: el local a la izquierda y la visita a la derecha, cada uno con el color de su club. */
+export default function MatchStats({ metrics, label, colors = DEFAULT_DUEL_COLORS }: { metrics: MatchStatMetric[]; label: string; colors?: DuelColors }) {
   return (
     <ul aria-label={label} className="divide-y divide-line">
       {metrics.map((metric) => (
-        <Row key={metric.key} metric={metric} />
+        <Row key={metric.key} metric={metric} colors={colors} />
       ))}
     </ul>
   );
