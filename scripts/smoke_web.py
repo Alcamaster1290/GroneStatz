@@ -44,7 +44,7 @@ def main() -> int:
         (f"/liga/{season}/Clausura?cond=local&valores=total&orden=shots", ["Totales acumulados", "Tiros", "Sin sanciones de puntos"]),
         (f"/liga/{season}/Clausura?cond=inventada&orden=magia", ["Efec %", "Pos %"]),  # un filtro inválido cae al valor por defecto
         (f"/liga/{season}/Acumulada", ["Tabla acumulada", "Evolución de los puntos", "Clausura, partido", "Probabilidad de campeonar", "Acumulado"]),
-        (f"/liga/{season}/Apertura?fecha=5&orden=shots", ["tabla tras la fecha", "Probabilidad de campeonar", "pulsa el gráfico para elegir la fecha"]),
+        (f"/liga/{season}/Apertura?fecha=5&orden=shots", ["tabla tras la fecha", "Probabilidad de campeonar"]),
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", "Según la altitud de la sede", "En el llano", "En la altura", "Según el rival y la importancia", "Según el nivel del rival", "Según la importancia del partido", "Estilo de juego", "Posesión", "Torneo", "Figura", leader["name"]]),
         (f"/jugadores/{with_photo['player_id']}-x?season={season}", ["Mapa de tiros", "Por temporada", with_photo["name"]]),
         (f"/jugadores/{without_photo['player_id']}-x?season={season}", [without_photo["name"]]),
@@ -82,7 +82,7 @@ def main() -> int:
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&torneo=Clausura&cond=local&lado=contra", ["Lo que le hacen", "Lo que hacen los rivales", "menos es mejor"]),
         (f"/comparador/clubes?season={season}&a={leader['team_id']}", ["Elige dos clubes para compararlos"]),
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={leader['team_id']}", ["elige dos clubes distintos"]),
-        (f"/comparador/jugadores?season={season}&ids={forward_ids}", ["Comparador · Jugadores", forwards[0]["name"], forwards[2]["name"], "Resalta al mejor de cada fila", "Quitar"]),
+        (f"/comparador/jugadores?season={season}&ids={forward_ids}", ["Comparador · Jugadores", forwards[0]["name"], forwards[2]["name"], "Percentil frente a", "Quitar"]),
         (f"/comparador/jugadores?season={season}&ids={forwards[0]['player_id']}&q={forwards[1]['name'].split()[0]}", ["Resultados de la búsqueda", "Agregar a"]),
         (f"/comparador/jugadores?season={season}&ids={forwards[0]['player_id']},{keeper['player_id']}", ["misma posición"]),
         (f"/comparador/jugadores?season={season}", ["Busca al primer jugador"]),
@@ -92,17 +92,23 @@ def main() -> int:
         (f"/jugadores/{scorer['player_id']}-x?season={season}&vs=-&buscar=a&lista=1,2", ["Con quién comparar", "No hay con quién comparar todavía", "Volver a los sugeridos"]),  # elección vacía, búsqueda y lista
         (f"/jugadores/{scorer['player_id']}-x?season={season}&vs=x,0,-3&alcance=siempre&lista=zz", ["Con quién juega", "Frente a sus parecidos"]),  # parámetros inválidos caen al valor por defecto
         (f"/partidos/{first_match['match_id']}", ["Tiros y xG", "Formación declarada", "Jugadores"]),
+        (f"/partidos/{first_match['match_id']}", ["Minutos en cancha", "Mismo eje de minutos que el impulso", "Entró/Salió", "cambio"]),  # minutos de entrada y salida de cada jugador, junto al impulso
         (f"/partidos/{first_match['match_id']}", ["En la transmisión", "Quién llevó el partido", "Posiciones promedio", "Todas las estadísticas", "Precisión de pases", "Arqueros", "En esta página", "media móvil"]),
-        (f"/simulador?season={season}", ["Simulador ·", "Campeón", "Partidos que falta", "Elo con altitud", "Borrar el escenario", "Sin resultados elegidos"]),
+        (f"/simulador?season={season}&torneo=Clausura", ["Simulador ·", "Campeón", "Partidos que falta", "Elo con altitud", "Borrar el escenario", "Sin resultados elegidos"]),
         (f"/simulador?season={season}&torneo=Apertura&fecha=0&real=1", ["Antes del torneo", "ya terminó", "Final real", "Partir de los resultados reales", "Real"]),
         (f"/simulador?season={season}&torneo=Apertura&fecha=0&m{open_fixture}=V", ["resultado elegido", "cambio frente a la base", "pp"]),
         (f"/simulador?season=inventada&torneo=Verano&fecha=-4&m1=Z", ["Simulador ·", "Campeón"]),  # parámetros inválidos caen al valor por defecto
         (f"/simulador?season={season}&torneo=Apertura&fecha=0&m999={open_fixture}", ["Campeón"]),  # una hipótesis sobre un partido que no es de la lista no rompe la página
-        ("/simulador?season=2022&torneo=Llaves", ["Llaves finales", "Campeón nacional", "Semifinal", "Final", "diferencia de gol", "Real"]),
+        ("/simulador?season=2022&torneo=Llaves", ["Llaves finales", "Campeón nacional", "Semifinal", "Final", "goles", "Real"]),
         ("/simulador?season=2025&torneo=Llaves", ["Un solo equipo ganó los dos torneos", "Fase 2", "penales (4–5)", "Subcampeón"]),
         (f"/simulador?season={season}&torneo=Llaves&k_final_1=Z&k_semi1_3=L", ["Llaves finales"]),  # hipótesis inválidas no rompen la página
         (f"/liga/{season}/Clausura", ["Simular lo que queda del Clausura"]),
         (f"/partidos/{first_match['match_id']}", ["Simular el torneo desde antes de este partido"]),
+        (f"/liga/{season}/Clausura?altura=altura&valores=total", ["data-best", "data-worst", "Mejor de la columna", "Peor de la columna"]),  # verde y rojo también en altura y en totales
+        (f"/liga/{season}/Clausura?cond=local&altura=llano", ["data-best", "data-worst"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&cond_a=local&cond_b=visita&altura_b=llano", ["Local contra visita", "Altura de la sede", "De local", "De visita · sedes de llano", "Cada club se mide en su propio contexto"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&cond=visita", ["De visita", "Local contra visita"]),  # el enlace antiguo con cond vale para los dos clubes
+        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Por temporada · altitud de la sede", "Por temporada · nivel del rival", "Por temporada · importancia del partido", "Total"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
     failures = 0
