@@ -80,13 +80,14 @@ function Team({ name, side, players, season, xMax, colors }: { name: string; sid
  * Una barra punteada es un minuto estimado con los de SofaScore; la raya negra marca cuándo entró o salió y el cuadrado rojo, una expulsión.
  */
 export default function StintsTimeline({ data, home, away, season, xMax, colors = DEFAULT_DUEL_COLORS }: { data: MatchStintsData; home: string; away: string; season: number; xMax: number; colors?: DuelColors }) {
-  const total = data.sources.dechalaca + data.sources.estimado;
+  const exact = data.sources.sofascore + data.sources.dechalaca;  // «sofascore» (incidentes) y «dechalaca» (ficha) son minutos exactos
+  const total = exact + data.sources.estimado;
   return (
     <div className="mt-6">
       <h3 className="text-sm font-semibold">Minutos en cancha</h3>
       <p className="mt-0.5 text-xs text-muted">
         Mismo eje de minutos que el impulso. ▲ entra · ▼ sale · ■ roja · ≈ estimado.{" "}
-        {data.sources.dechalaca === 0 ? "Minutos estimados." : data.sources.estimado > 0 ? `${data.sources.estimado} de ${total} estimados.` : ""}
+        {exact === 0 ? "Minutos estimados." : data.sources.estimado > 0 ? `${data.sources.estimado} de ${total} estimados.` : ""}
       </p>
       <Team name={home} side="home" players={data.players.home} season={season} xMax={xMax} colors={colors} />
       <Team name={away} side="away" players={data.players.away} season={season} xMax={xMax} colors={colors} />

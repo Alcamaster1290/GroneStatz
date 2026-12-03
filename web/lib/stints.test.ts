@@ -57,6 +57,17 @@ describe("stintTitle", () => {
   });
 });
 
+describe("stints with the sofascore source", () => {
+  it("is exact: no ≈, no «hacia»", () => {
+    const sub = player({ is_starter: false, minute_in: 53, minutes: 37, source: "sofascore" });
+    expect(stintText(sub)).toEqual({ move: "▲ 53'", minutes: "37 min", approx: false });
+    expect(stintTitle(sub)).toBe("Álex Valera · suplente · entró al 53' · 37 min");
+  });
+  it("says the incidents do not add up when it must be checked", () => {
+    expect(stintTitle(player({ source: "sofascore", review: true }))).toContain("los incidentes no cuadran");
+  });
+});
+
 describe("changeText", () => {
   const names = new Map([[11, "Uno"], [12, "Dos"]]);
   it("names who goes out and who comes in", () => {

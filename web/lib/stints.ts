@@ -10,7 +10,7 @@ export interface StintText {
   /** Cuándo entró o salió: «▲ 46'», «▼ 67'», «▲ 45' ▼ 75'» o «■ 88'» (roja); vacío si jugó todo el partido o no se sabe. */
   move: string;
   minutes: string;
-  /** Estimado con los minutos de SofaScore: puede errar unos minutos. */
+  /** Estimado con los minutos de SofaScore: puede errar unos minutos. Los orígenes «sofascore» (incidentes) y «dechalaca» (ficha) son exactos. */
   approx: boolean;
 }
 
@@ -54,7 +54,7 @@ export function stintTitle(player: StintPlayer): string {
   if (events.length) parts.push(events.join(" y "));
   if (player.minutes !== null) parts.push(`${player.minutes} min`);
   if (approx) parts.push("minutos estimados");
-  if (player.review) parts.push("revisar: la ficha no cuadra con SofaScore");
+  if (player.review) parts.push(player.source === "sofascore" ? "revisar: los incidentes no cuadran con sus minutos" : "revisar: la ficha no cuadra con SofaScore");
   return parts.join(" · ");
 }
 

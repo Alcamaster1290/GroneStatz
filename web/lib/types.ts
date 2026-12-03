@@ -392,9 +392,9 @@ export interface StintPlayer {
   minute_out: number | null;
   minutes: number | null;
   exit_reason: "cambio" | "expulsion" | null;
-  /** «dechalaca»: el minuto exacto de la ficha; «estimado»: deducido de los minutos de SofaScore (las entradas pueden errar unos minutos). */
-  source: "dechalaca" | "estimado";
-  /** La ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). */
+  /** «sofascore»: el minuto exacto de los incidentes de SofaScore (manda donde existen); «dechalaca»: el minuto exacto de la ficha; «estimado»: deducido de los minutos de SofaScore (las entradas pueden errar unos minutos). */
+  source: "sofascore" | "dechalaca" | "estimado";
+  /** La ficha (o los incidentes) no cuadran con los minutos de SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). */
   review: boolean;
   /** Amarillas del jugador en el partido según la ficha: 0 si la ficha no lista ninguna; `null` sin ficha o con la pareja dudosa (no se sabe, no es cero). La roja es `exit_reason` «expulsion». */
   yellows: number | null;
@@ -422,7 +422,7 @@ export interface MatchStintsData {
   teams: MatchTeams;
   available: boolean;
   missing_reason: string | null;
-  sources: { dechalaca: number; estimado: number; review: number };
+  sources: { sofascore: number; dechalaca: number; estimado: number; review: number };
   players: { home: StintPlayer[]; away: StintPlayer[] };
   changes: StintChange[];
   reds: StintRed[];
