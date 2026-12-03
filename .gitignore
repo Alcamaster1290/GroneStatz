@@ -246,3 +246,7 @@ gronestats/data/competiciones/web/
 
 # web/lib es código de la web (utilidades), no la carpeta lib/ de paquetes de Python
 !web/lib/
+
+# Entornos del Fantasy con claves: ya no se versionan (hay .env.qa.example y .env.test.example con marcadores)
+FantasyL1-2026/.env.qa
+FantasyL1-2026/.env.test

@@ -28,7 +28,7 @@ El mensaje de error apunta a que hoy el dominio apuntaba a Railway. Confírmalo 
 Antes de levantar nada:
 
 1. Rotar `JWT_SECRET`, `ADMIN_TOKEN` y `POSTGRES_PASSWORD`. `.env.qa` y `.env.test` están **versionados en git** con valores de 7 a 9 caracteres (el `.gitignore` solo cubre `.env` y `**/.env.prod`). Si QA usó esos valores en un servidor real, ya están expuestos en el historial.
-2. Sacar esos archivos del índice (`git rm --cached FantasyL1-2026/.env.qa FantasyL1-2026/.env.test`) y añadirlos al `.gitignore`.
+2. ~~Sacar esos archivos del índice y añadirlos al `.gitignore`~~ **Hecho (2026-12-03):** ya no se versionan y hay `.env.qa.example` y `.env.test.example` con marcadores (`cambiar-esto`). Copia cada `.example` a su nombre sin `.example` y rellénalo. **El historial de git sigue conteniendo los valores viejos** (reescribirlo es destructivo en un repo público y no se hizo): el punto 1 (rotar) sigue siendo necesario si alguna vez se usaron fuera de tu PC.
 3. El backend exige `JWT_SECRET` y `ADMIN_TOKEN` (no arranca sin ellos) pero no valida su longitud: usa valores aleatorios largos (32+ caracteres).
 
 ## 4. Camino B — Railway

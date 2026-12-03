@@ -35,6 +35,6 @@ Criterios para que el dashboard sea limpio y profesional. Salen de lo que fuimos
 ## Rendimiento, seguridad y entrega
 - [ ] Presupuesto de rendimiento definido (referencia: «bueno» en Core Web Vitals = LCP ≤ 2,5 s) y vigilado en CI.
 - [ ] Consultas con **parámetros enlazados** y lista blanca de nombres de métrica (el repo ya tuvo un fix de inyección en DuckDB).
-- [ ] Secretos fuera de git (hoy `.env.qa` y `.env.test` están versionados en un repo público: rotar).
+- [ ] Secretos fuera de git: `.env.qa` y `.env.test` ya no se versionan (hecho 2026-12-03, con `.example`); queda **rotar** `JWT_SECRET`, `ADMIN_TOKEN` y `POSTGRES_PASSWORD` si se usaron fuera de local, porque el historial los conserva.
 - [ ] CI en GitHub Actions: pruebas, tipos, lint, accesibilidad y presupuesto de rendimiento.
 - [ ] Despliegue reproducible: Docker Compose + Caddy, `current` por symlink atómico, rollback = reapuntar.
