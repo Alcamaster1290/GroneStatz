@@ -488,5 +488,5 @@ def test_los_avisos_del_manifest_se_leen_sin_identificadores_internos(tmp_path: 
     for warning in warnings:
         assert not re.search(r"liga-\d|known_gaps|sin_explicar|\||fase-|_", warning), warning        # ni slugs, ni tablas, ni claves, ni snake_case
     joined = "\n".join(warnings)
-    assert "Liga 3 2025, Fase regional: partido Pegaso FC – Sirena FC, 24 may 2025: la excepción del CSV de partidos apunta a un grupo que no existe (Fase final, «grupo-a»)" in joined
+    assert "Liga 3 2025, Fase regional: partido Pegaso FC – Sirena FC, 24 may 2025: la excepción del CSV de partidos apunta a un grupo que no contiene a los dos clubes (Fase final, «grupo-a»)" in joined
     assert "partidos o errores de calidad sin explicar" in joined and "no caben en ningún grupo" in joined
