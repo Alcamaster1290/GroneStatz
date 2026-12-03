@@ -16,7 +16,6 @@ export default function GapList({ gaps }: { gaps: CompGap[] }) {
               {gap.scope ? <span className="text-muted"> · {scrub(gap.scope)}</span> : null}
             </p>
             <p className="mt-1 text-muted">{gap.reason ? scrub(gap.reason) : NO_DATA}</p>
-            {gap.source ? <p className="mt-1 text-xs text-muted">Fuente: {scrub(gap.source)}</p> : null}
           </li>
         ))}
       </ul>

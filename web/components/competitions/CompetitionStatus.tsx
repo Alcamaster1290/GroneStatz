@@ -131,7 +131,6 @@ export default function CompetitionStatus({ status }: { status: CompStatus }) {
                   </td>
                   <td className="px-2 py-2 text-xs text-muted">
                     {gap.reason ? scrub(gap.reason) : NO_DATA}
-                    {gap.source ? <span className="block">Fuente: {scrub(gap.source)}</span> : null}
                   </td>
                 </tr>
               ))}
