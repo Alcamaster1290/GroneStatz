@@ -147,7 +147,11 @@ def _coherence(t: dict[str, pd.DataFrame], errors: list[str]) -> None:
 
 def _content(t: dict[str, pd.DataFrame], manifest: dict, out: list[str]) -> None:
     matches, goals, lineups = t["matches"], t["goals"], t["lineups"]
-    sheet = matches[matches["has_sheet"].astype(bool) & ~matches["walkover"].astype(bool) & matches["home_score"].notna() & matches["away_score"].notna()]
+    # Un partido cuyo error de calidad ya está EXPLICADO en known_gaps (no `sin_explicar`) es un defecto conocido de la hoja de origen: no bloquea el modo estricto por sus goles ni por sus minutos.
+    gaps = t["known_gaps"]
+    known = gaps[(gaps["kind"] == "error_calidad") & (gaps["category"] != "sin_explicar") & gaps["match_id"].notna()]
+    excused = set(known["match_id"].astype("int64"))
+    sheet = matches[matches["has_sheet"].astype(bool) & ~matches["walkover"].astype(bool) & matches["home_score"].notna() & matches["away_score"].notna() & ~matches["match_id"].isin(excused)]
     count = goals.groupby(["match_id", "club_key"]).size()
     home = sheet.apply(lambda r: int(count.get((r["match_id"], r["home_key"]), 0)) != int(r["home_score"]), axis=1) if len(sheet) else pd.Series(dtype=bool)
     away = sheet.apply(lambda r: int(count.get((r["match_id"], r["away_key"]), 0)) != int(r["away_score"]), axis=1) if len(sheet) else pd.Series(dtype=bool)
@@ -158,7 +162,7 @@ def _content(t: dict[str, pd.DataFrame], manifest: dict, out: list[str]) -> None
     outside = int(((rating < 0) | (rating > 20)).sum())
     if outside:
         out.append(f"{outside} notas fuera de la escala 0-20 de DeChalaca")
-    both = lineups.dropna(subset=["minute_in", "minute_out"])
+    both = lineups[~lineups["match_id"].isin(excused)].dropna(subset=["minute_in", "minute_out"])
     inverted = int((both["minute_in"] > both["minute_out"]).sum())
     if inverted:
         out.append(f"{inverted} alineaciones con el minuto de entrada posterior al de salida")

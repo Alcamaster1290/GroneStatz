@@ -490,3 +490,35 @@ def test_los_avisos_del_manifest_se_leen_sin_identificadores_internos(tmp_path: 
     joined = "\n".join(warnings)
     assert "Liga 3 2025, Fase regional: partido Pegaso FC – Sirena FC, 24 may 2025: la excepción del CSV de partidos apunta a un grupo que no contiene a los dos clubes (Fase final, «grupo-a»)" in joined
     assert "partidos o errores de calidad sin explicar" in joined and "no caben en ningún grupo" in joined
+
+
+def _break_the_sheet(bundle: Path) -> None:
+    """El partido 1 trae un marcador que sus goles no cuadran y una entrada posterior a la salida."""
+    _edit(bundle, "goals", lambda f: f.iloc[0:0])
+    _edit(bundle, "lineups", lambda f: f.assign(minute_in=80, minute_out=70))
+
+
+def _quality_gap(bundle: Path, category: str, match_id: int = 1) -> None:
+    _edit(bundle, "known_gaps", lambda f: pd.concat([f, f.iloc[[0]].assign(kind="error_calidad", category=category, match_id=match_id, scope="partido", reason="hoja inconsistente en el origen")], ignore_index=True))
+
+
+def test_un_error_de_calidad_explicado_excusa_los_avisos_de_contenido_de_ese_partido(bundle: Path) -> None:
+    _break_the_sheet(bundle)
+    assert any("goles" in e for e in _errors(bundle)) and any("minuto de entrada" in e for e in _errors(bundle))
+    _quality_gap(bundle, "no_disponible_en_origen")
+    errors = _errors(bundle)
+    assert not any("goles" in e for e in errors) and not any("minuto de entrada" in e for e in errors)
+
+
+def test_un_error_de_calidad_sin_explicar_no_excusa_nada(bundle: Path) -> None:
+    _break_the_sheet(bundle)
+    _quality_gap(bundle, "sin_explicar")
+    errors = _errors(bundle)
+    assert any("goles" in e for e in errors) and any("minuto de entrada" in e for e in errors) and any("sin explicar" in e for e in errors)
+
+
+def test_el_error_explicado_de_otro_partido_no_excusa_a_este(bundle: Path) -> None:
+    _break_the_sheet(bundle)
+    _quality_gap(bundle, "no_disponible_en_origen", match_id=2)
+    errors = _errors(bundle)
+    assert any("goles" in e for e in errors) and any("minuto de entrada" in e for e in errors)
