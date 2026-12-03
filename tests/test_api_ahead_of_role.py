@@ -93,3 +93,16 @@ def test_both_marks_come_together_and_do_not_mix() -> None:
 
     assert result[2] == (True, False) and result[4] == (False, True) and result[3] == (False, False)
     assert [item["player_id"] for item in flag_role_mismatch(team)] == [1, 2, 3, 4, 5]
+
+
+def test_the_goalkeeper_is_left_out_before_looking_for_the_most_advanced_point() -> None:
+    # un arquero con x roto (80) por delante de todos: el más adelantado de CAMPO es el defensa de 70, y ese sí se marca; sin dejar fuera al arquero no se marcaría a nadie
+    assert _flags([_player(1, "G", 80), _player(2, "D", 70), _player(3, "F", 60)]) == {1: False, 2: True, 3: False}
+
+
+def test_a_nan_position_is_ignored_and_does_not_hide_the_real_most_advanced_defender() -> None:
+    team = [_player(1, "G", 9), {**_player(2, "D", 0), "x": float("nan")}, _player(3, "D", 71), _player(4, "F", 60)]
+
+    assert _flags(team) == {1: False, 2: False, 3: True, 4: False}
+    behind = {item["player_id"]: item["behind_defense"] for item in flag_behind_defense([_player(1, "D", 40), {**_player(2, "D", 0), "x": float("nan")}, _player(3, "D", 44), _player(4, "F", 30)])}
+    assert behind[4] is True  # la línea de defensas se calcula con los dos que tienen x
