@@ -63,12 +63,12 @@ def test_an_estimated_change_says_so(world) -> None:
     body = stints(world, world["played"][2026][2]).json()  # Alfa-Gama: sin ficha
 
     assert {change["approx"] for change in body["changes"]} == {True}
-    assert body["sources"] == {"dechalaca": 0, "estimado": 4, "review": 0}
+    assert body["sources"] == {"sofascore": 0, "dechalaca": 0, "estimado": 4, "review": 0}
 
 
 def test_the_sources_count_exact_estimated_and_the_rows_to_review(world) -> None:
-    assert stints(world, world["played"][2026][0]).json()["sources"] == {"dechalaca": 4, "estimado": 0, "review": 0}
-    assert stints(world, world["played"][2026][1]).json()["sources"] == {"dechalaca": 4, "estimado": 0, "review": 2}
+    assert stints(world, world["played"][2026][0]).json()["sources"] == {"sofascore": 0, "dechalaca": 4, "estimado": 0, "review": 0}
+    assert stints(world, world["played"][2026][1]).json()["sources"] == {"sofascore": 0, "dechalaca": 4, "estimado": 0, "review": 2}
 
 
 def test_a_match_without_minutes_says_why_instead_of_inventing_them(world) -> None:

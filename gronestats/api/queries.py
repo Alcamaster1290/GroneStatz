@@ -831,7 +831,7 @@ def match_stints(release: Release, match_id: int) -> dict[str, Any]:
     """Quién jugó en cada equipo, desde qué minuto y hasta cuál (``minute_in`` 0 es titular; ``minute_out`` nulo es hasta el final), para ponerlo junto al impulso.
 
     ``changes`` agrupa por lado y minuto a los que entran y a los que salen (``approx`` si alguno es estimado); una expulsión no es un cambio y va en ``reds``. ``source`` es
-    «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar unos minutos); ``review`` marca lo que la ficha contradice."""
+    «sofascore» (minuto exacto de los incidentes de SofaScore; manda donde existen), «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar unos minutos); ``review`` marca lo que la ficha contradice."""
     row = _match_row(release, match_id)
     base = _match_base(release, row)
     frame = release.q(
@@ -840,7 +840,7 @@ def match_stints(release: Release, match_id: int) -> dict[str, Any]:
         [match_id],
     )
     if frame.empty:
-        return {**base, "available": False, "missing_reason": "no_data", "sources": {"dechalaca": 0, "estimado": 0, "review": 0}, "players": {"home": [], "away": []}, "changes": [], "reds": []}
+        return {**base, "available": False, "missing_reason": "no_data", "sources": {"sofascore": 0, "dechalaca": 0, "estimado": 0, "review": 0}, "players": {"home": [], "away": []}, "changes": [], "reds": []}
     sides = {int(row["home_id"]): "home", int(row["away_id"]): "away"}
     players: dict[str, list[dict[str, Any]]] = {"home": [], "away": []}
     events: dict[tuple[int, str], dict[str, Any]] = {}
@@ -866,7 +866,7 @@ def match_stints(release: Release, match_id: int) -> dict[str, Any]:
     counts = frame["source"].value_counts()
     return {
         **base, "available": True, "missing_reason": None,
-        "sources": {"dechalaca": int(counts.get("dechalaca", 0)), "estimado": int(counts.get("estimado", 0)), "review": int(frame["review"].sum())},
+        "sources": {"sofascore": int(counts.get("sofascore", 0)), "dechalaca": int(counts.get("dechalaca", 0)), "estimado": int(counts.get("estimado", 0)), "review": int(frame["review"].sum())},
         "players": players, "changes": sorted(events.values(), key=lambda event: (event["minute"], event["side"])), "reds": sorted(reds, key=lambda red: red["minute"]),
     }
 
@@ -978,7 +978,7 @@ def _career_stats(seasons_list: list[dict[str, Any]]) -> dict[str, Any] | None:
 def player_profile(release: Release, player_id: int, season: int | None, career: bool = False) -> dict[str, Any]:
     """Ficha del jugador por temporada. ``career`` suma todas en ``season_stats`` (con ``season`` ``None`` y ``scope`` «career»); ``selected_season`` es ``None`` en ese caso.
 
-    ``yellow_cards`` y ``red_cards`` salen de ``player_stints``, es decir, de las fichas de DeChalaca (cobertura de ~95 % de los partidos): solo se suman las filas con ``yellows`` no nulo
+    ``yellow_cards`` y ``red_cards`` salen de ``player_stints``: de los incidentes de SofaScore donde los hay (manda) y de las fichas de DeChalaca (~95 % de los partidos) en el resto. Solo se suman las filas con ``yellows`` no nulo
     (nulo si no hay ficha o la pareja es dudosa) y la roja es ``exit_reason`` «expulsion» en esas mismas filas. Si el jugador no tiene ninguna fila con dato en la temporada, ambos son
     ``None``: no se muestra un cero que nadie midió. Un jugador con ficha y sin tarjetas sí tiene 0."""
     player = _player_row(release, player_id)
