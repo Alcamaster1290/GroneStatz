@@ -2,6 +2,7 @@ import {
   aggregateLabel,
   ATTRIBUTION,
   clubHref,
+  getOptional,
   compMatchesParams,
   competitionHref,
   defaultPhase,
@@ -152,5 +153,24 @@ describe("etiquetas de dato", () => {
   it("la atribución nombra a DeChalaca y la web nunca nombra a la otra fuente", () => {
     expect(ATTRIBUTION).toMatch(/DeChalaca/);
     for (const text of [ATTRIBUTION, NO_DATA, gapCategoryLabel("retiro"), gapCategoryLabel("no_disponible_en_origen")]) expect(text.toLowerCase()).not.toContain("sofascore");
+  });
+});
+
+describe("getOptional", () => {
+  const original = global.fetch;
+  afterEach(() => {
+    global.fetch = original;
+  });
+  it("devuelve los datos si la API responde", async () => {
+    global.fetch = jest.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ a: 1 }) }) as unknown as typeof fetch;
+    expect(await getOptional("/v1/competiciones")).toEqual({ a: 1 });
+  });
+  it("devuelve null con la API apagada, un 404 o un 500 (la sección simplemente no aparece)", async () => {
+    global.fetch = jest.fn().mockRejectedValue(new TypeError("fetch failed")) as unknown as typeof fetch;
+    expect(await getOptional("/v1/competiciones")).toBeNull();
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 404, json: async () => ({ detail: "competiciones no disponibles" }) }) as unknown as typeof fetch;
+    expect(await getOptional("/v1/competiciones")).toBeNull();
+    global.fetch = jest.fn().mockResolvedValue({ ok: false, status: 500, json: async () => ({}) }) as unknown as typeof fetch;
+    expect(await getOptional("/v1/competiciones")).toBeNull();
   });
 });

@@ -3,16 +3,28 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { ShortlistLink } from "@/components/Shortlist";
-import { contextSeason, type NavSeason, navItems, sectionOf } from "@/lib/nav";
+import { type CompNavIndex, competitionNavItems, contextSeason, type NavSeason, navItems, sectionOf } from "@/lib/nav";
 
 const BASE = "hover:text-ink";
 const ACTIVE = "font-semibold text-ink underline decoration-accent decoration-2 underline-offset-8";
 
-/** Menú principal: marca la sección donde estás y lleva la temporada que miras, no siempre la última. */
-export default function HeaderNav({ seasons }: { seasons: NavSeason[] }) {
+/** Menú principal: marca la sección donde estás y lleva la temporada que miras, no siempre la última. Bajo Liga 2 y Liga 3 es el reducido (Tabla, Partidos, Estado). */
+export default function HeaderNav({ seasons, competitions }: { seasons: NavSeason[]; competitions: CompNavIndex | null }) {
   const pathname = usePathname() ?? "/";
   const search = useSearchParams();
   const query = search ?? new URLSearchParams();
+  const reduced = competitions ? competitionNavItems(pathname, competitions) : null;
+  if (reduced) {
+    return (
+      <nav aria-label="Principal" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
+        {reduced.map((item) => (
+          <Link key={item.key} href={item.href} aria-current={item.active ? "page" : undefined} className={item.active ? ACTIVE : BASE}>
+            {item.label}
+          </Link>
+        ))}
+      </nav>
+    );
+  }
   const items = navItems(pathname, query, seasons);
   const onStatus = sectionOf(pathname) === "estado";
   return (

@@ -1,4 +1,4 @@
-import type { CompetitionsIndex, Liga } from "@/lib/competitionTypes";
+import type { Liga } from "@/lib/competitionTypes";
 import { href } from "@/lib/query";
 
 export type Section = "liga" | "partidos" | "jugadores" | "comparador" | "simulador" | "estado";
@@ -68,7 +68,7 @@ export interface CompNavItem {
 }
 
 /** Menú reducido bajo Liga 2 y Liga 3 (D7): Tabla, Partidos y Estado de los datos. `null` fuera de ellas o si la liga no está en el índice. */
-export function competitionNavItems(pathname: string, competitions: CompetitionsIndex): CompNavItem[] | null {
+export function competitionNavItems(pathname: string, competitions: CompNavIndex): CompNavItem[] | null {
   const liga = ligaOf(pathname);
   const info = liga ? competitions.ligas.find((item) => item.liga === liga) : undefined;
   if (!liga || !info || info.temporadas.length === 0) return null;
@@ -81,4 +81,9 @@ export function competitionNavItems(pathname: string, competitions: Competitions
     { key: "partidos", label: "Partidos", href: `/${liga}/${season}/partidos`, active: inMatches },
     { key: "estado", label: "Estado de los datos", href: "/estado", active: false },
   ];
+}
+
+/** Lo mínimo del índice de competiciones que necesita el encabezado (se pasa al cliente: sin fases ni cifras). */
+export interface CompNavIndex {
+  ligas: { liga: Liga; nombre: string; temporadas: { season: number }[] }[];
 }
