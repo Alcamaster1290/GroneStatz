@@ -879,7 +879,7 @@ def flag_ahead_of_role(players: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Marca con ``ahead_of_role`` al defensa declarado que es el punto más adelantado de su equipo (el más largo, ``x`` máximo, entre los de campo): un defensa que
     llega más lejos que todos los demás jugó de atacante como mínimo. Solo cuenta con ``AHEAD_MIN_POINTS`` toques y ``AHEAD_MIN_MINUTES`` minutos, porque el promedio de un
     tramo corto no dice dónde jugó. El arquero no es candidato y un empate en lo más adelantado no marca a nadie. Un medio o un delantero adelantado es lo normal. No cambia el orden."""
-    outfield = [item for item in players if item.get("position") != "G" and item.get("x") is not None and item["x"] == item["x"]]  # sin x (o NaN) no hay dónde jugó
+    outfield = [item for item in players if item.get("position") != "G" and _has_x(item)]  # sin x (o NaN) no hay dónde jugó
     front = max(outfield, key=lambda item: item["x"], default=None)
     flagged = None
     if front is not None and front.get("position") == "D" and sum(1 for item in outfield if item["x"] == front["x"]) == 1:
@@ -887,6 +887,31 @@ def flag_ahead_of_role(players: list[dict[str, Any]]) -> list[dict[str, Any]]:
         if points is not None and minutes is not None and points >= AHEAD_MIN_POINTS and minutes >= AHEAD_MIN_MINUTES:
             flagged = front["player_id"]
     return [{**item, "ahead_of_role": item["player_id"] == flagged} for item in players]
+
+
+def _has_x(item: dict[str, Any]) -> bool:
+    return item.get("x") is not None and item["x"] == item["x"]
+
+
+def flag_behind_defense(players: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Marca con ``behind_defense`` al delantero declarado cuya posición media queda por detrás de la línea de defensas de su equipo (la media de ``x`` de sus defensas, que
+    deben ser al menos dos). Con los mismos toques y minutos que ``flag_ahead_of_role``. Los datos no dicen si fue un falso 9, un mediocentro ofensivo o una posición mal declarada: solo que no jugó
+    de delantero. Solo se juzga a los delanteros; un medio o un defensa por detrás de esa línea no se marca."""
+    defenders = [item["x"] for item in players if item.get("position") == "D" and _has_x(item)]
+    line = sum(defenders) / len(defenders) if len(defenders) >= 2 else None
+
+    def behind(item: dict[str, Any]) -> bool:
+        if line is None or item.get("position") != "F" or not _has_x(item):
+            return False
+        points, minutes = item.get("points_count"), item.get("minutes")
+        return points is not None and minutes is not None and points >= AHEAD_MIN_POINTS and minutes >= AHEAD_MIN_MINUTES and item["x"] < line
+
+    return [{**item, "behind_defense": behind(item)} for item in players]
+
+
+def flag_role_mismatch(players: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Las dos marcas de una posición media que no cuadra con la declarada: ``ahead_of_role`` (un defensa que fue lo más adelantado) y ``behind_defense`` (un delantero por detrás de los defensas)."""
+    return flag_behind_defense(flag_ahead_of_role(players))
 
 
 def match_positions(release: Release, match_id: int) -> dict[str, Any]:
@@ -913,7 +938,7 @@ def match_positions(release: Release, match_id: int) -> dict[str, Any]:
             chosen, strategy = team, "sin datos"
         chosen = chosen.sort_values(["x", "player_id"], kind="mergesort")
         players = [{**item, "x": round(float(item["x"]), 2), "y": round(float(item["y"]), 2)} for item in records(chosen.drop(columns=["team_id", "is_starter"]))]
-        sides[name] = {"strategy": strategy, "players": flag_ahead_of_role(players)}
+        sides[name] = {"strategy": strategy, "players": flag_role_mismatch(players)}
     available = any(side["players"] for side in sides.values())
     return {**base, "available": available, "missing_reason": None if available else "no_data", "home": sides["home"], "away": sides["away"]}
 

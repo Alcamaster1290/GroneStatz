@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from gronestats.api.queries import flag_ahead_of_role
+from gronestats.api.queries import flag_ahead_of_role, flag_behind_defense, flag_role_mismatch
 
 
 def _player(player_id: int, position: str, x: float, points: int | None = 40, minutes: int | None = 90) -> dict:
@@ -47,3 +47,49 @@ def test_a_player_without_a_position_x_is_ignored_instead_of_breaking_the_rule()
     team = [_player(1, "G", 9), {**_player(2, "D", 0), "x": None}, _player(3, "D", 71), _player(4, "F", 60)]
 
     assert _flags(team) == {1: False, 2: False, 3: True, 4: False}
+
+
+# --- el delantero declarado que quedó por detrás de la línea de defensas ------------------------------------------------
+
+
+def _behind(players: list[dict]) -> dict[int, bool]:
+    return {item["player_id"]: item["behind_defense"] for item in flag_behind_defense(players)}
+
+
+def test_a_declared_forward_behind_the_mean_line_of_the_defenders_is_flagged() -> None:
+    team = [_player(1, "G", 9), _player(2, "D", 40), _player(3, "D", 44), _player(4, "D", 42), _player(5, "M", 55), _player(6, "F", 30), _player(7, "F", 66)]
+
+    assert _behind(team) == {1: False, 2: False, 3: False, 4: False, 5: False, 6: True, 7: False}  # solo el delantero 6, a 12 de la línea (42)
+
+
+def test_only_a_forward_is_flagged_never_a_midfielder_or_a_defender_behind_the_line() -> None:
+    team = [_player(1, "G", 9), _player(2, "D", 40), _player(3, "D", 44), _player(4, "M", 20), _player(5, "D", 30)]
+
+    assert not any(_behind(team).values())
+
+
+def test_a_forward_ahead_of_or_on_the_line_is_not_flagged() -> None:
+    assert not any(_behind([_player(1, "D", 40), _player(2, "D", 44), _player(3, "F", 42)]).values())  # justo en la línea
+    assert not any(_behind([_player(1, "D", 40), _player(2, "D", 44), _player(3, "F", 60)]).values())
+
+
+def test_a_short_stint_or_a_team_without_a_defensive_line_is_not_judged() -> None:
+    defenders = [_player(1, "D", 40), _player(2, "D", 44)]
+    assert _behind([*defenders, _player(3, "F", 20, points=10)])[3] is False
+    assert _behind([*defenders, _player(3, "F", 20, minutes=20)])[3] is False
+    assert _behind([*defenders, _player(3, "F", 20, minutes=None)])[3] is False
+    assert _behind([_player(1, "D", 40), _player(2, "F", 20)])[2] is False  # con un solo defensa no hay línea
+
+
+def test_the_goalkeeper_does_not_count_for_the_line_and_a_missing_x_is_ignored() -> None:
+    team = [_player(1, "G", 5), _player(2, "D", 40), _player(3, "D", 44), {**_player(4, "D", 0), "x": None}, _player(5, "F", 30)]
+
+    assert _behind(team)[5] is True and _behind(team)[1] is False
+
+
+def test_both_marks_come_together_and_do_not_mix() -> None:
+    team = [_player(1, "G", 9), _player(2, "D", 80), _player(3, "D", 40), _player(4, "F", 20), _player(5, "M", 50)]
+    result = {item["player_id"]: (item["ahead_of_role"], item["behind_defense"]) for item in flag_role_mismatch(team)}
+
+    assert result[2] == (True, False) and result[4] == (False, True) and result[3] == (False, False)
+    assert [item["player_id"] for item in flag_role_mismatch(team)] == [1, 2, 3, 4, 5]
