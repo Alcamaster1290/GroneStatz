@@ -1,5 +1,5 @@
 import { getJsonSafe } from "@/lib/api";
-import type { CompGroup, CompPhase, Liga, SeriesAggregate } from "@/lib/competitionTypes";
+import type { CompGroup, CompPhase, CompetitionsIndex, Liga, SeriesAggregate } from "@/lib/competitionTypes";
 import { isoDay } from "@/lib/matches";
 import { first, type RawSearch } from "@/lib/players";
 import { href, type Params } from "@/lib/query";
@@ -17,6 +17,12 @@ export function isLiga(value: string | undefined | null): value is Liga {
 }
 
 /** Tabla y series de una temporada; `fase` solo si no es la de por defecto. */
+/** La temporada más reciente de una liga en el índice de competiciones; `null` si no tiene ninguna. */
+export function latestSeason(index: CompetitionsIndex, liga: Liga): number | null {
+  const seasons = index.ligas.find((item) => item.liga === liga)?.temporadas.map((item) => item.season) ?? [];
+  return seasons.length ? Math.max(...seasons) : null;
+}
+
 export function competitionHref(liga: Liga, season: number, fase?: string): string {
   return href(`/${liga}/${season}`, { fase });
 }

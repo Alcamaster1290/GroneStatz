@@ -1,23 +1,4 @@
-import {
-  aggregateLabel,
-  clubHref,
-  DRAFT_NOTICE,
-  gapKindLabel,
-  RATING_SCALE,
-  getOptional,
-  compMatchesParams,
-  competitionHref,
-  defaultPhase,
-  gapCategoryLabel,
-  isLiga,
-  matchHref,
-  matchesHref,
-  minutesLabel,
-  NO_DATA,
-  parseCompMatchesView,
-  ratingLabel,
-  scrub,
-} from "./competitions";
+import { DRAFT_NOTICE, NO_DATA, RATING_SCALE, aggregateLabel, clubHref, compMatchesParams, competitionHref, defaultPhase, gapCategoryLabel, gapKindLabel, getOptional, isLiga, latestSeason, matchHref, matchesHref, minutesLabel, parseCompMatchesView, ratingLabel, scrub } from "./competitions";
 import type { CompGroup, CompPhase, SeriesAggregate } from "./competitionTypes";
 
 describe("isLiga", () => {
@@ -187,5 +168,22 @@ describe("scrub", () => {
     expect(scrub("Ver https://DeChalaca.com/x")).not.toMatch(/dechalaca/i);
     expect(scrub(null)).toBe("");
     expect(scrub("FC San Marcos se retiró")).toBe("FC San Marcos se retiró");
+  });
+});
+
+describe("latestSeason", () => {
+  const index = {
+    release_id: "r", schema_version: "1.0.0", draft: false, data_as_of: null, fuente: { nombre: "", url: "" },
+    ligas: [
+      { liga: "liga-2", nombre: "Liga 2", temporadas: [{ season: 2024 }, { season: 2026 }, { season: 2025 }] },
+      { liga: "liga-3", nombre: "Liga 3", temporadas: [] },
+    ],
+  } as never;
+  it("es la temporada más reciente de la liga, venga en el orden que venga", () => {
+    expect(latestSeason(index, "liga-2")).toBe(2026);
+  });
+  it("es null si la liga no tiene temporadas (o no está en el índice)", () => {
+    expect(latestSeason(index, "liga-3")).toBeNull();
+    expect(latestSeason({ ...(index as object), ligas: [] } as never, "liga-2")).toBeNull();
   });
 });
