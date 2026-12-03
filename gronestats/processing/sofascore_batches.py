@@ -11,6 +11,8 @@ Uso (siempre con la sesion visible de Chrome de ``sofascore_session``):
     py -3.11 -m gronestats.processing.sofascore_batches momentum --season 2025 --batch-size 10 --pause 10
     py -3.11 -m gronestats.processing.sofascore_batches team-stats|average-positions|shotmap --season 2022   # hojas que faltan
     py -3.11 -m gronestats.processing.sofascore_batches lineups --season 2026    # formacion declarada y titulares -> raw/lineups.jsonl
+    py -3.11 -m gronestats.processing.sofascore_batches incidents --season 2026 --match-ids 17621354   # prueba de UN partido -> raw/incidents.jsonl
+    py -3.11 -m gronestats.processing.sofascore_batches incidents --season 2026    # tarjetas, cambios y goles con minuto, una llamada por partido
     py -3.11 -m gronestats.processing.sofascore_batches player-images --season 2026   # fotos que faltan -> gronestats/images/players
     py -3.11 -m gronestats.processing.sofascore_batches fixtures --season 2022      # listado: fecha, estado y estadio
     py -3.11 -m gronestats.processing.sofascore_batches apply-fixtures --season 2022  # sin red: lo vuelca en 0_Matches.xlsx
@@ -514,6 +516,77 @@ def pending_lineups(master: pd.DataFrame, ledger: Ledger, *, retry_empty: bool =
     return [match_id for match_id in _match_ids(master) if match_id not in skip]
 
 
+INCIDENT_TYPES = ("card", "substitution", "goal")
+
+
+def _player_ref(item: object, key: str) -> dict[str, Any]:
+    value = item.get(key) if isinstance(item, dict) else None
+    return value if isinstance(value, dict) else {}
+
+
+def parse_incidents(payload: object) -> list[dict[str, Any]] | None:
+    """De ``/event/{id}/incidents`` solo tarjetas, cambios y goles, normalizados; el resto de tipos se ignora.
+
+    ADVERTENCIA: la estructura esta basada en el formato publico conocido y aun no se confirmo con una respuesta real;
+    la prueba de un partido (``--match-ids``) debe confirmarla. Se espera ``{"incidents": [...]}`` con elementos:
+      - tarjeta:  ``{"incidentType": "card", "incidentClass": "yellow"|"red"|"yellowRed", "time": 37, "addedTime": 2?,
+                    "isHome": true, "player": {"id", "name", "shortName"}, "reason"?}``
+      - cambio:   ``{"incidentType": "substitution", "time": 70, "isHome": false, "playerIn": {...}, "playerOut": {...}, "injury"?}``
+      - gol:      ``{"incidentType": "goal", "incidentClass": "regular"|"ownGoal"|"penalty", "time": 12, "isHome": true,
+                    "player": {...}, "assist1": {...}?}``
+      - ignorados: period, injuryTime, varDecision, inGamePenalty y cualquier otro tipo.
+    Cada incidente guardado: ``{"type", "class", "minute", "added_time", "is_home", "player_id", "player_name",
+    "player_in_id", "player_out_id", "assist_id"}``; un campo ausente queda en ``None``. Devuelve ``[]`` si no hay
+    incidentes de esos tipos y ``None`` si la respuesta no tiene la lista ``incidents``."""
+    if not isinstance(payload, dict) or not isinstance(payload.get("incidents"), list):
+        return None
+    parsed: list[dict[str, Any]] = []
+    for item in payload["incidents"]:
+        if not isinstance(item, dict) or item.get("incidentType") not in INCIDENT_TYPES:
+            continue
+        player = _player_ref(item, "player")
+        parsed.append(
+            {
+                "type": item["incidentType"],
+                "class": item.get("incidentClass"),
+                "minute": item.get("time"),
+                "added_time": item.get("addedTime"),
+                "is_home": item.get("isHome"),
+                "player_id": player.get("id"),
+                "player_name": player.get("shortName") or player.get("name"),
+                "player_in_id": _player_ref(item, "playerIn").get("id"),
+                "player_out_id": _player_ref(item, "playerOut").get("id"),
+                "assist_id": _player_ref(item, "assist1").get("id"),
+            }
+        )
+    return parsed
+
+
+def make_incidents_processor(*, url_for: Callable[[int], str], guard: BlockGuard, sink: Callable[[dict[str, Any]], None]) -> Callable[[int], dict[str, Any]]:
+    """Una llamada por partido. Un 404 o una lista sin incidentes deja el partido como 'vacio' (no es un error) y no guarda nada."""
+
+    def process(match_id: int) -> dict[str, Any]:
+        response = guard(url_for(match_id))
+        if guard.tripped:
+            return {"status": "bloqueado"}
+        if error_code(response) is not None:
+            return {"status": "vacio", "note": "SofaScore no trae incidentes de este partido (404)"}
+        incidents = parse_incidents(response)
+        if not incidents:
+            return {"status": "vacio", "note": "la respuesta no trae incidentes"}
+        sink({"match_id": match_id, "incidents": incidents})
+        counts = Counter(item["type"] for item in incidents)
+        return {"status": "ok", "incidents": len(incidents), "cards": counts["card"], "substitutions": counts["substitution"], "goals": counts["goal"]}
+
+    return process
+
+
+def pending_incidents(master: pd.DataFrame, ledger: Ledger, *, retry_empty: bool = False, skip_ids: Iterable[int] = ()) -> list[int]:
+    done = {match_id for match_id, status in ledger.last_status("incidents").items() if status == "ok" or (status == "vacio" and not retry_empty)}
+    skip = done | set(skip_ids)
+    return [match_id for match_id in _match_ids(master) if match_id not in skip]
+
+
 def image_extension(data: bytes) -> str | None:
     """Formato de una imagen por sus primeros bytes (el content-type del servidor no basta); None si no es PNG, JPEG ni WEBP."""
     if data.startswith(b"\x89PNG\r\n\x1a\n"):
@@ -606,7 +679,7 @@ def run_player_images(args: argparse.Namespace, base_dir: Path, batch_size: int,
 
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Scrapeo de SofaScore por tandas, con libro de registro y parada al primer bloqueo.")
-    parser.add_argument("mode", choices=("details", "heatmaps", *SHEET_MODES, "lineups", "player-images", "fixtures", "apply-fixtures"))
+    parser.add_argument("mode", choices=("details", "heatmaps", *SHEET_MODES, "lineups", "incidents", "player-images", "fixtures", "apply-fixtures"))
     parser.add_argument("--league", default="Liga 1 Peru")
     parser.add_argument("--season", type=int, default=2026)
     parser.add_argument("--batch-size", type=int, default=None, help="Partidos por tanda (details: 5, heatmaps: 3).")
@@ -621,7 +694,7 @@ def build_parser() -> argparse.ArgumentParser:
     return parser
 
 
-BATCH_DEFAULTS = {"details": (5, 20.0), "heatmaps": (3, 45.0), "lineups": (20, 10.0), "player-images": (20, 10.0), **{mode: (10, 10.0) for mode in SHEET_MODES}}
+BATCH_DEFAULTS = {"details": (5, 20.0), "heatmaps": (3, 45.0), "lineups": (20, 10.0), "incidents": (20, 10.0), "player-images": (20, 10.0), **{mode: (10, 10.0) for mode in SHEET_MODES}}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -654,7 +727,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"fixtures {args.season}: un listado paginado (unas {1 + len(master) // 30 + 1} llamadas), sin consultar partido por partido.")
     elif args.match_ids:
         pending = [int(token) for token in args.match_ids.split(",") if token.strip()]
-    elif args.mode in {"details", "lineups"}:
+    elif args.mode in {"details", "lineups", "incidents"}:
         # Un partido que el listado no marca como terminado (resultado administrativo, aplazado) no tiene datos en origen.
         administrative: set[int] = set()
         if fixtures_path.exists():
@@ -662,6 +735,8 @@ def main(argv: list[str] | None = None) -> int:
             administrative = set(listing.loc[listing["estado"] != "finished", "match_id"].astype(int)) & set(_match_ids(master))
         if args.mode == "details":
             pending = pending_details(master, paths.raw_details_dir, ledger, retry_empty=args.retry_empty, skip_ids=administrative)
+        elif args.mode == "incidents":
+            pending = pending_incidents(master, ledger, retry_empty=args.retry_empty, skip_ids=administrative)
         else:
             pending = pending_lineups(master, ledger, retry_empty=args.retry_empty, skip_ids=administrative)
         if administrative and not args.dry_run:
@@ -722,12 +797,17 @@ def main(argv: list[str] | None = None) -> int:
             url_for=lambda match_id: f"{sofascore_module.API_PREFIX}/event/{match_id}/lineups", guard=guard, sink=JsonlStore(paths.raw_dir / "lineups.jsonl").append
         )
         progress = PROGRESS_STATUSES | {"vacio"}  # un 404 es dato ausente en origen; un bloqueo real corta por el guard
+    elif args.mode == "incidents":
+        process = make_incidents_processor(
+            url_for=lambda match_id: f"{sofascore_module.API_PREFIX}/event/{match_id}/incidents", guard=guard, sink=JsonlStore(paths.raw_dir / "incidents.jsonl").append
+        )
+        progress = PROGRESS_STATUSES | {"vacio"}
     else:
         spec = SHEETS[SHEET_MODES[args.mode]]
         process = make_sheet_processor(spec, details_dir=paths.raw_details_dir, client=data_loader_unprep.sofascore, guard=guard)
         progress = PROGRESS_STATUSES | {"vacio"}  # un 404 es dato ausente en origen; un bloqueo real corta por el guard
 
-    ledger_mode = args.mode if args.mode in {"details", "heatmaps", "lineups"} else SHEET_MODES[args.mode]
+    ledger_mode = args.mode if args.mode in {"details", "heatmaps", "lineups", "incidents"} else SHEET_MODES[args.mode]
     summary = run_batches(pending, process, mode=ledger_mode, guard=guard, ledger=ledger, batch_size=batch_size, pause_seconds=pause, max_consecutive_failures=args.max_failures, progress_statuses=progress)
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     return 2 if summary["stop_reason"] else 0

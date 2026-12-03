@@ -7,7 +7,12 @@ import pandas as pd
 import pytest
 
 from gronestats.processing.sofascore_batches import (
+    BATCH_DEFAULTS,
     BlockGuard,
+    build_parser,
+    make_incidents_processor,
+    parse_incidents,
+    pending_incidents,
     Ledger,
     ScrapeBlocked,
     JsonlStore,
@@ -717,6 +722,98 @@ def test_pending_lineups_skips_done_and_empty_matches_and_the_given_ids(tmp_path
 
     assert pending_lineups(master, ledger, skip_ids={5}) == [3, 4]  # el error se reintenta
     assert pending_lineups(master, ledger, retry_empty=True) == [2, 3, 4, 5]  # lo ya resuelto con datos no se vuelve a pedir
+
+
+def _player(player_id: int, name: str = "Nombre Largo") -> dict:
+    return {"id": player_id, "name": name, "shortName": name.split()[0]}
+
+
+def _incidents_payload() -> dict:
+    return {
+        "incidents": [
+            {"incidentType": "period", "text": "HT", "time": 45},
+            {"incidentType": "card", "incidentClass": "yellow", "time": 37, "addedTime": 2, "isHome": True, "player": _player(10, "Ana Uno"), "reason": "Foul"},
+            {"incidentType": "card", "incidentClass": "red", "time": 80, "isHome": False, "player": _player(11, "Beto Dos")},
+            {"incidentType": "card", "incidentClass": "yellowRed", "time": 88, "isHome": True, "player": _player(12, "Carlos Tres")},
+            {"incidentType": "substitution", "time": 70, "isHome": False, "playerIn": _player(21), "playerOut": _player(22), "injury": False},
+            {"incidentType": "goal", "incidentClass": "regular", "time": 12, "isHome": True, "player": _player(10), "assist1": _player(13)},
+            {"incidentType": "goal", "incidentClass": "penalty", "time": 55, "isHome": False, "player": _player(11)},
+            {"incidentType": "goal", "incidentClass": "ownGoal", "time": 60, "isHome": True, "player": _player(14)},
+            {"incidentType": "varDecision", "time": 61, "isHome": True},
+            {"incidentType": "injuryTime", "time": 90, "addedTime": 4},
+            {"incidentType": "inGamePenalty", "time": 62, "isHome": False},
+        ]
+    }
+
+
+def test_parse_incidents_maps_cards_substitutions_and_goals_and_ignores_the_rest() -> None:
+    incidents = parse_incidents(_incidents_payload())
+    assert [(i["type"], i["class"], i["minute"], i["added_time"], i["is_home"]) for i in incidents] == [
+        ("card", "yellow", 37, 2, True),
+        ("card", "red", 80, None, False),
+        ("card", "yellowRed", 88, None, True),
+        ("substitution", None, 70, None, False),
+        ("goal", "regular", 12, None, True),
+        ("goal", "penalty", 55, None, False),
+        ("goal", "ownGoal", 60, None, True),
+    ]
+    yellow, _, _, sub, goal = incidents[:5]
+    assert (yellow["player_id"], yellow["player_name"]) == (10, "Ana")  # shortName tiene prioridad, como en lineups
+    assert (sub["player_in_id"], sub["player_out_id"], sub["player_id"]) == (21, 22, None)
+    assert (goal["assist_id"], goal["player_id"]) == (13, 10)
+    assert incidents[1]["assist_id"] is None
+
+
+def test_parse_incidents_is_tolerant_to_missing_fields_and_bad_payloads() -> None:
+    assert parse_incidents({"incidents": [{"incidentType": "card"}]}) == [
+        {"type": "card", "class": None, "minute": None, "added_time": None, "is_home": None, "player_id": None, "player_name": None, "player_in_id": None, "player_out_id": None, "assist_id": None}
+    ]
+    assert parse_incidents({"incidents": []}) == []
+    assert parse_incidents({"incidents": "x"}) is None
+    assert parse_incidents({"otra": 1}) is None
+    assert parse_incidents("no es un diccionario") is None
+    assert parse_incidents({"incidents": [None, 3, {"incidentType": "period"}]}) == []
+
+
+def test_incidents_processor_stores_records_and_treats_empty_as_vacio_not_error(tmp_path: Path) -> None:
+    store = JsonlStore(tmp_path / "raw" / "incidents.jsonl")
+    guard, requested = _guard_with(
+        {"u/1": _incidents_payload(), "u/2": {"incidents": []}, "u/3": {"error": {"code": 404}}, "u/4": {"error": {"code": 403, "reason": "Forbidden"}}, "u/5": {"error": "challenge"}}
+    )
+    process = make_incidents_processor(url_for=lambda match_id: f"u/{match_id}", guard=guard, sink=store.append)
+
+    ok = process(1)
+    empty = process(2)
+    missing = process(3)
+    blocked = process(4)
+
+    assert ok == {"status": "ok", "incidents": 7, "cards": 3, "substitutions": 1, "goals": 3}
+    assert empty["status"] == "vacio" and missing["status"] == "vacio"
+    assert blocked == {"status": "bloqueado"}
+    assert process(5) == {"status": "bloqueado"}  # ya cortado: no llama
+    assert "u/5" not in requested
+    records = store.records()
+    assert [record["match_id"] for record in records] == [1]
+    assert records[0]["incidents"][0]["is_home"] is True and records[0]["incidents"][0]["class"] == "yellow"
+    assert requested[:4] == ["u/1", "u/2", "u/3", "u/4"]
+
+
+def test_pending_incidents_skips_done_and_empty_and_ignores_other_modes(tmp_path: Path) -> None:
+    ledger = Ledger(tmp_path / "ledger.jsonl")
+    ledger.append(mode="incidents", match_id=1, status="ok")
+    ledger.append(mode="incidents", match_id=2, status="vacio")
+    ledger.append(mode="incidents", match_id=3, status="error")
+    ledger.append(mode="lineups", match_id=4, status="ok")  # otro modo: no cuenta
+    master = _master([1, 2, 3, 4, 5])
+
+    assert pending_incidents(master, ledger, skip_ids={5}) == [3, 4]
+    assert pending_incidents(master, ledger, retry_empty=True) == [2, 3, 4, 5]
+
+
+def test_incidents_mode_accepts_match_ids_and_limit_in_the_parser() -> None:
+    args = build_parser().parse_args(["incidents", "--season", "2026", "--match-ids", "17621354", "--limit", "1"])
+    assert (args.mode, args.match_ids, args.limit) == ("incidents", "17621354", 1)
+    assert BATCH_DEFAULTS["incidents"] == (20, 10.0)
 
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
