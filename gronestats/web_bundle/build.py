@@ -98,7 +98,7 @@ def build_final_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
             continue
         names = raw["tournament"].astype(str)
         # hasta 2025 la fuente las llama «Grand Final»; en 2026 «Playoffs» (sin los de ascenso y descenso)
-        raw = raw[names.str.contains("grand final", case=False) | (names.str.contains(r"play[- ]?offs?", case=False) & ~names.str.contains("relegation|promotion", case=False))].copy()
+        raw = raw[(names.str.contains("grand final", case=False) | names.str.contains(r"play[- ]?offs?", case=False)) & ~names.str.contains("relegation|promotion", case=False)].copy()
         if raw.empty:
             continue
         raw["season"] = season
