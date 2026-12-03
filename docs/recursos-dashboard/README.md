@@ -24,6 +24,7 @@ Carpeta de apoyo creada el **2026-11-25**: reúne en un solo sitio lo que hace f
 | [`dechalaca-catalogo.md`](dechalaca-catalogo.md) | Catálogo de competiciones de dechalaca (Liga 1, 2 y 3): de dónde salió, cómo se nombran las fases, huecos por confirmar y las irregularidades del sitio (paginadores, fichas archivadas en otra carpeta, marcadores con guion largo) |
 | [`dechalaca-normalizacion.md`](dechalaca-normalizacion.md) | Normalización de lo extraído de dechalaca: claves de partido, jugador y técnico, nombres de club, marcadores verificados, correcciones automáticas de la hoja y comprobaciones de calidad |
 | [`ligas-2-y-3-estructura-wikipedia.md`](ligas-2-y-3-estructura-wikipedia.md) | Cómo se arman los grupos y los playoffs de Liga 2 (2020-2026) y Liga 3 (2025-2026) según Wikipedia, y qué partidos faltan en lo descargado y por qué |
+| [`ligas-2-y-3-web.md`](ligas-2-y-3-web.md) | Guía de Liga 2 y Liga 3 en la web: rutas, bundle propio y cómo construirlo, CSV de apoyo, variables de la API y reglas de publicación (fase 0) |
 | [`enlaces.md`](enlaces.md) | Enlaces verificados: galería de mplsoccer, datos y modelos, web, stack y tus repos con estrella |
 | [`literatura/`](literatura/README.md) | Notas de la documentación de football-docs (nutmeg.withqwerty.com): coordenadas entre proveedores, xG y valoración de acciones, y estadísticas de scouting contra la capa de televisión |
 | [`CHECKLIST-CALIDAD.md`](CHECKLIST-CALIDAD.md) | Lista de comprobación para dar una pantalla por terminada |
