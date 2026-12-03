@@ -82,6 +82,14 @@ def test_a_card_without_player_or_with_negative_minute_is_staff_and_touches_nobo
     assert (rows[1]["yellows"], rows[2]["yellows"]) == (0, 0) and notes == [] and not rows[1]["review"]
 
 
+def test_a_negative_minute_card_with_a_player_id_is_bench_and_counts_for_nobody() -> None:
+    # visto en datos reales (15536574, 15714346): tarjeta con minuto -5 y player_id de alguien del banquillo
+    team = sofa((1, 1, True, 90),)
+    frame, notes = from_incidents(team, [card(-5, 1, "yellow"), card(-5, 1, "red")])
+    row = by_player(frame)[1]
+    assert row["yellows"] == 0 and nan(row["minute_out"]) and not row["review"] and notes == []
+
+
 def test_a_time_on_the_pitch_that_does_not_match_the_minutes_is_marked_to_check() -> None:
     team = sofa((1, 1, True, 80), (3, 3, False, 30))  # sale al 60' pero SofaScore le da 80; entra al 60' y le da 30
     rows = by_player(from_incidents(team, [sub(60, 1, 3)])[0])

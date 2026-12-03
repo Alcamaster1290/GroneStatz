@@ -40,7 +40,7 @@ def row(world, match_id: int, player_id: int, season: int = 2026) -> pd.Series:
 
 
 def test_the_table_is_in_the_schema_with_one_row_per_player_who_played(world) -> None:
-    assert "player_stints" in TABLES and SCHEMA_VERSION == "1.11.0" and world["manifest"]["schema_version"] == "1.11.0"
+    assert "player_stints" in TABLES and SCHEMA_VERSION == "1.12.0" and world["manifest"]["schema_version"] == "1.12.0"
     played = world["player_match"]
     played = played[played["minutesplayed"].fillna(0) > 0]
     stints = world["stints"]

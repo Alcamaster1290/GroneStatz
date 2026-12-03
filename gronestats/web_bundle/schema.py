@@ -24,7 +24,8 @@ from dataclasses import dataclass
 # 1.9.0: se añade player_stints (minutos de entrada y salida de cada jugador en cada partido: exactos con las fichas de DeChalaca o estimados con los minutos de SofaScore). Cambios compatibles: solo añaden.
 # 1.10.0: player_stints gana ``yellows`` (amarillas del jugador en el partido, de la ficha de DeChalaca). Cambios compatibles: solo añaden.
 # 1.11.0: shot_events gana la ubicación del tiro en la portería (``goal_mouth_y``, ``goal_mouth_z``) y player_pairs puede ganar columnas de la sinergia recalibrada. Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.11.0"
+# 1.12.0: se añade match_incidents (tarjetas, cambios y goles de SofaScore por partido, con minuto efectivo y equipo) y player_stints gana el valor ``sofascore`` en ``source`` (minuto exacto por incidentes, manda sobre la ficha). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.12.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -97,12 +98,19 @@ TABLES: dict[str, TableSpec] = {
     # Posición media de cada jugador en el partido, en el sentido de ataque de su equipo (``average_x``: 0 = arco propio, 100 = arco rival), igual que ``heatmap_points``.
     # Incluye a los titulares y a los que entraron; ``points_count`` son los toques que sostienen el promedio.
     # Minutos de entrada y salida de cada jugador que jugó. ``minute_in`` es 0 para el titular y nulo si no se sabe; ``minute_out`` es nulo si jugó hasta el final; ``minutes`` son los de
-    # SofaScore. ``exit_reason`` es «cambio» o «expulsion». ``source`` es «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar
+    # SofaScore. ``exit_reason`` es «cambio» o «expulsion». ``source`` es «sofascore» (minuto exacto de los incidentes de SofaScore; manda donde existen), «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar
     # unos minutos). ``review`` marca la fila cuya ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). ``yellows`` cuenta las amarillas de la ficha
     # (0 si la ficha no lista ninguna; nulo sin ficha o con la pareja dudosa); la roja es ``exit_reason`` «expulsion».
     "player_stints": TableSpec(
         ("season", "match_id", "player_id", "team_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review", "yellows"),
         ("season", "match_id", "player_id"),
+    ),
+    # Incidentes de SofaScore (``/event/{id}/incidents``) de los partidos descargados (cobertura parcial): ``type`` es card, substitution o goal; ``class`` la clase de SofaScore (yellow, red,
+    # yellowRed, regular, injury...); ``minute`` y ``added_time`` son los de la fuente (45'+8) y ``effective_minute`` su suma; ``team_id`` sale de ``is_home``; ``player_id`` es nulo en el
+    # cambio (usa ``player_in_id`` y ``player_out_id``) y en la tarjeta de un integrante del cuerpo técnico; ``assist_id`` solo en goles; ``is_staff`` es verdadero en la tarjeta sin ``player_id`` (el DT o el cuerpo técnico del equipo: no se atribuye a ningún jugador). ``seq`` es el orden en la fuente.
+    "match_incidents": TableSpec(
+        ("season", "match_id", "seq", "type", "class", "minute", "added_time", "effective_minute", "is_home", "team_id", "player_id", "player_in_id", "player_out_id", "assist_id", "is_staff"),
+        ("season", "match_id", "seq"),
     ),
     "average_positions": TableSpec(("season", "match_id", "player_id", "team_id", "shirt_number", "position", "average_x", "average_y", "points_count", "is_starter"), ("season", "match_id", "player_id")),
     # Probabilidad de campeonar de cada equipo tras cada fecha, con el estado completo del torneo en ese momento (las probabilidades de una fecha suman 1). ``tournament`` es

@@ -27,6 +27,7 @@ from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity, load_player_rows
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
+from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
 from gronestats.analysis.stints import reconcile, repair
 from gronestats.scrapers.dechalaca.mapping import bundle_aliases, load_aliases, match_to_bundle, norm_team
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
@@ -260,7 +261,7 @@ def build_model_runs(analytics_dir: Path) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=list(TABLES["model_runs"].columns))
 
 
-LEDGER_MODE = {"detail": "details", "shots": "shotmap", "heatmaps": "heatmaps", "lineups": "lineups", "momentum": "momentum", "team_stats": "team_stats", "average_positions": "average_positions"}
+LEDGER_MODE = {"detail": "details", "shots": "shotmap", "heatmaps": "heatmaps", "lineups": "lineups", "momentum": "momentum", "team_stats": "team_stats", "average_positions": "average_positions", "incidents": "incidents"}
 GAP_STATE = {"vacio": "missing_from_source", "error": "failed", "bloqueado": "blocked"}  # sin registro (o cualquier otro estado): pending
 
 
@@ -410,10 +411,63 @@ def _dechalaca_tables(data_dir: Path, season: int) -> tuple[pd.DataFrame, pd.Dat
     return pd.read_parquet(folder / "matches.parquet"), pd.read_parquet(folder / "lineups.parquet"), cards
 
 
+def read_incidents(data_dir: Path, season: int) -> dict[int, list[dict]]:
+    """Incidentes de SofaScore de la temporada (``raw/incidents.jsonl``, un registro por partido): ``match_id`` -> incidentes. Si un partido tiene varias líneas vale la última;
+    una línea ilegible o sin lista de incidentes se ignora (la cobertura es parcial: el archivo crece mientras se descarga)."""
+    path = data_dir / str(season) / "raw" / "incidents.jsonl"
+    found: dict[int, list[dict]] = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if not line.strip():
+                continue
+            try:
+                entry = json.loads(line)
+                match_id, items = int(entry["match_id"]), entry["incidents"]
+            except (ValueError, KeyError, TypeError):
+                continue
+            if isinstance(items, list) and items:
+                found[match_id] = [item for item in items if isinstance(item, dict)]
+            else:
+                found.pop(match_id, None)  # la última línea manda, aunque venga vacía
+    return found
+
+
+def build_match_incidents(data_dir: Path, seasons: Iterable[int], matches: pd.DataFrame) -> pd.DataFrame:
+    """Tarjetas, cambios y goles de cada partido con incidentes, en el orden de la fuente (``seq``). ``team_id`` sale de ``is_home`` con el local y el visitante del partido; las
+    tarjetas sin jugador (cuerpo técnico, minuto negativo) se conservan con ``player_id`` nulo. Un partido que no está en ``matches`` no se publica."""
+    sides = {int(row.match_id): (int(row.home_id), int(row.away_id)) for row in matches.itertuples()}
+    rows = []
+    for season in seasons:
+        for match_id, items in read_incidents(data_dir, season).items():
+            if match_id not in sides:
+                continue
+            for seq, item in enumerate(items):
+                home = item.get("is_home")
+                known = isinstance(home, bool)
+                rows.append({
+                    "season": season, "match_id": match_id, "seq": seq, "type": item.get("type"), "class": item.get("class"), "minute": item.get("minute"), "added_time": item.get("added_time"),
+                    "effective_minute": effective_minute(item), "is_home": home if known else None, "team_id": sides[match_id][0 if home else 1] if known else None,
+                    "player_id": item.get("player_id"), "player_in_id": item.get("player_in_id"), "player_out_id": item.get("player_out_id"), "assist_id": item.get("assist_id"),
+                    "is_staff": item.get("type") == "card" and item.get("player_id") is None,
+                })
+    frame = pd.DataFrame(rows, columns=list(TABLES["match_incidents"].columns))
+    for column in ("minute", "added_time", "effective_minute", "player_id", "player_in_id", "player_out_id", "assist_id", "seq"):
+        frame[column] = pd.to_numeric(frame[column], errors="coerce").astype("Int64")
+    frame["is_home"] = frame["is_home"].astype("boolean")
+    frame["is_staff"] = frame["is_staff"].astype(bool)
+    for column in ("type", "class"):
+        frame[column] = frame[column].astype("string")
+    frame["team_id"] = pd.to_numeric(frame["team_id"], errors="coerce")
+    frame["season"] = frame["season"].astype("int64")
+    frame["match_id"] = frame["match_id"].astype("int64")
+    return _typed(frame, "match_incidents").sort_values(["season", "match_id", "seq"]).reset_index(drop=True)
+
+
 def build_player_stints(
     data_dir: Path, seasons: Iterable[int], reference_dir: Path, matches: pd.DataFrame, teams: pd.DataFrame, players: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame,
 ) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Minutos de entrada y salida de cada jugador que jugó: exactos con las fichas de DeChalaca (partido por `match_to_bundle`, jugador por dorsal) y estimados con los minutos
+    """Minutos de entrada y salida de cada jugador que jugó. Manda SofaScore: el equipo y partido con incidentes (``raw/incidents.jsonl``) usa ``analysis/incident_stints.py`` (por ``player_id``).
+    Los demás: exactos con las fichas de DeChalaca (partido por `match_to_bundle`, jugador por dorsal) y estimados con los minutos
     de SofaScore donde no hay ficha o el jugador no cruzó (ver ``analysis/stints.py``). Devuelve ``(player_stints, pendientes)``; lo que no cruza se informa, no se adivina."""
     aliases = {**bundle_aliases(teams), **load_aliases(reference_dir / STINT_ALIASES_FILE)}
     played = player_match[player_match["minutesplayed"].fillna(0) > 0][["season", "match_id", "player_id", "team_id", "minutesplayed"]]
@@ -423,6 +477,8 @@ def build_player_stints(
     pending: list[dict] = []
     for season in seasons:
         sheets = _dechalaca_tables(data_dir, season)
+        incidents = read_incidents(data_dir, season)  # SofaScore manda: el equipo y partido con incidentes no usa la ficha ni el estimado (salvo quien los incidentes no explican)
+        sides = {int(row.match_id): (int(row.home_id), int(row.away_id)) for row in matches[matches["season"] == season].itertuples()}
         sheet_groups: dict[tuple[int, int], pd.DataFrame] = {}
         red_groups: dict[tuple[int, int], pd.DataFrame] = {}
         yellow_groups: dict[tuple[int, int], pd.DataFrame] = {}
@@ -446,6 +502,11 @@ def build_player_stints(
             yellow_groups = {key: group for key, group in locate(yellow_cards).groupby(["match_sofa", "team_sofa"])} if not yellow_cards.empty else {}
         for (match_id, team_id), group in sofa[sofa["season"] == season].groupby(["match_id", "team_id"]):
             key = (int(match_id), int(team_id))
+            if key[0] in incidents and key[0] in sides and key[1] in sides[key[0]]:
+                frame, notes = from_incidents(group, team_incidents(incidents[key[0]], key[1] == sides[key[0]][0]))
+                pieces.append(frame.assign(season=season, match_id=key[0], team_id=key[1]))
+                pending.extend({"season": season, "kind": "incidente", "match_id": key[0], "team_id": key[1], "detalle": f"jugador {note['player_id']}", "motivo": note["motivo"]} for note in notes)
+                continue
             frame, unpaired = reconcile(group, sheet_groups.get(key), red_groups.get(key), yellow_groups.get(key, pd.DataFrame(columns=["jugador"])) if key in sheet_groups else None)
             frame, fixes = repair(frame)  # las filas que la ficha contradice por más de 30 minutos: intercambio, salida omitida, roja inconsistente o degradada
             pending.extend({"season": season, "kind": "corregida", "match_id": key[0], "team_id": key[1], "detalle": f"jugador {fix['player_id']}", "motivo": fix["motivo"]} for fix in fixes)
@@ -677,6 +738,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, detailed), "match_momentum")
     tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, detailed), "average_positions")
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
+    tables["match_incidents"] = build_match_incidents(data_dir, seasons, detailed)
     tables["player_stints"], stints_report = build_player_stints(data_dir, seasons, reference_dir, detailed, tables["teams"], tables["players"], tables["player_match"], tables["average_positions"])
 
     played =matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
@@ -702,7 +764,9 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         "ledger": ledger_summary(data_dir, seasons),
         "stints": {  # calidad de los minutos: cuántas filas son exactas, cuántas estimadas, cuántas se marcan para revisar y cuántos jugadores o fichas no cruzaron
             "exactas": int((tables["player_stints"]["source"] == "dechalaca").sum()), "estimadas": int((tables["player_stints"]["source"] == "estimado").sum()),
-            "revisar": int(tables["player_stints"]["review"].sum()), "corregidas": int((stints_report["kind"] == "corregida").sum()), "pendientes": int((stints_report["kind"] != "corregida").sum()),
+            "sofascore": int((tables["player_stints"]["source"] == "sofascore").sum()), "partidos_con_incidentes": int(tables["match_incidents"]["match_id"].nunique()),
+            "revisar": int(tables["player_stints"]["review"].sum()), "corregidas": int((stints_report["kind"] == "corregida").sum()), "pendientes": int((~stints_report["kind"].isin(["corregida", "incidente"])).sum()),
+            "notas_incidentes": int((stints_report["kind"] == "incidente").sum()),
         },
     }
     stints_report.to_csv(release / STINTS_REPORT_FILE, index=False, encoding="utf-8-sig")

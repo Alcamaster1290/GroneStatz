@@ -41,7 +41,8 @@ def _count_yellows(incidents: list[dict[str, Any]]) -> dict[int, int]:
     counts: dict[int, int] = {}
     for item in incidents:
         player = _int(item.get("player_id"))
-        if item.get("type") == "card" and item.get("class") in YELLOW_CLASSES and player is not None:
+        minute = effective_minute(item)
+        if item.get("type") == "card" and item.get("class") in YELLOW_CLASSES and player is not None and (minute is None or minute >= 0):  # minuto negativo: banquillo, no cuenta
             counts[player] = counts.get(player, 0) + 1
     return counts
 
