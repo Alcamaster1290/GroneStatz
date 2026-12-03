@@ -49,6 +49,19 @@ def test_a_player_without_a_position_x_is_ignored_instead_of_breaking_the_rule()
     assert _flags(team) == {1: False, 2: False, 3: True, 4: False}
 
 
+def test_the_defender_must_lead_the_next_outfield_point_by_at_least_the_gap() -> None:
+    assert _flags([_player(1, "G", 9), _player(2, "D", 66.1), _player(3, "F", 66.0)])[2] is False  # ventaja de 0,1: ruido, no un rol
+    assert _flags([_player(1, "G", 9), _player(2, "D", 68.9), _player(3, "F", 66.0)])[2] is False  # 2,9 todavía no
+    assert _flags([_player(1, "G", 9), _player(2, "D", 69.0), _player(3, "F", 66.0)])[2] is True  # 3 exactos sí
+
+
+def test_the_edges_of_the_touches_and_minutes_that_back_the_average() -> None:
+    assert _flags([_player(1, "G", 9), _player(2, "D", 71, points=19), _player(3, "F", 60)])[2] is False
+    assert _flags([_player(1, "G", 9), _player(2, "D", 71, points=20), _player(3, "F", 60)])[2] is True
+    assert _flags([_player(1, "G", 9), _player(2, "D", 71, minutes=29), _player(3, "F", 60)])[2] is False
+    assert _flags([_player(1, "G", 9), _player(2, "D", 71, minutes=30), _player(3, "F", 60)])[2] is True
+
+
 # --- el delantero declarado que quedó por detrás de la línea de defensas ------------------------------------------------
 
 
@@ -79,6 +92,14 @@ def test_a_short_stint_or_a_team_without_a_defensive_line_is_not_judged() -> Non
     assert _behind([*defenders, _player(3, "F", 20, minutes=20)])[3] is False
     assert _behind([*defenders, _player(3, "F", 20, minutes=None)])[3] is False
     assert _behind([_player(1, "D", 40), _player(2, "F", 20)])[2] is False  # con un solo defensa no hay línea
+
+
+def test_the_edges_of_the_touches_and_minutes_for_the_forward_behind_the_line() -> None:
+    defenders = [_player(1, "D", 40), _player(2, "D", 44)]
+    assert _behind([*defenders, _player(3, "F", 20, points=19)])[3] is False
+    assert _behind([*defenders, _player(3, "F", 20, points=20)])[3] is True
+    assert _behind([*defenders, _player(3, "F", 20, minutes=29)])[3] is False
+    assert _behind([*defenders, _player(3, "F", 20, minutes=30)])[3] is True
 
 
 def test_the_goalkeeper_does_not_count_for_the_line_and_a_missing_x_is_ignored() -> None:

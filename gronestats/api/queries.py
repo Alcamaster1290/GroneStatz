@@ -873,16 +873,18 @@ def match_stints(release: Release, match_id: int) -> dict[str, Any]:
 
 AHEAD_MIN_POINTS = 20  # toques que respaldan una posición media
 AHEAD_MIN_MINUTES = 30
+AHEAD_MIN_GAP = 3.0  # puntos de x (de 100) que debe sacarle el defensa al siguiente jugador de campo
 
 
 def flag_ahead_of_role(players: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Marca con ``ahead_of_role`` al defensa declarado que es el punto más adelantado de su equipo (el más largo, ``x`` máximo, entre los de campo): un defensa que
     llega más lejos que todos los demás jugó de atacante como mínimo. Solo cuenta con ``AHEAD_MIN_POINTS`` toques y ``AHEAD_MIN_MINUTES`` minutos, porque el promedio de un
     tramo corto no dice dónde jugó. El arquero no es candidato y un empate en lo más adelantado no marca a nadie. Un medio o un delantero adelantado es lo normal. No cambia el orden."""
-    outfield = [item for item in players if item.get("position") != "G" and _has_x(item)]  # sin x (o NaN) no hay dónde jugó
-    front = max(outfield, key=lambda item: item["x"], default=None)
+    outfield = sorted((item for item in players if item.get("position") != "G" and _has_x(item)), key=lambda item: item["x"], reverse=True)  # sin x (o NaN) no hay dónde jugó
+    front = outfield[0] if outfield else None
     flagged = None
-    if front is not None and front.get("position") == "D" and sum(1 for item in outfield if item["x"] == front["x"]) == 1:
+    clear_lead = len(outfield) < 2 or front["x"] - outfield[1]["x"] >= AHEAD_MIN_GAP  # un empate o una ventaja de décimas no dice quién fue el más adelantado
+    if front is not None and front.get("position") == "D" and clear_lead:
         points, minutes = front.get("points_count"), front.get("minutes")
         if points is not None and minutes is not None and points >= AHEAD_MIN_POINTS and minutes >= AHEAD_MIN_MINUTES:
             flagged = front["player_id"]
