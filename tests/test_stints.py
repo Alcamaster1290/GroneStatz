@@ -8,7 +8,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from gronestats.analysis.stints import STINT_COLUMNS, estimate_from_minutes, from_dechalaca, reconcile
+from gronestats.analysis.stints import STINT_COLUMNS, estimate_from_minutes, from_dechalaca, reconcile, repair
 
 
 def sofa(*rows) -> pd.DataFrame:
@@ -103,6 +103,31 @@ def test_a_pairing_that_contradicts_the_minutes_is_marked_to_check_but_not_hidde
 def test_who_was_a_starter_for_each_source_is_checked() -> None:
     frame, _ = from_dechalaca(sofa((1, "Pedro Ruiz", 7, False, 90)), dech(("Ruiz, Pedro", 7, True, np.nan, np.nan)), reds())
     assert by_player(frame)[1]["review"]  # DeChalaca lo da de titular y SofaScore de suplente
+
+
+def test_when_the_sheet_and_sofascore_disagree_on_who_started_sofascore_decides_and_the_row_stays_marked() -> None:
+    # SofaScore: titular con 87'; la ficha lo da de suplente que entra al 40' (127 minutos: la degradaría a estimada con el titular equivocado)
+    frame, _ = reconcile(sofa((1, "Pedro Ruiz", 7, True, 87)), dech(("Ruiz, Pedro", 7, False, 40.0, np.nan)), reds())
+    repaired, _ = repair(frame)
+    row = by_player(repaired)[1]
+
+    assert row["is_starter"] == True and row["minute_in"] == 0 and row["review"]  # noqa: E712
+
+    # SofaScore: suplente con 15'; la ficha lo da de titular que sale al 15': ya no sale como titular
+    frame, _ = reconcile(sofa((2, "Juan Soto", 8, False, 15)), dech(("Soto, Juan", 8, True, np.nan, 15.0)), reds())
+    repaired, _ = repair(frame)
+    row = by_player(repaired)[2]
+
+    assert row["is_starter"] == False and row["review"]  # noqa: E712
+
+
+def test_a_unique_shirt_number_whose_names_share_no_word_is_kept_but_marked_to_check() -> None:
+    # el dorsal 6 es único en SofaScore, pero la ficha lo da a otra persona: pasa a la tabla marcada, no como exacta limpia
+    frame, unmatched = from_dechalaca(sofa((1, "Emilio Saba", 6, True, 90), (2, "Pedro Ruiz", 7, True, 90)), dech(("Viera, Gustavo", 6, True, np.nan, np.nan), ("Ruiz, Pedro", 7, True, np.nan, np.nan)), reds())
+    rows = by_player(frame)
+
+    assert rows[1]["review"] and rows[1]["source"] == "dechalaca" and not unmatched  # se conserva (no se inventa un descarte) pero se marca
+    assert not rows[2]["review"]  # el mismo dorsal y el mismo nombre no se tocan
 
 
 def test_a_repeated_shirt_number_is_resolved_by_name_and_otherwise_left_unmatched() -> None:

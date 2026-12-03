@@ -77,16 +77,16 @@ def _write_dechalaca(data_dir: Path, analytics_dir: Path) -> None:
     ab, gd = "apertura-alfa-beta-fc", "apertura-gama-delta"
     pd.DataFrame(
         [
-            row(ab, "Alfa", "Uno, Alfa", 1, True), row(ab, "Alfa", "Dos, Alfa", 2, False, enters=70.0),
-            row(ab, "Beta FC", "Uno, Beta", 1, True), row(ab, "Beta FC", "Dos, Beta", 2, False, enters=70.0), row(ab, "Beta FC", "Banca, Beta", 12, False),
-            row(gd, "Gama", "Uno, Gama", 1, True, leaves=80.0), row(gd, "Gama", "Dos, Gama", 2, False, enters=60.0),
-            row(gd, "Delta", "Uno, Delta", 1, True), row(gd, "Delta", "Dos, Delta", 2, False, enters=70.0), row(gd, "Delta", "Fantasma, Uno", 55, True),
+            row(ab, "Alfa", "Jugador Uno, Alfa", 1, True), row(ab, "Alfa", "Jugador Dos, Alfa", 2, False, enters=70.0),
+            row(ab, "Beta FC", "Jugador Uno, Beta", 1, True), row(ab, "Beta FC", "Jugador Dos, Beta", 2, False, enters=70.0), row(ab, "Beta FC", "Jugador Banca, Beta", 12, False),
+            row(gd, "Gama", "Jugador Uno, Gama", 1, True, leaves=80.0), row(gd, "Gama", "Jugador Dos, Gama", 2, False, enters=60.0),
+            row(gd, "Delta", "Jugador Uno, Delta", 1, True), row(gd, "Delta", "Jugador Dos, Delta", 2, False, enters=70.0), row(gd, "Delta", "Jugador Fantasma, Uno", 55, True),
         ]
     ).to_parquet(folder / "lineups.parquet", index=False)
     pd.DataFrame(
         [
-            {"match_uid": ab, "match_id": "alfa-beta-fc", "equipo": "Beta FC", "jugador": "Uno, Beta", "tipo": "roja", "minuto": 88.0, "player_key": "beta uno", "jugador_display": "Uno, Beta"},
-            {"match_uid": ab, "match_id": "alfa-beta-fc", "equipo": "Alfa", "jugador": "Uno, Alfa", "tipo": "amarilla", "minuto": 30.0, "player_key": "alfa uno", "jugador_display": "Uno, Alfa"},
+            {"match_uid": ab, "match_id": "alfa-beta-fc", "equipo": "Beta FC", "jugador": "Jugador Uno, Beta", "tipo": "roja", "minuto": 88.0, "player_key": "beta jugador uno", "jugador_display": "Jugador Uno, Beta"},
+            {"match_uid": ab, "match_id": "alfa-beta-fc", "equipo": "Alfa", "jugador": "Jugador Uno, Alfa", "tipo": "amarilla", "minuto": 30.0, "player_key": "alfa jugador uno", "jugador_display": "Jugador Uno, Alfa"},
         ]
     ).to_parquet(folder / "cards.parquet", index=False)
     pd.DataFrame([{"dechalaca_nombre": "Beta FC", "team_id": 2, "club": "Beta", "evidencia": "prueba"}]).to_csv(analytics_dir / "dechalaca_alias_equipos.csv", index=False, encoding="utf-8-sig")

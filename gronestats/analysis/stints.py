@@ -83,16 +83,18 @@ def estimate_from_minutes(sofa: pd.DataFrame) -> pd.DataFrame:
 
 def _stint_row(match: Any, item: Any, red_minutes: dict[str, int | None]) -> dict[str, Any]:
     """La fila exacta de un jugador de la ficha emparejado con uno de SofaScore."""
-    starter = bool(item.es_titular)
+    sheet_starter = bool(item.es_titular)
+    starter = sheet_starter if pd.isna(match.is_starter) else bool(match.is_starter)  # quién fue titular lo decide SofaScore (como los minutos); si la ficha discrepa, la fila queda para revisar
     minute_in = 0 if starter else _int(item.min_entra)
     red = red_minutes.get(_tokens_key(item.jugador))
     minute_out = red if red is not None else _int(item.min_sale)
     reason = "expulsion" if red is not None else "cambio" if minute_out is not None else None
     minutes = int(match.minutesplayed)
-    disagrees = not pd.isna(match.is_starter) and bool(match.is_starter) != starter
+    disagrees = starter != sheet_starter
+    other_person = not (_tokens(item.jugador) & _tokens(match.name))  # el dorsal los junta pero los nombres no comparten una palabra: puede ser otra persona (dorsales desfasados)
     return {
         "player_id": int(match.player_id), "shirt_number": _int(match.shirt_number), "is_starter": starter, "minute_in": minute_in, "minute_out": minute_out, "minutes": minutes,
-        "exit_reason": reason, "source": "dechalaca", "review": disagrees or not _consistent(minute_in, minute_out, minutes),
+        "exit_reason": reason, "source": "dechalaca", "review": disagrees or other_person or not _consistent(minute_in, minute_out, minutes),
     }
 
 
