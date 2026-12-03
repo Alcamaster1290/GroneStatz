@@ -5,8 +5,8 @@ son equipos distintos, una fase final de llaves a doble partido lo decide:
 
 - Clasifican el ganador de cada torneo corto, solo si terminó entre los ``winner_top`` primeros de la tabla acumulada, y los dos mejores de la acumulada.
 - Un ganador de torneo que además es uno de los dos mejores de la acumulada pasa directo a la final; si lo son los dos, no hay semifinales.
-- Cada llave se juega a ida y vuelta: gana quien suma más puntos en los dos partidos, luego la diferencia de gol y, si sigue igual, los penales (sin alargue; hasta 2022 se
-  habría jugado un tercer partido, pero no hizo falta). La final de 2022 se decidió por diferencia de gol y la fase 1 de 2025, por penales. El mejor ubicado en la acumulada
+- Cada llave se juega a ida y vuelta: gana quien suma más goles en los dos partidos (no hay desempate por puntos) y, si sigue igual, los penales (sin alargue; hasta 2022 se
+  habría jugado un tercer partido, pero no hizo falta). La final de 2022 se decidió por goles y la fase 1 de 2025, por penales. El mejor ubicado en la acumulada
   juega la vuelta en casa: así fue en las seis llaves que hay en los datos.
 - Si un mismo equipo gana los dos torneos es campeón sin jugar. Desde 2025 el resto de la fase final se juega igual, pero para el subcampeón y los cupos a la Libertadores:
   tercero contra cuarto de la acumulada y el ganador contra el segundo.
@@ -135,28 +135,18 @@ class Leg:
 
 
 def tie_winner(team_a: int, team_b: int, legs: list[Leg], shootout_a_wins: bool | None = None) -> tuple[int | None, str | None]:
-    """Quién pasa tras los dos partidos y por qué razón («puntos», «diferencia de gol» o «penales»); ``(None, None)`` si falta algún marcador.
+    """Quién pasa tras los dos partidos y por qué razón («goles» o «penales»); ``(None, None)`` si falta algún marcador.
 
     ``shootout_a_wins`` decide el empate total cuando no hay penales en los datos (la simulación); con penales jugados, mandan ellos."""
     if len(legs) < 2 or any(leg.home_goals is None or leg.away_goals is None for leg in legs):
         return None, None
-    points = {team_a: 0, team_b: 0}
     goal_diff = {team_a: 0, team_b: 0}
     for leg in legs:
         diff = int(leg.home_goals) - int(leg.away_goals)  # type: ignore[arg-type]
         goal_diff[leg.home] += diff
         goal_diff[leg.away] -= diff
-        if diff > 0:
-            points[leg.home] += 3
-        elif diff < 0:
-            points[leg.away] += 3
-        else:
-            points[leg.home] += 1
-            points[leg.away] += 1
-    if points[team_a] != points[team_b]:
-        return (team_a if points[team_a] > points[team_b] else team_b), "puntos"
-    if goal_diff[team_a] != goal_diff[team_b]:
-        return (team_a if goal_diff[team_a] > goal_diff[team_b] else team_b), "diferencia de gol"
+    if goal_diff[team_a] != goal_diff[team_b]:  # la llave se decide por goles: no hay victoria por puntos
+        return (team_a if goal_diff[team_a] > goal_diff[team_b] else team_b), "goles"
     last = legs[-1]
     if last.pens_home is not None and last.pens_away is not None and last.pens_home != last.pens_away:
         return (last.home if last.pens_home > last.pens_away else last.away), "penales"

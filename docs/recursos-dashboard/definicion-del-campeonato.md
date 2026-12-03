@@ -8,7 +8,7 @@ El campeón es quien gana el Apertura **y** el Clausura. Si son equipos distinto
 
 - Clasifican el ganador de cada torneo corto, solo si terminó entre los primeros de la tabla acumulada, y los **dos mejores de la acumulada**.
 - Un ganador de torneo que además es uno de los dos mejores de la acumulada pasa **directo a la final**; si lo son los dos, no hay semifinales.
-- Cada llave se juega a ida y vuelta: gana quien suma más **puntos** en los dos partidos, luego la **diferencia de gol** y, si sigue igual, los **penales** (sin alargue). Antes de 2023 se habría jugado un tercer partido; no hizo falta.
+- Cada llave se juega a ida y vuelta: gana quien suma más **goles** en los dos partidos (no hay desempate por puntos) y, si sigue igual, los **penales** (sin alargue). Antes de 2023 se habría jugado un tercer partido; no hizo falta.
 - Si un mismo equipo gana los dos torneos es campeón sin jugar. Desde 2025 la fase final se juega igual, pero **por el subcampeonato y los cupos a la Libertadores**: tercero contra cuarto de la acumulada («Fase 1») y el ganador contra el segundo («Fase 2»).
 - El mejor ubicado en la acumulada juega la **vuelta en casa**. Así fue en las seis llaves que hay en los datos; el simulador lo usa para los partidos que aún no tienen fecha.
 
@@ -22,7 +22,7 @@ El campeón es quien gana el Apertura **y** el Clausura. Si son equipos distinto
 | 2025 | Universitario | Universitario | Universitario 79, Cusco FC 70 | Ganó los dos torneos: campeón sin llaves. Llave por el subcampeonato: Fase 1 Sporting Cristal 1–1 y 3–3 con Alianza Lima (penales 5–4), Fase 2 Cusco FC 2–1 a Sporting Cristal (1–0 y 0–2) | Universitario |
 | 2026 | Alianza Lima | Sport Huancayo | Alianza Lima 72, Universitario 61 | Alianza Lima (Apertura y 1.º) pasa directo a la final; semifinal Sport Huancayo contra Universitario (primer partido en Huancayo) | por definir |
 
-En 2022 el título lo decidió la diferencia de gol, y en la Fase 1 de 2025 los penales.
+En 2022 el título lo decidieron los goles, y en la Fase 1 de 2025 los penales.
 
 Tope de la acumulada para que un ganador de torneo clasifique: **8** en 2022 (enciclopedia), **7** en 2023 y 2024 (nota de prensa sobre las bases de 2024: «mismo sistema que 2023»), **7** en 2025 (se asume; ninguna fuente lo dice, y ese año no importó) y **7** en 2026 (prensa; la enciclopedia dice 8). Solo cambia el resultado si un ganador de torneo termina justo octavo.
 

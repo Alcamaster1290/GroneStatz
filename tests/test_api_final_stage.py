@@ -79,7 +79,7 @@ def test_the_real_matches_of_a_tie_are_attached_to_it_and_decide_it(world) -> No
     tie = next(item for item in stage(world).json()["ties"] if item["id"] == expected["tie"])
 
     assert [leg["match_id"] for leg in tie["legs"]] == expected["ids"] and all(leg["source"] == "real" and leg["score"] for leg in tie["legs"])
-    assert tie["winner"]["team_id"] == expected["winner"] and tie["reason"] == "diferencia de gol"
+    assert tie["winner"]["team_id"] == expected["winner"] and tie["reason"] == "goles"
 
 
 def test_the_probabilities_of_the_title_add_up_to_one_and_a_decided_season_is_a_fact(world) -> None:

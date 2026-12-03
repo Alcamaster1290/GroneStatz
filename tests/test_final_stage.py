@@ -77,10 +77,10 @@ def test_the_better_placed_team_hosts_the_second_leg() -> None:
 # --- quién pasa --------------------------------------------------------------------------------------------------------------
 
 
-def test_2022_final_was_decided_by_goal_difference_after_a_split_on_points() -> None:
+def test_2022_final_was_decided_by_goals_after_a_split_on_points() -> None:
     legs = [Leg(MELGAR, ALIANZA, 1, 0), Leg(ALIANZA, MELGAR, 2, 0)]
 
-    assert tie_winner(MELGAR, ALIANZA, legs) == (ALIANZA, "diferencia de gol")
+    assert tie_winner(MELGAR, ALIANZA, legs) == (ALIANZA, "goles")
 
 
 def test_2025_stage_one_was_decided_by_penalties() -> None:
@@ -89,9 +89,9 @@ def test_2025_stage_one_was_decided_by_penalties() -> None:
     assert tie_winner(ALIANZA, CRISTAL, legs) == (CRISTAL, "penales")
 
 
-def test_2023_final_and_2025_stage_two_are_decided_on_points() -> None:
-    assert tie_winner(UNIVERSITARIO, ALIANZA, [Leg(UNIVERSITARIO, ALIANZA, 1, 1), Leg(ALIANZA, UNIVERSITARIO, 0, 2)]) == (UNIVERSITARIO, "puntos")
-    assert tie_winner(CUSCO, CRISTAL, [Leg(CRISTAL, CUSCO, 1, 0), Leg(CUSCO, CRISTAL, 2, 0)]) == (CUSCO, "diferencia de gol")
+def test_a_draw_and_a_win_are_decided_by_goals_never_by_points() -> None:
+    assert tie_winner(UNIVERSITARIO, ALIANZA, [Leg(UNIVERSITARIO, ALIANZA, 1, 1), Leg(ALIANZA, UNIVERSITARIO, 0, 2)]) == (UNIVERSITARIO, "goles")
+    assert tie_winner(CUSCO, CRISTAL, [Leg(CRISTAL, CUSCO, 1, 0), Leg(CUSCO, CRISTAL, 2, 0)]) == (CUSCO, "goles")
 
 
 def test_a_tie_with_a_missing_score_has_no_winner_yet() -> None:

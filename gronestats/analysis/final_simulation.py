@@ -152,7 +152,6 @@ def simulate_final_stage(
             )
             fixed.append(score)
 
-        points_a, points_b = np.zeros(n_sim, dtype=int), np.zeros(n_sim, dtype=int)
         diff_a = np.zeros(n_sim, dtype=int)
         for number, (host, score) in enumerate(zip(host_of, fixed), start=1):
             visitor = np.where(host == a, b, a)
@@ -171,14 +170,11 @@ def simulate_final_stage(
                 if bool((host == host[0]).all()) and bool((visitor == visitor[0]).all()):
                     mean = float(expected_score(base_ratings[host[0]], base_ratings[visitor[0]], params.home + params.altitude * max(0.0, metres[host[0]] - metres[visitor[0]]) / 1000))
                     legs[number - 1].odds = tuple(float(value) for value in outcome_probabilities(mean, params.draw_max))  # type: ignore[assignment]
-            host_points, visitor_points = _leg_points(diff)
             host_is_a = host == a
-            points_a += np.where(host_is_a, host_points, visitor_points)
-            points_b += np.where(host_is_a, visitor_points, host_points)
             diff_a += np.where(host_is_a, diff, -diff)
 
         shootout = rng.random(n_sim) < 0.5
-        a_wins = (points_a > points_b) | ((points_a == points_b) & (diff_a > 0)) | ((points_a == points_b) & (diff_a == 0) & shootout)
+        a_wins = (diff_a > 0) | ((diff_a == 0) & shootout)  # por goles; si siguen iguales, penales
         winner, reason = None, None
         if known and all(score is not None for score in fixed):
             decided_legs = [Leg(leg.home, leg.away, leg.score[0], leg.score[1], *(leg.pens or (None, None))) for leg in legs]  # type: ignore[arg-type, index, misc]
@@ -189,7 +185,7 @@ def simulate_final_stage(
         losers[spec.tie_id] = np.where(a_wins, b, a)
         if winner is None and known and (winners[spec.tie_id] == winners[spec.tie_id][0]).all():
             winner = teams[winners[spec.tie_id][0]]
-            reason = reason or ("puntos" if points_a[0] != points_b[0] else "diferencia de gol")
+            reason = reason or "goles"
         reach = {teams[t]: float(((a == t) | (b == t)).mean()) for t in range(len(teams)) if ((a == t) | (b == t)).any()}
         advance = {teams[t]: float((winners[spec.tie_id] == t).mean()) for t in range(len(teams)) if (winners[spec.tie_id] == t).any()}
         results.append(

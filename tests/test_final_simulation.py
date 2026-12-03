@@ -37,7 +37,7 @@ def test_a_bracket_that_is_all_played_gives_the_real_champion_with_certainty() -
     result = run(PLAN_2022, RANK_2022, REAL_2022)
 
     assert result.champion == {ALIANZA: 1.0} and result.runner_up == {MELGAR: 1.0}
-    assert tie(result, "semi1").winner == MELGAR and tie(result, "final").winner == ALIANZA and tie(result, "final").reason == "diferencia de gol"
+    assert tie(result, "semi1").winner == MELGAR and tie(result, "final").winner == ALIANZA and tie(result, "final").reason == "goles"
     assert all(item.source == "real" for item_tie in result.ties for item in item_tie.legs)
 
 
