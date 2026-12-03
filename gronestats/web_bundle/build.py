@@ -613,7 +613,8 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["player_stints"], stints_report = build_player_stints(data_dir, seasons, reference_dir, detailed, tables["teams"], tables["players"], tables["player_match"], tables["average_positions"])
 
     played =matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
-    data_as_of = played["date"].max()
+    final_played = tables["final_matches"][tables["final_matches"]["home_score"].notna() & tables["final_matches"]["away_score"].notna() & ~is_annulled(tables["final_matches"]["status"])]
+    data_as_of = max(played["date"].max(), final_played["date"].max(), key=lambda day: pd.Timestamp.min if pd.isna(day) else day)  # un partido de fase final jugado también mueve la fecha de corte; no cuenta como partido del release
     built_at = datetime.now().isoformat(timespec="seconds")
     previous = out_dir / "current" / "release_log.parquet"
     log = pd.read_parquet(previous) if previous.exists() else pd.DataFrame(columns=list(TABLES["release_log"].columns))

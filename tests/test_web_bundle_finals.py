@@ -5,6 +5,7 @@ Lo agregado (``matches``, tablas de posiciones, probabilidades, cobertura) sigue
 
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
@@ -40,7 +41,7 @@ def world(tmp_path_factory: pytest.TempPathFactory):
     source = inputs.played[2025][0]  # un partido con momentum, posiciones, estadísticas y jugadores
     matches = pd.read_parquet(folder / "matches.parquet")
     final = matches[matches["match_id"] == source].copy()
-    final["match_id"], final["tournament"], final["round_number"], final["fecha"] = FINAL_ID, "Primera Division, Grand Final", 28, "20/12/2025 20:00"
+    final["match_id"], final["tournament"], final["round_number"], final["fecha"] = FINAL_ID, "Primera Division, Grand Final", 28, "31/12/2030 20:00"  # después de todo lo demás
     final["home_score"], final["away_score"], final["resultado_final"] = 1, 1, "1 - 1"
     pd.concat([matches, final], ignore_index=True).to_parquet(folder / "matches.parquet", index=False)
     for name in ("match_momentum", "average_positions", "team_stats", "player_match"):
@@ -53,7 +54,8 @@ def world(tmp_path_factory: pytest.TempPathFactory):
     with_finals = root / "with_finals"
     build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, with_finals, release_id="finals", **kwargs)
     tables = lambda out: {name: pd.read_parquet(out / "current" / f"{name}.parquet") for name in (*DETAIL_TABLES, *AGGREGATE_TABLES, "final_matches", "release_log")}  # noqa: E731
-    return {"base": tables(base), "finals": tables(with_finals), "source": source}
+    manifest = lambda out: json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))  # noqa: E731
+    return {"base": tables(base), "finals": tables(with_finals), "source": source, "manifest": {"base": manifest(base), "finals": manifest(with_finals)}}
 
 
 @pytest.mark.parametrize("name", DETAIL_TABLES)
@@ -65,6 +67,12 @@ def test_the_detail_of_a_final_match_is_in_the_bundle(world, name: str) -> None:
 def test_the_final_match_is_in_final_matches_and_not_in_matches(world) -> None:
     assert world["finals"]["final_matches"]["match_id"].tolist() == [FINAL_ID]
     assert FINAL_ID not in set(world["finals"]["matches"]["match_id"])
+
+
+def test_the_data_cutoff_counts_a_played_final_match_but_the_match_count_does_not(world) -> None:
+    assert world["manifest"]["finals"]["data_as_of"] == "2030-12-31T20:00:00"
+    assert world["manifest"]["base"]["data_as_of"] != world["manifest"]["finals"]["data_as_of"]
+    assert world["finals"]["release_log"]["matches"].iloc[-1] == world["base"]["release_log"]["matches"].iloc[-1]  # los partidos del release siguen siendo los de liga
 
 
 @pytest.mark.parametrize("name", AGGREGATE_TABLES)
