@@ -87,3 +87,22 @@ def test_the_other_player_endpoints_accept_all_seasons_as_the_career(client: Tes
     assert everything.status_code == 200 and everything.json() == career.json()
     assert everything.json()["season"] is None or path == "clean-sheets"
     assert client.get(f"/v1/players/11/{path}", params={"season": "abc"}).status_code == 422
+
+
+def test_the_career_row_adds_every_field_season_by_season_and_keeps_a_missing_card_count_missing() -> None:
+    from gronestats.api.queries import _career_stats
+
+    def season(year: int, **over: object) -> dict:
+        base = {"season": year, "team_id": 1, "team": {"team_id": 1}, "matches": 10, "minutes": 900, "goals": 3, "assists": 2, "yellow": None, "red": None, "rating": None,
+                "shots": 20, "xg": 2.5, "yellow_cards": 1, "red_cards": 0}
+        return {**base, **over}
+
+    # la lista viene de la temporada más nueva a la más vieja: cada campo tiene valores distintos para que una suma mal hecha (o tomar solo la primera) se note
+    career = _career_stats([season(2026, assists=3, red_cards=1, yellow_cards=2, matches=11), season(2025, assists=4, red_cards=2, yellow_cards=5, matches=12)])
+
+    assert career["matches"] == 23 and career["assists"] == 7 and career["red_cards"] == 3 and career["yellow_cards"] == 7
+    # una temporada sin ficha (None) no borra a la que sí la tiene, y si ninguna la tiene sigue siendo None (no un cero inventado)
+    mixed = _career_stats([season(2026, red_cards=None, yellow_cards=None), season(2025, red_cards=2, yellow_cards=5)])
+    assert mixed["red_cards"] == 2 and mixed["yellow_cards"] == 5
+    none = _career_stats([season(2026, red_cards=None, yellow_cards=None), season(2025, red_cards=None, yellow_cards=None)])
+    assert none["red_cards"] is None and none["yellow_cards"] is None

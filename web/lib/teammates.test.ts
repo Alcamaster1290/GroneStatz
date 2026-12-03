@@ -121,6 +121,8 @@ describe("networkLayout", () => {
 describe("clipName", () => {
   it("deja los nombres cortos y recorta los largos con puntos suspensivos", () => {
     expect(clipName("Castillo", 12)).toBe("Castillo");
+    expect(clipName("123456789012", 12)).toBe("123456789012"); // justo en el límite: se queda
+    for (const length of [13, 15, 17]) expect(clipName("a".repeat(length), 12)).toBe(`${"a".repeat(11)}…`); // un nombre apenas más largo ya se recorta
     expect(clipName("Alexander Succar Arias", 12)).toBe("Alexander S…");
     expect(clipName("Alexander Succar Arias", 12)).toHaveLength(12);
   });
