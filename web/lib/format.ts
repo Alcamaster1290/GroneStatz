@@ -56,6 +56,32 @@ export function number(n: number | null | undefined, digits = 0): string {
   return n === null || n === undefined || Number.isNaN(n) ? DASH : n.toFixed(digits).replace(".", ",");
 }
 
+export type Tone = "win" | "loss" | "even";
+
+/** El valor tal como se muestra (`digits` decimales) decide el color: lo que se ve «0,00» es cero aunque sea -0 o 0,004. Sin dato, `null` (sin color). */
+export function signTone(value: number | null | undefined, digits = 2): Tone | null {
+  if (value === null || value === undefined || Number.isNaN(value)) return null;
+  const shown = Number(value.toFixed(digits));
+  return shown > 0 ? "win" : shown < 0 ? "loss" : "even";
+}
+
+/** «+1,23», «-1,23» o «0,00» (el cero nunca lleva signo, tampoco el que viene de redondear). */
+export function signedNumber(value: number | null | undefined, digits = 2): string {
+  const tone = signTone(value, digits);
+  if (tone === null) return DASH;
+  return `${tone === "win" ? "+" : ""}${number(tone === "even" ? 0 : value, digits)}`;
+}
+
+/** Razón de contraste WCAG entre dos colores `#rrggbb`. */
+export function contrast(a: string, b: string): number {
+  const luminance = (hex: string) => {
+    const [r, g, bl] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+    return 0.2126 * r + 0.7152 * g + 0.0722 * bl;
+  };
+  const [x, y] = [luminance(a), luminance(b)];
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
 /** Percentil entero entre 1 y 99: con n jugadores el percentil por rango medio nunca llega a 0 ni a 100. */
 export function shownPercentile(percentile: number): number {
   return Math.min(99, Math.max(1, Math.round(percentile)));
