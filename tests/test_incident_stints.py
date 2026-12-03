@@ -6,7 +6,11 @@ Todo por `player_id`: ni dorsal ni nombre. Los formatos de penal, autogol y tand
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pandas as pd
+import pytest
 
 from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
 from gronestats.analysis.stints import STINT_COLUMNS
@@ -82,12 +86,25 @@ def test_a_card_without_player_or_with_negative_minute_is_staff_and_touches_nobo
     assert (rows[1]["yellows"], rows[2]["yellows"]) == (0, 0) and notes == [] and not rows[1]["review"]
 
 
-def test_a_negative_minute_card_with_a_player_id_is_bench_and_counts_for_nobody() -> None:
-    # visto en datos reales (15536574, 15714346): tarjeta con minuto -5 y player_id de alguien del banquillo
-    team = sofa((1, 1, True, 90),)
-    frame, notes = from_incidents(team, [card(-5, 1, "yellow"), card(-5, 1, "red")])
-    row = by_player(frame)[1]
-    assert row["yellows"] == 0 and nan(row["minute_out"]) and not row["review"] and notes == []
+def test_a_negative_minute_yellow_still_counts_for_the_player() -> None:
+    # −5 es «minuto desconocido» (74 tarjetas reales de 2026): la tarjeta cuenta, así cuadra con team_cards
+    rows = by_player(from_incidents(sofa((1, 1, True, 90),), [card(-5, 1, "yellow")])[0])
+    assert rows[1]["yellows"] == 1 and nan(rows[1]["minute_out"]) and not rows[1]["review"]
+
+
+def test_a_red_with_unknown_minute_never_becomes_the_exit_minute_and_is_marked_to_check() -> None:
+    team = sofa((1, 1, True, 60), (2, 2, True, 90), (3, 3, False, 30))
+    frame, _ = from_incidents(team, [sub(60, 1, 3), card(-5, 3, "red")])
+    rows = by_player(frame)
+    assert (rows[3]["minute_in"], rows[3]["exit_reason"], bool(rows[3]["review"])) == (60, "expulsion", True) and nan(rows[3]["minute_out"])  # 60 + 30 = 90: llegó al final, salida desconocida
+    starter = by_player(from_incidents(sofa((1, 1, True, 70)), [card(-5, 1, "red")])[0])[1]
+    assert (starter["minute_out"], starter["exit_reason"], bool(starter["review"])) == (70, "expulsion", True)  # estimada con sus minutos
+    assert all(int(v) >= 0 for v in frame["minute_out"].dropna())
+
+
+def test_a_red_with_unknown_minute_of_a_player_who_did_not_play_has_no_row() -> None:
+    frame, notes = from_incidents(sofa((1, 1, True, 90), (9, 9, False, 0)), [card(-5, 9, "red")])
+    assert list(frame["player_id"]) == [1] and notes == [{"player_id": 9, "motivo": "jugador de una tarjeta sin minutos en SofaScore"}]
 
 
 def test_a_time_on_the_pitch_that_does_not_match_the_minutes_is_marked_to_check() -> None:
@@ -154,21 +171,59 @@ def test_team_incidents_keeps_the_side_and_drops_the_goals_and_the_unknown_side(
     assert len(team_incidents(items, False)) == 1
 
 
-# ---- SINTÉTICAS: formatos no vistos en datos reales ----
+# ---- fixtures REALES recortadas de raw/incidents.jsonl de 2026 (con los minutos de player_match) ----
 
-def test_synthetic_penalties_own_goals_and_shootout_do_not_break_or_change_the_stints() -> None:
-    team = sofa((1, 1, True, 90), (2, 2, True, 90))
-    goals = [
-        {"type": "goal", "class": "penalty", "minute": 30, "added_time": None, "is_home": True, "player_id": 1, "player_name": "A", "player_in_id": None, "player_out_id": None, "assist_id": None},
-        {"type": "goal", "class": "ownGoal", "minute": 50, "added_time": None, "is_home": True, "player_id": 2, "player_name": "B", "player_in_id": None, "player_out_id": None, "assist_id": None},
-        {"type": "goal", "class": "regular", "minute": None, "added_time": None, "is_home": True, "player_id": None, "player_name": None, "player_in_id": None, "player_out_id": None, "assist_id": None},
-    ]
-    frame, notes = from_incidents(team, goals)
-    assert notes == [] and list(frame["source"]) == ["sofascore", "sofascore"] and not frame["review"].any()
+REAL = json.loads((Path(__file__).parent / "fixtures" / "incident_stints_real.json").read_text(encoding="utf-8"))
 
 
-def test_synthetic_incidents_without_minute_or_with_unknown_class_are_ignored() -> None:
-    team = sofa((1, 1, True, 90), (3, 3, False, 0))
-    frame, _ = from_incidents(team, [sub(None, 1, 3), card(10, 1, "inventada")])  # type: ignore[arg-type]
-    row = by_player(frame)[1]
-    assert nan(row["minute_out"]) and row["yellows"] == 0
+def real(match_id: int, side: str):
+    match = next(item for item in REAL if item["match_id"] == match_id)
+    frame = sofa(*[(p["player_id"], p["shirt_number"], p["is_starter"], p["minutesplayed"]) for p in match["sofa"][side]])
+    return frame, team_incidents(match["incidents"], side == "home"), match["incidents"]
+
+
+def on_pitch(frame: pd.DataFrame, minute: int) -> int:
+    started = frame[frame["minute_in"].notna()]
+    return int(((started["minute_in"] <= minute) & (started["minute_out"].isna() | (started["minute_out"] > minute))).sum())
+
+
+@pytest.mark.parametrize("match_id", [15362080, 15445908, 15590587, 15714346])
+@pytest.mark.parametrize("side", ["home", "away"])
+def test_real_matches_never_put_more_than_eleven_on_the_pitch_and_never_use_a_negative_minute(match_id: int, side: str) -> None:
+    team, items, _ = real(match_id, side)
+    frame, _ = from_incidents(team, items)
+    assert max(on_pitch(frame, minute) for minute in range(0, 121)) <= 11
+    assert not (frame["minute_out"].dropna() < 0).any() and not (frame["minute_in"].dropna() < 0).any()
+
+
+def test_real_penalties_and_goals_do_not_change_the_stints_and_a_yellow_red_is_one_yellow_and_a_red() -> None:
+    team, items, _ = real(15362080, "away")  # tiene penales (clase penalty) y la doble amarilla de 249305 (45'+2 amarilla y 90'+2 yellowRed)
+    rows = by_player(from_incidents(team, items)[0])
+    assert (rows[249305]["yellows"], rows[249305]["minute_out"], rows[249305]["exit_reason"]) == (2, 92, "expulsion")
+    assert rows[832001]["yellows"] == 1  # su amarilla al 90'+6 (la sustitución no toca a quien ve tarjeta)
+
+
+def test_real_own_goal_match_and_a_red_without_minute_of_a_substitute_who_did_not_play() -> None:
+    team, items, _ = real(15445908, "home")  # autogol de clase ownGoal; la roja −5 de 875664 es de alguien que no jugó: sin fila y sin tocar a nadie
+    frame, notes = from_incidents(team, items)
+    rows = by_player(frame)
+    assert 875664 not in rows and {"player_id": 875664, "motivo": "jugador de una tarjeta sin minutos en SofaScore"} in notes
+    assert (rows[925176]["minute_out"], rows[925176]["exit_reason"]) == (61, "expulsion")  # la otra roja trae minuto
+
+
+def test_real_red_without_minute_of_a_player_who_played_is_estimated_and_checked() -> None:
+    team, items, _ = real(15714346, "away")  # 2445432: titular que sale en un cambio al 61' y tiene una roja −5; 883396 ve la roja al 90'+7
+    rows = by_player(from_incidents(team, items)[0])
+    assert (rows[2445432]["minute_out"], rows[2445432]["exit_reason"], bool(rows[2445432]["review"])) == (61, "expulsion", True)  # salida estimada con sus 61 minutos, no −5
+    assert (rows[883396]["minute_out"], rows[883396]["exit_reason"], rows[883396]["yellows"]) == (97, "expulsion", 1)  # minuto efectivo: 90 + 7
+
+
+def test_real_yellow_red_counts_one_yellow_and_one_red_like_team_cards() -> None:
+    """Las dos reglas contra el total del equipo (SofaScore ``team_cards``): con yellowRed = 1 amarilla + 1 roja el visitante de 15590587 cierra (4 amarillas y 2 rojas por jugador)."""
+    team, items, all_items = real(15590587, "away")
+    frame, _ = from_incidents(team, items)
+    cards = [i for i in items if i["type"] == "card"]
+    yellows = sum(1 for i in cards if i["class"] in ("yellow", "yellowRed") and i["player_id"] is not None)
+    reds = sum(1 for i in cards if i["class"] in ("red", "yellowRed") and i["player_id"] is not None)
+    assert int(frame["yellows"].sum()) == yellows == 6 and int((frame["exit_reason"] == "expulsion").sum()) == 2 and reds == 2
+    assert sum(1 for i in all_items if i["type"] == "card" and i["player_id"] is None) == 1  # la roja −5 sin jugador es del cuerpo técnico

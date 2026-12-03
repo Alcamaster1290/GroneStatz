@@ -7,7 +7,9 @@ Medido con datos reales (ver ``docs/recursos-dashboard/plan-datos-faltantes.md``
 
 * El minuto efectivo es ``minute + added_time`` (45'+8 es el 53'), como lo escribe la ficha de DeChalaca.
 * Un cambio trae solo ``player_in_id`` y ``player_out_id``, sin nombre: todo se empareja por id, nunca por dorsal ni por nombre.
-* Una tarjeta sin ``player_id`` (con minuto negativo) es de un integrante del banquillo o del cuerpo técnico: no es de ningún jugador ni cuenta como minuto en cancha.
+* Una tarjeta sin ``player_id`` es del DT o del cuerpo técnico: no es de ningún jugador. El minuto negativo (siempre −5) es un centinela de «minuto desconocido»: la tarjeta SÍ cuenta
+  (con ella las tarjetas por jugador cuadran con ``team_cards`` en el 99,8 % de los equipo-partido), pero nunca se usa como minuto de salida: la roja de un jugador que jugó con minuto
+  desconocido estima su salida con sus minutos y deja la fila en ``review``. Quien no jugó y tiene tarjeta no tiene fila (no hay minutos).
 * ``yellowRed`` (segunda amarilla) cuenta una amarilla y la roja. Los penales, autogoles y tandas no se han visto aún en datos reales y no intervienen en los minutos.
 """
 
@@ -41,8 +43,7 @@ def _count_yellows(incidents: list[dict[str, Any]]) -> dict[int, int]:
     counts: dict[int, int] = {}
     for item in incidents:
         player = _int(item.get("player_id"))
-        minute = effective_minute(item)
-        if item.get("type") == "card" and item.get("class") in YELLOW_CLASSES and player is not None and (minute is None or minute >= 0):  # minuto negativo: banquillo, no cuenta
+        if item.get("type") == "card" and item.get("class") in YELLOW_CLASSES and player is not None:  # el minuto no importa: −5 es «minuto desconocido» y la tarjeta cuenta (cuadra con team_cards)
             counts[player] = counts.get(player, 0) + 1
     return counts
 
@@ -55,6 +56,7 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
     * ``review`` cuando el tiempo en cancha deducido no cuadra con ``minutesplayed`` (tolerancia de ``stints``), cuando un titular figura entrando, o cuando un jugador del cambio no tiene
       minutos en SofaScore (se marca a su compañero de cambio).
     * Quien jugó, no es titular y ningún cambio lo trae no se inventa: se estima con ``estimate_from_minutes`` (``source`` «estimado») y se anota. Sus amarillas sí se cuentan (salen por id).
+    * Una roja con minuto desconocido (−5) deja ``exit_reason`` «expulsion», la salida estimada (``minute_in + minutes``, nula si llegó al final) y ``review``.
     * ``yellows`` cuenta las amarillas de cada jugador (cero si hay incidentes y no tiene)."""
     playing = sofa[sofa["minutesplayed"].fillna(0) > 0]
     known = {int(row.player_id): row for row in playing.itertuples(index=False)}
@@ -69,11 +71,13 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             unknown_noted.add((player, kind))
             notes.append({"player_id": player, "motivo": f"jugador de {kind} sin minutos en SofaScore"})
 
+    unknown_red: set[int] = set()  # expulsados cuya roja trae minuto desconocido (nulo o negativo)
     for item in incidents:
         kind = item.get("type")
         minute = effective_minute(item)
-        if minute is None or minute < 0:
-            continue  # sin minuto no hay dato; negativo es el banquillo o el cuerpo técnico
+        unknown = minute is None or minute < 0
+        if unknown and not (kind == "card" and item.get("class") in RED_CLASSES):
+            continue  # un cambio sin minuto no sirve; una tarjeta amarilla sin minuto ya cuenta aparte
         if kind == "substitution":
             player_in, player_out = _int(item.get("player_in_id")), _int(item.get("player_out_id"))
             missing = [player for player in (player_in, player_out) if player is not None and player not in known]
@@ -89,7 +93,9 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             player = _int(item.get("player_id"))
             if player is None:
                 continue
-            if player in known:
+            if player in known and unknown:
+                unknown_red.add(player)
+            elif player in known:
                 left[player] = (minute, "expulsion")
             else:
                 note_unknown(player, "una tarjeta")
@@ -124,6 +130,10 @@ def from_incidents(sofa: pd.DataFrame, incidents: list[dict[str, Any]]) -> tuple
             fallback.append(player)
             continue
         minute_out, reason = left.get(player, (None, None))
+        if player in unknown_red:  # roja sin minuto: la salida se estima con sus minutos y la fila se revisa
+            flag = True
+            reason = "expulsion"
+            minute_out = minute_in + minutes if minute_in + minutes < MATCH_MINUTES else None
         if minute_out is not None and minute_out < minute_in:
             flag = True  # sale antes de entrar: los incidentes se contradicen
         rows.append({
