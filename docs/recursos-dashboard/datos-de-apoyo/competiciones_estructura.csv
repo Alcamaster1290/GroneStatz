@@ -1,0 +1,283 @@
+﻿liga,temporada,fase,grupo,vueltas,club,evidencia
+liga-2,2023,general,Fase regular,2,Alfonso Ugarte,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Alianza Universidad,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Carlos Stein,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Comerciantes FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Comerciantes Unidos,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Deportivo Coopsol,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Juan Aurich,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Los Chankas,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Pirata FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Santos FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Unión Huaral,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Universidad San Martín,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,general,Fase regular,2,Ayacucho FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2023,reducido,Cuartos 1,1,Santos FC,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Cuartos 1,1,Comerciantes FC,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Cuartos 2,1,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Cuartos 2,1,Universidad San Martín,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Semifinal 1,2,Los Chankas,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Semifinal 1,2,Comerciantes FC,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Semifinal 2,2,Alianza Universidad,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Semifinal 2,2,Universidad San Martín,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Final,2,Los Chankas,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2023,reducido,Final,2,Alianza Universidad,Wikipedia 2026-12-01 (lista literal); vueltas por el calendario descargado
+liga-2,2024,fase-zonal,Zona Norte,2,ADA Jaén,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,Alianza Universidad,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,Carlos Stein,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,FC San Marcos,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,Juan Aurich,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,Juan Pablo II College,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,Pirata FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Norte,2,Unión Huaral,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Academia Cantolao,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Ayacucho FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Comerciantes FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Deportivo Binacional,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Deportivo Coopsol,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Deportivo Municipal,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Universidad San Martín,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,UCV Moquegua,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-zonal,Zona Sur,2,Santos FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-grupos,Grupo A,2,Alianza Universidad,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-grupos,Grupo A,2,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-grupos,Grupo A,2,Santos FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-grupos,Grupo A,2,Deportivo Coopsol,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-grupos,Grupo A,2,ADA Jaén,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-grupos,Grupo A,2,Deportivo Municipal,Wikipedia 2026-12-01 (lista literal)
+liga-2,2024,fase-grupos,Grupo B,2,Juan Pablo II College,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo B,2,Academia Cantolao,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo B,2,Comerciantes FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo B,2,FC San Marcos,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo B,2,Ayacucho FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo B,2,Pirata FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo descenso,2,Deportivo Binacional,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo descenso,2,UCV Moquegua,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo descenso,2,Universidad San Martín,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,fase-grupos,Grupo descenso,2,Carlos Stein,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-2,2024,reducido,Cuartos 1,1,Academia Cantolao,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Cuartos 1,1,Santos FC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Cuartos 2,1,Deportivo Llacuabamba,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Cuartos 2,1,Comerciantes FC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Semifinal 1,2,Santos FC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Semifinal 1,2,Alianza Universidad,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Semifinal 2,2,Comerciantes FC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Semifinal 2,2,Juan Pablo II College,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Final,1,Alianza Universidad,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2024,reducido,Final,1,Juan Pablo II College,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,fase-regional,Grupo 1,2,ADA Jaén,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 1,2,Carlos A. Mannucci,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 1,2,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 1,2,FC Cajamarca,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 1,2,FC San Marcos,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 1,2,Pirata FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 1,2,Universidad César Vallejo,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Comerciantes FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Deportivo Moquegua,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Unión Comercio,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Bentín Tacna Heroica,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Santos FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Universidad San Martín,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Deportivo Coopsol,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-regional,Grupo 2,2,Academia Cantolao,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato A,2,FC Cajamarca,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato A,2,Deportivo Moquegua,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato A,2,Universidad César Vallejo,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato A,2,Bentín Tacna Heroica,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato A,2,Carlos A. Mannucci,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato B,2,Unión Comercio,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato B,2,Comerciantes FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato B,2,ADA Jaén,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato B,2,Santos FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Campeonato B,2,FC San Marcos,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Descenso,2,Pirata FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Descenso,2,Academia Cantolao,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Descenso,2,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Descenso,2,Universidad San Martín,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,fase-grupos,Descenso,2,Deportivo Coopsol,Wikipedia 2026-12-01 (lista literal)
+liga-2,2025,definiciones,Cuartos 1,1,Deportivo Moquegua,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Cuartos 1,1,ADA Jaén,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Semifinal 1,2,Deportivo Moquegua,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Semifinal 1,2,Unión Comercio,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Semifinal 2,2,Universidad César Vallejo,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Semifinal 2,2,FC Cajamarca,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Final,2,FC Cajamarca,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Final,2,Deportivo Moquegua,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Tercer puesto,2,Universidad César Vallejo,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Tercer puesto,2,Unión Comercio,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Segundo ascenso,2,Deportivo Moquegua,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2025,definiciones,Segundo ascenso,2,Universidad César Vallejo,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,fase-regional,Grupo 1,2,Unión Comercio,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,Carlos A. Mannucci,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,Pirata FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,Universidad San Martín,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,ADA Jaén,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,Universidad César Vallejo,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,Academia Cantolao,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 1,2,FC San Marcos,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Comerciantes FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Bentín Tacna Heroica,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Unión Minas,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Sport Huancayo B,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Alianza Universidad,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Ayacucho FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Santos FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Estudiantil CNI,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-regional,Grupo 2,2,Deportivo Binacional,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato A,2,Unión Comercio,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato A,2,Ayacucho FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato A,2,Pirata FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato A,2,Unión Minas,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato B,2,ADA Jaén,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato B,2,Deportivo Llacuabamba,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato B,2,Sport Huancayo B,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato B,2,Comerciantes FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato C,2,Carlos A. Mannucci,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato C,2,Universidad San Martín,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato C,2,Bentín Tacna Heroica,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Campeonato C,2,Alianza Universidad,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Descenso A,2,Universidad César Vallejo,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Descenso A,2,Estudiantil CNI,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Descenso A,2,FC San Marcos,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Descenso B,2,Santos FC,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Descenso B,2,Academia Cantolao,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,fase-final,Descenso B,2,Deportivo Binacional,Wikipedia 2026-12-01 (lista literal)
+liga-2,2026,definiciones,Semifinal 1,2,ADA Jaén,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,definiciones,Semifinal 1,2,Carlos A. Mannucci,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,definiciones,Semifinal 2,2,Universidad San Martín,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,definiciones,Semifinal 2,2,Unión Comercio,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,definiciones,Final,2,ADA Jaén,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,definiciones,Final,2,Universidad San Martín,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,definiciones,Repechaje,2,Carlos A. Mannucci,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-2,2026,definiciones,Repechaje,2,Unión Comercio,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,fase-regional,Grupo 1,2,Unión Santo Domingo,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Juventus Huamachuco,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Juventud Cautivo,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Deportivo Lute,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Juan Aurich,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Universidad César Vallejo B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Cultural Volante,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Carlos Stein,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 1,2,Sport Bolognesi,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2025,fase-regional,Grupo 2,2,Universitario B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Estudiantil CNI,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Alianza Lima B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Unión Huaral,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Sport Boys B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Pacífico FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Centro Social Pariacoto,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Deportivo Municipal,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Amazon Callao,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 2,2,Juventud Santo Domingo,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,Deportivo Ucrania,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,Construcción Civil,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,Nuevo San Cristóbal,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,Sport Huancayo B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,ADT B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,UDA,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,Ecosem Pasco,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,Municipal de Pangoa,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 3,2,Rauker FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,Defensor Arguedas,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,Nacional FBC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,Juventud Alfa,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,FBC Melgar B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,Patriotas FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,Alto Rendimiento,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,Cienciano B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,FCR San Antonio,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-regional,Grupo 4,2,Diablos Rojos de Juliaca,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2025,fase-final,Grupo B,2,Alianza Lima B,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo B,2,Deportivo Lute,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo B,2,Juventus Huamachuco,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo B,2,Universitario B,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo A,2,Estudiantil CNI,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo A,2,Juventud Cautivo,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo A,2,Unión Huaral,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo A,2,Unión Santo Domingo,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo D,2,Construcción Civil,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo D,2,Defensor Arguedas,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo D,2,Juventud Alfa,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo D,2,Sport Huancayo B,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo C,2,Deportivo Ucrania,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo C,2,FBC Melgar B,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo C,2,Nacional FBC,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,fase-final,Grupo C,2,Nuevo San Cristóbal,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2025,definiciones,Cuartos 1,2,Unión Santo Domingo,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Cuartos 1,2,Universitario B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Cuartos 2,2,Alianza Lima B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Cuartos 2,2,Estudiantil CNI,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Cuartos 3,2,Defensor Arguedas,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Cuartos 3,2,FBC Melgar B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Cuartos 4,2,Nacional FBC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Cuartos 4,2,Sport Huancayo B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Semifinal 1,2,Universitario B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Semifinal 1,2,Estudiantil CNI,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Semifinal 2,2,Defensor Arguedas,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Semifinal 2,2,Sport Huancayo B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Final,2,Estudiantil CNI,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2025,definiciones,Final,2,Sport Huancayo B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,fase-regional,Grupo 1,2,Unión Santo Domingo,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Juventud Cautivo,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Cultural Volante,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Juan Aurich,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Universidad César Vallejo B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Juventud Santo Domingo,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Deportivo Lute,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Carlos Stein,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 1,2,Juventus Huamachuco,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Juventus FC»
+liga-3,2026,fase-regional,Grupo 2,2,Alianza Lima B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Pacífico FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Universitario B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Sporting Cristal B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Unión Huaral,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Centro Social Pariacoto,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Juventud Huracán,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Sport Boys B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Amazon Callao,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 2,2,Deportivo Coopsol,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado; Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-regional,Grupo 3,2,ASA FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,Ecosem Pasco,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,Deportivo Ucrania,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,UDA,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,Nuevo San Cristóbal,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,Municipal de Pangoa,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,AD Tahuishco,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,ADT B,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 3,2,Ucayali FC,sin verificar: Wikipedia 2026-12-01 (resumen); coincide con los componentes del calendario descargado
+liga-3,2026,fase-regional,Grupo 4,2,FBC Melgar B,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,Sporting Company,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,Nacional FBC,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,Valle Sagrado FC,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,ANBA Perú,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,Cienciano B,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,Patriotas FC,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,Corazón de León,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-regional,Grupo 4,2,Defensor Arguedas,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-final,Grupo A,2,Sporting Cristal B,Wikipedia 2026-12-01 (lista literal); Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-final,Grupo A,2,Pacífico FC,Wikipedia 2026-12-01 (lista literal); Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-final,Grupo A,2,Unión Santo Domingo,Wikipedia 2026-12-01 (lista literal); Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-final,Grupo A,2,Cultural Volante,Wikipedia 2026-12-01 (lista literal); Wikipedia escribe «Pacífico FC SMP»
+liga-3,2026,fase-final,Grupo B,2,Alianza Lima B,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-final,Grupo B,2,Juventud Cautivo,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-final,Grupo B,2,Universitario B,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-final,Grupo B,2,Juan Aurich,Wikipedia 2026-12-01 (lista literal)
+liga-3,2026,fase-final,Grupo C,2,ASA FC,sin verificar: Wikipedia 2026-12-01 lista tres clubes (literal); el cuarto sale del calendario descargado
+liga-3,2026,fase-final,Grupo C,2,Valle Sagrado FC,sin verificar: Wikipedia 2026-12-01 lista tres clubes (literal); el cuarto sale del calendario descargado
+liga-3,2026,fase-final,Grupo C,2,Sporting Company,sin verificar: Wikipedia 2026-12-01 lista tres clubes (literal); el cuarto sale del calendario descargado
+liga-3,2026,fase-final,Grupo C,2,Deportivo Ucrania,sin verificar: Wikipedia 2026-12-01 lista tres clubes (literal); el cuarto sale del calendario descargado
+liga-3,2026,fase-final,Grupo D,2,Ecosem Pasco,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2026,fase-final,Grupo D,2,FBC Melgar B,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2026,fase-final,Grupo D,2,Nacional FBC,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2026,fase-final,Grupo D,2,UDA,sin verificar: Wikipedia 2026-12-01 describe la regla de clasificación; los clubes salen del calendario descargado
+liga-3,2026,definiciones,Cuartos 1,2,Sporting Cristal B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,definiciones,Cuartos 1,2,Juventud Cautivo,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,definiciones,Cuartos 2,2,Alianza Lima B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,definiciones,Cuartos 2,2,Pacífico FC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,definiciones,Cuartos 3,2,ASA FC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,definiciones,Cuartos 3,2,Ecosem Pasco,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,definiciones,Cuartos 4,2,FBC Melgar B,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
+liga-3,2026,definiciones,Cuartos 4,2,Valle Sagrado FC,sin verificar: Wikipedia 2026-12-01 (resumen) da los cruces; vueltas y clubes por el calendario descargado
