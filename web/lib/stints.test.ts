@@ -3,7 +3,7 @@ import type { MatchStintsData, Shot, StintPlayer } from "./types";
 
 const player = (over: Partial<StintPlayer> = {}): StintPlayer => ({
   player_id: 1, name: "Álex Valera", short_name: "A. Valera", photo: null, team_id: 10, shirt_number: 9, is_starter: true, minute_in: 0, minute_out: null, minutes: 90, exit_reason: null,
-  source: "dechalaca", review: false, yellows: 0, position: "F", rating: 7.1, ...over,
+  source: "dechalaca", review: false, yellows: 0, reds: 0, position: "F", rating: 7.1, ...over,
 });
 
 describe("stintSpan", () => {
@@ -136,6 +136,11 @@ describe("cardsOf", () => {
   it("is null when there is nothing to show: no cards, or no sheet to say (unknown is not zero, but there is nothing to draw)", () => {
     expect(cardsOf(player({ yellows: 0 }))).toBeNull();
     expect(cardsOf(player({ yellows: null }))).toBeNull();
+  });
+  it("shows the red card of a player who was substituted but was shown a red anyway (unknown minute): reds counts, the exit stays a change", () => {
+    expect(cardsOf(player({ yellows: 0, reds: 1, exit_reason: "cambio", minute_out: 59 }))).toEqual({ yellows: 0, red: true });
+    expect(cardsOf(player({ yellows: 1, reds: 1, exit_reason: "cambio", minute_out: 76 }))).toEqual({ yellows: 1, red: true });
+    expect(cardsOf(player({ yellows: 0, reds: null, exit_reason: "cambio" }))).toBeNull(); // sin dato de rojas y sin expulsión: nada que dibujar
   });
   it("still shows a red card when the yellow count is unknown", () => {
     expect(cardsOf(player({ yellows: null, exit_reason: "expulsion", minute_out: 55 }))).toEqual({ yellows: 0, red: true });

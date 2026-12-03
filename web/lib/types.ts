@@ -398,6 +398,8 @@ export interface StintPlayer {
   review: boolean;
   /** Amarillas del jugador en el partido según la ficha: 0 si la ficha no lista ninguna; `null` sin ficha o con la pareja dudosa (no se sabe, no es cero). La roja es `exit_reason` «expulsion». */
   yellows: number | null;
+  /** Rojas del jugador en el partido (0 si el partido tiene registro y no hay roja; `null` sin registro). Cuenta también la roja de minuto desconocido de quien ya había salido en un cambio: `exit_reason` sigue diciendo cómo salió. */
+  reds: number | null;
   position: string | null;
   rating: number | null;
 }

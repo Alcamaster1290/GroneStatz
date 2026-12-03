@@ -35,9 +35,9 @@ export function moveParts(move: string): MovePart[] {
 }
 
 /** Las tarjetas de un jugador en el partido: las amarillas (de la ficha de DeChalaca o de los incidentes de SofaScore) y si lo expulsaron. `null` si no hay ninguna que dibujar (sin ficha no se sabe, pero tampoco se inventa un cero). */
-export function cardsOf(player: Pick<StintPlayer, "yellows" | "exit_reason">): { yellows: number; red: boolean } | null {
+export function cardsOf(player: Pick<StintPlayer, "yellows" | "exit_reason" | "reds">): { yellows: number; red: boolean } | null {
   const yellows = player.yellows ?? 0;
-  const red = player.exit_reason === "expulsion";
+  const red = player.exit_reason === "expulsion" || (player.reds ?? 0) > 0; // la roja de un suplente ya salido no cambia su salida, pero es su roja
   return yellows > 0 || red ? { yellows, red } : null;
 }
 

@@ -76,7 +76,7 @@ export function Repeat({ count, label, children }: { count: number; label: strin
 }
 
 /** Las tarjetas de un jugador en el partido: tantas amarillas como vio y la roja si lo expulsaron. No dibuja nada si no hay ninguna. */
-export function Cards({ player }: { player: Pick<StintPlayer, "yellows" | "exit_reason"> | undefined }) {
+export function Cards({ player }: { player: Pick<StintPlayer, "yellows" | "exit_reason" | "reds"> | undefined }) {
   const cards = player ? cardsOf(player) : null;
   if (!cards) return null;
   const words = [cards.yellows > 0 ? `${cards.yellows} amarilla${cards.yellows === 1 ? "" : "s"}` : null, cards.red ? "roja" : null].filter(Boolean).join(" y ");
