@@ -83,6 +83,10 @@ function Leg({ tie, leg, season }: { tie: FinalTie; leg: FinalLeg; season: numbe
               <ScoreInputs name={name} home={leg.home?.name ?? "Local"} away={leg.away?.name ?? "Visita"} goals={legGoals(leg)} />
             </span>
           </div>
+        ) : played ? (
+          <p className="mt-1 text-center text-xs text-muted" title={baseTitle}>
+            Real · lo jugado no se puede cambiar
+          </p>
         ) : (
           <p className="mt-1 text-center text-xs text-muted">Los equipos se conocen cuando termine la llave anterior.</p>
         )}
