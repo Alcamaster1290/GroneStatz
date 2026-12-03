@@ -31,7 +31,7 @@ export function BootIcon() {
 export function CardIcon({ color }: { color: "yellow" | "red" }) {
   return (
     <svg viewBox="0 0 10 14" width={10} height={14} aria-hidden className="inline-block shrink-0 align-[-2px]">
-      <rect x={0.6} y={0.6} width={8.8} height={12.8} rx={1.6} fill={color === "yellow" ? "#f5c518" : "#d62828"} stroke={INK} strokeOpacity={0.45} strokeWidth={0.9} />
+      <rect x={0.6} y={0.6} width={8.8} height={12.8} rx={1.6} fill={color === "yellow" ? "#f5c518" : "#d62828"} stroke={INK} strokeOpacity={0.7} strokeWidth={0.9} />
     </svg>
   );
 }

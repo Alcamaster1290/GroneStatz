@@ -40,7 +40,7 @@ function Summary({ summary, hasTeam }: { summary: MatchSummary; hasTeam: boolean
         value={`${summary.home_wins} · ${summary.draws} · ${summary.away_wins}`}
         hint={`${pct((summary.home_wins ?? 0) / total, 0)} · ${pct((summary.draws ?? 0) / total, 0)} · ${pct((summary.away_wins ?? 0) / total, 0)}`}
       />
-      <StatCard label="xG por partido" value={summary.xg_per_match != null ? number(summary.xg_per_match, 2) : "—"} hint={summary.xg_matches != null && summary.xg_matches < total ? `n=${summary.xg_matches} partidos con tiros` : "ambos equipos; modelo propio"} />
+      <StatCard label="xG por partido" value={summary.xg_per_match != null ? number(summary.xg_per_match, 2) : "—"} hint={summary.xg_matches != null && summary.xg_matches < total ? `en ${summary.xg_matches} partidos con tiros` : "ambos equipos; modelo propio"} />
     </section>
   );
 }

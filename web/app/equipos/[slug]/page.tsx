@@ -115,11 +115,11 @@ export default async function TeamPage({ params, searchParams }: Props) {
       ) : (
         <>
           <section aria-label="Resumen del torneo" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
-            <StatCard label="Partidos" value={String(played.length)} hint={`n=${played.length}`} />
+            <StatCard label="Partidos" value={String(played.length)} hint="jugados" />
             <StatCard label="G · E · P" value={`${wins}·${draws}·${played.length - wins - draws}`} />
             <StatCard label="Goles" value={`${goalsFor}–${goalsAgainst}`} hint="a favor – en contra" />
-            <StatCard label="xG" value={withXg.length ? `${number(xgFor, 1)}–${number(xgAgainst, 1)}` : "—"} hint={withXg.length ? `n=${withXg.length} partidos` : "sin mapa de tiros"} />
-            <StatCard label="Tarjetas" value={withCards.length ? `${yellows} · ${reds}` : "—"} hint={withCards.length ? `amarillas · rojas, n=${withCards.length} partidos` : "sin estadísticas de equipo"} />
+            <StatCard label="xG" value={withXg.length ? `${number(xgFor, 1)}–${number(xgAgainst, 1)}` : "—"} hint={withXg.length ? `en ${withXg.length} partidos` : "sin mapa de tiros"} />
+            <StatCard label="Tarjetas" value={withCards.length ? `${yellows} · ${reds}` : "—"} hint={withCards.length ? `amarillas · rojas, en ${withCards.length} partidos` : "sin estadísticas de equipo"} />
             <StatCard label="Prob. título" value={pct(last?.p_title)} hint="tras su último partido" />
             <StatCard label="Puntos" value={String(wins * 3 + draws)} hint="sin sanciones" />
           </section>

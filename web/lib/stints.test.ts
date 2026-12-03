@@ -118,6 +118,7 @@ describe("moveParts", () => {
 
 describe("cardsOf", () => {
   it("counts the yellow cards of the sheet and flags the red one (the exit by expulsion)", () => {
+    expect(cardsOf(player({ yellows: 1 }))).toEqual({ yellows: 1, red: false }); // el caso más común: una amarilla y nada más
     expect(cardsOf(player({ yellows: 2 }))).toEqual({ yellows: 2, red: false });
     expect(cardsOf(player({ yellows: 1, exit_reason: "expulsion", minute_out: 80 }))).toEqual({ yellows: 1, red: true });
   });
