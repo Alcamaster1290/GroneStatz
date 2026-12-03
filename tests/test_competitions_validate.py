@@ -356,3 +356,14 @@ def test_parse_seasons() -> None:
     assert cb.parse_seasons("liga-2=2024") == {"liga-2": (2024,)}
     with pytest.raises(ValueError):
         cb.parse_seasons("liga-9=2024")
+
+
+def test_reusar_un_release_id_aborta_y_deja_intacto_el_release_existente(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    out = tmp_path / "out"
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="x", draft=True)
+    before = {p.name: p.read_bytes() for p in (out / "releases" / "x").iterdir()}
+    with pytest.raises(ValueError, match="ya existe"):
+        cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="x", draft=True)
+    assert {p.name: p.read_bytes() for p in (out / "releases" / "x").iterdir()} == before
+    assert json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))["release_id"] == "x"

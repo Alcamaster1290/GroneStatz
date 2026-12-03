@@ -584,13 +584,15 @@ def write_release(assembly: Assembly, out_dir: Path, *, release_id: str | None =
         raise ValueError("el release estricto no puede publicarse: " + "; ".join(assembly.problems))
     release_id = release_id or datetime.now().strftime("%Y%m%d_%H%M%S")
     release = out_dir / "releases" / release_id
+    if release.exists():
+        raise ValueError(f"el release {release_id!r} ya existe en {release}: los releases son inmutables, usar otro --release-id")
     built_at = datetime.now().isoformat(timespec="seconds")
     previous = out_dir / "current" / "release_log.parquet"
     log = pd.read_parquet(previous) if previous.exists() else pd.DataFrame(columns=list(COLUMN_TYPES["release_log"]))
     entry = pd.DataFrame([{"release_id": release_id, "built_at": built_at, "matches": len(assembly.tables["matches"]), "data_as_of": assembly.data_as_of}])
     combined = pd.concat([_typed(log, "release_log"), _typed(entry, "release_log")], ignore_index=True).tail(KEEP_RELEASES_IN_LOG)
     tables = {**assembly.tables, "release_log": _typed(combined, "release_log")}
-    release.mkdir(parents=True, exist_ok=True)
+    release.mkdir(parents=True)
     try:
         for name, frame in tables.items():
             frame.to_parquet(release / f"{name}.parquet", index=False)
