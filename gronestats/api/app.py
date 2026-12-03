@@ -17,12 +17,14 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from gronestats.api import queries
+from gronestats.api import competitions, queries
+from gronestats.api.competitions_store import CompetitionStore
 from gronestats.api.store import ReleaseError, Store
 from gronestats.web_bundle.schema import SCHEMA_VERSION
 
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=600"
+COMPETITIONS_PREFIX = "/v1/competiciones"
 
 
 class Tournament(str, Enum):
@@ -103,13 +105,17 @@ def _season_or_career(value: str | None) -> int | None:
         raise HTTPException(status_code=422, detail="season debe ser un año o «todas»") from exc
 
 
-def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -> FastAPI:
+def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, competitions_dir: Path | None = None) -> FastAPI:
     root = Path(__file__).resolve().parents[1]
     bundle_dir = Path(bundle_dir or os.getenv("GRONESTATS_WEB_BUNDLE") or root / "data" / "Liga 1 Peru" / "web")
     images_dir = Path(images_dir or os.getenv("GRONESTATS_IMAGES_DIR") or root / "images")
+    competitions_dir = Path(competitions_dir or os.getenv("GRONESTATS_COMPETITIONS_BUNDLE") or root / "data" / "competiciones" / "web")
+    allow_draft = os.getenv("GRONESTATS_COMPETITIONS_ALLOW_DRAFT", "").strip().lower() in {"1", "true", "yes", "si"}
     store = Store(bundle_dir, images_dir)
+    competitions_store = CompetitionStore(competitions_dir, allow_draft)
     app = FastAPI(title="GroneStats API", version=SCHEMA_VERSION)
     app.state.store = store
+    app.state.competitions_store = competitions_store
 
     def run(function: Callable[..., dict[str, Any]], *args: Any) -> dict[str, Any]:
         try:
@@ -123,7 +129,15 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     async def immutable_per_release(request: Request, call_next):
         if request.method != "GET" or not request.url.path.startswith("/v1/"):
             return await call_next(request)
-        etag = f'W/"{store.release.release_id}:{hashlib.sha1(str(request.url).encode()).hexdigest()[:16]}"'
+        path = request.url.path
+        if path == COMPETITIONS_PREFIX or path.startswith(COMPETITIONS_PREFIX + "/"):   # D1: cada bundle invalida solo su caché
+            release = competitions_store.release
+            if release is None:
+                return await call_next(request)
+            release_id = release.release_id
+        else:
+            release_id = store.release.release_id
+        etag = f'W/"{release_id}:{hashlib.sha1(str(request.url).encode()).hexdigest()[:16]}"'
         headers = {"ETag": etag, "Cache-Control": CACHE_CONTROL}
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers=headers)
@@ -355,16 +369,30 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None) -
     def player_clean_sheets(player_id: int, season: str | None = None) -> dict[str, Any]:
         return run(queries.player_clean_sheets, player_id, _season_or_career(season))
 
+    app.include_router(competitions.router(competitions_store))
+
     @app.post("/internal/reload")
     def reload(request: Request):
         host = request.client.host if request.client else ""
         if host not in LOCAL_HOSTS:
             raise HTTPException(status_code=403, detail="solo desde localhost")
+        body: dict[str, Any]
+        failed = False
         try:
-            loaded = store.reload()
+            body = {"reloaded": True, "release_id": store.reload().release_id}
         except ReleaseError as exc:
-            return JSONResponse(status_code=409, content={"reloaded": False, "error": str(exc), "release_id": store.release.release_id})
-        return {"reloaded": True, "release_id": loaded.release_id}
+            failed = True
+            body = {"reloaded": False, "error": str(exc), "release_id": store.release.release_id}
+        # el bundle de competiciones se recarga aparte: que uno falle no toca al otro
+        try:
+            loaded = competitions_store.reload()
+            current = competitions_store.release
+            comp: dict[str, Any] = {"reloaded": loaded is not None, "release_id": current.release_id if current else None}
+        except ReleaseError as exc:
+            failed = True
+            comp = {"reloaded": False, "error": str(exc), "release_id": competitions_store.release.release_id if competitions_store.release else None}
+        body["competiciones"] = comp
+        return JSONResponse(status_code=409 if failed else 200, content=body)
 
     for folder in ("players", "teams"):
         if (images_dir / folder).exists():
