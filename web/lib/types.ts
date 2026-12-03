@@ -302,6 +302,9 @@ export interface Shot {
   situation: string | null;
   body_part: string | null;
   shot_type: string | null;
+  goal_mouth_y?: number | null;
+  goal_mouth_z?: number | null;
+  goal_mouth_zone?: string | null;
 }
 
 export interface MatchSide {
@@ -596,6 +599,9 @@ export interface PlayerShot {
   situation: string | null;
   body_part: string | null;
   shot_type: string | null;
+  goal_mouth_y?: number | null;
+  goal_mouth_z?: number | null;
+  goal_mouth_zone?: string | null;
   date: string | null;
   rival: string | null;
 }
