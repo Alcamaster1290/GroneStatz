@@ -123,6 +123,21 @@ def load_player_aliases(path: Path | None, club_aliases: dict[str, str] | None =
         return {(fold(canonical_club(r["club"], clubs)), person_key(r["variante"])): person_key(r["canonico"]) for r in csv.DictReader(fh) if r.get("canonico")}
 
 
+def load_coach_aliases(path: Path | None, club_aliases: dict[str, str] | None = None) -> dict[tuple[str, str], tuple[str, str]]:
+    """Alias de técnicos revisados a mano (`club,variante,canonico,evidencia`): {(club, clave de la variante): (clave canónica, nombre mostrado)}.
+
+    Un técnico se identifica sin club (cambia de equipo), así que el alias solo vale en los partidos de ese club: un `Góngora` de otro club no se toca."""
+    if path is None or not Path(path).exists():
+        return {}
+    clubs = club_aliases or {}
+    with Path(path).open(encoding="utf-8-sig", newline="") as fh:
+        return {
+            (fold(canonical_club(r["club"], clubs)), person_key(r["variante"])): (person_key(r["canonico"]), display_name(r["canonico"]))
+            for r in csv.DictReader(fh)
+            if r.get("canonico")
+        }
+
+
 def load_score_overrides(path: Path | None, league: str, season: int) -> dict[str, tuple[int, int]]:
     """Marcadores verificados a mano (`league,season,match_uid,goles_local,goles_visitante,evidencia`) de una competición: {match_uid: (goles_local, goles_visitante)}."""
     if path is None or not Path(path).exists():
@@ -216,20 +231,30 @@ def resolve_players(
     return frame, players, pd.DataFrame(review, columns=columns)
 
 
-def attach_player_keys(table: pd.DataFrame, lineups: pd.DataFrame, *, club_col: str = "equipo") -> pd.DataFrame:
+def attach_player_keys(
+    table: pd.DataFrame, lineups: pd.DataFrame, *, club_col: str = "equipo", aliases: dict[tuple[str, str], str] | None = None
+) -> pd.DataFrame:
     """`player_key` y `jugador_display` para goles o tarjetas, buscando al jugador en las alineaciones de su club.
 
     `club_col` es la columna con el club del jugador (en un autogol no es el equipo al que se acredita el gol).
-    Si el nombre no está en la alineación del club (no debería pasar: se valida aparte) conserva su propia clave."""
+    Si el nombre no está en ninguna alineación del club (un goleador escrito de una forma que nunca sale en las alineaciones) se le aplica el
+    alias revisado a mano, igual que a los jugadores; si tampoco lo tiene, conserva su propia clave (el reporte de calidad lo señala)."""
+    aliases = aliases or {}
     lookup: dict[tuple[str, str], tuple[str, str]] = {}
+    shown: dict[tuple[str, str], str] = {}
     for row in lineups.itertuples():
         lookup.setdefault((row.equipo, person_key(row.jugador)), (row.player_key, row.jugador_display))
+        shown.setdefault((row.equipo, row.player_key), row.jugador_display)
     out = table.copy()
     keys, displays = [], []
     for club, name in zip(out[club_col], out["jugador"]):
-        key, shown = lookup.get((club, person_key(name)), (person_key(name), display_name(name)))
+        if (club, person_key(name)) in lookup:
+            key, display = lookup[(club, person_key(name))]
+        else:
+            key = aliases.get((fold(club), person_key(name)), person_key(name))
+            display = shown.get((club, key), display_name(name))
         keys.append(key)
-        displays.append(shown)
+        displays.append(display)
     out["player_key"], out["jugador_display"] = keys, displays
     return out
 

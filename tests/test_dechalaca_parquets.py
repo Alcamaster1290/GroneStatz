@@ -98,3 +98,29 @@ def test_los_alias_de_clubes_unifican_las_variantes_en_todas_las_tablas_y_los_ju
     assert players[players["equipo"] == "Juan Aurich"]["partidos"].tolist() == [2]   # un solo jugador, no uno por variante del club
     report = pd.read_csv(curated / "quality_report.csv", encoding="utf-8-sig")
     assert "jugador_fuera_de_alineacion" not in set(report["check"])
+
+
+def test_el_alias_de_tecnico_une_grafias_de_un_club_y_no_toca_a_otro_club(tmp_path: Path) -> None:
+    from gronestats.scrapers.dechalaca.normalize import load_coach_aliases
+
+    staging, curated = tmp_path / "staging", tmp_path / "curated"
+    staging.mkdir()
+
+    def partido(slug: str, fecha: str, local: str, dt_local: str) -> dict:
+        return {"match_id": slug, "fase": "fase-regional", "url": "u", "local": local, "visitante": "Rival", "goles_local": 0, "goles_visitante": 0, "static_goals": [],
+                "meta": {"fecha": fecha, "arbitro": "A", "estadio": "E", "dt_local": dt_local, "dt_visitante": "DT R"}, "goals": [], "lineups": [], "cards": []}
+
+    for rec in (partido("a", "Domingo 26/07/2026", "Corazón de León", "Góngora"), partido("b", "Domingo 02/08/2026", "Corazón de León", "Góngora, Guido"),
+                partido("c", "Domingo 09/08/2026", "Otro Club", "Góngora")):
+        (staging / f"{rec['match_id']}.json").write_text(json.dumps(rec, ensure_ascii=False), encoding="utf-8")
+    alias = tmp_path / "tecnicos.csv"
+    alias.write_text('club,variante,canonico,evidencia\nCorazón de León,Góngora,"Góngora, Guido",mismo club\n', encoding="utf-8")
+    assert load_coach_aliases(alias) == {("corazon de leon", "gongora"): ("gongora guido", "Guido Góngora")}
+
+    build_parquets(staging_dir=staging, curated_dir=curated, coach_aliases=load_coach_aliases(alias))
+
+    matches = pd.read_parquet(curated / "matches.parquet").set_index("match_id")
+    assert matches.loc["a", "dt_local_key"] == matches.loc["b", "dt_local_key"] == "gongora guido"
+    assert matches.loc["a", "dt_local_display"] == "Guido Góngora"
+    assert matches.loc["c", "dt_local_key"] == "gongora"   # otro club: no se toca
+    assert sorted(pd.read_parquet(curated / "coaches.parquet")["coach_key"]) == ["dt r", "gongora", "gongora guido"]

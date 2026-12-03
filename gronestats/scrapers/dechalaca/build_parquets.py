@@ -52,8 +52,8 @@ def _with_canonical_clubs(rec: dict, aliases: dict[str, str]) -> dict:
     }
 
 
-def _enrich_matches(matches: pd.DataFrame) -> pd.DataFrame:
-    """Fecha en ISO, clave estable del partido (fecha + clubes, no el slug) y técnicos con su clave."""
+def _enrich_matches(matches: pd.DataFrame, coach_aliases: dict[tuple[str, str], tuple[str, str]] | None = None) -> pd.DataFrame:
+    """Fecha en ISO, clave estable del partido (fecha + clubes, no el slug) y técnicos con su clave (con los alias de técnico de cada club)."""
     parsed = [parse_fecha_iso(f) for f in matches["fecha"]]
     matches["fecha_iso"] = [d.isoformat() if d else None for d, _ in parsed]
     matches["dia_semana_ok"] = pd.Series([ok for _, ok in parsed], dtype="object")
@@ -63,6 +63,10 @@ def _enrich_matches(matches: pd.DataFrame) -> pd.DataFrame:
         col = f"dt_{side}"
         matches[f"{col}_key"] = [people.get(n, ("", None))[0] if isinstance(n, str) else "" for n in matches[col]]
         matches[f"{col}_display"] = [people.get(n, ("", None))[1] if isinstance(n, str) else None for n in matches[col]]
+        for i, (club, key) in enumerate(zip(matches[side], matches[f"{col}_key"])):
+            hit = (coach_aliases or {}).get((fold(club), key))
+            if hit:
+                matches.iloc[i, matches.columns.get_loc(f"{col}_key")], matches.iloc[i, matches.columns.get_loc(f"{col}_display")] = hit
     return matches
 
 
@@ -92,7 +96,8 @@ def _coaches(matches: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path: Path | None = None, unassigned_dorsals_path: Path | None = None,
-                  season: int | None = None, club_aliases: dict[str, str] | None = None) -> dict:
+                  season: int | None = None, club_aliases: dict[str, str] | None = None,
+                  coach_aliases: dict[tuple[str, str], tuple[str, str]] | None = None) -> dict:
     """Staging JSON -> parquets curados con claves normalizadas, tablas de jugadores y técnicos y reporte de calidad.
 
     Las columnas originales se conservan tal cual; lo normalizado va en columnas nuevas. Devuelve un resumen."""
@@ -125,7 +130,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
         for c in r.get("cards", []):
             cards.append({"match_uid": uid, "match_id": r["match_id"], **{k: c.get(k) for k in ("equipo", "jugador", "tipo", "minuto")}})
 
-    df_matches = _enrich_matches(pd.DataFrame(matches, columns=[_UID] + _MATCH_COLS))
+    df_matches = _enrich_matches(pd.DataFrame(matches, columns=[_UID] + _MATCH_COLS), coach_aliases)
     for col in ("articulo_goles_local", "articulo_goles_visitante"):   # goles que cuenta el artículo; vacío si no se pudo atribuir
         df_matches[col] = pd.to_numeric(df_matches[col], errors="coerce").astype("Int64")
     df_lineups = pd.DataFrame(lineups, columns=[_UID] + _LINEUP_COLS)
@@ -143,9 +148,10 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
                 frame[col] = pd.Series(dtype="object")
         players, review = pd.DataFrame(columns=_PLAYER_COLS), pd.DataFrame()
     else:
-        df_lineups, players, review = resolve_players(df_lineups, aliases=load_player_aliases(player_aliases_path, club_aliases))
-        df_goals = attach_player_keys(df_goals, df_lineups, club_col="equipo_jugador")
-        df_cards = attach_player_keys(df_cards, df_lineups)
+        player_aliases = load_player_aliases(player_aliases_path, club_aliases)
+        df_lineups, players, review = resolve_players(df_lineups, aliases=player_aliases)
+        df_goals = attach_player_keys(df_goals, df_lineups, club_col="equipo_jugador", aliases=player_aliases)
+        df_cards = attach_player_keys(df_cards, df_lineups, aliases=player_aliases)
 
     coaches = _coaches(df_matches)
     report = audit(df_matches, df_goals, df_lineups, df_cards, season=season)

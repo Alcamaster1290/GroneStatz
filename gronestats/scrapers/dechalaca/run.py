@@ -20,7 +20,7 @@ from .ficha_sheet import extract_sheet_url, has_row_headers, has_sheet_table, pa
 from .index_scraper import page_links, parse_index, parse_other_folders
 from .mapping import OUTPUT_COLUMNS, bundle_aliases, load_aliases, manager_table, match_to_bundle, norm_team, suggest_aliases
 from .models import Match
-from .normalize import canonical_club, fold, load_club_aliases, load_score_overrides
+from .normalize import canonical_club, fold, load_club_aliases, load_coach_aliases, load_score_overrides
 from .staging import build_match_record, validate_record, write_record
 from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
 
@@ -32,6 +32,7 @@ SHEET_UNAVAILABLE_STATUS = (401, 404, 410)   # «la hoja no existe o no está pu
 SCORE_OVERRIDES = SUPPORT_DIR / "dechalaca_marcadores_corregidos.csv"   # marcadores verificados con otra fuente cuando el titular de la ficha está equivocado
 UNASSIGNED_DORSALS = SUPPORT_DIR / "dechalaca_dorsales_sin_asignar.csv"   # dorsales que se dejan vacíos a mano (dos personas con el mismo dorsal)
 CLUB_ALIASES = SUPPORT_DIR / "dechalaca_alias_clubes.csv"   # un mismo club escrito de varias formas por el sitio (Liga 2 y 3), normalizado a mano
+COACH_ALIASES = SUPPORT_DIR / "dechalaca_alias_tecnicos.csv"   # un mismo técnico escrito de varias formas dentro de un club, revisado a mano
 
 
 def _log_row(path: Path, header: list[str], row: list) -> None:
@@ -230,7 +231,7 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     if build:
         _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=player_aliases_path,
                                unassigned_dorsals_path=unassigned_dorsals_path, season=season,
-                               club_aliases=club_aliases), layout)
+                               club_aliases=club_aliases, coach_aliases=load_coach_aliases(COACH_ALIASES, club_aliases)), layout)
     return {"matches": len(matches), "processed": processed}
 
 
@@ -286,7 +287,7 @@ def scrape(
     if build:
         _report(build_parquets(staging_dir=layout.staging_dir, curated_dir=layout.curated_dir, player_aliases_path=PLAYER_ALIASES,
                                unassigned_dorsals_path=UNASSIGNED_DORSALS, season=comp.season,
-                               club_aliases=club_aliases), layout)
+                               club_aliases=club_aliases, coach_aliases=load_coach_aliases(COACH_ALIASES, club_aliases)), layout)
     return {"matches": len(matches), "processed": processed}
 
 

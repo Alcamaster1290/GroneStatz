@@ -201,3 +201,18 @@ def test_los_alias_de_jugadores_y_los_dorsales_sin_asignar_siguen_valiendo_con_e
 
     assert load_player_aliases(jugadores, aliases) == {("union huaral", "roimer uriarte"): "roiner uriarte"}
     assert load_unassigned_dorsals(dorsales, aliases) == {("union huaral", "deza patrick", 22)}
+
+
+def test_attach_player_keys_aplica_el_alias_a_un_goleador_que_no_esta_en_ninguna_alineacion_del_club() -> None:
+    lineups = pd.DataFrame({
+        "match_id": ["m1", "m2"], "equipo": ["UDA", "UDA"], "jugador": ["N'guessan, Oki", "N'guessan, Oki"], "dorsal": [9, 9],
+    })
+    frame, _, _ = resolve_players(lineups)
+    goals = pd.DataFrame({"match_id": ["m3"], "equipo": ["UDA"], "jugador": ["Niguessan, Oki"], "minuto": [10]})
+    aliases = {("uda", person_key("Niguessan, Oki")): person_key("N'guessan, Oki")}
+
+    sin_alias = attach_player_keys(goals, frame)
+    con_alias = attach_player_keys(goals, frame, aliases=aliases)
+
+    assert sin_alias.loc[0, "player_key"] == person_key("Niguessan, Oki")
+    assert con_alias.loc[0, "player_key"] == frame.iloc[0]["player_key"] and con_alias.loc[0, "jugador_display"] == "Oki N'guessan"
