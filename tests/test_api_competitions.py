@@ -509,3 +509,19 @@ def test_integers_with_nulls_come_out_as_integers_not_floats(client: TestClient)
 def test_grupo_sin_fase_dice_que_grupo_exige_fase(client: TestClient) -> None:
     response = client.get(f"{BASE}/partidos", params={"grupo": "grupo-1"})
     assert response.status_code == 422 and "grupo exige fase" in response.text
+
+
+def test_aggregate_keeps_home_away_order_of_the_match_and_of_the_first_leg() -> None:
+    from types import SimpleNamespace as NS
+
+    from gronestats.api import competitions as comp
+
+    release = NS(club=lambda key: key)
+    single = comp._series(release, NS(n_expected=1), ["ada", "moquegua"], [NS(home_key="moquegua", away_key="ada", home_score=2, away_score=1)])
+    assert [(a["club"], a["goals"]) for a in single["aggregate"]] == [("moquegua", 2), ("ada", 1)]   # local primero, aunque ada sea anterior por nombre
+    legs = [NS(home_key="zeta", away_key="alfa", home_score=0, away_score=0), NS(home_key="alfa", away_key="zeta", home_score=1, away_score=0)]
+    both = comp._series(release, NS(n_expected=2), ["alfa", "zeta"], legs)
+    assert [(a["club"], a["goals"]) for a in both["aggregate"]] == [("zeta", 0), ("alfa", 1)]          # orden de aparición: local de la ida primero
+    assert both["leader"] == "alfa"
+    empty = comp._series(release, NS(n_expected=2), ["b", "a"], [])
+    assert [a["club"] for a in empty["aggregate"]] == ["b", "a"]

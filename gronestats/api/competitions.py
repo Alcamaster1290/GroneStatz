@@ -59,7 +59,12 @@ def _match_row(release: CompetitionRelease, row: Any) -> dict[str, Any]:
 
 def _series(release: CompetitionRelease, group: Any, clubs: list[str], matches: list[Any]) -> dict[str, Any]:
     """Global de una serie: goles por club, si está completa y quién lidera. Si está completa y empata no se inventa un ganador (D9)."""
-    goals = {club: 0 for club in clubs}
+    goals: dict[str, int] = {}
+    for match in matches:   # el orden de aparición manda: en un partido único, local primero; en ida y vuelta, el local de la ida
+        goals.setdefault(match.home_key, 0)
+        goals.setdefault(match.away_key, 0)
+    for club in clubs:
+        goals.setdefault(club, 0)
     scored = 0
     for match in matches:
         if pd.isna(match.home_score) or pd.isna(match.away_score):
