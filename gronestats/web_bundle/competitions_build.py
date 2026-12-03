@@ -11,7 +11,7 @@ from __future__ import annotations
 import hashlib
 import json
 import shutil
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Iterable
 
@@ -20,8 +20,8 @@ import pandas as pd
 from gronestats.analysis.standings import tournament_table
 from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
 
-from .competitions_schema import COLUMN_TYPES, LIGAS, PALETTE, PHASE_NAMES
-from .competitions_structure import GapRule, Group, assign_groups, slugify
+from .competitions_schema import COLUMN_TYPES, LIGA_NAMES, LIGAS, PALETTE, PHASE_NAMES
+from .competitions_structure import GapRule, Group, MatchAction, assign_groups, slugify
 
 SOURCE_TABLES = ("matches", "goals", "lineups", "cards", "coaches")
 
@@ -97,6 +97,46 @@ def load_source(data_root: Path, liga: str, season: int) -> Source | None:
     quality_path = directory / "quality_report.csv"
     quality = pd.read_csv(quality_path, encoding="utf-8-sig") if quality_path.exists() else pd.DataFrame(columns=["severity", "check", "match_uid", "detail"])
     return Source(liga, season, quality=quality, **frames)
+
+
+def apply_match_actions(sources: list[Source], actions: Iterable[MatchAction]) -> tuple[list[Source], list[str], dict[str, int]]:
+    """Aplica las acciones de `competiciones_partidos.csv` a los parquets ya leídos, antes de construir nada.
+
+    * `mover` a otra liga o temporada: el partido pasa con sus goles, alineaciones, tarjetas y filas de calidad a la fuente destino, así que su `match_id`
+      se calcula con la liga y la temporada destino y no queda ninguna fila en el origen (no se cuenta dos veces ni deja huérfanos). Un `mover` dentro de la
+      misma temporada no transfiere nada: solo fija el grupo (`load_match_exceptions`).
+    * `excluir`: el partido y todo lo suyo se descartan.
+    Una acción cuyo origen no está entre las temporadas cargadas no se aplica. Devuelve las fuentes nuevas, los errores y `{moved, excluded}`."""
+    by_key = {(s.liga, s.season): replace(s, matches=s.matches.copy(), goals=s.goals.copy(), lineups=s.lineups.copy(), cards=s.cards.copy(), quality=s.quality.copy()) for s in sources}
+    errors: list[str] = []
+    counts = {"moved": 0, "excluded": 0}
+    for action in actions:
+        origin = by_key.get((action.liga, action.season))
+        if origin is None:
+            continue
+        what = f"el partido {action.match_key} de {LIGA_NAMES[action.liga]} {action.season}"
+        uids = set(origin.matches.loc[origin.matches["match_key"] == action.match_key, "match_uid"])
+        if not uids:
+            errors.append(f"no se puede {action.action} {what}: no existe en esa temporada")
+            continue
+        destination = by_key.get((action.dest_liga, action.dest_season))
+        if action.action == "mover":
+            if destination is origin:
+                continue
+            if destination is None:
+                errors.append(f"no se puede mover {what}: el destino ({LIGA_NAMES[action.dest_liga]} {action.dest_season}) no tiene datos cargados")
+                continue
+            if uids & set(destination.matches["match_uid"]):
+                errors.append(f"no se puede mover {what}: el destino ya tiene un partido con la misma ficha")
+                continue
+        for name in ("matches", "goals", "lineups", "cards", "quality"):
+            frame = getattr(origin, name)
+            taken = frame["match_uid"].isin(uids)
+            if action.action == "mover":
+                setattr(destination, name, pd.concat([getattr(destination, name), frame[taken]], ignore_index=True))
+            setattr(origin, name, frame[~taken].reset_index(drop=True))
+        counts["moved" if action.action == "mover" else "excluded"] += 1
+    return list(by_key.values()), errors, counts
 
 
 # --- tablas de partido ---------------------------------------------------
@@ -454,6 +494,7 @@ class Assembly:
     inputs: dict[str, str]
     seasons: dict[str, list[int]]
     data_as_of: str | None
+    match_actions: dict[str, int] = field(default_factory=lambda: {"moved": 0, "excluded": 0})
 
 
 def parse_seasons(text: str) -> dict[str, tuple[int, ...]]:
@@ -475,7 +516,7 @@ def _digest(path: Path) -> str:
 def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[str, Iterable[int]] | None = None) -> Assembly:
     """Lee los `curated` y los CSV de apoyo y arma las 13 tablas de datos (falta `release_log`, que escribe la publicación)."""
     from .competitions_schema import DEFAULT_SEASONS, LIGA_NAMES
-    from .competitions_structure import contrast as structure_contrast, load_adjustments, load_gap_rules, load_match_exceptions, load_structure
+    from .competitions_structure import contrast as structure_contrast, load_adjustments, load_gap_rules, load_match_actions, load_match_exceptions, load_structure
 
     data_root, support_dir = Path(data_root), Path(support_dir)
     wanted = {liga: tuple(years) for liga, years in (seasons or DEFAULT_SEASONS).items()}
@@ -495,6 +536,9 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
                 file = curated_dir(data_root, liga, year) / (f"{table}.parquet" if table != "quality_report" else "quality_report.csv")
                 if file.exists():
                     inputs[f"{LIGAS[liga]}/{year}/{file.name}"] = _digest(file)
+    actions, action_errors = load_match_actions(support_dir / "competiciones_partidos.csv")
+    sources, moves_errors, counts = apply_match_actions(sources, actions)
+    problems.extend([*action_errors, *moves_errors])
     built = build_match_tables(sources, club_aliases(alias_path))
     warnings.extend(built.notes)
 
@@ -555,7 +599,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
     unverified = {"structure": sum(g.unverified for g in groups), "adjustments": int(adjustment_flags.sum())}
     present = {liga: sorted({s.season for s in sources if s.liga == liga}) for liga in wanted if any(s.liga == liga for s in sources)}
     dates = matches["date"].dropna()
-    return Assembly(tables, list(dict.fromkeys(problems)), list(dict.fromkeys(warnings)), contrast, unverified, inputs, present, str(dates.max()) if len(dates) else None)
+    return Assembly(tables, list(dict.fromkeys(problems)), list(dict.fromkeys(warnings)), contrast, unverified, inputs, present, str(dates.max()) if len(dates) else None, counts)
 
 
 def gap_report(assembly: Assembly) -> list[str]:
@@ -600,7 +644,7 @@ def write_release(assembly: Assembly, out_dir: Path, *, release_id: str | None =
         manifest = {
             "release_id": release_id, "schema_version": COMPETITIONS_SCHEMA_VERSION, "built_at": built_at, "data_as_of": assembly.data_as_of, "draft": draft,
             "seasons": assembly.seasons, "tables": {name: int(len(frame)) for name, frame in tables.items()}, "inputs": assembly.inputs,
-            "gaps": {str(k): int(v) for k, v in tables["known_gaps"]["category"].value_counts().sort_index().items()}, "unverified": assembly.unverified,
+            "gaps": {str(k): int(v) for k, v in tables["known_gaps"]["category"].value_counts().sort_index().items()}, "unverified": assembly.unverified, "match_actions": assembly.match_actions,
             "warnings": [], "source": SOURCE,
         }
         (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -367,3 +367,111 @@ def test_reusar_un_release_id_aborta_y_deja_intacto_el_release_existente(tmp_pat
         cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="x", draft=True)
     assert {p.name: p.read_bytes() for p in (out / "releases" / "x").iterdir()} == before
     assert json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))["release_id"] == "x"
+
+
+# --- mover entre ligas y excluir (competiciones_partidos.csv) ---------------
+
+ACTIONS_HEADER = "liga,temporada,match_key,fase,grupo,accion,liga_destino,temporada_destino,evidencia\n"
+SIRENA_KEY = "2025-05-24|pegaso fc|sirena fc"       # la excepción que ya trae el fixture
+ALFA_BETA_KEY = "2025-04-05|alfa fc|beta fc"        # partido de Liga 2 con hoja, 3 goles, alineaciones y tarjeta
+
+
+def _set_actions(inputs, *rows: str) -> None:
+    base = f"liga-3,{SEASON},{SIRENA_KEY},fase-final,Grupo A,,,,fixture\n"
+    (inputs.support_dir / "competiciones_partidos.csv").write_text(ACTIONS_HEADER + base + "".join(rows), encoding="utf-8")
+
+
+def _add_group(inputs, name: str, *clubs: str) -> None:
+    with (inputs.support_dir / "competiciones_estructura.csv").open("a", encoding="utf-8", newline="") as fh:
+        for club in clubs:
+            fh.write(f"liga-3,{SEASON},fase-final,{name},1,{club},fixture\n")
+
+
+def _draft(inputs, tmp_path: Path, name: str = "out") -> Path:
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / name, seasons=_seasons(), release_id="r1", draft=True)
+    return tmp_path / name / "current"
+
+
+def _read(path: Path, table: str) -> pd.DataFrame:
+    return pd.read_parquet(path / f"{table}.parquet")
+
+
+def test_mover_un_partido_a_otra_liga_lo_pasa_con_sus_goles_alineaciones_y_tarjetas(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _add_group(inputs, "Extra", "Alfa FC", "Beta FC")
+    _set_actions(inputs, f"liga-2,{SEASON},{ALFA_BETA_KEY},fase-final,Extra,mover,liga-3,{SEASON},archivado en la liga equivocada\n")
+    plain = _draft(make_competition_inputs(tmp_path / "plain"), tmp_path / "plain", "o")
+    current = _draft(inputs, tmp_path)
+    matches = _read(current, "matches")
+    moved = matches[matches["match_key"] == ALFA_BETA_KEY]
+    assert len(moved) == 1 and len(matches) == len(_read(plain, "matches")) == 21        # no se cuenta dos veces
+    row = moved.iloc[0]
+    assert (row["liga"], row["season"], row["phase"], row["group_key"]) == ("liga-3", SEASON, "fase-final", "extra")
+    assert row["match_id"] == cb.match_id_of("liga-3", SEASON, ALFA_BETA_KEY) and row["slug"] == "2025-04-05-alfa-fc-beta-fc"
+    for table, expected in (("goals", 3), ("lineups", 8), ("cards", 1)):
+        assert int((_read(current, table)["match_id"] == row["match_id"]).sum()) == expected, table
+    assert (matches["liga"] == "liga-2").sum() == 14 and (matches["liga"] == "liga-3").sum() == 7
+    assert cv.check_competitions(current, strict=False).errors == []                       # sin huérfanos en goals, lineups ni cards
+    manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["match_actions"] == {"moved": 1, "excluded": 0}
+
+
+@pytest.mark.parametrize("target, text", [
+    ("Nada", "grupo que no existe"),                 # el grupo destino no existe
+    ("Grupo A", "no contiene a los dos clubes"),     # el destino existe pero no tiene a Alfa FC y Beta FC
+])
+def test_mover_a_un_grupo_destino_inexistente_o_sin_los_clubes_es_error_claro(tmp_path: Path, target: str, text: str) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _explain_quality_error(inputs)
+    _set_actions(inputs, f"liga-2,{SEASON},{ALFA_BETA_KEY},fase-final,{target},mover,liga-3,{SEASON},x\n")
+    with pytest.raises(ValueError, match=text):
+        cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "out", seasons=_seasons(), release_id="r1")
+
+
+def test_mover_un_partido_que_no_existe_o_hacia_una_temporada_sin_datos_es_error(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _set_actions(inputs, f"liga-2,{SEASON},1999-01-01|a|b,fase-final,Grupo A,mover,liga-3,{SEASON},x\n", f"liga-2,{SEASON},{ALFA_BETA_KEY},fase-final,Grupo A,mover,liga-3,2030,x\n")
+    problems = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=_seasons()).problems
+    assert any("no existe" in p and "1999-01-01" in p for p in problems) and any("2030" in p and "destino" in p for p in problems)
+
+
+def _add_foreign_match(inputs) -> str:
+    """Un partido de Liga 3 de dos clubes que no están en ningún grupo, con alineaciones y goles (como el de la Liga 1 archivado por error)."""
+    directory = cb.curated_dir(inputs.data_root, "liga-3", SEASON)
+    matches = pd.read_parquet(directory / "matches.parquet")
+    template = matches.iloc[0].to_dict()
+    key = "2025-10-05|ajeno fc|pegaso fc"
+    foreign = {**template, "match_uid": "definiciones-ajeno-pegaso", "match_id": "ajeno-pegaso", "fase": "definiciones", "local": "Ajeno FC", "visitante": "Pegaso FC", "match_key": key,
+               "fecha_iso": "2025-10-05", "goles_local": 1, "goles_visitante": 0}
+    pd.concat([matches, pd.DataFrame([foreign])], ignore_index=True).to_parquet(directory / "matches.parquet", index=False)
+    for name, new_uid in (("lineups", "definiciones-ajeno-pegaso"), ("goals", "definiciones-ajeno-pegaso"), ("cards", "definiciones-ajeno-pegaso")):
+        frame = pd.read_parquet(directory / f"{name}.parquet")
+        copy = frame[frame["match_uid"] == frame["match_uid"].iloc[0]].assign(match_uid=new_uid)
+        pd.concat([frame, copy], ignore_index=True).to_parquet(directory / f"{name}.parquet", index=False)
+    return key
+
+
+def test_un_partido_ajeno_es_fuera_de_grupo_salvo_que_se_excluya(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _explain_quality_error(inputs)
+    key = _add_foreign_match(inputs)
+    _set_actions(inputs)
+    with pytest.raises(ValueError, match="fuera de grupo|fuera de su grupo"):
+        cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "a", seasons=_seasons(), release_id="r1")
+    _set_actions(inputs, f"liga-3,{SEASON},{key},,,excluir,,,es de otra competición: juega un club que no es de la Liga 3, según la evidencia citada\n")
+    out = tmp_path / "b"
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r1")     # estricto: no falla por él
+    current = out / "current"
+    matches, teams = _read(current, "matches"), _read(current, "teams")
+    assert len(matches) == 21 and key not in set(matches["match_key"]) and "ajeno-fc" not in set(teams["club_key"])
+    gaps = _read(current, "known_gaps")
+    assert not gaps["home_key"].isin(["ajeno-fc"]).any() and not gaps["away_key"].isin(["ajeno-fc"]).any()
+    assert cv.check_competitions(current).errors == []                                       # sin huérfanos
+    manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["match_actions"] == {"moved": 0, "excluded": 1} and manifest["warnings"] == []
+
+
+def test_excluir_un_partido_que_no_existe_es_error(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _set_actions(inputs, f"liga-3,{SEASON},1999-01-01|a|b,,,excluir,,,x\n")
+    assert any("no existe" in p for p in cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=_seasons()).problems)
