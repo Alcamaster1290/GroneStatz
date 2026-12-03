@@ -1,4 +1,4 @@
-import { HALF, LANES, OPTA, THIRDS, aheadOfRoleNote, averagePositionToPitch, bandRange, convexHull, heatCell, heatColor, penaltyArc, shotToHalfPitch, zoneOf, zoneShares } from "./pitch";
+import { HALF, LANES, OPTA, THIRDS, aheadOfRoleNote, averagePositionToPitch, behindDefenseNote, bandRange, convexHull, heatCell, heatColor, penaltyArc, shotToHalfPitch, zoneOf, zoneShares } from "./pitch";
 
 describe("shotToHalfPitch", () => {
   it("pone el punto de penal en el centro del ancho y a 11,5 de la línea de gol", () => {
@@ -159,5 +159,14 @@ describe("aheadOfRoleNote", () => {
   it("no dice nada de quien no está marcado", () => {
     expect(aheadOfRoleNote({ position: "D", ahead_of_role: false })).toBeNull();
     expect(aheadOfRoleNote({ position: "F", ahead_of_role: false })).toBeNull();
+  });
+});
+
+describe("behindDefenseNote", () => {
+  it("explica al delantero declarado que jugó por detrás de su línea de defensas sin afirmar un rol", () => {
+    expect(behindDefenseNote({ behind_defense: true })).toBe("Delantero declarado que jugó por detrás de su línea de defensas: falso 9, mediocentro ofensivo o posición declarada dudosa");
+  });
+  it("no dice nada de quien no está marcado", () => {
+    expect(behindDefenseNote({ behind_defense: false })).toBeNull();
   });
 });

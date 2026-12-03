@@ -100,6 +100,11 @@ export function aheadOfRoleNote(player: { position: string | null; ahead_of_role
   return player.ahead_of_role ? "Defensa declarado que fue el punto más adelantado de su equipo: jugó de atacante como mínimo" : null;
 }
 
+/** Lo que se dice de un delantero declarado cuyo promedio queda por detrás de la línea de defensas; los datos no distinguen qué rol fue. */
+export function behindDefenseNote(player: { behind_defense: boolean }): string | null {
+  return player.behind_defense ? "Delantero declarado que jugó por detrás de su línea de defensas: falso 9, mediocentro ofensivo o posición declarada dudosa" : null;
+}
+
 export const THIRDS = ["Tercio defensivo", "Tercio medio", "Tercio ofensivo"] as const;
 /** Carriles vistos desde el jugador que ataca hacia la derecha: `y` = 0 (abajo del dibujo) es su derecha. */
 export const LANES = ["Carril derecho", "Carril central", "Carril izquierdo"] as const;

@@ -434,6 +434,8 @@ export interface PositionPlayer {
   minutes: number | null;
   /** Defensa declarado que fue el punto más adelantado de su equipo, con toques y minutos que lo respaldan. */
   ahead_of_role: boolean;
+  /** Delantero declarado que quedó por detrás de la línea de defensas de su equipo, con toques y minutos que lo respaldan. */
+  behind_defense: boolean;
 }
 
 export interface PositionSide {
