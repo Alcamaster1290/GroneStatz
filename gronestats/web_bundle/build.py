@@ -10,8 +10,10 @@ Junta los bundles publicados de cada temporada (``<temporada>/dashboard/current`
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
+import math
 import re
 import shutil
 from collections import Counter
@@ -562,6 +564,63 @@ def ledger_summary(data_dir: Path, seasons: Iterable[int]) -> dict[str, dict[str
     return summary
 
 
+BLOCKED_SHOT_TYPES = {"block", "blocked-off-line"}
+
+
+def _goal_mouth_pair(value: object) -> tuple[float, float]:
+    """``goal_mouth_coordinates`` llega como texto de un dict (``"{'x': 0, 'y': 52.1, 'z': 9.5}"``): devuelve (y, z) o nulos."""
+    nulls = (float("nan"), float("nan"))
+    if not isinstance(value, str):
+        return nulls
+    try:
+        payload = ast.literal_eval(value.strip())
+        y, z = float(payload["y"]), float(payload["z"])
+    except (ValueError, SyntaxError, KeyError, TypeError):
+        return nulls
+    return nulls if math.isnan(y) or math.isnan(z) else (y, z)
+
+
+def normalize_goal_mouth(frame: pd.DataFrame) -> pd.DataFrame:
+    """Columnas ``goal_mouth_y``, ``goal_mouth_z`` y ``goal_mouth_zone`` a partir de ``shot_type``, ``goal_mouth_location`` y ``goal_mouth_coordinates``.
+
+    ``y`` (centro 50, arco entre 45,4 y 54,6, mayor = izquierda vista de frente) y ``z`` (altura, travesaño en 35,5) conservan la escala de SofaScore.
+    En los tiros bloqueados la coordenada es un valor por defecto (z = 19 en el 95 %), no una ubicación: se anula y la zona queda ``blocked``.
+    La zona es la etiqueta de SofaScore en minúsculas (``high-left``, ``low-centre``, ``close-right``...); nula si el dato no existe.
+    """
+    index = frame.index
+    shot_type = frame["shot_type"].astype("string").str.strip().str.lower() if "shot_type" in frame.columns else pd.Series(pd.NA, index=index, dtype="string")
+    raw = frame["goal_mouth_coordinates"] if "goal_mouth_coordinates" in frame.columns else pd.Series(None, index=index, dtype="object")
+    location = frame["goal_mouth_location"] if "goal_mouth_location" in frame.columns else pd.Series(None, index=index, dtype="object")
+    pairs = [_goal_mouth_pair(value) for value in raw]
+    out = pd.DataFrame({"goal_mouth_y": [pair[0] for pair in pairs], "goal_mouth_z": [pair[1] for pair in pairs]}, index=index, dtype="float64")
+    zone = location.astype("string").str.strip().str.lower().replace("", pd.NA)
+    blocked = shot_type.isin(BLOCKED_SHOT_TYPES).fillna(False).astype(bool)
+    out.loc[blocked, ["goal_mouth_y", "goal_mouth_z"]] = float("nan")
+    out["goal_mouth_zone"] = zone.mask(blocked, "blocked").astype("object")
+    return out
+
+
+def with_goal_mouth(data_dir: Path, seasons: Iterable[int], xg_shots: pd.DataFrame) -> pd.DataFrame:
+    """Añade la ubicación en la portería a los tiros del xG, cruzando con el curado de cada temporada por (season, match_id, shot_id).
+
+    El xG no la usa (sería xGOT): solo se muestra. Sin curado de la temporada, las columnas quedan nulas."""
+    pieces = []
+    for season in seasons:
+        curated = _season_table(data_dir, season, "shot_events")
+        if curated.empty or not {"match_id", "shot_id"} <= set(curated.columns):
+            continue
+        keep = curated[[column for column in ("match_id", "shot_id", "shot_type", "goal_mouth_location", "goal_mouth_coordinates") if column in curated.columns]]
+        pieces.append(keep.assign(season=season))
+    keys = ["season", "match_id", "shot_id"]
+    if not pieces:
+        return xg_shots.assign(goal_mouth_y=float("nan"), goal_mouth_z=float("nan"), goal_mouth_zone=None)
+    curated = pd.concat(pieces, ignore_index=True).drop_duplicates(keys).rename(columns={"shot_type": "curated_shot_type"})
+    merged = xg_shots.merge(curated, on=keys, how="left")
+    merged["shot_type"] = merged["shot_type"].where(merged["shot_type"].notna(), merged.get("curated_shot_type"))
+    merged = pd.concat([merged, normalize_goal_mouth(merged)], axis=1)
+    return merged.drop(columns=[column for column in ("curated_shot_type", "goal_mouth_location", "goal_mouth_coordinates") if column in merged.columns])
+
+
 def _publish_current(release: Path, out_dir: Path) -> None:
     temporary, current = out_dir / "current.tmp", out_dir / "current"
     if temporary.exists():
@@ -584,6 +643,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     adjustments = load_adjustments(data_dir / ADJUSTMENTS_FILE)
     xg_shots = pd.read_parquet(analytics_dir / "xg-prototipo" / "xg_tiros.parquet").rename(columns={"time": "minute"})
     xg_shots = xg_shots[xg_shots["season"].isin(seasons)].assign(is_home=lambda f: f["is_home"].astype(bool), is_goal=lambda f: f["is_goal"].astype(bool))
+    xg_shots = with_goal_mouth(data_dir, seasons, xg_shots)  # ubicación en la portería: solo para mostrar, el xG no la usa
     lineups = pd.read_parquet(analytics_dir / "formaciones" / "formaciones_equipo_partido.parquet")
     importance = pd.read_parquet(analytics_dir / "title-race" / "importancia_equipo_partido.parquet").rename(columns={"tour": "tournament"})
     probability = pd.read_parquet(analytics_dir / "title-race" / "probabilidad_titulo.parquet").rename(columns={"tour": "tournament"})

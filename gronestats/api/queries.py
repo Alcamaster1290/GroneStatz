@@ -694,7 +694,7 @@ def team_players(release: Release, team_id: int, season: int) -> dict[str, Any]:
 def match_detail(release: Release, match_id: int) -> dict[str, Any]:
     row = _match_source(release, match_id)
     season, tournament = int(row["season"]), str(row["tournament"])
-    shots = release.q("SELECT s.shot_id, s.player_id, p.name AS player_name, s.team_id, s.is_home, s.minute, s.x, s.y, s.xg, s.is_goal, s.situation, s.body_part, s.shot_type FROM shot_events s LEFT JOIN players p ON p.player_id = s.player_id WHERE s.match_id = ? ORDER BY s.minute", [match_id])
+    shots = release.q("SELECT s.shot_id, s.player_id, p.name AS player_name, s.team_id, s.is_home, s.minute, s.x, s.y, s.xg, s.is_goal, s.situation, s.body_part, s.shot_type, s.goal_mouth_y, s.goal_mouth_z, s.goal_mouth_zone FROM shot_events s LEFT JOIN players p ON p.player_id = s.player_id WHERE s.match_id = ? ORDER BY s.minute", [match_id])
     lineups = {str(item.side): item for item in release.q("SELECT side, formation, defenders_ok FROM lineups WHERE match_id = ?", [match_id]).itertuples()}
     importance = {int(item["team_id"]): item for item in records(release.q("SELECT team_id, band, band_name, lives, threshold_used, matches_before, matches_remaining, points_before, points_needed FROM match_importance WHERE match_id = ?", [match_id]))}
     after = {int(item.team_id): float(item.p_title) for item in release.q("SELECT team_id, p_title FROM title_probability WHERE match_id = ? AND tournament = ?", [match_id, tournament]).itertuples()}
@@ -983,7 +983,7 @@ def player_shots(release: Release, player_id: int, season: int | None) -> dict[s
     _player_row(release, player_id)
     condition, params = ("AND s.season = ?", [player_id, season]) if season is not None else ("", [player_id])
     frame = release.q(
-        "SELECT s.match_id, s.season, s.minute, s.x, s.y, s.xg, s.is_goal, s.situation, s.body_part, s.shot_type, m.date, "
+        "SELECT s.match_id, s.season, s.minute, s.x, s.y, s.xg, s.is_goal, s.situation, s.body_part, s.shot_type, s.goal_mouth_y, s.goal_mouth_z, s.goal_mouth_zone, m.date, "
         "CASE WHEN s.team_id = m.home_id THEN m.away_id ELSE m.home_id END AS rival_id "
         f"FROM shot_events s JOIN matches m ON m.match_id = s.match_id WHERE s.player_id = ? {condition} ORDER BY m.date, s.minute",
         params,
