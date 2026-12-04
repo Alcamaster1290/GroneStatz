@@ -62,3 +62,11 @@ describe("formatKickoff", () => {
     expect(formatKickoff("mañana")).toBeNull();
   });
 });
+
+describe("formatKickoff con la hora sin confirmar", () => {
+  it("muestra solo el día cuando la hora es provisional", () => {
+    expect(formatKickoff("2026-12-13T15:00:00-05:00", false)).toBe("dom 13 dic 2026 · hora por confirmar");
+    expect(formatKickoff("2026-12-13T15:00:00-05:00", true)).toBe("dom 13 dic 2026 · 15:00");
+    expect(formatKickoff("2026-12-13T15:00:00-05:00")).toBe("dom 13 dic 2026 · 15:00");
+  });
+});

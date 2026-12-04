@@ -19,13 +19,15 @@ export function formatDate(iso: string | null | undefined): string {
 
 const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
 
-/** Fecha y hora de un partido programado, como las entrega la API (ya en hora de Lima): `vie 4 dic 2026 · 20:00`. Sin dato o con texto que no es fecha, `null`. */
-export function formatKickoff(iso: string | null | undefined): string | null {
+/** Fecha y hora de un partido programado, como las entrega la API (ya en hora de Lima): `vie 4 dic 2026 · 20:00`. Con la hora provisional (`timeConfirmed` en falso) solo el día y «hora por confirmar».
+ * Sin dato o con texto que no es fecha, `null`. */
+export function formatKickoff(iso: string | null | undefined, timeConfirmed: boolean = true): string | null {
   const match = iso ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso) : null;
   if (!match) return null;
   const [, year, month, day, hour, minute] = match;
   const weekday = WEEKDAYS[new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay()];
-  return `${weekday} ${Number(day)} ${MONTHS[Number(month) - 1]} ${year} · ${hour}:${minute}`;
+  const date = `${weekday} ${Number(day)} ${MONTHS[Number(month) - 1]} ${year}`;
+  return timeConfirmed ? `${date} · ${hour}:${minute}` : `${date} · hora por confirmar`;
 }
 
 export function shortDate(iso: string | null | undefined): string {

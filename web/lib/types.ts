@@ -1117,6 +1117,8 @@ export interface FinalLeg {
   kickoff?: string | null;
   /** Estado del partido programado (`notstarted`, `inprogress`, `postponed`). */
   kickoff_status?: string | null;
+  /** En falso cuando la hora es provisional (la fuente aún no la confirma): se muestra solo el día. */
+  kickoff_time_confirmed?: boolean;
   venue?: string | null;
 }
 

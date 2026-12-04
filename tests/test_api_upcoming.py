@@ -174,3 +174,61 @@ def test_lo_de_sofascore_manda_sobre_lo_manual(tmp_path: Path) -> None:
     schedule_legs(ties, upcoming, "liga-1", 2026)
 
     assert ties[0]["legs"][1]["kickoff"] == "2026-12-04T20:30:00-05:00" and ties[0]["legs"][1].get("kickoff_source") != "manual"
+
+
+# --- segunda fuente (ESPN) y hora sin confirmar ------------------------------------------------------------------------------------------
+
+ESPN_COLUMNS = COLUMNS + ["time_valid", "source"]
+
+
+def _espn_row(match_id: int, home: int | None, away: int | None, kickoff: str, *, time_valid: bool, round_name: str, leg: int) -> dict:
+    row = _row(match_id, home, away, kickoff, round_name=round_name)
+    row.update({"round": leg, "time_valid": time_valid, "source": "espn", "home_name": "TBD" if home is None else f"T{home}", "away_name": "TBD" if away is None else f"T{away}"})
+    return row
+
+
+def _write_espn(tmp_path: Path, rows: list[dict]) -> Path:
+    path = tmp_path / "fixtures_espn.parquet"
+    frame = pd.DataFrame(rows, columns=ESPN_COLUMNS)
+    for column in ("season", "home_id", "away_id", "round", "source_match_id"):
+        frame[column] = frame[column].astype("Int64")
+    frame["time_valid"] = frame["time_valid"].astype("boolean")
+    frame.to_parquet(path, index=False)
+    return path
+
+
+def test_la_final_con_rival_por_definir_sale_de_espn_con_la_hora_sin_confirmar(tmp_path: Path) -> None:
+    from gronestats.api.upcoming import schedule_legs
+
+    _write_espn(tmp_path, [
+        _espn_row(1, None, 9, "2026-12-08T20:00:00+00:00", time_valid=False, round_name="Playoff Finals - 2nd Stage", leg=1),
+        _espn_row(2, 9, None, "2026-12-13T20:00:00+00:00", time_valid=False, round_name="Playoff Finals - 2nd Stage", leg=2),
+        _espn_row(3, 7, 9, "2026-12-04T20:00:00+00:00", time_valid=True, round_name="Playoff Semifinals - 1st Stage", leg=2),   # «Semifinals» no es «Final»
+    ])
+    upcoming = Upcoming(tmp_path / "fixtures.parquet")
+    ties = [_tie("Final", 9, None, [_leg(1), _leg(2)])]
+
+    schedule_legs(ties, upcoming, "liga-1", 2026)
+
+    assert [leg["kickoff"] for leg in ties[0]["legs"]] == ["2026-12-08T15:00:00-05:00", "2026-12-13T15:00:00-05:00"]
+    assert [leg["kickoff_time_confirmed"] for leg in ties[0]["legs"]] == [False, False]
+
+
+def test_si_un_partido_esta_en_las_dos_fuentes_manda_sofascore(tmp_path: Path) -> None:
+    from gronestats.api.upcoming import schedule_legs
+
+    _write(tmp_path, [_row(1, 1, 2, "2026-12-05T01:30:00+00:00")])
+    _write_espn(tmp_path, [_espn_row(7, 1, 2, "2026-12-05T01:00:00+00:00", time_valid=False, round_name="Playoff Semifinals - 1st Stage", leg=2)])
+    ties = [_tie("Semifinal", 1, 2, [_leg(1, {"home": 0, "away": 0}, "real"), _leg(2)])]
+
+    schedule_legs(ties, Upcoming(tmp_path / "fixtures.parquet"), "liga-1", 2026)
+
+    leg = ties[0]["legs"][1]
+    assert leg["kickoff"] == "2026-12-04T20:30:00-05:00" and leg["kickoff_time_confirmed"] is True
+
+
+def test_with_team_distingue_final_de_semifinal(tmp_path: Path) -> None:
+    path = _write(tmp_path, [_row(1, 9, 5, "2026-12-10T20:00:00+00:00", round_name="Semifinal"), _row(2, 9, 5, "2026-12-13T20:00:00+00:00", round_name="Final")])
+
+    assert [leg["source_match_id"] for leg in Upcoming(path).with_team("liga-1", 2026, 9, round_contains="final")] == [2]
+    assert [leg["source_match_id"] for leg in Upcoming(path).with_team("liga-1", 2026, 9, round_contains="semifinal")] == [1]

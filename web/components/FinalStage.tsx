@@ -47,7 +47,7 @@ function Leg({ tie, leg, season }: { tie: FinalTie; leg: FinalLeg; season: numbe
       <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
         <span className="font-semibold uppercase tracking-wide">{title}</span>
         <span className="num">
-          {leg.date ? formatDate(leg.date) : (formatKickoff(leg.kickoff) ?? "fecha por definir")}
+          {leg.date ? formatDate(leg.date) : (formatKickoff(leg.kickoff, leg.kickoff_time_confirmed ?? true) ?? "fecha por definir")}
           {leg.kickoff_status === "inprogress" && !leg.date ? " · en juego" : ""}
           {leg.status === "postponed" || (!leg.date && leg.kickoff_status === "postponed") ? " · aplazado" : ""}
           {leg.source === "hipotesis" ? " · resultado elegido" : ""}

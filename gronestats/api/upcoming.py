@@ -4,6 +4,9 @@ Los bundles se construyen con partidos jugados; un partido futuro (la vuelta de 
 juego de Liga 1, 2 y 3 a ``gronestats/data/upcoming/fixtures.parquet``; este módulo lo lee y responde por par de equipos. No es parte de un release: se refresca bajando de nuevo ese
 archivo, sin reconstruir nada, y ``version`` entra en el ETag de las respuestas que lo usan.
 
+Hay dos fuentes: ``fixtures.parquet`` (SofaScore, Liga 1, 2 y 3) y ``fixtures_espn.parquet`` (ESPN, solo Liga 1, con la final aunque su rival sea «TBD»); un partido en las dos queda con
+SofaScore. ESPN marca ``time_valid`` en falso cuando la hora es provisional: ``time_confirmed`` va en falso y la web muestra solo la fecha.
+
 La hora se entrega en hora de Lima (UTC-5, sin horario de verano): es la hora que el aficionado conoce.
 """
 
@@ -11,6 +14,7 @@ from __future__ import annotations
 
 import csv
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any
@@ -43,37 +47,57 @@ class Upcoming:
     def __init__(self, path: Path | None, manual: Path | None = None) -> None:
         self.path = Path(path) if path is not None else None
         self.manual_path = Path(manual) if manual is not None else (self.path.with_name("manual.csv") if self.path is not None else None)
+        self.espn_path = self.path.with_name("fixtures_espn.parquet") if self.path is not None else None
         self.error: str | None = None
         self._frame = pd.DataFrame(columns=list(COLUMNS))
         self._version = "0"
-        self._stamp: float | None = None
+        self._stamp: tuple[float | None, float | None] | None = None
         self._load()
 
-    def _load(self) -> None:
-        """Lee el archivo; sin él (o ilegible) no hay partidos y la API sigue como antes."""
-        self.error, self._frame, self._version = None, pd.DataFrame(columns=list(COLUMNS)), "0"
-        self._stamp = self.path.stat().st_mtime if self.path is not None and self.path.exists() else None
-        if self._stamp is None:
-            return
+    def _stamps(self) -> tuple[float | None, float | None]:
+        return tuple(path.stat().st_mtime if path is not None and path.exists() else None for path in (self.path, self.espn_path))   # type: ignore[return-value]
+
+    def _read(self, path: Path | None, source: str) -> tuple[pd.DataFrame, list[str]]:
+        """Un archivo de partidos (sin archivo, vacío); su ``fetched_at`` aparte. Un archivo ilegible no tumba la API: queda el aviso en ``error``."""
+        if path is None or not path.exists():
+            return pd.DataFrame(columns=list(COLUMNS) + ["time_valid", "source"]), []
         try:
-            frame = pd.read_parquet(self.path)
+            frame = pd.read_parquet(path)
             missing = [column for column in COLUMNS if column not in frame.columns]
             if missing:
                 raise ValueError(f"faltan columnas {missing}")
-        except Exception as exc:   # noqa: BLE001  un archivo roto no tumba la API
-            self.error = f"partidos programados ilegibles: {exc}"
+        except Exception as exc:   # noqa: BLE001
+            self.error = f"partidos programados ilegibles ({path.name}): {exc}"
             log.warning(self.error)
+            return pd.DataFrame(columns=list(COLUMNS) + ["time_valid", "source"]), []
+        fetched = [str(value) for value in frame["fetched_at"].dropna()]
+        if "time_valid" not in frame.columns:
+            frame["time_valid"] = True
+        frame["time_valid"] = frame["time_valid"].astype("boolean").fillna(True)
+        frame["source"] = source
+        return frame[frame["status"].isin(OPEN_STATUSES)].copy(), fetched
+
+    def _load(self) -> None:
+        """Lee las dos fuentes; sin archivos (o ilegibles) no hay partidos y la API sigue como antes. Un partido en las dos queda con SofaScore."""
+        self.error, self._frame, self._version = None, pd.DataFrame(columns=list(COLUMNS) + ["time_valid", "source"]), "0"
+        self._stamp = self._stamps()
+        sofascore, fetched_a = self._read(self.path, "sofascore")
+        espn, fetched_b = self._read(self.espn_path, "espn")
+        frames = [frame for frame in (sofascore, espn) if len(frame)]
+        fetched = fetched_a + fetched_b
+        self._version = max(fetched) if fetched else "0"
+        if not frames:
             return
-        fetched = frame["fetched_at"].dropna()
-        self._version = str(fetched.max()) if len(fetched) else "0"
-        frame = frame[frame["status"].isin(OPEN_STATUSES)].copy()
+        frame = pd.concat(frames, ignore_index=True)
         frame["season"] = pd.to_numeric(frame["season"], errors="coerce").astype("Int64")
-        self._frame = frame
+        frame["_day"] = frame["kickoff_utc"].astype("string").str[:10]
+        frame["_pair"] = [tuple(sorted((int(a), int(b)))) if pd.notna(a) and pd.notna(b) else None for a, b in zip(frame["home_id"], frame["away_id"])]
+        known = frame[frame["_pair"].notna()].drop_duplicates(["liga", "season", "_pair", "_day"], keep="first")   # SofaScore va primero: manda
+        self._frame = pd.concat([known, frame[frame["_pair"].isna()]], ignore_index=True).drop(columns=["_day", "_pair"])
 
     def _refresh(self) -> None:
         """Si se volvió a bajar el archivo (cambió su fecha de modificación), se lee de nuevo: no hace falta reiniciar la API."""
-        stamp = self.path.stat().st_mtime if self.path is not None and self.path.exists() else None
-        if stamp != self._stamp:
+        if self._stamps() != self._stamp:
             self._load()
 
     def manual_leg(self, liga: str, season: int, tie: str, leg: int) -> dict[str, Any] | None:
@@ -95,8 +119,8 @@ class Upcoming:
     def _legs(self, frame: pd.DataFrame) -> list[dict[str, Any]]:
         legs = [
             {
-                "source_match_id": int(row.source_match_id), "kickoff": _lima(row.kickoff_utc), "status": row.status, "home_id": int(row.home_id), "away_id": int(row.away_id),
-                "round_name": _opt(row.round_name), "venue": _opt(row.venue),
+                "source_match_id": int(row.source_match_id), "kickoff": _lima(row.kickoff_utc), "status": row.status, "home_id": None if pd.isna(row.home_id) else int(row.home_id), "away_id": None if pd.isna(row.away_id) else int(row.away_id),
+                "round_name": _opt(row.round_name), "venue": _opt(row.venue), "time_confirmed": bool(row.time_valid), "source": row.source,
             }
             for row in frame.itertuples()
         ]
@@ -120,7 +144,17 @@ class Upcoming:
             return []
         mine = frame[(frame["liga"] == liga) & (frame["season"] == season) & ((frame["home_id"] == team) | (frame["away_id"] == team))]
         names = mine["round_name"].astype("string").str.lower().fillna("")
-        return self._legs(mine[names.str.contains(round_contains.lower(), regex=False)])
+        return self._legs(mine[names.str.contains(_stage_pattern(round_contains), regex=True)])
+
+
+def _stage_pattern(stage: str) -> str:
+    """Expresión que reconoce una fase en el nombre de la ronda: `final` no debe coincidir con `semifinal` (ni «Playoff Semifinals») y `final` sí con «Finals»."""
+    word = stage.strip().lower()
+    if word in ("semifinal", "semifinales", "semifinals"):
+        return r"\bsemi-?finals?\b"
+    if word in ("final", "finales", "finals"):
+        return r"\bfinals?\b"
+    return re.escape(word)
 
 
 def _stage_word(stage: str) -> str:
@@ -145,8 +179,9 @@ def schedule_legs(ties: list[dict[str, Any]], upcoming: Upcoming, liga: str, sea
         pending = sorted((leg for leg in tie.get("legs", []) if leg.get("score") is None), key=lambda item: item["number"])
         for leg, fixture in zip(pending, fixtures):
             leg["kickoff"], leg["kickoff_status"], leg["venue"] = fixture["kickoff"], fixture["status"], fixture["venue"]
+            leg["kickoff_time_confirmed"] = fixture["time_confirmed"]
         for leg in pending:   # lo que SofaScore no trae se completa con lo puesto a mano; lo de SofaScore manda
             if leg.get("kickoff") is None:
                 manual = upcoming.manual_leg(liga, season, str(tie.get("id", "")), int(leg["number"]))
                 if manual:
-                    leg["kickoff"], leg["kickoff_status"], leg["venue"], leg["kickoff_source"] = manual["kickoff"], "notstarted", manual["venue"], "manual"
+                    leg["kickoff"], leg["kickoff_status"], leg["venue"], leg["kickoff_source"], leg["kickoff_time_confirmed"] = manual["kickoff"], "notstarted", manual["venue"], "manual", True
