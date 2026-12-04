@@ -5,13 +5,18 @@ import Breadcrumb from "@/components/Breadcrumb";
 import ClubLink from "@/components/competitions/ClubLink";
 import { CardList, GoalList } from "@/components/competitions/GoalList";
 import GapList from "@/components/competitions/GapList";
-import MatchLineups from "@/components/competitions/MatchLineups";
+import MatchPlayers from "@/components/competitions/MatchPlayers";
 import MethodNote from "@/components/MethodNote";
 import SeriesCard from "@/components/competitions/SeriesCard";
+import SideSummary from "@/components/competitions/SideSummary";
+import StintsTimeline from "@/components/StintsTimeline";
 import { getJson } from "@/lib/api";
 import type { CompMatchDetail, SeriesGroup } from "@/lib/competitionTypes";
-import { competitionHref, isLiga, LIGA_LABEL, matchesHref, NO_DATA, RATING_SCALE } from "@/lib/competitions";
+import { stintsFromLineups } from "@/lib/competitionStints";
+import { competitionHref, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
+import { assignColors } from "@/lib/duelColors";
 import { formatDate } from "@/lib/format";
+import type { DuelColors } from "@/lib/matchView";
 
 type Props = { params: { liga: string; temporada: string; slug: string } };
 
@@ -29,6 +34,10 @@ export default async function CompetitionMatchPage({ params }: Props) {
   const home = match.home.club;
   const away = match.away.club;
   const scored = match.home.score !== null && match.away.score !== null;
+  const stints = match.has_sheet ? stintsFromLineups(match.lineups.home, match.lineups.away, match.cards, { home: home?.key, away: away?.key }) : null;
+  const [homePaint, awayPaint] = assignColors([home?.color, away?.color]);
+  const colors: DuelColors = { home: homePaint.color, away: awayPaint.color };
+  const lastMinute = stints ? Math.max(90, ...[...stints.players.home, ...stints.players.away].flatMap((player) => [player.minute_in ?? 0, player.minute_out ?? 0])) : 90;
   const series = match.series && match.group ? ({ ...match.series, group: match.group.group, name: match.group.name, kind: "serie", legs: match.series.matches.length, n_expected: match.series.matches.length, n_matches: match.series.matches.length, gaps: 0, clubs: [] } satisfies SeriesGroup) : null;
 
   return (
@@ -60,14 +69,12 @@ export default async function CompetitionMatchPage({ params }: Props) {
         <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-3">
           <div className="min-w-0 text-right">
             <ClubLink liga={liga} season={season} club={home} size={32} className="text-base sm:justify-end sm:text-right" />
-            <p className="mt-1 text-xs text-muted">DT: {match.home.coach?.name ?? NO_DATA}</p>
           </div>
           <p className="num text-3xl font-semibold" aria-label={scored ? `Marcador ${match.home.score} a ${match.away.score}` : "Marcador sin dato"}>
             {scored ? `${match.home.score} – ${match.away.score}` : "– –"}
           </p>
           <div className="min-w-0">
             <ClubLink liga={liga} season={season} club={away} size={32} className="text-base" />
-            <p className="mt-1 text-xs text-muted">DT: {match.away.coach?.name ?? NO_DATA}</p>
           </div>
         </div>
         <dl className="mt-4 grid grid-cols-1 gap-x-6 gap-y-1 border-t border-line pt-3 text-sm sm:grid-cols-2">
@@ -97,9 +104,26 @@ export default async function CompetitionMatchPage({ params }: Props) {
         </section>
       ) : null}
 
-      {match.has_sheet ? (
+      {match.has_sheet && stints ? (
         <>
-          <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+          <section aria-label="Resumen por club" className="mb-6 grid grid-cols-1 gap-4 md:grid-cols-2">
+            <SideSummary liga={liga} season={season} label="Local" club={home} coach={match.home.coach?.name ?? null} score={match.home.score} players={match.lineups.home} />
+            <SideSummary liga={liga} season={season} label="Visita" club={away} coach={match.away.coach?.name ?? null} score={match.away.score} players={match.lineups.away} />
+          </section>
+
+          <nav aria-label="En esta página" className="mb-6 flex flex-wrap gap-x-4 gap-y-1 border-y border-line py-2 text-sm">
+            {[
+              ["goles", "Goles y tarjetas"],
+              ["minutos", "Minutos en cancha"],
+              ["jugadores", "Jugadores"],
+            ].map(([anchor, label]) => (
+              <a key={anchor} href={`#${anchor}`} className="text-muted underline hover:text-ink">
+                {label}
+              </a>
+            ))}
+          </nav>
+
+          <div id="goles" className="grid scroll-mt-4 grid-cols-1 gap-6 md:grid-cols-2">
             <section aria-label="Goles">
               <h2 className="mb-2 text-lg font-semibold">Goles</h2>
               {match.goals.length === 0 ? <p className="text-sm text-muted">Sin goles registrados.</p> : <GoalList goals={match.goals} />}
@@ -110,14 +134,29 @@ export default async function CompetitionMatchPage({ params }: Props) {
             </section>
           </div>
 
-          <section aria-label="Alineaciones" className="mt-6">
-            <h2 className="mb-1 text-lg font-semibold">Alineaciones</h2>
-            <p className="mb-3 text-xs text-muted">
-              {RATING_SCALE}: de 0 a 20; puede faltar. min (est.): minutos estimados a partir de entradas y salidas.
-            </p>
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-              <MatchLineups club={home} players={match.lineups.home} />
-              <MatchLineups club={away} players={match.lineups.away} />
+          <section id="minutos" aria-labelledby="minutos-titulo" className="mt-10 scroll-mt-4">
+            <h2 id="minutos-titulo" className="sr-only">
+              Minutos en cancha
+            </h2>
+            <div className="max-w-[936px]">
+              <StintsTimeline
+                data={stints}
+                home={home?.name ?? "Local"}
+                away={away?.name ?? "Visita"}
+                season={season}
+                xMax={lastMinute}
+                colors={colors}
+                playerHref={() => null}
+                intro="▲ entra · ▼ sale · ■ roja. Los minutos salen de las entradas y salidas de la hoja del partido."
+              />
+            </div>
+          </section>
+
+          <section id="jugadores" className="mt-10 scroll-mt-4">
+            <h2 className="mb-3 text-lg font-semibold">Jugadores</h2>
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
+              <MatchPlayers club={home} players={match.lineups.home} stints={stints.players.home} />
+              <MatchPlayers club={away} players={match.lineups.away} stints={stints.players.away} />
             </div>
           </section>
         </>
@@ -126,8 +165,8 @@ export default async function CompetitionMatchPage({ params }: Props) {
       <GapList gaps={match.gaps} />
 
       <MethodNote>
-        <p>La nota va de 0 a 20; no todos los jugadores la tienen y, donde falta, se indica «{NO_DATA}».</p>
-        <p>Los minutos son una estimación: un titular juega hasta su salida o hasta el 90; un suplente, desde su entrada. No incluyen el tiempo añadido.</p>
+        <p>Minutos jugados: un titular juega hasta su salida o hasta el 90; un suplente, desde su entrada. No incluyen el tiempo añadido.</p>
+        <p>Los datos del partido (goles, tarjetas, alineaciones y cambios) salen de la hoja del partido; donde falta algo se indica «{NO_DATA}».</p>
       </MethodNote>
     </div>
   );

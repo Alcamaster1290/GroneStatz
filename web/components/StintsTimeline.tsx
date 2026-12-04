@@ -36,7 +36,9 @@ function Bar({ player, side, xMax, colors }: { player: StintPlayer; side: "home"
   );
 }
 
-function Team({ name, side, players, season, xMax, colors }: { name: string; side: "home" | "away"; players: StintPlayer[]; season: number; xMax: number; colors: DuelColors }) {
+type PlayerHref = (player: StintPlayer) => string | null;
+
+function Team({ name, side, players, season, xMax, colors, playerHref }: { name: string; side: "home" | "away"; players: StintPlayer[]; season: number; xMax: number; colors: DuelColors; playerHref?: PlayerHref }) {
   if (players.length === 0) return null;
   return (
     <div className="mt-4">
@@ -47,13 +49,18 @@ function Team({ name, side, players, season, xMax, colors }: { name: string; sid
       <ul className="divide-y divide-line">
         {players.map((player) => {
           const text = stintText(player);
+          const href = playerHref ? playerHref(player) : `/jugadores/${slug(player.player_id, player.name)}?season=${season}`;
           return (
             <li key={player.player_id} title={stintTitle(player)} className="grid grid-cols-1 items-center gap-y-0.5 py-1 sm:grid-cols-[11rem_1fr]">
               {/* sin hueco entre columnas: la barra tiene que medir lo mismo que el gráfico de impulso para que los minutos queden alineados */}
               <div className="min-w-0 sm:pr-3">
-                <Link href={`/jugadores/${slug(player.player_id, player.name)}?season=${season}`} className="block break-words text-sm leading-tight hover:underline">
-                  {player.name}
-                </Link>
+                {href ? (
+                  <Link href={href} className="block break-words text-sm leading-tight hover:underline">
+                    {player.name}
+                  </Link>
+                ) : (
+                  <span className="block break-words text-sm leading-tight">{player.name}</span>
+                )}
                 <span className="num block text-xs text-muted">
                   {/* cada dato es indivisible: si no cabe todo en una línea, se parte entre datos y no deja «min» solo */}
                   {[player.shirt_number !== null ? `#${player.shirt_number}` : null, text.move || null, text.minutes, player.review ? "revisar" : null]
@@ -79,18 +86,22 @@ function Team({ name, side, players, season, xMax, colors }: { name: string; sid
  * El XI y los cambios de cada equipo: una barra por jugador con su tiempo en cancha, a la misma escala de minutos que el impulso, para leer una sobre otra.
  * Una barra punteada es un minuto estimado con los de SofaScore; la raya negra marca cuándo entró o salió y el cuadrado rojo, una expulsión.
  */
-export default function StintsTimeline({ data, home, away, season, xMax, colors = DEFAULT_DUEL_COLORS }: { data: MatchStintsData; home: string; away: string; season: number; xMax: number; colors?: DuelColors }) {
+export default function StintsTimeline({ data, home, away, season, xMax, colors = DEFAULT_DUEL_COLORS, playerHref, intro }: { data: MatchStintsData; home: string; away: string; season: number; xMax: number; colors?: DuelColors; playerHref?: PlayerHref; intro?: string }) {
   const exact = data.sources.sofascore + data.sources.dechalaca;  // «sofascore» (incidentes) y «dechalaca» (ficha) son minutos exactos
   const total = exact + data.sources.estimado;
   return (
     <div className="mt-6">
       <h3 className="text-sm font-semibold">Minutos en cancha</h3>
       <p className="mt-0.5 text-xs text-muted">
-        Mismo eje de minutos que el impulso. ▲ entra · ▼ sale · ■ roja · ≈ estimado.{" "}
-        {exact === 0 ? "Minutos estimados." : data.sources.estimado > 0 ? `${data.sources.estimado} de ${total} estimados.` : ""}
+        {intro ?? (
+          <>
+            Mismo eje de minutos que el impulso. ▲ entra · ▼ sale · ■ roja · ≈ estimado.{" "}
+            {exact === 0 ? "Minutos estimados." : data.sources.estimado > 0 ? `${data.sources.estimado} de ${total} estimados.` : ""}
+          </>
+        )}
       </p>
-      <Team name={home} side="home" players={data.players.home} season={season} xMax={xMax} colors={colors} />
-      <Team name={away} side="away" players={data.players.away} season={season} xMax={xMax} colors={colors} />
+      <Team name={home} side="home" players={data.players.home} season={season} xMax={xMax} colors={colors} playerHref={playerHref} />
+      <Team name={away} side="away" players={data.players.away} season={season} xMax={xMax} colors={colors} playerHref={playerHref} />
     </div>
   );
 }
