@@ -232,3 +232,21 @@ def test_with_team_distingue_final_de_semifinal(tmp_path: Path) -> None:
 
     assert [leg["source_match_id"] for leg in Upcoming(path).with_team("liga-1", 2026, 9, round_contains="final")] == [2]
     assert [leg["source_match_id"] for leg in Upcoming(path).with_team("liga-1", 2026, 9, round_contains="semifinal")] == [1]
+
+
+def test_lo_manual_corrige_una_hora_provisional_pero_no_una_confirmada(tmp_path: Path) -> None:
+    """ESPN deja la final a las 15:00 con la hora provisional; la hora publicada por un medio (a mano) la corrige. Una hora confirmada por la fuente no se toca."""
+    from gronestats.api.upcoming import schedule_legs
+
+    _write_espn(tmp_path, [
+        _espn_row(1, None, 9, "2026-12-08T20:00:00+00:00", time_valid=False, round_name="Playoff Finals - 2nd Stage", leg=1),
+        _espn_row(2, 9, None, "2026-12-13T20:00:00+00:00", time_valid=False, round_name="Playoff Finals - 2nd Stage", leg=2),
+    ])
+    (tmp_path / "manual.csv").write_text("liga,season,tie,leg,kickoff,venue,fuente\nliga-1,2026,final,2,2026-12-13T17:00:00-05:00,Estadio Alejandro Villanueva,Depor 2026-12-04\n", encoding="utf-8")
+    ties = [_tie("Final", 9, None, [_leg(1), _leg(2)])]
+
+    schedule_legs(ties, Upcoming(tmp_path / "fixtures.parquet"), "liga-1", 2026)
+
+    ida, vuelta = ties[0]["legs"]
+    assert ida["kickoff"] == "2026-12-08T15:00:00-05:00" and ida["kickoff_time_confirmed"] is False   # sin dato manual: queda la fecha de ESPN, sin hora
+    assert vuelta["kickoff"] == "2026-12-13T17:00:00-05:00" and vuelta["kickoff_time_confirmed"] is True and vuelta["kickoff_source"] == "manual" and vuelta["venue"] == "Estadio Alejandro Villanueva"

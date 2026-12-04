@@ -180,8 +180,8 @@ def schedule_legs(ties: list[dict[str, Any]], upcoming: Upcoming, liga: str, sea
         for leg, fixture in zip(pending, fixtures):
             leg["kickoff"], leg["kickoff_status"], leg["venue"] = fixture["kickoff"], fixture["status"], fixture["venue"]
             leg["kickoff_time_confirmed"] = fixture["time_confirmed"]
-        for leg in pending:   # lo que SofaScore no trae se completa con lo puesto a mano; lo de SofaScore manda
-            if leg.get("kickoff") is None:
+        for leg in pending:   # lo puesto a mano completa lo que no hay y corrige una hora provisional; una hora confirmada por la fuente no se toca
+            if leg.get("kickoff") is None or leg.get("kickoff_time_confirmed") is False:
                 manual = upcoming.manual_leg(liga, season, str(tie.get("id", "")), int(leg["number"]))
                 if manual:
                     leg["kickoff"], leg["kickoff_status"], leg["venue"], leg["kickoff_source"], leg["kickoff_time_confirmed"] = manual["kickoff"], "notstarted", manual["venue"], "manual", True
