@@ -250,6 +250,22 @@ export interface CompSquadRow {
   red: number;
   rating_avg: number | null;
   rating_n: number;
+  /** Puntos que sumó el club (3, 1 o 0) en los partidos con resultado en que jugó; nulo si ninguno tiene resultado. */
+  points_on: number | null;
+  /** Esos puntos por partido (de 0 a 3). */
+  ppm: number | null;
+}
+
+/** Uno de los tres mejores del plantel por goles y puntos con él en cancha; `score` va de 0 a 1. Sin nota ni asistencias (la hoja de DeChalaca no las trae). */
+export interface CompFeatured {
+  player_key: string;
+  player: string;
+  score: number;
+  goals: number;
+  ppm: number;
+  points_on: number;
+  matches: number;
+  minutes: number;
 }
 
 export interface CompStint {
@@ -279,6 +295,7 @@ export interface CompClubView {
   matches: CompClubMatch[];
   record: { pj: number; g: number; e: number; p: number; gf: number; gc: number; pts: number };
   squad: CompSquadRow[];
+  featured: CompFeatured[];
   coaches: CompCoach[];
   coach_unknown_matches: number;
   nota_escala: string;

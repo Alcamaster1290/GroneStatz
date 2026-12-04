@@ -288,12 +288,39 @@ def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str,
     return detail
 
 
+FEATURED_SIZE = 3
+FEATURED_MIN_SHARE = 0.25   # minutos mínimos para ser destacado: la cuarta parte de lo que jugó el club (y nunca menos de 2 partidos completos)
+
+
+def featured_players(squad: list[dict[str, Any]], club_matches: int) -> list[dict[str, Any]]:
+    """Los tres mejores del plantel por lo que hizo en cancha, sin usar la nota: goles y puntos que sumó el club con él jugando (``ppm``, de 0 a 3 por partido).
+
+    Puntuación de 0 a 1: la mitad son sus goles respecto a los del máximo goleador del plantel y la otra mitad, sus puntos por partido sobre 3. Solo entran quienes jugaron al menos la cuarta parte
+    de los minutos del club (los pocos minutos dan puntos por partido engañosos). La ficha de DeChalaca no trae asistencias, así que no cuentan; con ellas se sumaría un tercer componente."""
+    floor = max(2 * 90, FEATURED_MIN_SHARE * 90 * club_matches)
+    eligible = [row for row in squad if row.get("minutes") is not None and row["minutes"] >= floor and row.get("ppm") is not None]
+    top_goals = max((row["goals"] for row in eligible), default=0)
+    scored = []
+    for row in eligible:
+        score = 0.5 * (row["goals"] / top_goals if top_goals else 0.0) + 0.5 * (row["ppm"] / 3)
+        if score > 0:
+            scored.append({
+                "player_key": row["player_key"], "player": row["player"], "score": round(score, 3), "goals": row["goals"], "ppm": row["ppm"], "points_on": row["points_on"],
+                "matches": row["matches"], "minutes": row["minutes"],
+            })
+    scored.sort(key=lambda item: (-item["score"], -(item["minutes"] or 0), item["player"]))
+    return scored[:FEATURED_SIZE]
+
+
 def _squad(release: CompetitionRelease, liga: str, season: int, club: str) -> list[dict[str, Any]]:
     """Plantel del club en la temporada: solo quien jugó. Los goles no incluyen autogoles; cada media de nota lleva su n."""
     args = [liga, season, club]
     played = release.q(
-        "SELECT l.* FROM lineups l JOIN matches m USING (match_id) WHERE m.liga = ? AND m.season = ? AND l.club_key = ? AND l.played", args
+        "SELECT l.*, m.home_key, m.home_score, m.away_score FROM lineups l JOIN matches m USING (match_id) WHERE m.liga = ? AND m.season = ? AND l.club_key = ? AND l.played", args
     )
+    home = played["home_key"] == club
+    gf, gc = played["home_score"].where(home, played["away_score"]), played["away_score"].where(home, played["home_score"])
+    played["points"] = (3 * (gf > gc) + 1 * (gf == gc)).where(gf.notna() & gc.notna())   # puntos del club en ese partido; nulo si no hay resultado
     goals = release.q("SELECT g.* FROM goals g JOIN matches m USING (match_id) WHERE m.liga = ? AND m.season = ? AND g.scorer_club_key = ?", args)
     cards = release.q("SELECT c.* FROM cards c JOIN matches m USING (match_id) WHERE m.liga = ? AND m.season = ? AND c.club_key = ?", args)
     own = goals["own_goal"].astype(bool)
@@ -302,7 +329,9 @@ def _squad(release: CompetitionRelease, liga: str, season: int, club: str) -> li
         mine_goals, mine_cards = goals[goals["player_key"] == key], cards[cards["player_key"] == key]
         rated = rows["rating"].dropna()
         minutes = rows["minutes"].dropna()
+        won = rows["points"].dropna()
         squad.append({
+            "points_on": int(won.sum()) if len(won) else None, "ppm": round(float(won.mean()), 2) if len(won) else None,
             "player_key": key, "player": rows["player"].iloc[0], "matches": len(rows), "starts": int(rows["starter"].astype(bool).sum()),
             "minutes": int(minutes.sum()) if len(minutes) else None, "goals": int((~own[mine_goals.index]).sum()), "own_goals": int(own[mine_goals.index].sum()),
             "yellow": int((mine_cards["kind"] == "amarilla").sum()), "red": int((mine_cards["kind"] == "roja").sum()),
@@ -367,11 +396,12 @@ def club_view(release: CompetitionRelease, liga: str, season: int, club: str) ->
             "slug": m.slug, "date": _py(m.date), "phase": m.phase, "group": m.group_key, "condition": "local" if home else "visita",
             "rival": release.club(m.away_key if home else m.home_key), "gf": _py(gf), "gc": _py(gc), "result": result, "walkover": bool(m.walkover), "has_sheet": bool(m.has_sheet),
         })
+    squad = _squad(release, liga, season, club)
     coaches, unknown = _coaches(release, club, pd.DataFrame(games, columns=["match", "team", "date", "gf", "gc"]), [int(x) for x in mine["match_id"]])
     return {
         "liga": liga, "season": season, "club": release.club(club), "groups": out_groups, "matches": rows,
         "record": {"pj": won + drawn + lost, "g": won, "e": drawn, "p": lost, "gf": gf_total, "gc": gc_total, "pts": 3 * won + drawn},
-        "squad": _squad(release, liga, season, club), "coaches": coaches, "coach_unknown_matches": unknown, "nota_escala": SCALE,
+        "squad": squad, "featured": featured_players(squad, int(mine["has_sheet"].sum())), "coaches": coaches, "coach_unknown_matches": unknown, "nota_escala": SCALE,
     }
 
 

@@ -566,3 +566,38 @@ def test_una_filial_muestra_el_escudo_del_club_principal_aunque_su_id_de_partido
     release = client.app.state.competitions_store.release
 
     assert release.club("zeta-fc")["crest"] == "/assets/teams/1.png"
+
+
+# --- puntos con el jugador en cancha y jugadores destacados ----------------------------------------------------------------------------------
+
+def test_squad_trae_los_puntos_del_club_en_los_partidos_en_que_jugo_cada_uno(client: TestClient) -> None:
+    """`points_on`: puntos que sumó el club (3, 1 o 0) en los partidos con resultado en que el jugador jugó; `ppm`, esos puntos por partido."""
+    body = client.get(f"{BASE}/clubes/alfa-fc").json()
+    points = {"G": 3, "E": 1, "P": 0}
+    sheet = [row for row in body["matches"] if row["has_sheet"] and row["result"]]
+    first = body["squad"][0]   # Jugador Alfa1 jugó los 8 partidos con hoja
+    assert first["matches"] == len(sheet) == 8
+    assert first["points_on"] == sum(points[row["result"]] for row in sheet)
+    assert first["ppm"] == round(first["points_on"] / 8, 2)
+
+
+def test_featured_elige_tres_por_goles_y_puntos_en_cancha_sin_usar_la_nota() -> None:
+    from gronestats.api.competitions import featured_players
+
+    def row(name: str, minutes: int, goals: int, ppm: float, rating: float | None = None) -> dict:
+        return {"player_key": name, "player": name, "matches": 10, "minutes": minutes, "goals": goals, "ppm": ppm, "points_on": round(ppm * 10), "rating_avg": rating}
+
+    squad = [row("Goleador", 900, 10, 1.0, 5.0), row("Ganador", 900, 0, 2.5, 5.0), row("Completo", 900, 8, 2.2, 1.0), row("Suplente", 90, 5, 3.0, 20.0), row("Gris", 900, 1, 1.0, 20.0)]
+
+    top = featured_players(squad, club_matches=10)
+
+    assert [p["player"] for p in top] == ["Completo", "Goleador", "Ganador"]   # la nota (20 para «Gris») no cuenta; «Suplente» no tiene minutos suficientes
+    assert top[0]["score"] > top[1]["score"] > top[2]["score"] and all(0 <= p["score"] <= 1 for p in top)
+
+
+def test_featured_sin_nadie_con_minutos_suficientes_o_sin_goles_ni_puntos_no_inventa_destacados() -> None:
+    from gronestats.api.competitions import featured_players
+
+    assert featured_players([], club_matches=10) == []
+    poco = [{"player_key": "a", "player": "A", "matches": 1, "minutes": 20, "goals": 1, "ppm": 3.0, "points_on": 3, "rating_avg": None}]
+    assert featured_players(poco, club_matches=10) == []

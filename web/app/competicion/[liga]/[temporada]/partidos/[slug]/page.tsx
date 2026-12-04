@@ -134,10 +134,7 @@ export default async function CompetitionMatchPage({ params }: Props) {
             </section>
           </div>
 
-          <section id="minutos" aria-labelledby="minutos-titulo" className="mt-10 scroll-mt-4">
-            <h2 id="minutos-titulo" className="sr-only">
-              Minutos en cancha
-            </h2>
+          <section id="minutos" aria-label="Minutos en cancha" className="mt-10 scroll-mt-4">
             <div className="max-w-[936px]">
               <StintsTimeline
                 data={stints}

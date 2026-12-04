@@ -7,6 +7,7 @@ import MethodNote from "@/components/MethodNote";
 import StatCard from "@/components/StatCard";
 import ClubMatches from "@/components/competitions/ClubMatches";
 import CoachStints from "@/components/competitions/CoachStints";
+import FeaturedPlayers from "@/components/competitions/FeaturedPlayers";
 import SquadTable from "@/components/competitions/SquadTable";
 import { getJson } from "@/lib/api";
 import type { CompClubView, CompSeasonView } from "@/lib/competitionTypes";
@@ -87,6 +88,8 @@ export default async function CompetitionClubPage({ params }: Props) {
         <ClubMatches liga={liga} season={season} matches={view.matches} phaseNames={phaseNames} />
       </section>
 
+      <FeaturedPlayers featured={view.featured ?? []} />
+
       <section aria-label="Plantel" className="mb-8">
         <h2 className="mb-2 text-lg font-semibold">Plantel</h2>
         {view.squad.length === 0 ? <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{NO_DATA}: ningún partido de este club tiene alineaciones.</p> : <SquadTable squad={view.squad} />}
@@ -98,8 +101,9 @@ export default async function CompetitionClubPage({ params }: Props) {
       </section>
 
       <MethodNote>
-        <p>El plantel incluye solo a quien jugó. Los goles no cuentan los autogoles. Cada media de la nota (0-20) lleva entre paréntesis el número de partidos con nota: no todos los partidos la tienen.</p>
-        <p>Los minutos son una estimación: un titular juega hasta su salida o hasta el 90; un suplente, desde su entrada.</p>
+        <p>El plantel incluye solo a quien jugó. Los goles no cuentan los autogoles. Pts/PJ son los puntos que sumó el club por partido con ese jugador en cancha (solo partidos con resultado).</p>
+        <p>Minutos jugados: un titular juega hasta su salida o hasta el 90; un suplente, desde su entrada. No incluyen el tiempo añadido.</p>
+        <p>Jugadores destacados: puntuación de 0 a 1, mitad por goles (frente al máximo goleador del plantel) y mitad por puntos por partido (sobre 3). No usa la nota ni asistencias, que la hoja del partido no trae.</p>
       </MethodNote>
     </div>
   );
