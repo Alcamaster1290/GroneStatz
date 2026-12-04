@@ -479,3 +479,36 @@ def test_attach_team_ids_lleva_tambien_el_id_del_escudo_de_una_filial(tmp_path: 
 
     assert out.loc["alfa-b", "team_id"] == 99 and out.loc["alfa-b", "crest_id"] == 10
     assert out.loc["alfa-fc", "team_id"] == 10 and pd.isna(out.loc["alfa-fc", "crest_id"])
+
+
+# --- alineaciones repetidas: se conserva la fila con el dorsal habitual ---------------------------------------------------------------------
+
+def _rows(*items: tuple[int, int | None]) -> pd.DataFrame:
+    """(partido, dorsal) del mismo jugador del mismo club."""
+    return pd.DataFrame([{"match_id": match, "club_key": "pirata-fc", "player_key": "carrillo leonardo", "dorsal": shirt, "n": index} for index, (match, shirt) in enumerate(items)])
+
+
+def test_ante_un_duplicado_se_conserva_la_fila_con_el_dorsal_habitual_del_jugador() -> None:
+    """Caso real (Pirata 2024): `Carrillo, Leonardo` con el 6 en 14 partidos y, en uno, dos filas: el 3 (que no usa nunca más) y el 6."""
+    frame = _rows((1, 6), (2, 6), (3, 6), (4, 3), (4, 6))
+
+    kept, dropped = cb.dedupe_lineups(frame)
+
+    assert dropped == 1 and len(kept) == 4
+    assert kept[kept["match_id"] == 4]["dorsal"].tolist() == [6]
+
+
+def test_sin_historia_de_dorsal_se_conserva_la_primera_fila() -> None:
+    frame = _rows((4, 3), (4, 6))
+
+    kept, dropped = cb.dedupe_lineups(frame)
+
+    assert dropped == 1 and kept["dorsal"].tolist() == [3]
+
+
+def test_sin_duplicados_no_cambia_nada() -> None:
+    frame = _rows((1, 6), (2, 6))
+
+    kept, dropped = cb.dedupe_lineups(frame)
+
+    assert dropped == 0 and kept.equals(frame)

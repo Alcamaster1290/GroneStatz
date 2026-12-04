@@ -232,10 +232,9 @@ def build_match_tables(sources: Iterable[Source], aliases: dict[str, dict[str, s
                 })
         lineups = link(source.lineups)
         lineups = lineups.assign(club_key=lineups["equipo"].map(lambda name: club_key(canonical_club(name, alias))))
-        repeated = int(lineups.duplicated(["match_id", "club_key", "player_key"]).sum())
+        lineups, repeated = dedupe_lineups(lineups)
         if repeated:
-            notes.append(f"{where(source.liga, source.season)}: {repeated} alineaciones repetidas (misma persona, club y partido); se deja la primera")
-            lineups = lineups.drop_duplicates(["match_id", "club_key", "player_key"])
+            notes.append(f"{where(source.liga, source.season)}: {repeated} alineaciones repetidas (misma persona, club y partido); se deja la del dorsal habitual del jugador")
         for row in lineups.itertuples():
             played = bool(row.es_titular) or not pd.isna(row.min_entra)
             lineup_rows.append({
@@ -273,6 +272,26 @@ def build_match_tables(sources: Iterable[Source], aliases: dict[str, dict[str, s
         "teams": build_teams(names.values()),
     }
     return MatchTables(tables, raw.drop(columns=["slug"], errors="ignore"), uid_to_id, notes)
+
+
+_LINEUP_KEY = ["match_id", "club_key", "player_key"]
+
+
+def dedupe_lineups(lineups: pd.DataFrame) -> tuple[pd.DataFrame, int]:
+    """Deja una sola fila por (partido, club, jugador) y dice cuántas quitó.
+
+    Un mismo nombre dos veces en la misma alineación es un error de la ficha (o dos homónimos de un mismo club, que no se pueden distinguir). Se conserva la fila con el dorsal habitual del
+    jugador en el club, calculado con los partidos sin duplicado: la otra suele ser un dorsal que no usa nunca más. Sin historia de dorsal, la primera. La identidad de un jugador es club más
+    `player_key`: el mismo nombre en dos clubes son dos personas y nunca se mezcla."""
+    repeated = lineups.duplicated(_LINEUP_KEY, keep=False)
+    if not repeated.any():
+        return lineups, 0
+    usual = lineups[~repeated].dropna(subset=["dorsal"]).groupby(["club_key", "player_key"])["dorsal"].agg(lambda shirts: shirts.mode().iloc[0])
+    ranked = lineups.assign(
+        _usual=[0 if usual.get((club, key)) == shirt else 1 for club, key, shirt in zip(lineups["club_key"], lineups["player_key"], lineups["dorsal"])], _order=range(len(lineups)),
+    )
+    kept = ranked.sort_values(_LINEUP_KEY + ["_usual", "_order"], kind="stable").drop_duplicates(_LINEUP_KEY).sort_values("_order").drop(columns=["_usual", "_order"])
+    return kept, len(lineups) - len(kept)
 
 
 def build_teams(names: Iterable[str]) -> pd.DataFrame:
