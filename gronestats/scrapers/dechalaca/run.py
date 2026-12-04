@@ -147,7 +147,8 @@ def apply_relocations(matches: list[Match], league: str, season: int, layout, *,
     """Quita de `matches` los partidos que el sitio archivó en esta competición siendo de otra, y suma los que son de esta aunque estén archivados en otra.
 
     `dechalaca_fichas_reubicadas.csv` (`liga_origen, temporada_origen, fase_origen, match_id, liga_destino, temporada_destino, fase_destino, evidencia`) lo decide a mano con evidencia.
-    El partido del destino se lee del manifiesto del origen y su ficha y su hoja se copian a la caché del destino, de modo que se reprocesa sin red. Del origen se borra su JSON de staging."""
+    El partido del destino se lee del manifiesto del origen y su ficha y su hoja se copian a la caché del destino, de modo que se reprocesa sin red. Del origen se borra su JSON de staging.
+    Con ``liga_destino`` vacío la ficha se descarta: es de una competición que no es ninguna de las tres ligas (Copa Libertadores, Copa Perú) y no entra en ninguna."""
     if path is None or not Path(path).exists():
         return matches
     rows = pd.read_csv(path, encoding="utf-8-sig").to_dict("records")
@@ -156,7 +157,7 @@ def apply_relocations(matches: list[Match], league: str, season: int, layout, *,
         (layout.staging_dir / f"{stem}.json").unlink(missing_ok=True)
     result = [m for m in matches if m.stem not in leaving]
     for r in rows:
-        if (r["liga_destino"], int(r["temporada_destino"])) != (league, season):
+        if pd.isna(r["liga_destino"]) or not str(r["liga_destino"]).strip() or (r["liga_destino"], int(r["temporada_destino"])) != (league, season):
             continue
         origin = season_layout(int(r["temporada_origen"]), league=r["liga_origen"], repo_root=repo_root).dechalaca
         stem = match_stem(r["fase_origen"], r["match_id"])

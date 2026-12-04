@@ -801,3 +801,19 @@ def test_reparse_sin_reubicaciones_deja_el_partido_donde_estaba(tmp_path) -> Non
 
     assert len(list(origen.staging_dir.glob("*.json"))) <= 1   # sin tabla de reubicación no se mueve nada (puede descartarse como ajeno, nunca llegar al destino)
     assert not destino.staging_dir.exists() or list(destino.staging_dir.glob("*.json")) == []
+
+
+def test_una_ficha_sin_destino_se_descarta_del_origen(tmp_path) -> None:
+    """Una ficha de una competición que no es ninguna de las tres ligas (Copa Libertadores, Copa Perú) sale de la liga donde el sitio la archivó y no entra en ninguna otra."""
+    import pandas as pd
+
+    origen, destino, _ = _preparar_origen_reubicado(tmp_path)
+    descartes = tmp_path / "descartes.csv"
+    pd.DataFrame([{"liga_origen": "Liga 1 Peru", "temporada_origen": 2025, "fase_origen": "definiciones", "match_id": "alianza-lima-b-boys-b", "liga_destino": "", "temporada_destino": "",
+                   "fase_destino": "", "evidencia": "Copa Libertadores 2026"}]).to_csv(descartes, index=False)
+
+    run.reparse("Liga 1 Peru", 2025, repo_root=tmp_path, build=False, fichas_reubicadas_path=descartes)
+    run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, build=False, fichas_reubicadas_path=descartes)
+
+    assert list(origen.staging_dir.glob("*.json")) == []
+    assert not destino.staging_dir.exists() or list(destino.staging_dir.glob("*.json")) == []
