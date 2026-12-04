@@ -2,11 +2,10 @@
 # No cubre el Streamlit antiguo (su pila pesada no entra en la CI) ni el humo contra datos reales, que necesita el bundle publicado.
 name: CI
 
+# Solo manual: la cuenta de GitHub no tiene facturación y los trabajos automáticos no arrancan.
+# Las mismas pruebas se corren en local (pytest tests; npm test y tsc en web/).
 on:
-  push:
-    branches: [main, feat/web-v1]
-  pull_request:
-    branches: [main]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
