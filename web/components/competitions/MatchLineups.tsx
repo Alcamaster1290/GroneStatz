@@ -42,7 +42,7 @@ export default function MatchLineups({ club, players }: { club: CompClub | null;
   return (
     <section aria-label={`Alineación de ${club?.name ?? "club"}`} className="min-w-0 overflow-hidden rounded-lg border border-line bg-surface">
       <h3 className="flex items-center gap-2 border-b border-line px-3 py-2 font-semibold">
-        <Crest team={{ name: club?.name ?? "?", color: club?.color ?? "var(--draw)", crest: null }} size={22} />
+        <Crest team={{ name: club?.name ?? "?", color: club?.color ?? "var(--draw)", crest: club?.crest ?? null }} size={22} />
         {club?.name ?? NO_DATA}
       </h3>
       {players.length === 0 ? (

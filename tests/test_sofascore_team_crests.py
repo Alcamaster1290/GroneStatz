@@ -25,6 +25,7 @@ from gronestats.processing.sofascore_team_crests import (
 
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 32
 JPG = b"\xff\xd8\xff\xe0" + b"\x00" * 32
+WEBP = b"RIFF" + b"\x00" * 4 + b"WEBP" + b"\x00" * 16
 HTML = b"<html><body>Just a moment...</body></html>"
 
 
@@ -347,3 +348,16 @@ def test_parser_restricts_leagues_and_accepts_limit(tmp_path: Path, monkeypatch:
     assert code == 0
     assert "liga-2" not in out
     assert "1 escudos por bajar" in out
+
+
+def test_crest_processor_saves_a_webp_crest_with_its_own_extension(tmp_path: Path) -> None:
+    """SofaScore devuelve WebP para parte de los escudos: es una imagen válida y se guarda como ``{id}.webp`` (la API sirve cualquier extensión)."""
+    images = tmp_path / "teams"
+    guard, _ = _fake_guard({"u/1": {"content_type": "image/webp", "data": WEBP}})
+    process = make_crest_processor(url_for=lambda team_id: f"u/{team_id}", guard=guard, images_dir=images)
+
+    result = process(1)
+
+    assert result["status"] == "ok" and result["format"] == "webp"
+    assert (images / "1.webp").read_bytes() == WEBP
+    assert sorted(path.name for path in images.iterdir()) == ["1.webp"]

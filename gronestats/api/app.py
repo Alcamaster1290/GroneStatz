@@ -112,7 +112,7 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     competitions_dir = Path(competitions_dir or os.getenv("GRONESTATS_COMPETITIONS_BUNDLE") or root / "data" / "competiciones" / "web")
     allow_draft = os.getenv("GRONESTATS_COMPETITIONS_ALLOW_DRAFT", "").strip().lower() in {"1", "true", "yes", "si"}
     store = Store(bundle_dir, images_dir)
-    competitions_store = CompetitionStore(competitions_dir, allow_draft)
+    competitions_store = CompetitionStore(competitions_dir, allow_draft, images_dir)
     app = FastAPI(title="GroneStats API", version=SCHEMA_VERSION)
     app.state.store = store
     app.state.competitions_store = competitions_store

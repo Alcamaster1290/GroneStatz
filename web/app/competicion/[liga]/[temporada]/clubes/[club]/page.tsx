@@ -36,7 +36,7 @@ export default async function CompetitionClubPage({ params }: Props) {
     <div>
       <Breadcrumb items={[{ label, href: competitionHref(liga, season) }, { label: String(season), href: competitionHref(liga, season) }, { label: club.name }]} />
       <header className="mb-5 flex items-center gap-3">
-        <Crest team={{ name: club.name, color: club.color ?? "var(--draw)", crest: null }} size={44} />
+        <Crest team={{ name: club.name, color: club.color ?? "var(--draw)", crest: club.crest ?? null }} size={44} />
         <div>
           <h1 className="text-2xl font-semibold tracking-tight">{club.name}</h1>
           <p className="text-sm text-muted">

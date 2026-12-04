@@ -11,7 +11,7 @@ De dónde sale el id de SofaScore de cada club (nunca se adivina por parecido):
     ``--ids-csv`` (``club_key,team_id``) agrega ids confirmados a mano y manda sobre lo demás.
 
 Salidas (la misma convención que las fotos: ``gronestats/images/players/{player_id}.{ext}``):
-  - ``gronestats/images/teams/{team_id}.png``: el escudo; la API ya lo sirve en ``/assets/teams/``.
+  - ``gronestats/images/teams/{team_id}.png`` (o ``.webp``): el escudo; la API ya lo sirve en ``/assets/teams/``.
   - ``gronestats/images/scrape_ledger.jsonl``: una línea por intento, modo ``team_crests`` (``match_id`` = id del equipo).
   - ``gronestats/images/teams_escudos.csv``: una fila por club y liga con id, archivo y estado
     (ok, 404, sin id, error, bloqueado o pendiente si un bloqueo cortó antes de llegar a él).
@@ -46,6 +46,7 @@ from gronestats.scrapers.dechalaca.mapping import bundle_aliases, load_aliases, 
 
 TEAM_IMAGE_URL = "https://api.sofascore.com/api/v1/team/{team_id}/image"  # mismo patrón que PLAYER_IMAGE_URL
 LEDGER_MODE = "team_crests"
+CREST_FORMATS = ("png", "webp")   # SofaScore sirve WebP para parte de los escudos; un JPEG o una página de error no es un escudo
 CLUB_COLUMNS = ["liga", "club_key", "club", "team_id", "fuente"]
 REGISTRY_COLUMNS = [*CLUB_COLUMNS, "archivo", "estado", "nota"]
 LEAGUES = ("liga-1", "liga-2", "liga-3")
@@ -123,7 +124,7 @@ def pending_crests(team_ids: Iterable[Any], images_dir: Path, ledger: Ledger, *,
 
 
 def make_crest_processor(*, url_for: Callable[[int], str], guard: BlockGuard, images_dir: Path) -> Callable[[int], dict[str, Any]]:
-    """Una llamada por equipo. Solo guarda un PNG de verdad (por sus bytes); un 404 queda como 'vacio' y no guarda nada."""
+    """Una llamada por equipo. Solo guarda un PNG o WebP de verdad (por sus bytes, con su extensión); un 404 queda como 'vacio' y no guarda nada."""
 
     def process(team_id: int) -> dict[str, Any]:
         response = guard(url_for(team_id))
@@ -133,10 +134,10 @@ def make_crest_processor(*, url_for: Callable[[int], str], guard: BlockGuard, im
             return {"status": "vacio", "note": "SofaScore no tiene escudo de este equipo (404)"}
         data = response.get("data") if isinstance(response, dict) else None
         kind = image_extension(bytes(data)) if isinstance(data, (bytes, bytearray)) else None
-        if kind != "png":
-            return {"status": "error", "note": f"la respuesta no es PNG ({kind or 'no es una imagen'})"}
+        if kind not in CREST_FORMATS:
+            return {"status": "error", "note": f"la respuesta no es PNG ni WebP ({kind or 'no es una imagen'})"}
         images_dir.mkdir(parents=True, exist_ok=True)
-        target = images_dir / f"{team_id}.png"
+        target = images_dir / f"{team_id}.{kind}"
         partial = target.with_name(target.name + ".part")
         partial.write_bytes(data)
         partial.replace(target)

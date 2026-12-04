@@ -7,6 +7,8 @@ export interface CompClub {
   name: string;
   /** Color del club tal como lo sirve la API: la web no lo recalcula. */
   color: string | null;
+  /** URL del escudo (`/assets/teams/<id>.png`) si el club tiene id de SofaScore e imagen; si no, `null` y se pinta el monograma. */
+  crest: string | null;
 }
 
 export interface CompPhaseRef {

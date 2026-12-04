@@ -434,3 +434,25 @@ def test_el_orden_es_puntos_luego_diferencia_luego_goles_a_favor() -> None:
     assert order.index("b") < order.index("a")
     # Por puntos manda sobre todo lo demás: c gana dos y queda primero.
     assert order[0] == "c"
+
+
+# --- ids de SofaScore (escudos) ------------------------------------------
+
+def test_attach_team_ids_pone_el_id_y_deja_nulo_al_club_sin_id(tmp_path: Path) -> None:
+    teams = cb.build_teams(["Alfa FC", "Beta FC"])
+    ids = tmp_path / "competiciones_escudos.csv"
+    ids.write_text("club_key,team_id,club,fuente\nalfa-fc,245083,Alfa FC,sofascore\nclub-ajeno,9,Ajeno,sofascore\n", encoding="utf-8")
+
+    out = cb.attach_team_ids(teams, cb.load_club_ids(ids))
+
+    by_key = out.set_index("club_key")["team_id"]
+    assert by_key["alfa-fc"] == 245083 and pd.isna(by_key["beta-fc"])
+    assert str(out["team_id"].dtype) == "Int64"
+
+
+def test_load_club_ids_sin_archivo_no_da_ids_y_rechaza_un_id_repetido(tmp_path: Path) -> None:
+    assert cb.load_club_ids(tmp_path / "no-existe.csv") == {}
+    repetido = tmp_path / "ids.csv"
+    repetido.write_text("club_key,team_id\na,1\nb,1\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="repetido"):
+        cb.load_club_ids(repetido)

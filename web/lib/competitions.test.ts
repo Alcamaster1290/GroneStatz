@@ -96,7 +96,7 @@ describe("defaultPhase", () => {
   });
 });
 
-const club = (key: string) => ({ key, name: key.toUpperCase(), color: "#111111" });
+const club = (key: string) => ({ key, name: key.toUpperCase(), color: "#111111", crest: null });
 
 describe("aggregateLabel", () => {
   const base: SeriesAggregate = { aggregate: [{ club: club("a"), goals: 3 }, { club: club("b"), goals: 1 }], complete: true, leader: club("a"), definition: null };

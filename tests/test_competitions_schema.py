@@ -34,8 +34,8 @@ def test_cada_columna_tiene_un_tipo_conocido_y_ninguna_se_llama_group() -> None:
         assert "group" not in spec.columns, f"{name}: `group` es palabra reservada de SQL; se llama group_key"
 
 
-def test_la_version_es_1_0_0() -> None:
-    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.0.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1
+def test_la_version_es_1_1_0() -> None:
+    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.1.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1
 
 
 def test_las_ligas_apuntan_a_las_carpetas_de_dechalaca_y_las_temporadas_por_defecto_son_las_aprobadas() -> None:

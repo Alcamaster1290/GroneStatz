@@ -47,7 +47,7 @@ def check_release(path: Path) -> list[str]:
 
 
 class CompetitionRelease:
-    def __init__(self, path: Path, allow_draft: bool = False) -> None:
+    def __init__(self, path: Path, allow_draft: bool = False, images_dir: Path | None = None) -> None:
         self.path = Path(path)
         errors = check_release(self.path)
         if errors:
@@ -59,6 +59,15 @@ class CompetitionRelease:
         for name in COMPETITION_TABLES:
             self._con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(self.path / f'{name}.parquet').as_posix()}')")
         self.teams: dict[str, dict[str, Any]] = {row["club_key"]: row for row in records(self.q("SELECT * FROM teams"))}
+        self._crests = self._stems(images_dir)
+
+    @staticmethod
+    def _stems(images_dir: Path | None) -> dict[int, str]:
+        """``{id de equipo: nombre de archivo}`` de ``<images_dir>/teams`` (los escudos son ``<id>.png`` o ``<id>.webp``), como ``Release._stems`` de Liga 1."""
+        directory = Path(images_dir) / "teams" if images_dir is not None else None
+        if directory is None or not directory.exists():
+            return {}
+        return {int(path.stem): path.name for path in directory.iterdir() if path.is_file() and path.stem.isdigit()}
 
     @property
     def release_id(self) -> str:
@@ -76,19 +85,24 @@ class CompetitionRelease:
             cursor.close()
 
     def club(self, key: str | None) -> dict[str, Any] | None:
-        """El club como lo muestra la API: clave, nombre y color (``None`` si no hay clave)."""
+        """El club como lo muestra la API: clave, nombre, color y escudo (``None`` si no hay clave).
+
+        El escudo es la URL de ``/assets/teams/<id>.<ext>`` si el club tiene id de SofaScore en el bundle y su imagen está en la carpeta de imágenes; si no, ``None`` y la web pinta el monograma."""
         if key is None or (isinstance(key, float) and pd.isna(key)):
             return None
         team = self.teams.get(key)
-        return {"key": key, "name": team["name"] if team else key, "color": team["color"] if team else None}
+        team_id = team.get("team_id") if team else None
+        crest = self._crests.get(int(team_id)) if team_id is not None and not pd.isna(team_id) else None
+        return {"key": key, "name": team["name"] if team else key, "color": team["color"] if team else None, "crest": f"/assets/teams/{crest}" if crest else None}
 
 
 class CompetitionStore:
     """El release de competiciones que se sirve. ``reload`` abre el que apunta ``current`` y, si falla, no toca el actual."""
 
-    def __init__(self, bundle_dir: Path, allow_draft: bool = False) -> None:
+    def __init__(self, bundle_dir: Path, allow_draft: bool = False, images_dir: Path | None = None) -> None:
         self.bundle_dir = Path(bundle_dir)
         self.allow_draft = allow_draft
+        self.images_dir = images_dir
         self._lock = threading.Lock()
         self.release: CompetitionRelease | None = None
         self.error: str | None = None
@@ -114,7 +128,7 @@ class CompetitionStore:
         if path is None:
             return None
         try:
-            candidate = CompetitionRelease(path, self.allow_draft)
+            candidate = CompetitionRelease(path, self.allow_draft, self.images_dir)
         except ReleaseError as exc:
             self.error = str(exc)
             raise

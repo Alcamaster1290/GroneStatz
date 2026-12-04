@@ -47,7 +47,7 @@ def bare(world) -> TestClient:
 def test_index_lists_the_leagues_and_seasons_newest_first(client: TestClient) -> None:
     body = client.get("/v1/competiciones").json()
 
-    assert body["schema_version"] == "1.0.0" and body["release_id"] and body["draft"] is False
+    assert body["schema_version"] == "1.1.0" and body["release_id"] and body["draft"] is False
     assert body["fuente"] == {"nombre": "DeChalaca", "url": "https://dechalaca.com"}
     assert [liga["liga"] for liga in body["ligas"]] == ["liga-2", "liga-3"]
     liga2 = body["ligas"][0]
@@ -525,3 +525,12 @@ def test_aggregate_keeps_home_away_order_of_the_match_and_of_the_first_leg() -> 
     assert both["leader"] == "alfa"
     empty = comp._series(release, NS(n_expected=2), ["b", "a"], [])
     assert [a["club"] for a in empty["aggregate"]] == ["b", "a"]
+
+
+def test_club_trae_su_escudo_si_hay_id_de_sofascore_y_archivo(client: TestClient) -> None:
+    """`alfa-fc` tiene id 1 y `images/teams/1.png`; `beta-fc` tiene id 2 sin archivo; el resto no tiene id: solo el primero lleva URL de escudo."""
+    release = client.app.state.competitions_store.release
+    assert release.club("alfa-fc")["crest"] == "/assets/teams/1.png"
+    assert release.club("beta-fc")["crest"] is None
+    assert release.club("gamma-fc")["crest"] is None
+    assert release.club(None) is None

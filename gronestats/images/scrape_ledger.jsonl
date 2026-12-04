@@ -833,3 +833,43 @@
 {"ts": "2026-11-26T22:59:52+00:00", "status": "ok", "bytes": 31189, "format": "png", "mode": "player_images", "match_id": 2461824, "calls": 1, "seconds": 0.6}
 {"ts": "2026-11-26T22:59:52+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2686151, "calls": 1, "seconds": 0.6}
 {"ts": "2026-11-26T22:59:53+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2911828, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:48:53+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 511207, "calls": 1, "seconds": 9.4}
+{"ts": "2026-12-04T16:48:54+00:00", "status": "ok", "bytes": 15165, "format": "png", "mode": "team_crests", "match_id": 411450, "calls": 1, "seconds": 1.0}
+{"ts": "2026-12-04T16:48:54+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1082001, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-04T16:48:55+00:00", "status": "ok", "bytes": 10970, "format": "png", "mode": "team_crests", "match_id": 467733, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-04T16:48:56+00:00", "status": "ok", "bytes": 5864, "format": "png", "mode": "team_crests", "match_id": 252265, "calls": 1, "seconds": 1.1}
+{"ts": "2026-12-04T16:48:56+00:00", "status": "ok", "bytes": 17553, "format": "png", "mode": "team_crests", "match_id": 1093205, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-04T16:48:58+00:00", "status": "ok", "bytes": 12178, "format": "png", "mode": "team_crests", "match_id": 511208, "calls": 1, "seconds": 1.2}
+{"ts": "2026-12-04T16:48:58+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 2303, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-04T16:48:59+00:00", "status": "ok", "bytes": 12210, "format": "png", "mode": "team_crests", "match_id": 308624, "calls": 1, "seconds": 1.0}
+{"ts": "2026-12-04T16:49:01+00:00", "status": "ok", "bytes": 6727, "format": "png", "mode": "team_crests", "match_id": 306661, "calls": 1, "seconds": 1.3}
+{"ts": "2026-12-04T16:49:01+00:00", "status": "ok", "bytes": 13275, "format": "png", "mode": "team_crests", "match_id": 195790, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-04T16:49:03+00:00", "status": "ok", "bytes": 17892, "format": "png", "mode": "team_crests", "match_id": 5284, "calls": 1, "seconds": 1.1}
+{"ts": "2026-12-04T16:49:04+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1207303, "calls": 1, "seconds": 1.8}
+{"ts": "2026-12-04T16:49:08+00:00", "status": "ok", "bytes": 15577, "format": "png", "mode": "team_crests", "match_id": 492831, "calls": 1, "seconds": 4.0}
+{"ts": "2026-12-04T16:49:12+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1092533, "calls": 1, "seconds": 3.6}
+{"ts": "2026-12-04T16:49:15+00:00", "status": "ok", "bytes": 41007, "format": "png", "mode": "team_crests", "match_id": 1132576, "calls": 1, "seconds": 3.5}
+{"ts": "2026-12-04T16:49:16+00:00", "status": "ok", "bytes": 15990, "format": "png", "mode": "team_crests", "match_id": 1229166, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-04T16:49:16+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1099134, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:49:17+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1106442, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:49:17+00:00", "status": "ok", "bytes": 27590, "format": "png", "mode": "team_crests", "match_id": 1096253, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-04T16:49:28+00:00", "status": "ok", "bytes": 28872, "format": "png", "mode": "team_crests", "match_id": 1121507, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-04T16:49:28+00:00", "status": "ok", "bytes": 28107, "format": "png", "mode": "team_crests", "match_id": 1121503, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-04T16:49:29+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1092538, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-04T16:49:29+00:00", "status": "ok", "bytes": 8009, "format": "png", "mode": "team_crests", "match_id": 492856, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:49:30+00:00", "status": "ok", "bytes": 7269, "format": "png", "mode": "team_crests", "match_id": 492838, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-04T16:49:31+00:00", "status": "ok", "bytes": 17030, "format": "png", "mode": "team_crests", "match_id": 1106443, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-04T16:49:31+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1121504, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-04T16:49:32+00:00", "status": "ok", "bytes": 37615, "format": "png", "mode": "team_crests", "match_id": 1229167, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-04T16:49:32+00:00", "status": "ok", "bytes": 28119, "format": "png", "mode": "team_crests", "match_id": 1043173, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-04T16:49:33+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1098357, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:49:34+00:00", "status": "ok", "bytes": 26740, "format": "png", "mode": "team_crests", "match_id": 1122412, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-04T16:49:34+00:00", "status": "ok", "bytes": 2476, "format": "png", "mode": "team_crests", "match_id": 492849, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-04T16:49:35+00:00", "status": "ok", "bytes": 25229, "format": "png", "mode": "team_crests", "match_id": 1105891, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-04T16:49:35+00:00", "status": "ok", "bytes": 25518, "format": "png", "mode": "team_crests", "match_id": 87852, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-04T16:49:36+00:00", "status": "ok", "bytes": 21306, "format": "png", "mode": "team_crests", "match_id": 1106448, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-04T16:49:37+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1092534, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:49:37+00:00", "status": "ok", "bytes": 17442, "format": "png", "mode": "team_crests", "match_id": 1098363, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:49:38+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1106447, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-04T16:49:38+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 195879, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-04T16:49:39+00:00", "status": "error", "note": "la respuesta no es PNG (webp)", "mode": "team_crests", "match_id": 1092537, "calls": 1, "seconds": 0.8}

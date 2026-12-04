@@ -8,6 +8,7 @@ Esta primera parte cubre la identidad (``club_key``, ``match_id``, ``slug``) y l
 
 from __future__ import annotations
 
+import csv
 import hashlib
 import json
 import shutil
@@ -283,6 +284,32 @@ def build_teams(names: Iterable[str]) -> pd.DataFrame:
     return _typed(pd.DataFrame(rows), "teams")
 
 
+def load_club_ids(path: Path) -> dict[str, int]:
+    """``club_key -> id de equipo de SofaScore`` de `competiciones_escudos.csv` (``club_key,team_id,...``); sin archivo, ninguno. Un id en dos clubes es un error: el escudo sería de otro."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    ids: dict[str, int] = {}
+    owner: dict[int, str] = {}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        for row in csv.DictReader(handle):
+            key, raw = (row.get("club_key") or "").strip(), (row.get("team_id") or "").strip()
+            if not key or not raw:
+                continue
+            team_id = int(raw)
+            if team_id in owner and owner[team_id] != key:
+                raise ValueError(f"{path.name}: id de SofaScore repetido ({team_id} en {owner[team_id]} y {key})")
+            ids[key], owner[team_id] = team_id, key
+    return ids
+
+
+def attach_team_ids(teams: pd.DataFrame, ids: dict[str, int]) -> pd.DataFrame:
+    """`teams` con la columna `team_id` (Int64): el id de SofaScore del club o nulo. Las claves de `ids` que no son clubes del bundle se ignoran."""
+    out = teams.copy()
+    out["team_id"] = out["club_key"].map(ids)
+    return _typed(out, "teams")
+
+
 # --- fases, grupos y posiciones -----------------------------------------
 
 def phase_name(phase: str) -> tuple[str, bool]:
@@ -478,7 +505,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = REPO_ROOT / "gronestats" / "data"
 SUPPORT_DIR = REPO_ROOT / "docs" / "recursos-dashboard" / "datos-de-apoyo"
 OUT_DIR = DATA_ROOT / "competiciones" / "web"
-SUPPORT_FILES = ("competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv")
+SUPPORT_FILES = ("competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv", "competiciones_escudos.csv")
 SOURCE = {"name": "DeChalaca", "url": "https://dechalaca.com"}
 KEEP_RELEASES_IN_LOG = 20
 
@@ -583,7 +610,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
         "phases": parts.phases,
         "groups": parts.groups,
         "group_teams": parts.group_teams,
-        "teams": build_teams(names.values()),
+        "teams": attach_team_ids(build_teams(names.values()), load_club_ids(support_dir / "competiciones_escudos.csv")),
         "matches": matches.sort_values(["liga", "season", "match_key"], kind="stable").reset_index(drop=True),
         "goals": children["goals"].sort_values(["match_id", "seq"], kind="stable").reset_index(drop=True),
         "lineups": children["lineups"].sort_values(["match_id", "club_key", "player_key"], kind="stable").reset_index(drop=True),
