@@ -285,21 +285,28 @@ def build_teams(names: Iterable[str]) -> pd.DataFrame:
 
 
 def load_club_ids(path: Path) -> dict[str, int]:
-    """``club_key -> id de equipo de SofaScore`` de `competiciones_escudos.csv` (``club_key,team_id,...``); sin archivo, ninguno. Un id en dos clubes es un error: el escudo sería de otro."""
+    """``club_key -> id de equipo de SofaScore`` de `competiciones_escudos.csv` (``club_key,team_id,...``); sin archivo, ninguno.
+
+    Un id en dos clubes es un error: el escudo sería de otro. La excepción es una filial «B» de un club de Liga 1, que usa el escudo del principal: su fila lo declara en `filial_de`."""
     path = Path(path)
     if not path.exists():
         return {}
     ids: dict[str, int] = {}
     owner: dict[int, str] = {}
+    branches: set[str] = set()
     with path.open(encoding="utf-8-sig", newline="") as handle:
         for row in csv.DictReader(handle):
             key, raw = (row.get("club_key") or "").strip(), (row.get("team_id") or "").strip()
             if not key or not raw:
                 continue
             team_id = int(raw)
-            if team_id in owner and owner[team_id] != key:
+            is_branch = bool((row.get("filial_de") or "").strip())
+            if team_id in owner and owner[team_id] != key and not (is_branch or owner[team_id] in branches):
                 raise ValueError(f"{path.name}: id de SofaScore repetido ({team_id} en {owner[team_id]} y {key})")
-            ids[key], owner[team_id] = team_id, key
+            ids[key] = team_id
+            owner.setdefault(team_id, key)
+            if is_branch:
+                branches.add(key)
     return ids
 
 

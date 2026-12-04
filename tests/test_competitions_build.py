@@ -456,3 +456,15 @@ def test_load_club_ids_sin_archivo_no_da_ids_y_rechaza_un_id_repetido(tmp_path: 
     repetido.write_text("club_key,team_id\na,1\nb,1\n", encoding="utf-8")
     with pytest.raises(ValueError, match="repetido"):
         cb.load_club_ids(repetido)
+
+
+def test_una_filial_comparte_el_id_del_club_principal_solo_si_lo_declara(tmp_path: Path) -> None:
+    """Las filiales «B» de clubes de Liga 1 usan el escudo del principal: mismo id, y la fila lo dice en `filial_de`. Sin esa marca, un id repetido sigue siendo un error."""
+    ok = tmp_path / "ok.csv"
+    ok.write_text("club_key,team_id,club,filial_de\nuniversitario-b,2305,Universitario B,Universitario\nuniversitario,2305,Universitario,\n", encoding="utf-8")
+    assert cb.load_club_ids(ok) == {"universitario-b": 2305, "universitario": 2305}
+
+    mal = tmp_path / "mal.csv"
+    mal.write_text("club_key,team_id,club,filial_de\nuniversitario-b,2305,Universitario B,\nuniversitario,2305,Universitario,\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="repetido"):
+        cb.load_club_ids(mal)
