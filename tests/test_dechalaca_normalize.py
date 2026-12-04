@@ -216,3 +216,15 @@ def test_attach_player_keys_aplica_el_alias_a_un_goleador_que_no_esta_en_ninguna
 
     assert sin_alias.loc[0, "player_key"] == person_key("Niguessan, Oki")
     assert con_alias.loc[0, "player_key"] == frame.iloc[0]["player_key"] and con_alias.loc[0, "jugador_display"] == "Oki N'guessan"
+
+
+def test_los_nombres_de_club_de_liga_1_con_variantes_del_sitio_se_unen_al_club():
+    """Regresión de Liga 1 2026: `Cusco FC`, `Alianza Atletico` y los títulos con estado delante (`FINAL ADT`, `FINLA: Boys`, `SUSPENDIDO: UTC`) partían a un club en dos."""
+    from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
+    from gronestats.scrapers.dechalaca.run import CLUB_ALIASES
+
+    aliases = load_club_aliases(CLUB_ALIASES, "Liga 1 Peru")
+
+    assert {name: canonical_club(name, aliases) for name in ("Cusco FC", "Alianza Atletico", "FINLA: Boys", "FINAL ADT", "SUSPENDIDO: UTC")} == {
+        "Cusco FC": "Cusco", "Alianza Atletico": "Alianza Atlético", "FINLA: Boys": "Boys", "FINAL ADT": "ADT", "SUSPENDIDO: UTC": "UTC"}
+    assert canonical_club("Alianza Lima", aliases) == "Alianza Lima"   # los clubes sin variante no cambian
