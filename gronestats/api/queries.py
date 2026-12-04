@@ -22,6 +22,7 @@ from gronestats.analysis.clean_sheets import CLEAN_SHEET_MIN_MINUTES, clean_shee
 from gronestats.analysis.contexts import BANDS, LEVELS, played_games, record, split
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
+from gronestats.api.upcoming import schedule_legs
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
 from gronestats.analysis.player_scouting import metric_values
@@ -1790,7 +1791,7 @@ def _home_altitudes(release: Release) -> dict[int, float]:
     return {int(team): float(value) for team, value in frame.groupby("team_id")["metres"].median().items()}
 
 
-def final_stage(release: Release, season: int, picks_text: str | None, n_sim: int) -> dict[str, Any]:
+def final_stage(release: Release, season: int, picks_text: str | None, n_sim: int, upcoming: Any = None) -> dict[str, Any]:
     """Las llaves de fin de año de una temporada: quién clasificó y por qué, cada llave con sus partidos (los de los datos y los que faltan) y la probabilidad de cada equipo
     de llegar a la final y de ser campeón, con ``final_simulation``. ``picks_text`` (``llave.partido:goles-goles``) fija el marcador de un partido; con la temporada terminada
     (o con partidos fijados) la respuesta es un hecho y no una estimación. Si los dos torneos no han terminado todavía, no hay llaves que mostrar."""
@@ -1863,6 +1864,8 @@ def final_stage(release: Release, season: int, picks_text: str | None, n_sim: in
                 "advance": [{"team": team_ref(team), "p": round(p, 4)} for team, p in sorted(tie.advance.items(), key=lambda item: -item[1])],
             }
         )
+    if upcoming is not None:   # fecha y hora de lo que aún no se juega (partidos programados de SofaScore, fuera del release)
+        schedule_legs(ties, upcoming, "liga-1", season)
     listed = [team for team, _ in plan.qualified]
     teams = [
         {

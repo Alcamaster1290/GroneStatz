@@ -17,6 +17,17 @@ export function formatDate(iso: string | null | undefined): string {
   return hour ? `${date} · ${hour}:${minute}` : date;
 }
 
+const WEEKDAYS = ["dom", "lun", "mar", "mié", "jue", "vie", "sáb"];
+
+/** Fecha y hora de un partido programado, como las entrega la API (ya en hora de Lima): `vie 4 dic 2026 · 20:00`. Sin dato o con texto que no es fecha, `null`. */
+export function formatKickoff(iso: string | null | undefined): string | null {
+  const match = iso ? /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/.exec(iso) : null;
+  if (!match) return null;
+  const [, year, month, day, hour, minute] = match;
+  const weekday = WEEKDAYS[new Date(Date.UTC(Number(year), Number(month) - 1, Number(day))).getUTCDay()];
+  return `${weekday} ${Number(day)} ${MONTHS[Number(month) - 1]} ${year} · ${hour}:${minute}`;
+}
+
 export function shortDate(iso: string | null | undefined): string {
   const match = iso ? /^(\d{4})-(\d{2})-(\d{2})/.exec(iso) : null;
   return match ? `${Number(match[3])}/${match[2]}` : DASH;

@@ -2,7 +2,7 @@ import Link from "next/link";
 import MethodNote from "@/components/MethodNote";
 import Crest from "@/components/Crest";
 import { aggregateGoals, aggregateSoFar, ignoredText, legGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
-import { formatDate, pct, slug } from "@/lib/format";
+import { formatDate, formatKickoff, pct, slug } from "@/lib/format";
 import ScoreInputs from "@/components/ScoreInputs";
 import { PICKS, PICK_LABEL, type Outcome } from "@/lib/simulator";
 import type { FinalLeg, FinalStageData, FinalTie, FinalTeam, Team } from "@/lib/types";
@@ -47,8 +47,9 @@ function Leg({ tie, leg, season }: { tie: FinalTie; leg: FinalLeg; season: numbe
       <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
         <span className="font-semibold uppercase tracking-wide">{title}</span>
         <span className="num">
-          {leg.date ? formatDate(leg.date) : "fecha por definir"}
-          {leg.status === "postponed" ? " · aplazado" : ""}
+          {leg.date ? formatDate(leg.date) : (formatKickoff(leg.kickoff) ?? "fecha por definir")}
+          {leg.kickoff_status === "inprogress" && !leg.date ? " · en juego" : ""}
+          {leg.status === "postponed" || (!leg.date && leg.kickoff_status === "postponed") ? " · aplazado" : ""}
           {leg.source === "hipotesis" ? " · resultado elegido" : ""}
         </span>
       </p>

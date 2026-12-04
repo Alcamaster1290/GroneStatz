@@ -69,11 +69,22 @@ export interface CompMatchRow {
   has_sheet: boolean;
 }
 
+/** Un partido de una serie que SofaScore ya programó y todavía falta en los datos: la vuelta de hoy, la final. */
+export interface PendingLeg {
+  kickoff: string | null;
+  status: string;
+  home: CompClub | null;
+  away: CompClub | null;
+  venue: string | null;
+}
+
 export interface SeriesAggregate {
   aggregate: { club: CompClub | null; goals: number }[];
   complete: boolean;
   leader: CompClub | null;
   definition: string | null;
+  /** Partidos programados que faltan en los datos; vacío o ausente si no hay (la API los da solo con partidos programados). */
+  pending?: PendingLeg[];
 }
 
 interface GroupBase {

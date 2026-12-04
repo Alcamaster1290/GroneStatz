@@ -1113,6 +1113,11 @@ export interface FinalLeg {
   source: "real" | "hipotesis" | null;
   pickable: boolean;
   odds: { p_home: number; p_draw: number; p_away: number } | null;
+  /** Fecha y hora (de Lima) de un partido sin jugar que SofaScore ya programó; ausente si no hay dato. */
+  kickoff?: string | null;
+  /** Estado del partido programado (`notstarted`, `inprogress`, `postponed`). */
+  kickoff_status?: string | null;
+  venue?: string | null;
 }
 
 export interface FinalTie {

@@ -110,7 +110,25 @@ def index(release: CompetitionRelease) -> dict[str, Any]:
     }
 
 
-def season_view(release: CompetitionRelease, liga: str, season: int) -> dict[str, Any]:
+def _pending(release: CompetitionRelease, upcoming: Any, liga: str, season: int, group: Any, clubs: list[str]) -> list[dict[str, Any]]:
+    """Los partidos de una serie que SofaScore ya programó y faltan en los datos (la vuelta de hoy, la final): fecha y hora de Lima, estado y sede.
+
+    Solo para una serie de dos clubes con id de SofaScore en el bundle y con menos partidos que los esperados; tantos como falten."""
+    if upcoming is None or len(clubs) != 2 or _py(group.n_expected) is None:
+        return []
+    missing = int(group.n_expected) - int(group.n_matches)
+    ids = {club: release.teams.get(club, {}).get("team_id") for club in clubs}
+    if missing <= 0 or any(value is None or pd.isna(value) for value in ids.values()):
+        return []
+    by_id = {int(value): club for club, value in ids.items()}
+    legs = upcoming.pair(liga, season, *by_id)[:missing]
+    return [
+        {"kickoff": leg["kickoff"], "status": leg["status"], "home": release.club(by_id[leg["home_id"]]), "away": release.club(by_id[leg["away_id"]]), "venue": leg["venue"]}
+        for leg in legs
+    ]
+
+
+def season_view(release: CompetitionRelease, liga: str, season: int, upcoming: Any = None) -> dict[str, Any]:
     """Una temporada: sus fases y, en cada una, los grupos con su tabla (``tabla``) o su serie."""
     competition = _require_season(release, liga, season)
     args = [liga, season]
@@ -142,6 +160,7 @@ def season_view(release: CompetitionRelease, liga: str, season: int) -> dict[str
                 base["clubs"] = [release.club(club) for club in clubs]
                 base["matches"] = [_match_row(release, m) for m in mine]
                 base.update(_series(release, group, clubs, mine))
+                base["pending"] = _pending(release, upcoming, liga, season, group, clubs)
             out_groups.append(base)
         out_phases.append({"phase": phase.phase, "name": phase.name, "ordinal": _py(phase.ordinal), "groups": out_groups})
     return {"liga": liga, "season": season, "name": competition["name"], "data_as_of": _py(competition["data_as_of"]), "note": TABLE_NOTE, "phases": out_phases}
@@ -214,7 +233,7 @@ def _coach(release: CompetitionRelease, match_id: int, club: str) -> dict[str, A
     return None if found.empty else {"coach_key": found.iloc[0]["coach_key"], "name": found.iloc[0]["name"]}
 
 
-def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str) -> dict[str, Any]:
+def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str, upcoming: Any = None) -> dict[str, Any]:
     """La ficha de un partido: goles, alineaciones con minutos y nota, tarjetas, técnicos, huecos y, si es de una serie, su global."""
     _require_season(release, liga, season)
     found = release.q("SELECT * FROM matches WHERE liga = ? AND season = ? AND slug = ?", [liga, season, slug])
@@ -265,7 +284,7 @@ def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str)
         g = next(group.itertuples())
         clubs = list(release.q("SELECT club_key FROM group_teams WHERE liga = ? AND season = ? AND phase = ? AND group_key = ? ORDER BY club_key", [liga, season, g.phase, g.group_key])["club_key"])
         legs = release.q("SELECT * FROM matches WHERE liga = ? AND season = ? AND phase = ? AND group_key = ? ORDER BY date NULLS LAST, slug", [liga, season, g.phase, g.group_key])
-        detail["series"] = {"matches": [_match_row(release, x) for x in legs.itertuples()], **_series(release, g, clubs, list(legs.itertuples()))}
+        detail["series"] = {"matches": [_match_row(release, x) for x in legs.itertuples()], **_series(release, g, clubs, list(legs.itertuples())), "pending": _pending(release, upcoming, liga, season, g, clubs)}
     return detail
 
 
@@ -384,7 +403,7 @@ def status_view(release: CompetitionRelease) -> dict[str, Any]:
     }
 
 
-def router(store: CompetitionStore) -> APIRouter:
+def router(store: CompetitionStore, upcoming: Any = None) -> APIRouter:
     api = APIRouter(prefix="/v1/competiciones")
 
     def current() -> CompetitionRelease:
@@ -408,7 +427,7 @@ def router(store: CompetitionStore) -> APIRouter:
 
     @api.get("/{liga}/{temporada}")
     def competitions_season(liga: Liga, temporada: int) -> dict[str, Any]:
-        return run(season_view, liga.value, temporada)
+        return run(season_view, liga.value, temporada, upcoming)
 
     @api.get("/{liga}/{temporada}/partidos")
     def competitions_matches(
@@ -420,7 +439,7 @@ def router(store: CompetitionStore) -> APIRouter:
 
     @api.get("/{liga}/{temporada}/partidos/{slug}")
     def competitions_match(liga: Liga, temporada: int, slug: str) -> dict[str, Any]:
-        return run(match_detail, liga.value, temporada, slug)
+        return run(match_detail, liga.value, temporada, slug, upcoming)
 
     @api.get("/{liga}/{temporada}/clubes/{club}")
     def competitions_club(liga: Liga, temporada: int, club: str) -> dict[str, Any]:

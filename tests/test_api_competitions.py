@@ -534,3 +534,28 @@ def test_club_trae_su_escudo_si_hay_id_de_sofascore_y_archivo(client: TestClient
     assert release.club("beta-fc")["crest"] is None
     assert release.club("gamma-fc")["crest"] is None
     assert release.club(None) is None
+
+
+def test_la_vuelta_pendiente_de_una_serie_trae_su_fecha_y_hora_de_lima(world, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """`Semifinal B` tiene 1 de 2 partidos: si SofaScore ya programó la vuelta (Zeta FC y Beta FC), la API la entrega con hora de Lima; las series completas no traen pendientes."""
+    import pandas as pd
+
+    columns = ["liga", "season", "source_match_id", "kickoff_utc", "status", "home_id", "home_name", "away_id", "away_name", "round", "round_name", "tournament_name", "venue", "fetched_at"]
+    row = ["liga-2", 2025, 99, "2026-12-06T20:00:00+00:00", "notstarted", 2, "Beta FC", 3, "Zeta FC", None, "Semifinal", "Liga 2", "Estadio Beta", "2026-12-04T12:00:00+00:00"]
+    path = tmp_path / "fixtures.parquet"
+    pd.DataFrame([row], columns=columns).astype({"season": "Int64"}).to_parquet(path, index=False)
+    monkeypatch.setenv("GRONESTATS_UPCOMING_FIXTURES", str(path))
+    app = TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=world["competitions"]))
+
+    body = app.get("/v1/competiciones/liga-2/2025").json()
+
+    pending = _group(body, "definiciones", "semifinal-b")["pending"]
+    assert len(pending) == 1 and pending[0]["kickoff"] == "2026-12-06T15:00:00-05:00" and pending[0]["status"] == "notstarted" and pending[0]["venue"] == "Estadio Beta"
+    assert pending[0]["home"]["key"] == "beta-fc" and pending[0]["away"]["key"] == "zeta-fc"
+    assert all(g.get("pending", []) == [] for phase in body["phases"] for g in phase["groups"] if g["kind"] == "serie" and g["group"] != "semifinal-b")
+
+
+def test_sin_partidos_programados_las_series_traen_pendientes_vacios(client: TestClient) -> None:
+    body = client.get("/v1/competiciones/liga-2/2025").json()
+
+    assert _group(body, "definiciones", "semifinal-b")["pending"] == []

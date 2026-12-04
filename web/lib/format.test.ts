@@ -1,4 +1,4 @@
-import { formatDate, idFromSlug, meters, pct, shownPercentile, signedMeters, slug } from "./format";
+import { formatDate, formatKickoff, idFromSlug, meters, pct, shownPercentile, signedMeters, slug } from "./format";
 
 describe("shownPercentile", () => {
   it("redondea al entero y no muestra 0 ni 100", () => {
@@ -49,5 +49,16 @@ describe("meters", () => {
     expect(signedMeters(3110)).toBe("+3.110 m");
     expect(signedMeters(-88)).toBe("−88 m");
     expect(signedMeters(0)).toBe("0 m");
+  });
+});
+
+describe("formatKickoff", () => {
+  it("da día de la semana, fecha y hora de Lima tal como llega de la API", () => {
+    expect(formatKickoff("2026-12-04T20:00:00-05:00")).toBe("vie 4 dic 2026 · 20:00");
+    expect(formatKickoff("2026-12-13T15:30:00-05:00")).toBe("dom 13 dic 2026 · 15:30");
+  });
+  it("sin dato o con un texto que no es fecha, dice que no hay fecha", () => {
+    expect(formatKickoff(null)).toBeNull();
+    expect(formatKickoff("mañana")).toBeNull();
   });
 });

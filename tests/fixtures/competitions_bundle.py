@@ -43,7 +43,7 @@ def club_key(name: str) -> str:
 
 
 # ids de SofaScore de dos clubes del fixture: `alfa-fc` tiene escudo en las pruebas de la API (images/teams/1.png) y `beta-fc` no
-SOFASCORE_IDS = {"alfa-fc": 1, "beta-fc": 2}
+SOFASCORE_IDS = {"alfa-fc": 1, "beta-fc": 2, "zeta-fc": 3}
 
 
 def _color(key: str) -> str:

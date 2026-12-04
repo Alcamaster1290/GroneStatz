@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from gronestats.api import competitions, queries
 from gronestats.api.competitions_store import CompetitionStore
+from gronestats.api.upcoming import Upcoming
 from gronestats.api.store import ReleaseError, Store
 from gronestats.web_bundle.schema import SCHEMA_VERSION
 
@@ -112,10 +113,12 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     competitions_dir = Path(competitions_dir or os.getenv("GRONESTATS_COMPETITIONS_BUNDLE") or root / "data" / "competiciones" / "web")
     allow_draft = os.getenv("GRONESTATS_COMPETITIONS_ALLOW_DRAFT", "").strip().lower() in {"1", "true", "yes", "si"}
     store = Store(bundle_dir, images_dir)
+    upcoming = Upcoming(Path(os.getenv("GRONESTATS_UPCOMING_FIXTURES") or root / "data" / "upcoming" / "fixtures.parquet"))
     competitions_store = CompetitionStore(competitions_dir, allow_draft, images_dir)
     app = FastAPI(title="GroneStats API", version=SCHEMA_VERSION)
     app.state.store = store
     app.state.competitions_store = competitions_store
+    app.state.upcoming = upcoming
 
     def run(function: Callable[..., dict[str, Any]], *args: Any) -> dict[str, Any]:
         try:
@@ -137,7 +140,7 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
             release_id = release.release_id
         else:
             release_id = store.release.release_id
-        etag = f'W/"{release_id}:{hashlib.sha1(str(request.url).encode()).hexdigest()[:16]}"'
+        etag = f'W/"{release_id}:{upcoming.version}:{hashlib.sha1(str(request.url).encode()).hexdigest()[:16]}"'   # los partidos programados cambian sin release nuevo
         headers = {"ETag": etag, "Cache-Control": CACHE_CONTROL}
         if request.headers.get("if-none-match") == etag:
             return Response(status_code=304, headers=headers)
@@ -278,7 +281,7 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
         h: str | None = Query(default=None, max_length=2000, description="hipótesis: llave.partido:goles-goles separadas por coma, por ejemplo semi1.2:1-0,final.1:0-0"),
         n: int = queries.DEFAULT_SIMULATIONS,
     ) -> dict[str, Any]:
-        return run(queries.final_stage, season, h, n)
+        return run(queries.final_stage, season, h, n, upcoming)
 
     @app.get("/v1/seasons/{season}/compare/players")
     def compare_players(season: int, ids: str = Query(max_length=120, description="de 2 a 4 ids de jugador separados por coma")) -> dict[str, Any]:
@@ -369,7 +372,7 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     def player_clean_sheets(player_id: int, season: str | None = None) -> dict[str, Any]:
         return run(queries.player_clean_sheets, player_id, _season_or_career(season))
 
-    app.include_router(competitions.router(competitions_store))
+    app.include_router(competitions.router(competitions_store, upcoming))
 
     @app.post("/internal/reload")
     def reload(request: Request):
