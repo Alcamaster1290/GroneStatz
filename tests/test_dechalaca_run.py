@@ -749,3 +749,55 @@ def test_un_club_que_juega_toda_la_temporada_no_se_descarta_por_el_titulo_de_la_
 
     assert len(list(layout.staging_dir.glob("*.json"))) == 1
     assert not (layout.raw_dir / "fichas_ajenas.csv").exists()
+
+
+# --- fichas reubicadas: el sitio archivó un partido en la competición equivocada ------------------------------------------------------------
+
+def _preparar_origen_reubicado(tmp_path):
+    """Un partido archivado en Liga 1 2025 (`definiciones`) que en realidad es de Liga 3 2025 (`fase-regional`); devuelve la ruta del CSV de reubicación."""
+    import pandas as pd
+
+    origen = season_layout(2025, league="Liga 1 Peru", repo_root=tmp_path).dechalaca
+    slug = "alianza-lima-b-boys-b"
+    (origen.raw_dir / "fichas").mkdir(parents=True)
+    (origen.raw_dir / "sheets").mkdir(parents=True)
+    (origen.raw_dir / "fichas" / f"definiciones-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (origen.raw_dir / "sheets" / f"definiciones-{slug}.html").write_text(_sheet_de(2025), encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "definiciones", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
+          "url": "https://dechalaca.com/fichas/liga1-2025-definiciones/" + slug}]
+    ).to_csv(origen.raw_dir / "matches_manifest.csv", index=False)
+    destino = season_layout(2025, league="Liga 3 Peru", repo_root=tmp_path).dechalaca
+    destino.raw_dir.mkdir(parents=True)
+    pd.DataFrame([], columns=["match_id", "fase", "local", "visitante", "goles_local", "goles_visitante", "url", "walkover"]).to_csv(destino.raw_dir / "matches_manifest.csv", index=False)
+    reubicadas = tmp_path / "reubicadas.csv"
+    pd.DataFrame(
+        [{"liga_origen": "Liga 1 Peru", "temporada_origen": 2025, "fase_origen": "definiciones", "match_id": slug,
+          "liga_destino": "Liga 3 Peru", "temporada_destino": 2025, "fase_destino": "fase-regional", "evidencia": "prueba"}]
+    ).to_csv(reubicadas, index=False)
+    return origen, destino, reubicadas
+
+
+def test_una_ficha_reubicada_sale_del_origen_y_entra_en_el_destino_con_su_hoja(tmp_path) -> None:
+    origen, destino, reubicadas = _preparar_origen_reubicado(tmp_path)
+
+    run.reparse("Liga 1 Peru", 2025, repo_root=tmp_path, build=False, fichas_reubicadas_path=reubicadas)
+    run.reparse("Liga 3 Peru", 2025, repo_root=tmp_path, build=False, fichas_reubicadas_path=reubicadas)
+
+    assert list(origen.staging_dir.glob("*.json")) == []
+    entradas = list(destino.staging_dir.glob("fase-regional-*.json"))
+    assert len(entradas) == 1
+    import json
+
+    rec = json.loads(entradas[0].read_text(encoding="utf-8"))
+    assert rec["lineups"] and rec["goals"]                     # la hoja se copió a la caché del destino y se leyó
+    assert (destino.raw_dir / "sheets" / entradas[0].name.replace(".json", ".html")).exists()
+
+
+def test_reparse_sin_reubicaciones_deja_el_partido_donde_estaba(tmp_path) -> None:
+    origen, destino, _ = _preparar_origen_reubicado(tmp_path)
+
+    run.reparse("Liga 1 Peru", 2025, repo_root=tmp_path, build=False, fichas_reubicadas_path=None)
+
+    assert len(list(origen.staging_dir.glob("*.json"))) <= 1   # sin tabla de reubicación no se mueve nada (puede descartarse como ajeno, nunca llegar al destino)
+    assert not destino.staging_dir.exists() or list(destino.staging_dir.glob("*.json")) == []

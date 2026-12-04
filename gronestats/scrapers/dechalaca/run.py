@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import shutil
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -22,7 +23,7 @@ from .mapping import OUTPUT_COLUMNS, bundle_aliases, load_aliases, manager_table
 from .models import Match
 from .normalize import canonical_club, fold, load_club_aliases, load_coach_aliases, load_score_overrides
 from .staging import build_match_record, validate_record, write_record
-from .util import safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
+from .util import match_stem, safe_stem  # noqa: F401  (se reexporta: lo usan las pruebas)
 
 SUPPORT_DIR = repository_root() / "docs" / "recursos-dashboard" / "datos-de-apoyo"
 BUNDLE_DIR = repository_root() / "gronestats" / "data" / "Liga 1 Peru" / "web" / "current"
@@ -31,6 +32,7 @@ PLAYER_ALIASES = SUPPORT_DIR / "dechalaca_alias_jugadores.csv"   # variantes de 
 SHEET_UNAVAILABLE_STATUS = (401, 404, 410)   # «la hoja no existe o no está publicada»; un 500 puede ser pasajero y sigue siendo un error del partido
 SCORE_OVERRIDES = SUPPORT_DIR / "dechalaca_marcadores_corregidos.csv"   # marcadores verificados con otra fuente cuando el titular de la ficha está equivocado
 UNASSIGNED_DORSALS = SUPPORT_DIR / "dechalaca_dorsales_sin_asignar.csv"   # dorsales que se dejan vacíos a mano (dos personas con el mismo dorsal)
+FICHAS_REUBICADAS = SUPPORT_DIR / "dechalaca_fichas_reubicadas.csv"   # partidos que el sitio archivó en otra competición: salen de ella y entran en la suya, con evidencia
 CLUB_ALIASES = SUPPORT_DIR / "dechalaca_alias_clubes.csv"   # un mismo club escrito de varias formas por el sitio (Liga 2 y 3), normalizado a mano
 COACH_ALIASES = SUPPORT_DIR / "dechalaca_alias_tecnicos.csv"   # un mismo técnico escrito de varias formas dentro de un club, revisado a mano
 
@@ -141,6 +143,40 @@ def _drop_legacy_staging(m: Match, layout) -> None:
             old.unlink()
 
 
+def apply_relocations(matches: list[Match], league: str, season: int, layout, *, repo_root: Path | None = None, path: Path | None = FICHAS_REUBICADAS) -> list[Match]:
+    """Quita de `matches` los partidos que el sitio archivó en esta competición siendo de otra, y suma los que son de esta aunque estén archivados en otra.
+
+    `dechalaca_fichas_reubicadas.csv` (`liga_origen, temporada_origen, fase_origen, match_id, liga_destino, temporada_destino, fase_destino, evidencia`) lo decide a mano con evidencia.
+    El partido del destino se lee del manifiesto del origen y su ficha y su hoja se copian a la caché del destino, de modo que se reprocesa sin red. Del origen se borra su JSON de staging."""
+    if path is None or not Path(path).exists():
+        return matches
+    rows = pd.read_csv(path, encoding="utf-8-sig").to_dict("records")
+    leaving = {match_stem(r["fase_origen"], r["match_id"]) for r in rows if (r["liga_origen"], int(r["temporada_origen"])) == (league, season)}
+    for stem in leaving:
+        (layout.staging_dir / f"{stem}.json").unlink(missing_ok=True)
+    result = [m for m in matches if m.stem not in leaving]
+    for r in rows:
+        if (r["liga_destino"], int(r["temporada_destino"])) != (league, season):
+            continue
+        origin = season_layout(int(r["temporada_origen"]), league=r["liga_origen"], repo_root=repo_root).dechalaca
+        stem = match_stem(r["fase_origen"], r["match_id"])
+        if not (origin.raw_dir / "matches_manifest.csv").exists():
+            continue   # el origen no se ha descargado en este árbol (otra copia de los datos): no hay nada que traer
+        found = next((m for m in load_manifest(origin) if m.stem == stem), None)
+        if found is None:
+            raise ValueError(f"reubicación sin partido: {r['liga_origen']} {r['temporada_origen']} {stem} no está en su manifiesto")
+        moved = replace(found, fase=r["fase_destino"])
+        if moved.stem in {m.stem for m in result}:
+            continue
+        for sub in ("fichas", "sheets"):
+            src, dst = origin.raw_dir / sub / f"{found.stem}.html", layout.raw_dir / sub / f"{moved.stem}.html"
+            if src.exists() and not dst.exists():
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dst)
+        result.append(moved)
+    return result
+
+
 _FOREIGN_CLUB_MAX_MATCHES = 2   # un club de otra liga colado en el índice juega 1 o 2 partidos; uno de la liga, decenas
 
 
@@ -235,7 +271,8 @@ def process_match(
 
 def reparse(league: str, season: int, *, repo_root: Path | None = None, build: bool = True, player_aliases_path: Path | None = PLAYER_ALIASES,
             unassigned_dorsals_path: Path | None = UNASSIGNED_DORSALS, catalog: Path | None = None, rediscover: bool = False,
-            score_overrides_path: Path | None = SCORE_OVERRIDES, club_aliases_path: Path | None = CLUB_ALIASES) -> dict:
+            score_overrides_path: Path | None = SCORE_OVERRIDES, club_aliases_path: Path | None = CLUB_ALIASES,
+            fichas_reubicadas_path: Path | None = FICHAS_REUBICADAS) -> dict:
     """Vuelve a procesar lo ya descargado (ficha y hoja en caché) sin tocar la red: sirve tras corregir un parser.
 
     Con `rediscover` la lista de partidos se reconstruye antes desde los índices en caché (también sin red), para aplicar a lo ya descargado
@@ -246,7 +283,7 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     club_aliases = load_club_aliases(club_aliases_path, league)
     if rediscover:
         write_manifest(discover_matches(select(league, season, catalog), layout, session=session, robots=None, club_aliases=club_aliases), layout)
-    matches = load_manifest(layout)
+    matches = apply_relocations(load_manifest(layout), league, season, layout, repo_root=repo_root, path=fichas_reubicadas_path)
     review = layout.staging_dir / "review_manual.csv"
     review.unlink(missing_ok=True)
     (layout.raw_dir / "errors.csv").unlink(missing_ok=True)
@@ -281,6 +318,7 @@ def scrape(
     robots: Robots | None = None,
     score_overrides_path: Path | None = SCORE_OVERRIDES,
     club_aliases_path: Path | None = CLUB_ALIASES,
+    fichas_reubicadas_path: Path | None = FICHAS_REUBICADAS,
 ) -> dict:
     """Corre el flujo completo de una competición. Un `Blocked` (403) lo corta y se propaga."""
     layout = comp.layout(repo_root)
@@ -289,6 +327,8 @@ def scrape(
     matches = discover_matches(comp, layout, force=force, limit=limit, session=session, robots=robots, club_aliases=club_aliases)
     manifest = write_manifest(matches, layout)
     print(f"{comp.league} {comp.season}: {len(matches)} partidos descubiertos -> {manifest}")
+    if not limit:
+        matches = apply_relocations(matches, comp.league, comp.season, layout, repo_root=repo_root, path=fichas_reubicadas_path)
 
     errors = layout.raw_dir / "errors.csv"
     errors.unlink(missing_ok=True)   # describe la última corrida: un error ya resuelto no debe seguir apareciendo
