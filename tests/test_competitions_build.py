@@ -468,3 +468,14 @@ def test_una_filial_comparte_el_id_del_club_principal_solo_si_lo_declara(tmp_pat
     mal.write_text("club_key,team_id,club,filial_de\nuniversitario-b,2305,Universitario B,\nuniversitario,2305,Universitario,\n", encoding="utf-8")
     with pytest.raises(ValueError, match="repetido"):
         cb.load_club_ids(mal)
+
+
+def test_attach_team_ids_lleva_tambien_el_id_del_escudo_de_una_filial(tmp_path: Path) -> None:
+    teams = cb.build_teams(["Alfa FC", "Alfa B"])
+    ids = tmp_path / "competiciones_escudos.csv"
+    ids.write_text("club_key,team_id,crest_id,club,filial_de\nalfa-fc,10,,Alfa FC,\nalfa-b,99,10,Alfa B,Alfa FC\n", encoding="utf-8")
+
+    out = cb.attach_team_ids(teams, cb.load_club_ids(ids), cb.load_crest_ids(ids)).set_index("club_key")
+
+    assert out.loc["alfa-b", "team_id"] == 99 and out.loc["alfa-b", "crest_id"] == 10
+    assert out.loc["alfa-fc", "team_id"] == 10 and pd.isna(out.loc["alfa-fc", "crest_id"])

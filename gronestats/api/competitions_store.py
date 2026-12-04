@@ -91,8 +91,8 @@ class CompetitionRelease:
         if key is None or (isinstance(key, float) and pd.isna(key)):
             return None
         team = self.teams.get(key)
-        team_id = team.get("team_id") if team else None
-        crest = self._crests.get(int(team_id)) if team_id is not None and not pd.isna(team_id) else None
+        crest_id = next((value for value in ((team or {}).get("crest_id"), (team or {}).get("team_id")) if value is not None and not pd.isna(value)), None)   # el escudo de la filial es el de su club principal
+        crest = self._crests.get(int(crest_id)) if crest_id is not None else None
         return {"key": key, "name": team["name"] if team else key, "color": team["color"] if team else None, "crest": f"/assets/teams/{crest}" if crest else None}
 
 

@@ -130,3 +130,47 @@ def test_una_llave_sin_nada_programado_queda_como_estaba(tmp_path: Path) -> None
     schedule_legs(ties, Upcoming(tmp_path / "no-existe.parquet"), "liga-1", 2026)
 
     assert all("kickoff" not in leg for leg in ties[0]["legs"])
+
+
+def test_si_se_vuelve_a_bajar_el_archivo_la_api_lo_recoge_sin_reiniciar(tmp_path: Path) -> None:
+    import os
+
+    path = _write(tmp_path, [_row(1, 1, 2, "2026-12-04T20:00:00+00:00")])
+    upcoming = Upcoming(path)
+    assert [leg["source_match_id"] for leg in upcoming.pair("liga-1", 2026, 1, 2)] == [1]
+
+    rows = [_row(1, 1, 2, "2026-12-04T20:00:00+00:00"), _row(2, 2, 1, "2026-12-13T20:30:00+00:00")]
+    rows[0]["fetched_at"] = rows[1]["fetched_at"] = "2026-12-04T22:00:00+00:00"
+    _write(tmp_path, rows)
+    os.utime(path, (path.stat().st_atime + 5, path.stat().st_mtime + 5))   # el sistema de archivos puede dejar la misma hora de modificación en dos escrituras seguidas
+
+    assert [leg["source_match_id"] for leg in upcoming.pair("liga-1", 2026, 1, 2)] == [1, 2]
+    assert upcoming.version == "2026-12-04T22:00:00+00:00"
+
+
+# --- fechas puestas a mano (lo que SofaScore todavía no lista) ---------------------------------------------------------------------------
+
+def test_una_fecha_manual_completa_la_vuelta_que_sofascore_no_trae(tmp_path: Path) -> None:
+    from gronestats.api.upcoming import schedule_legs
+
+    (tmp_path / "manual.csv").write_text(
+        "liga,season,tie,leg,kickoff,venue,fuente\nliga-1,2026,final,2,2026-12-13T15:30:00-05:00,Estadio Alejandro Villanueva,confirmado por la FPF\n", encoding="utf-8")
+    upcoming = Upcoming(_write(tmp_path, []), manual=tmp_path / "manual.csv")
+    ties = [_tie("Final", 9, None, [_leg(1), _leg(2)])]
+
+    schedule_legs(ties, upcoming, "liga-1", 2026)
+
+    assert "kickoff" not in ties[0]["legs"][0]
+    assert ties[0]["legs"][1]["kickoff"] == "2026-12-13T15:30:00-05:00" and ties[0]["legs"][1]["kickoff_source"] == "manual" and ties[0]["legs"][1]["venue"] == "Estadio Alejandro Villanueva"
+
+
+def test_lo_de_sofascore_manda_sobre_lo_manual(tmp_path: Path) -> None:
+    from gronestats.api.upcoming import schedule_legs
+
+    (tmp_path / "manual.csv").write_text("liga,season,tie,leg,kickoff,venue,fuente\nliga-1,2026,semifinal,2,2026-12-09T20:00:00-05:00,,borrador\n", encoding="utf-8")
+    upcoming = Upcoming(_write(tmp_path, [_row(1, 1, 2, "2026-12-05T01:30:00+00:00")]), manual=tmp_path / "manual.csv")
+    ties = [_tie("Semifinal", 1, 2, [_leg(1, {"home": 0, "away": 0}, "real"), _leg(2)])]
+
+    schedule_legs(ties, upcoming, "liga-1", 2026)
+
+    assert ties[0]["legs"][1]["kickoff"] == "2026-12-04T20:30:00-05:00" and ties[0]["legs"][1].get("kickoff_source") != "manual"

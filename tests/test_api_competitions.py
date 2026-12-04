@@ -47,7 +47,7 @@ def bare(world) -> TestClient:
 def test_index_lists_the_leagues_and_seasons_newest_first(client: TestClient) -> None:
     body = client.get("/v1/competiciones").json()
 
-    assert body["schema_version"] == "1.1.0" and body["release_id"] and body["draft"] is False
+    assert body["schema_version"] == "1.2.0" and body["release_id"] and body["draft"] is False
     assert body["fuente"] == {"nombre": "DeChalaca", "url": "https://dechalaca.com"}
     assert [liga["liga"] for liga in body["ligas"]] == ["liga-2", "liga-3"]
     liga2 = body["ligas"][0]
@@ -559,3 +559,10 @@ def test_sin_partidos_programados_las_series_traen_pendientes_vacios(client: Tes
     body = client.get("/v1/competiciones/liga-2/2025").json()
 
     assert _group(body, "definiciones", "semifinal-b")["pending"] == []
+
+
+def test_una_filial_muestra_el_escudo_del_club_principal_aunque_su_id_de_partidos_sea_otro(client: TestClient) -> None:
+    """`zeta-fc` tiene id 3 (el de sus partidos, sin imagen) y `crest_id` 1 (el escudo de su club principal, que sí tiene imagen)."""
+    release = client.app.state.competitions_store.release
+
+    assert release.club("zeta-fc")["crest"] == "/assets/teams/1.png"

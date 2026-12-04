@@ -17,7 +17,8 @@ from .schema import TableSpec
 
 # 1.0.0: primera versión (Liga 2 2023-2026 y Liga 3 2025-2026).
 # 1.1.0: teams gana ``team_id`` (id de SofaScore del club, nulo si no se conoce) para servir su escudo. Cambio compatible: solo añade.
-COMPETITIONS_SCHEMA_VERSION = "1.1.0"
+# 1.2.0: teams gana ``crest_id`` (id del escudo cuando no es el del propio club: una filial «B» usa el del club principal; ``team_id`` queda como el id real de sus partidos).
+COMPETITIONS_SCHEMA_VERSION = "1.2.0"
 
 LIGAS = {"liga-2": "Liga 2 Peru", "liga-3": "Liga 3 Peru"}   # slug público -> carpeta de datos
 LIGA_NAMES = {"liga-2": "Liga 2", "liga-3": "Liga 3"}
@@ -67,7 +68,7 @@ _TABLES: tuple[tuple[str, tuple[str, ...], dict[str, str]], ...] = (
         {"liga": _S, "season": _I, "phase": _S, "group_key": _S, "name": _S, "kind": _S, "legs": _I, "ordinal": _I, "n_clubs": _I, "n_matches": _I, "n_expected": _I},
     ),
     ("group_teams", ("liga", "season", "phase", "group_key", "club_key"), {"liga": _S, "season": _I, "phase": _S, "group_key": _S, "club_key": _S}),
-    ("teams", ("club_key",), {"club_key": _S, "name": _S, "color": _S, "team_id": _I}),
+    ("teams", ("club_key",), {"club_key": _S, "name": _S, "color": _S, "team_id": _I, "crest_id": _I}),
     (
         "matches", ("match_id",),
         {

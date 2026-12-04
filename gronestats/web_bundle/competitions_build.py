@@ -310,10 +310,20 @@ def load_club_ids(path: Path) -> dict[str, int]:
     return ids
 
 
-def attach_team_ids(teams: pd.DataFrame, ids: dict[str, int]) -> pd.DataFrame:
-    """`teams` con la columna `team_id` (Int64): el id de SofaScore del club o nulo. Las claves de `ids` que no son clubes del bundle se ignoran."""
+def load_crest_ids(path: Path) -> dict[str, int]:
+    """``club_key -> id del escudo`` de la columna `crest_id` de `competiciones_escudos.csv`, solo de los clubes que la llenan (una filial «B» usa el escudo de su club principal)."""
+    path = Path(path)
+    if not path.exists():
+        return {}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        return {row["club_key"].strip(): int(row["crest_id"]) for row in csv.DictReader(handle) if (row.get("club_key") or "").strip() and (row.get("crest_id") or "").strip()}
+
+
+def attach_team_ids(teams: pd.DataFrame, ids: dict[str, int], crest_ids: dict[str, int] | None = None) -> pd.DataFrame:
+    """`teams` con `team_id` (el id de SofaScore del club, el de sus partidos) y `crest_id` (el del escudo si es otro): Int64, nulos si no se conocen. Las claves ajenas al bundle se ignoran."""
     out = teams.copy()
     out["team_id"] = out["club_key"].map(ids)
+    out["crest_id"] = out["club_key"].map(crest_ids or {})
     return _typed(out, "teams")
 
 
@@ -617,7 +627,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
         "phases": parts.phases,
         "groups": parts.groups,
         "group_teams": parts.group_teams,
-        "teams": attach_team_ids(build_teams(names.values()), load_club_ids(support_dir / "competiciones_escudos.csv")),
+        "teams": attach_team_ids(build_teams(names.values()), load_club_ids(support_dir / "competiciones_escudos.csv"), load_crest_ids(support_dir / "competiciones_escudos.csv")),
         "matches": matches.sort_values(["liga", "season", "match_key"], kind="stable").reset_index(drop=True),
         "goals": children["goals"].sort_values(["match_id", "seq"], kind="stable").reset_index(drop=True),
         "lineups": children["lineups"].sort_values(["match_id", "club_key", "player_key"], kind="stable").reset_index(drop=True),
