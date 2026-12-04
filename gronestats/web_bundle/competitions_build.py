@@ -488,6 +488,64 @@ def _pair_rule(rules: list[GapRule], group: Group, home: str, away: str) -> GapR
     return best[1] if best else None
 
 
+WALKOVER_CATEGORIES = ("retiro", "descalificacion")   # un club retirado o descalificado pierde por W.O. 3-0 los partidos que le faltaban
+
+
+def _is_out(rules: list[GapRule], group: Group, key: str) -> bool:
+    """¿El club está retirado o descalificado en este grupo? (alguna regla `pareja` suya de retiro o descalificación cubre el grupo)"""
+    for rule in rules:
+        if rule.tipo != "pareja" or rule.liga != group.liga or rule.season != group.season or rule.category not in WALKOVER_CATEGORIES or not rule.club:
+            continue
+        if rule.phase and rule.phase != group.phase or rule.group_key and rule.group_key != group.key:
+            continue
+        if club_key(rule.club) == key:
+            return True
+    return False
+
+
+def add_walkovers(matches: pd.DataFrame, groups: Iterable[Group], rules: list[GapRule]) -> pd.DataFrame:
+    """Suma a `matches` los partidos que un club retirado o descalificado no jugó, como victoria del rival por W.O. 3-0 (sin ficha, sin fecha, `walkover`).
+
+    Es la regla de las tablas oficiales: la tabla cuenta esos partidos como 3-0. Solo valen las reglas de retiro y descalificación (`competiciones_huecos.csv`); si los dos clubes de una
+    pareja están fuera, nadie gana y no se inventa el partido. Un partido ya agregado no deja de ser hueco por su cuenta: como ahora existe, `build_known_gaps` ya no lo reporta."""
+    placed = matches.dropna(subset=["phase", "group_key"])
+    added: list[dict] = []
+    taken = set(zip(matches["liga"], matches["season"], matches["slug"]))
+    for group in groups:
+        mine = placed[(placed["liga"] == group.liga) & (placed["season"] == group.season) & (placed["phase"] == group.phase) & (placed["group_key"] == group.key)]
+        played = {(r.home_key, r.away_key) for r in mine.itertuples()}
+        keys = [club_key(c) for c in group.clubs]
+        for i, a in enumerate(keys):
+            for b in keys[i + 1:]:
+                pairs = [(a, b), (b, a)] if group.legs == 2 else [(a, b)]
+                for home, away in pairs:
+                    present = (home, away) in played if group.legs == 2 else bool({(a, b), (b, a)} & played)
+                    if present:
+                        continue
+                    rule = _pair_rule(rules, group, home, away)
+                    out_home, out_away = (_is_out(rules, group, home), _is_out(rules, group, away)) if rule is not None and rule.category in WALKOVER_CATEGORIES else (False, False)
+                    if out_home == out_away:   # nadie fuera (otra causa del hueco) o los dos fuera (sin ganador)
+                        continue
+                    key = f"w.o.|{group.phase}|{group.key}|{home}|{away}"
+                    slug = f"w-o-{home}-{away}"
+                    if (group.liga, group.season, slug) in taken:
+                        slug = f"{slug}-{group.key}"
+                    taken.add((group.liga, group.season, slug))
+                    added.append({
+                        "match_id": match_id_of(group.liga, group.season, key), "slug": slug, "liga": group.liga, "season": group.season, "phase": group.phase, "group_key": group.key, "match_key": key,
+                        "home_key": home, "away_key": away, "home_score": 0 if out_home else 3, "away_score": 3 if out_home else 0, "walkover": True, "has_sheet": False,
+                    })
+    if not added:
+        return matches
+    new = pd.DataFrame(added).reindex(columns=list(matches.columns))
+    return cb_concat(matches, new)
+
+
+def cb_concat(matches: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """Pega las filas nuevas respetando los tipos del esquema de `matches`."""
+    return _typed(pd.concat([matches, new.astype(object)], ignore_index=True), "matches")
+
+
 def _match_rule(rules: list[GapRule], liga: str, season: int, match_key: str) -> GapRule | None:
     return next((r for r in rules if r.tipo == "partido" and r.liga == liga and r.season == season and r.match_key == match_key), None)
 
@@ -612,6 +670,8 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
     exceptions = load_match_exceptions(support_dir / "competiciones_partidos.csv")
     matches, errors = assign_matches(built, groups, exceptions)
     problems.extend(errors)
+    gap_rules = load_gap_rules(support_dir / "competiciones_huecos.csv", alias_path)
+    matches = add_walkovers(matches, groups, gap_rules)   # los retirados y descalificados pierden por W.O. 3-0: son partidos de la tabla, no huecos
     adjustments = load_adjustments(support_dir / "competiciones_ajustes_tabla.csv", alias_path)
     if len(adjustments):
         adjustments = adjustments[[(a.liga, a.season) in chosen for a in adjustments.itertuples()]]
@@ -630,7 +690,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
     raw_names = [*built.raw.get("local", []), *built.raw.get("visitante", [])]
     names = {club_key(n): n for n in [*raw_names, *(c for g in groups for c in g.clubs)]}
     quality = quality_frame(sources, built.uid_to_id)
-    gaps = build_known_gaps(groups, matches, load_gap_rules(support_dir / "competiciones_huecos.csv", alias_path), quality)
+    gaps = build_known_gaps(groups, matches, gap_rules, quality)
 
     competition_rows = []
     for liga, year in sorted({(m.liga, int(m.season)) for m in matches.itertuples()} | {(g.liga, g.season) for g in groups}):

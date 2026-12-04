@@ -512,3 +512,53 @@ def test_sin_duplicados_no_cambia_nada() -> None:
     kept, dropped = cb.dedupe_lineups(frame)
 
     assert dropped == 0 and kept.equals(frame)
+
+
+# --- W.O. 3-0: un club retirado o descalificado pierde 3-0 los partidos que le faltaban --------------------------------------------------------
+
+def _frame(games: list[dict]) -> pd.DataFrame:
+    return cb._typed(pd.DataFrame(games), "matches")
+
+
+def test_los_partidos_de_un_retirado_se_cuentan_3_0_para_el_rival_y_ya_no_son_hueco() -> None:
+    groups = [_g("Grupo 1", ("A", "B", "C"), 2)]
+    games = _frame([_game("a", "b", mid=1), _game("b", "a", mid=2)])
+    rules = [_rule(club="C", category="retiro")]
+
+    out = cb.add_walkovers(games, groups, rules)
+
+    added = out[out["match_id"].isin(set(out["match_id"]) - {1, 2})]
+    scores = {(r.home_key, r.away_key): (r.home_score, r.away_score) for r in added.itertuples()}
+    assert scores == {("a", "c"): (3, 0), ("c", "a"): (0, 3), ("b", "c"): (3, 0), ("c", "b"): (0, 3)}
+    assert added["walkover"].all() and not added["has_sheet"].any() and added["date"].isna().all()
+    assert out["match_id"].is_unique and added["slug"].is_unique and added["match_key"].is_unique and added["slug"].notna().all()
+    assert (added["phase"] == "fase-regional").all() and (added["group_key"] == "grupo-1").all()
+    gaps = cb.build_known_gaps(groups, out, rules, _quality())
+    assert not (gaps["kind"] == "partido_faltante").any()
+
+
+def test_solo_los_retiros_y_las_descalificaciones_dan_w_o() -> None:
+    groups = [_g("Grupo 1", ("A", "B", "C"), 1)]
+    games = _frame([_game("a", "b", mid=1)])
+    for category in ("no_disponible_en_origen", "por_jugar", "descenso_administrativo"):
+        assert len(cb.add_walkovers(games, groups, [_rule(club="C", category=category)])) == 1, category
+    assert len(cb.add_walkovers(games, groups, [_rule(club="C", category="descalificacion")])) == 3
+
+
+def test_si_los_dos_clubes_estan_fuera_no_hay_ganador_y_no_se_inventa_el_partido() -> None:
+    groups = [_g("Grupo 1", ("A", "B", "C"), 1)]
+    games = _frame([_game("a", "b", mid=1)])
+    rules = [_rule(club="B", category="retiro"), _rule(club="C", category="descalificacion")]
+
+    out = cb.add_walkovers(games, groups, rules)
+
+    assert set(zip(out["home_key"], out["away_key"])) == {("a", "b"), ("a", "c")}      # A-C lo gana A; B-C no lo gana nadie
+
+
+def test_la_regla_por_grupo_manda_y_sin_reglas_no_cambia_nada() -> None:
+    groups = [_g("Grupo 1", ("A", "B", "C"), 1), _g("Grupo 2", ("A", "B", "C"), 1)]
+    games = _frame([_game("a", "b", mid=1)])
+    assert cb.add_walkovers(games, groups, []).equals(games)
+    only_g2 = [_rule(club="C", category="retiro", group_key="grupo-2")]
+    out = cb.add_walkovers(games, groups, only_g2)
+    assert len(out[out["group_key"] == "grupo-2"]) == 2 and set(out[out["group_key"] == "grupo-2"]["away_key"]) == {"c"}   # en el grupo 2 solo A-C y B-C son de C; A-B sigue faltando

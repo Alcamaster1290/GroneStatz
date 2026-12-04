@@ -13,6 +13,9 @@ from gronestats.web_bundle import competitions_validate as cv
 from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, COMPETITIONS_SCHEMA_VERSION
 from tests.fixtures.competitions_inputs import L2_FIRST_DAY, SEASON, _L2, make_competition_inputs, match_key_of
 
+# Delta FC, retirado, no jugó 6 partidos del Grupo 1 de Liga 2: el release los cuenta como W.O. 3-0 para sus rivales (antes eran huecos)
+WO_MATCHES = 6
+
 
 def _write_minimal_competitions_bundle(path: Path) -> Path:
     """Un release coherente con una fila por tabla (dos clubes, un grupo de tabla y un partido con su hoja)."""
@@ -262,12 +265,12 @@ def test_el_borrador_se_publica_con_avisos_y_marca_draft(tmp_path: Path) -> None
     release = cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r1", draft=True)
     manifest = json.loads((out / "current" / "manifest.json").read_text(encoding="utf-8"))
     assert release == out / "releases" / "r1" and manifest["draft"] is True and manifest["release_id"] == "r1"
-    assert manifest["tables"]["matches"] == 21 and manifest["seasons"] == {"liga-2": [SEASON], "liga-3": [SEASON]}
-    assert any("sin explicar" in w for w in manifest["warnings"]) and manifest["gaps"]["retiro"] == 6
+    assert manifest["tables"]["matches"] == 21 + WO_MATCHES and manifest["seasons"] == {"liga-2": [SEASON], "liga-3": [SEASON]}
+    assert any("sin explicar" in w for w in manifest["warnings"]) and "retiro" not in manifest["gaps"]   # los 6 partidos del retirado ya no son hueco: son W.O. 3-0
     assert manifest["source"]["name"] == "DeChalaca" and set(manifest["inputs"]) >= {"competiciones_estructura.csv", "dechalaca_alias_clubes.csv"}
     assert cv.check_competitions(out / "current", strict=False).errors == []
     log = pd.read_parquet(out / "current" / "release_log.parquet")
-    assert list(log["release_id"]) == ["r1"] and int(log["matches"].iloc[0]) == 21
+    assert list(log["release_id"]) == ["r1"] and int(log["matches"].iloc[0]) == 21 + WO_MATCHES
 
 
 def test_el_estricto_falla_con_huecos_sin_explicar_y_no_toca_current(tmp_path: Path) -> None:
@@ -309,7 +312,7 @@ def test_un_partido_fuera_de_grupo_aborta_en_estricto_y_se_omite_en_borrador(tmp
         cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "strict", seasons=_seasons(), release_id="r1")
     cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, tmp_path / "draft", seasons=_seasons(), release_id="r1", draft=True)
     manifest = json.loads((tmp_path / "draft" / "current" / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["tables"]["matches"] == 19 and any("fuera de su grupo" in w for w in manifest["warnings"])
+    assert manifest["tables"]["matches"] == 19 + WO_MATCHES and any("fuera de su grupo" in w for w in manifest["warnings"])
     assert cv.check_competitions(tmp_path / "draft" / "current", strict=False).errors == []
 
 
@@ -405,13 +408,13 @@ def test_mover_un_partido_a_otra_liga_lo_pasa_con_sus_goles_alineaciones_y_tarje
     current = _draft(inputs, tmp_path)
     matches = _read(current, "matches")
     moved = matches[matches["match_key"] == ALFA_BETA_KEY]
-    assert len(moved) == 1 and len(matches) == len(_read(plain, "matches")) == 21        # no se cuenta dos veces
+    assert len(moved) == 1 and len(matches) == len(_read(plain, "matches")) == 21 + WO_MATCHES        # no se cuenta dos veces
     row = moved.iloc[0]
     assert (row["liga"], row["season"], row["phase"], row["group_key"]) == ("liga-3", SEASON, "fase-final", "extra")
     assert row["match_id"] == cb.match_id_of("liga-3", SEASON, ALFA_BETA_KEY) and row["slug"] == "2025-04-05-alfa-fc-beta-fc"
     for table, expected in (("goals", 3), ("lineups", 8), ("cards", 1)):
         assert int((_read(current, table)["match_id"] == row["match_id"]).sum()) == expected, table
-    assert (matches["liga"] == "liga-2").sum() == 14 and (matches["liga"] == "liga-3").sum() == 7
+    assert (matches["liga"] == "liga-2").sum() == 14 + WO_MATCHES and (matches["liga"] == "liga-3").sum() == 7
     assert cv.check_competitions(current, strict=False).errors == []                       # sin huérfanos en goals, lineups ni cards
     manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
     assert manifest["match_actions"] == {"moved": 1, "excluded": 0}
@@ -464,7 +467,7 @@ def test_un_partido_ajeno_es_fuera_de_grupo_salvo_que_se_excluya(tmp_path: Path)
     cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=_seasons(), release_id="r1")     # estricto: no falla por él
     current = out / "current"
     matches, teams = _read(current, "matches"), _read(current, "teams")
-    assert len(matches) == 21 and key not in set(matches["match_key"]) and "ajeno-fc" not in set(teams["club_key"])
+    assert len(matches) == 21 + WO_MATCHES and key not in set(matches["match_key"]) and "ajeno-fc" not in set(teams["club_key"])
     gaps = _read(current, "known_gaps")
     assert not gaps["home_key"].isin(["ajeno-fc"]).any() and not gaps["away_key"].isin(["ajeno-fc"]).any()
     assert cv.check_competitions(current).errors == []                                       # sin huérfanos

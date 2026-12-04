@@ -95,6 +95,7 @@ export function minutesLabel(minutes: number | null | undefined): string {
 const GAP_LABELS: Record<string, string> = {
   retiro: "Retiro",
   descalificacion: "Descalificación",
+  descenso_administrativo: "Descenso administrativo",
   no_disponible_en_origen: "No disponible en origen",
   sin_descargar: "Sin descargar",
   por_jugar: "Por jugar",
