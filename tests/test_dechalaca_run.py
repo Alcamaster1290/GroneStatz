@@ -35,22 +35,28 @@ from gronestats.scrapers.dechalaca.fetch import Blocked  # noqa: E402
 FIXTURES = Path(__file__).with_name("fixtures") / "dechalaca"
 
 
-def _fake_fetch(index_url: str):
+def _sheet_de(year: int) -> str:
+    """La hoja de prueba (Liga 3 2025, Alianza Lima B - Sport Boys B) con otra temporada en el título, para las pruebas que procesan otra temporada."""
+    return (FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8").replace("Liga3 2025 /", f"Liga3 {year} /")
+
+
+def _fake_fetch(index_url: str, *, sheet_year: int = 2025):
     """Entrega el índice, la ficha o el sheet de los fixtures según la URL pedida."""
 
     def fetch(url, cache_path, **kwargs):  # noqa: ANN001, ANN003
         if url == index_url:
             return (FIXTURES / "index_fase_regional.html").read_text(encoding="utf-8")
         if "docs.google.com" in url:
-            return (FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8")
+            return _sheet_de(sheet_year)
         return (FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8")
 
     return fetch
 
 
-def _regional() -> Competition:
+def _regional(teams: tuple[str, ...] | None = None) -> Competition:
+    """Con `teams=("boys b",)` el primer partido del índice es Alianza Lima B - Boys B, el de la hoja de prueba."""
     comp = liga3_2025()
-    return Competition(comp.league, comp.season, (comp.phases[0],), comp.teams)
+    return Competition(comp.league, comp.season, (comp.phases[0],), teams or comp.teams)
 
 
 def test_scrape_con_limite_procesa_solo_n_partidos_y_nombra_con_la_fase(tmp_path, monkeypatch) -> None:
@@ -284,7 +290,7 @@ def test_reparse_reinicia_el_registro_de_partidos_sin_hoja(tmp_path) -> None:
 
 
 def test_scrape_reinicia_el_registro_de_partidos_sin_hoja(tmp_path, monkeypatch) -> None:
-    comp = _regional()
+    comp = _regional(("boys b",))
     layout = comp.layout(tmp_path)
     layout.raw_dir.mkdir(parents=True)
     (layout.raw_dir / "fallback_needed.csv").write_text("match_id,motivo\nviejo,sin google sheet embebido\n", encoding="utf-8")
@@ -323,7 +329,7 @@ def test_una_ficha_antigua_se_descarga_por_la_ruta_sin_encabezados_y_da_el_mismo
 
     from bs4 import BeautifulSoup
 
-    comp = _regional()
+    comp = _regional(("boys b",))
     index_url = comp.phases[0].url
     ficha = (FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8")
     sheet = (FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8")
@@ -365,9 +371,9 @@ def test_una_ficha_antigua_se_descarga_por_la_ruta_sin_encabezados_y_da_el_mismo
 
 
 def test_scrape_pasa_la_temporada_al_reporte_de_calidad(tmp_path, monkeypatch) -> None:
-    base = _regional()
+    base = _regional(("boys b",))
     comp = Competition(base.league, 2020, base.phases, base.teams)     # las fichas de prueba son de 2025: no caben en la temporada 2020
-    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url))
+    monkeypatch.setattr(run, "fetch_html", _fake_fetch(comp.phases[0].url, sheet_year=2020))
 
     run.scrape(comp, repo_root=tmp_path, limit=1)
 
@@ -385,7 +391,7 @@ def test_reparse_pasa_la_temporada_al_reporte_de_calidad(tmp_path) -> None:
     (layout.raw_dir / "fichas").mkdir(parents=True)
     (layout.raw_dir / "sheets").mkdir(parents=True)
     (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
-    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text((FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text(_sheet_de(2020), encoding="utf-8")
     pd.DataFrame(
         [{"match_id": slug, "fase": "fase-regional", "local": "Alianza Lima B", "visitante": "Boys B", "goles_local": 3, "goles_visitante": 0,
           "url": "https://dechalaca.com/fichas/liga3-2025-fase-regional/" + slug}]
@@ -692,3 +698,54 @@ def test_reparse_con_rediscover_suma_las_fichas_de_otra_carpeta_reconociendo_los
     run.reparse("Liga 2 Peru", 2026, repo_root=tmp_path, build=False, catalog=catalogo, rediscover=True, club_aliases_path=alias)
 
     assert sorted(m.match_id for m in run.load_manifest(layout)) == ["aurich-comercio", "juan-aurich-comercio"]
+
+
+def _reparse_con_hoja(tmp_path, *, league: str, season: int, local: str, visitante: str, sheet: str, carpeta: str):
+    """Reprocesa sin red un partido cuya hoja en caché es `sheet`; devuelve el layout."""
+    import pandas as pd
+
+    layout = season_layout(season, league=league, repo_root=tmp_path).dechalaca
+    slug = "alianza-lima-b-boys-b"
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    (layout.raw_dir / "fichas" / f"fase-regional-{slug}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"fase-regional-{slug}.html").write_text(sheet, encoding="utf-8")
+    pd.DataFrame(
+        [{"match_id": slug, "fase": "fase-regional", "local": local, "visitante": visitante, "goles_local": 3, "goles_visitante": 0,
+          "url": f"https://dechalaca.com/fichas/{carpeta}/{slug}"}]
+    ).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    run.reparse(league, season, repo_root=tmp_path, build=False)
+    return layout
+
+
+def test_un_partido_con_la_hoja_de_otra_competicion_no_entra_en_la_liga(tmp_path) -> None:
+    """Liga 2 2026 enlazada desde el índice de Liga 1: el partido no es de Liga 1 y no se guarda (queda anotado)."""
+    layout = _reparse_con_hoja(tmp_path, league="Liga 1 Peru", season=2025, local="Alianza Lima B", visitante="Boys B",
+                               sheet=_sheet_de(2025).replace("Liga3 2025 /", "Liga2 2025 /"), carpeta="liga1-2025-clausura")
+
+    assert list(layout.staging_dir.glob("*.json")) == []
+    ajenas = (layout.raw_dir / "fichas_ajenas.csv").read_text(encoding="utf-8")
+    assert "alianza-lima-b-boys-b" in ajenas and "Liga 2 2025" in ajenas
+
+
+def test_un_partido_con_la_hoja_de_otro_partido_se_conserva_sin_alineaciones(tmp_path) -> None:
+    """Cristal B - Coopsol enlazaba la hoja de Cantolao - Pirata: el marcador del índice se queda y las alineaciones ajenas no."""
+    import json
+
+    layout = _reparse_con_hoja(tmp_path, league="Liga 3 Peru", season=2025, local="Sporting Cristal B", visitante="Coopsol",
+                               sheet=_sheet_de(2025), carpeta="liga3-2025-fase-regional")
+
+    rec = json.loads(next(layout.staging_dir.glob("fase-regional-*.json")).read_text(encoding="utf-8"))
+    assert rec["lineups"] == []
+    assert (rec["goles_local"], rec["goles_visitante"]) == (3, 0)
+    assert "hoja de otro partido" in (layout.raw_dir / "fallback_needed.csv").read_text(encoding="utf-8")
+
+
+def test_un_club_que_juega_toda_la_temporada_no_se_descarta_por_el_titulo_de_la_hoja(tmp_path, monkeypatch) -> None:
+    """Cristal - Huancayo es de Liga 1 aunque su hoja diga `Liga2` (el título lo escribe una persona): solo se descarta si un club casi no juega en la temporada."""
+    monkeypatch.setattr(run, "_FOREIGN_CLUB_MAX_MATCHES", 0)    # en la prueba cada club juega un solo partido: cuenta como club habitual
+    layout = _reparse_con_hoja(tmp_path, league="Liga 1 Peru", season=2025, local="Alianza Lima B", visitante="Boys B",
+                               sheet=_sheet_de(2025).replace("Liga3 2025 /", "Liga2 2025 /"), carpeta="liga1-2025-clausura")
+
+    assert len(list(layout.staging_dir.glob("*.json"))) == 1
+    assert not (layout.raw_dir / "fichas_ajenas.csv").exists()

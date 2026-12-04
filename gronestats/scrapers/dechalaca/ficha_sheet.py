@@ -40,6 +40,7 @@ from typing import Any
 from bs4 import BeautifulSoup
 
 from .models import Match
+from .normalize import fold
 from .repair import repair_sheet
 
 __all__ = ["extract_sheet_url", "has_row_headers", "has_sheet_table", "parse_ficha_sheet"]
@@ -80,6 +81,27 @@ def has_row_headers(sheet_html: str) -> bool:
 def has_sheet_table(sheet_html: str) -> bool:
     """¿Es una hoja publicada en HTML? Otras páginas de Google (el visor de Drive) no traen ninguna `<table>`."""
     return BeautifulSoup(sheet_html, "lxml").find("table") is not None
+
+
+_SHEET_COMPETITION = re.compile(r"Liga\s?(\d)\s+(\d{4})\s*/")
+
+
+def foreign_sheet_reason(sheet_html: str, *, match: Match, competition: tuple[int, int] | None = None) -> str | None:
+    """Por qué la hoja enlazada no es la de este partido (el sitio a veces cuelga la de otro), o `None` si puede serlo.
+
+    - Si el contenido no nombra a ninguno de los dos clubes, la hoja es de otro partido: el partido del índice existe pero su hoja no (se conserva sin alineaciones).
+      Con que aparezca uno se acepta: los nombres del índice y de la hoja no siempre se escriben igual.
+    - Si nombra a los clubes pero su título trae otra competición (`Liga2 2026 / Fase Regional ...`) que la `competition` (nivel, temporada) que se procesa, el partido es de
+      esa otra competición y el índice lo listó de más."""
+    soup = BeautifulSoup(sheet_html, "lxml")
+    text = fold(soup.get_text(" ", strip=True))
+    if not any(fold(club) in text for club in (match.local, match.visitante)):
+        return "no nombra a ninguno de los dos clubes"
+    title = soup.title.get_text(" ", strip=True) if soup.title else ""
+    found = _SHEET_COMPETITION.search(title)
+    if competition and found and (int(found[1]), int(found[2])) != competition:
+        return f"la hoja es de Liga {found[1]} {found[2]}"
+    return None
 
 
 # ---------------------------------------------------------------------------

@@ -16,7 +16,7 @@ from .competitions import BASE, CATALOG_PATH, Competition, select
 from .discover import candidate_catalog, parse_menu, write_catalog
 from .fetch import Blocked, OfflineSession, Robots, fetch_html
 from .ficha_parser import parse_article_score, parse_goals
-from .ficha_sheet import extract_sheet_url, has_row_headers, has_sheet_table, parse_ficha_sheet
+from .ficha_sheet import extract_sheet_url, foreign_sheet_reason, has_row_headers, has_sheet_table, parse_ficha_sheet
 from .index_scraper import page_links, parse_index, parse_other_folders
 from .mapping import OUTPUT_COLUMNS, bundle_aliases, load_aliases, manager_table, match_to_bundle, norm_team, suggest_aliases
 from .models import Match
@@ -141,6 +141,24 @@ def _drop_legacy_staging(m: Match, layout) -> None:
             old.unlink()
 
 
+_FOREIGN_CLUB_MAX_MATCHES = 2   # un club de otra liga colado en el índice juega 1 o 2 partidos; uno de la liga, decenas
+
+
+def _club_matches(matches: list[Match]) -> dict[str, int]:
+    """Partidos de cada club (nombre plegado) en la lista de la temporada."""
+    counts: dict[str, int] = {}
+    for m in matches:
+        for name in (m.local, m.visitante):
+            counts[fold(name)] = counts.get(fold(name), 0) + 1
+    return counts
+
+
+def _competition(league: str, season: int | None) -> tuple[int, int] | None:
+    """(nivel, temporada) de una liga como `Liga 2 Peru`, para contrastarla con el título de la hoja."""
+    parts = league.split()
+    return (int(parts[1]), int(season)) if len(parts) > 1 and parts[1].isdigit() and season else None
+
+
 def process_match(
     m: Match,
     layout,
@@ -149,8 +167,16 @@ def process_match(
     session: requests.Session | None = None,
     robots: Robots | None = None,
     score_overrides: dict[str, tuple[int, int]] | None = None,
+    competition: tuple[int, int] | None = None,
+    club_matches: dict[str, int] | None = None,
 ) -> list[str]:
     """Descarga ficha + sheet, parsea capa1+capa2, valida y escribe staging JSON.
+
+    `competition` (nivel, temporada) permite reconocer la hoja de otra competición: el partido no es de esta liga y no se guarda (queda en `fichas_ajenas.csv`), pero solo si
+    además uno de sus clubes casi no juega en la temporada (`club_matches`, partidos por club plegado, <= `_FOREIGN_CLUB_MAX_MATCHES`). Solo en Liga 1: en Liga 2 y 3 los partidos mal archivados los mueven o excluyen
+    a mano `competiciones_partidos.csv` y `competiciones_huecos.csv` (con su evidencia), que necesitan el partido en su curado: el título de la hoja lo escribe una persona y
+    algunos partidos de Liga 1 dicen `Liga2`. Si la hoja es de otro
+    partido de la misma competición (no nombra a ninguno de los dos clubes), se conserva el partido con su marcador y sin alineaciones.
 
     `score_overrides` ({match_uid: (goles_local, goles_visitante)}) sustituye el marcador del índice cuando se verificó otro con una fuente distinta.
     Devuelve la lista de issues de validación (vacía si todo ok).
@@ -178,6 +204,12 @@ def process_match(
             motivo = f"hoja no disponible (HTTP {status})"
         if sheet_html is None:
             pass
+        elif has_sheet_table(sheet_html) and (ajena := foreign_sheet_reason(sheet_html, match=m, competition=competition)) is not None and ajena.startswith("la hoja es de")                 and competition is not None and competition[0] == 1 and club_matches is not None and min(club_matches.get(fold(m.local), 0), club_matches.get(fold(m.visitante), 0)) <= _FOREIGN_CLUB_MAX_MATCHES:
+            _log_row(layout.raw_dir / "fichas_ajenas.csv", ["match_id", "motivo"], [m.match_id, ajena])
+            (layout.staging_dir / f"{stem}.json").unlink(missing_ok=True)   # un partido de otra competición no entra en esta
+            return []
+        elif has_sheet_table(sheet_html) and ajena == "no nombra a ninguno de los dos clubes":
+            motivo = f"hoja de otro partido ({ajena})"   # el partido se conserva con su marcador y los goles del artículo
         elif has_sheet_table(sheet_html):
             capa2 = parse_ficha_sheet(sheet_html, match=m, row_headers=has_row_headers(sheet_html))
         else:
@@ -219,10 +251,12 @@ def reparse(league: str, season: int, *, repo_root: Path | None = None, build: b
     review.unlink(missing_ok=True)
     (layout.raw_dir / "errors.csv").unlink(missing_ok=True)
     (layout.raw_dir / "fallback_needed.csv").unlink(missing_ok=True)   # describe el estado de esta corrida, no el de las anteriores
+    (layout.raw_dir / "fichas_ajenas.csv").unlink(missing_ok=True)
+    club_counts = _club_matches(matches)
     processed = 0
     for m in matches:
         try:
-            for issue in process_match(m, layout, session=session, score_overrides=score_overrides):
+            for issue in process_match(m, layout, session=session, score_overrides=score_overrides, competition=_competition(league, season), club_matches=club_counts):
                 _log_row(review, ["match_id", "issue"], [m.match_id, issue])
             processed += 1
         except Exception as err:  # noqa: BLE001
@@ -271,10 +305,12 @@ def scrape(
 
     review = layout.staging_dir / "review_manual.csv"
     (layout.raw_dir / "fallback_needed.csv").unlink(missing_ok=True)   # describe el estado de esta corrida, no el de las anteriores
+    (layout.raw_dir / "fichas_ajenas.csv").unlink(missing_ok=True)
+    club_counts = _club_matches(matches)
     processed = 0
     for m in matches:
         try:
-            issues = process_match(m, layout, force=force, session=session, robots=robots, score_overrides=score_overrides)
+            issues = process_match(m, layout, force=force, session=session, robots=robots, score_overrides=score_overrides, competition=_competition(comp.league, comp.season), club_matches=club_counts)
             processed += 1
             for issue in issues:
                 _log_row(review, ["match_id", "issue"], [m.match_id, issue])

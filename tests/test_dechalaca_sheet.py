@@ -565,3 +565,46 @@ def test_la_hoja_corrige_un_autogol_sin_marcar_y_lo_anota() -> None:
 
     assert result["goals"][0]["es_autogol"] is True and result["goals"][0]["equipo"] == "AD Tahuishco"
     assert any("Quina, Nelinho" in n and "autogol" in n for n in result["notes"])
+
+
+# --- hojas que no son del partido (el sitio enlaza a veces la hoja de otro) ---------------------------------------------------------------
+
+def _hoja(titulo: str, cuerpo: str) -> str:
+    return f"<html><head><title>{titulo}</title></head><body><table><tr><td>{cuerpo}</td></tr></table></body></html>"
+
+
+def test_hoja_de_otra_competicion_se_detecta_por_el_titulo():
+    from gronestats.scrapers.dechalaca.ficha_sheet import foreign_sheet_reason
+
+    html = _hoja("Liga2 2026 / Fase Regional / Grupo 1 - Fecha 15 / Ficha Alianza Lima B - Sport Boys B - Google Drive", "Alianza Lima B Sport Boys B")
+    assert foreign_sheet_reason(html, match=MATCH, competition=(3, 2025)) == "la hoja es de Liga 2 2026"
+    assert foreign_sheet_reason(html, match=MATCH, competition=None) is None   # sin competición conocida solo cuenta el contenido
+
+
+def test_hoja_que_no_nombra_a_ningun_club_es_ajena():
+    from gronestats.scrapers.dechalaca.ficha_sheet import foreign_sheet_reason
+
+    html = _hoja("Liga3 2025 / Fase Regional / Ficha Cantolao - Pirata FC - Google Drive", "Academia Deportiva Cantolao Pirata FC")
+    assert foreign_sheet_reason(html, match=MATCH, competition=(3, 2025)) == "no nombra a ninguno de los dos clubes"
+
+
+def test_hoja_con_un_solo_club_reconocible_se_acepta():
+    from gronestats.scrapers.dechalaca.ficha_sheet import foreign_sheet_reason
+
+    html = _hoja("Liga3 2025 / Fase Regional / Ficha Alianza Lima B - Boys - Google Drive", "Alianza Lima B Boys")   # `Sport Boys B` escrito distinto
+    assert foreign_sheet_reason(html, match=MATCH, competition=(3, 2025)) is None
+
+
+def test_hoja_sin_titulo_de_competicion_se_juzga_por_su_contenido():
+    from gronestats.scrapers.dechalaca.ficha_sheet import foreign_sheet_reason
+
+    html = _hoja("Hoja de cálculo sin título - Google Drive", "Alianza Lima B Sport Boys B")
+    assert foreign_sheet_reason(html, match=MATCH, competition=(3, 2025)) is None
+
+
+def test_hoja_de_otra_competicion_que_tampoco_nombra_a_los_clubes_es_de_otro_partido():
+    """Caso real: el índice de Liga 3 listaba Cristal B - Coopsol con la hoja de Cantolao - Pirata (Liga 2). El partido de Liga 3 existe; su hoja no."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import foreign_sheet_reason
+
+    html = _hoja("Liga2 2026 / Fase Regional / Grupo 1 - Fecha 15 / Ficha Cantolao - Pirata FC - Google Drive", "Academia Deportiva Cantolao Pirata FC")
+    assert foreign_sheet_reason(html, match=MATCH, competition=(3, 2025)) == "no nombra a ninguno de los dos clubes"
