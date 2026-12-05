@@ -1265,3 +1265,120 @@ export interface PlayerPeers {
   stats: ComparePlayersData | null;
   difference: { ix: number; iy: number; d: number }[];
 }
+
+/** Una métrica de `/v1/teams/{id}/compare-seasons`: objetivo contra referencia, con su intervalo del 95 %. */
+export interface SeasonMetric {
+  name: string;
+  label: string;
+  target_mean: number | null;
+  reference_mean: number | null;
+  /** Objetivo menos referencia. */
+  diff: number | null;
+  ci_low: number | null;
+  ci_high: number | null;
+  p_perm: number | null;
+  p_perm_worse: number | null;
+  p_mw: number | null;
+  n_target: number;
+  n_reference: number;
+  /** `null` en las métricas descriptivas (penales). */
+  higher_is_better: boolean | null;
+  significant: boolean;
+  direction: "peor" | "mejor" | "sin diferencia";
+}
+
+/** Una temporada de la comparación: promedios por partido y su lugar en la liga de ese año (`z_*` positivo = mejor que la media; `rank_*` 1 = mejor). */
+export interface SeasonCompareRow {
+  season: number;
+  group: "objetivo" | "referencia";
+  matches: number;
+  partial: boolean;
+  pool: number;
+  points: number | null;
+  gf: number | null;
+  ga: number | null;
+  gd: number | null;
+  xg: number | null;
+  xga: number | null;
+  xgd: number | null;
+  npxga: number | null;
+  xpts: number | null;
+  points_minus_xpts: number | null;
+  clean_sheet: number | null;
+  z_gd: number | null;
+  rank_gd: number | null;
+  z_points: number | null;
+  rank_points: number | null;
+}
+
+export interface SeasonCompare {
+  release_id: string;
+  team: Team;
+  target: number[];
+  reference: number[];
+  verdict: "SÍ, peor" | "NO, mejor" | "EN PARTE" | "sin diferencia distinguible";
+  verdict_reason: string;
+  /** «frontera»: el intervalo que decide toca el cero dentro del error del bootstrap; otra semilla podría cambiar el veredicto. */
+  verdict_status: "firme" | "frontera";
+  components: { ataque: string; defensa: string };
+  metrics: Record<string, SeasonMetric>;
+  seasons: SeasonCompareRow[];
+  /** La brecha de goles en contra (objetivo menos referencia) en tres partes que suman `gap`; `shares` queda vacío si la brecha es casi cero. */
+  ga_decomposition: { n_target: number; n_reference: number; gap: number | null; penalties: number | null; npxga: number | null; finishing: number | null; shares: Partial<Record<"penales" | "xga_sin_penales" | "finalizacion", number>> };
+  warnings: string[];
+  markdown: string;
+}
+
+/** Cifras del equipo repartidas por entrenador (`/v1/teams/{id}/seasons/{season}/coaches`). */
+export interface TeamCoach {
+  coach_key: string;
+  name: string;
+  matches: number;
+  points_per_match: number;
+  gf_per_match: number;
+  ga_per_match: number;
+  xg_per_match: number | null;
+  xga_per_match: number | null;
+  clean_sheet_rate: number;
+  first_date: string;
+  last_date: string;
+  /** Partidos de fase final que dirigió; no entran en los promedios. */
+  final_matches: number;
+}
+
+export interface TeamCoaches {
+  release_id: string;
+  team: Team;
+  season: number;
+  coaches: TeamCoach[];
+  /** Partidos de la fase regular sin entrenador cruzado (fichas ausentes). */
+  without_coach: number;
+}
+
+/** Arquero del equipo en la temporada (`/v1/teams/{id}/seasons/{season}/goalkeepers`). Solo cuentan los partidos con un único arquero de 90 minutos o más. */
+export interface TeamKeeper {
+  player_id: number;
+  name: string | null;
+  matches: number;
+  minutes: number;
+  full_matches: number;
+  excluded_matches: number;
+  shots_on_target_against: number | null;
+  goals_against: number | null;
+  saves: number | null;
+  /** Fracción 0-1 con penales; `null` si no hay partidos atribuibles. */
+  save_pct: number | null;
+  np_shots_on_target_against: number | null;
+  np_saves: number | null;
+  np_save_pct: number | null;
+  pens_faced: number | null;
+  pens_saved: number | null;
+  pens_scored: number | null;
+}
+
+export interface TeamKeepers {
+  release_id: string;
+  team: Team;
+  season: number;
+  goalkeepers: TeamKeeper[];
+}

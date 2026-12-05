@@ -8,8 +8,12 @@ import MatchStrip from "@/components/MatchStrip";
 import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import StatCard from "@/components/StatCard";
+import SeasonCompare from "@/components/SeasonCompare";
+import SeasonCompareForm from "@/components/SeasonCompareForm";
+import TeamCoaches from "@/components/TeamCoaches";
 import TeamContexts from "@/components/TeamContexts";
 import TeamHistory from "@/components/TeamHistory";
+import TeamKeepers from "@/components/TeamKeepers";
 import TeamStyle from "@/components/TeamStyle";
 import TitleChart from "@/components/TitleChart";
 import { ALTITUDE_CAUTION, pctText, recordText } from "@/lib/altitude";
@@ -18,10 +22,11 @@ import { idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
+import { defaultReference, parseYears } from "@/lib/seasonCompare";
 import { simHref } from "@/lib/simulator";
-import type { SeasonInfo, TeamHistoryData, TeamMatches, TeamPlayers, TeamStyle as TeamStyleData, TitleRace } from "@/lib/types";
+import type { SeasonCompare as SeasonCompareData, SeasonInfo, TeamCoaches as TeamCoachesData, TeamHistoryData, TeamKeepers as TeamKeepersData, TeamMatches, TeamPlayers, TeamStyle as TeamStyleData, TitleRace } from "@/lib/types";
 
-type Props = { params: { slug: string }; searchParams: { season?: string; torneo?: string } };
+type Props = { params: { slug: string }; searchParams: { season?: string; torneo?: string; objetivo?: string; referencia?: string | string[] } };
 
 async function loadSeasons(): Promise<SeasonInfo[]> {
   return (await getJson<{ seasons: SeasonInfo[] }>("/v1/seasons")).seasons;
@@ -54,6 +59,16 @@ export default async function TeamPage({ params, searchParams }: Props) {
         getJsonSafe<TeamHistoryData>(`/v1/teams/${id}/history?tournament=${tournament}`), // si falla, la ficha sigue sin el historial
       ])
     : [null, null, null];
+  // Comparar temporadas: el objetivo es la temporada de la ficha salvo que se elija otra; la referencia, las tres anteriores salvo que se elija
+  const allSeasons = seasons.map((item) => item.season);
+  const target = parseYears(searchParams.objetivo, allSeasons)[0] ?? season;
+  const reference = parseYears(searchParams.referencia, allSeasons.filter((value) => value !== target));
+  const compareReference = reference.length > 0 ? reference : defaultReference(allSeasons, target);
+  const [coaches, keepers, compare] = await Promise.all([
+    getJsonSafe<TeamCoachesData>(`/v1/teams/${id}/seasons/${season}/coaches`),
+    getJsonSafe<TeamKeepersData>(`/v1/teams/${id}/seasons/${season}/goalkeepers`),
+    compareReference.length > 0 ? getJsonSafe<SeasonCompareData>(`/v1/teams/${id}/compare-seasons?target=${target}&reference=${compareReference.join(",")}&n_boot=6000`) : null,
+  ]);
   const historySeasons = history?.ok && history.data.seasons.length > 1 ? history.data.seasons : [];
   const historyHref = (value: number) => `/equipos/${slug(team.team_id, team.name)}?season=${value}&torneo=${tournament}`;
   const matches = tournament ? strip.tournaments[tournament] : [];
@@ -225,6 +240,35 @@ export default async function TeamPage({ params, searchParams }: Props) {
             </ul>
             <MatchStrip matches={matches} tournament={tournament} season={season} />
           </section>
+
+          <section className="mt-10" aria-labelledby="comparar-temporadas">
+            <h2 id="comparar-temporadas" className="mb-1 text-lg font-semibold">¿Jugó peor que en otras temporadas?</h2>
+            <p className="mb-3 text-sm text-muted">Compara {team.name} de {target} con las temporadas que elijas, partido a partido y frente a su propia liga.</p>
+            <SeasonCompareForm seasons={allSeasons} target={[target]} reference={compareReference} action={`/equipos/${slug(team.team_id, team.name)}`} hidden={{ season: String(season), ...(tournament ? { torneo: tournament } : {}) }} />
+            <div className="mt-4">
+              {compare === null ? (
+                <p className="text-sm text-muted">No hay otra temporada con la que comparar.</p>
+              ) : compare.ok ? (
+                <SeasonCompare data={compare.data} />
+              ) : (
+                <p className="rounded-lg border border-line bg-surface p-4 text-sm text-muted">{compare.detail}</p>
+              )}
+            </div>
+          </section>
+
+          {coaches.ok ? (
+            <section className="mt-10" aria-labelledby="entrenadores">
+              <h2 id="entrenadores" className="mb-3 text-lg font-semibold">Entrenadores {season}</h2>
+              <TeamCoaches data={coaches.data} season={season} />
+            </section>
+          ) : null}
+
+          {keepers.ok ? (
+            <section className="mt-10" aria-labelledby="arqueros">
+              <h2 id="arqueros" className="mb-3 text-lg font-semibold">Arqueros {season}</h2>
+              <TeamKeepers data={keepers.data} season={season} hrefFor={(playerId, name) => `/jugadores/${slug(playerId, name ?? "jugador")}?season=${season}`} />
+            </section>
+          ) : null}
 
           <section className="mt-10">
             <h2 className="mb-3 text-lg font-semibold">Plantel {season}</h2>

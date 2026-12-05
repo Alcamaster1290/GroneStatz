@@ -231,6 +231,7 @@ def routes() -> list[tuple[str, str]]:
         ("comparador-clubes-mismo", f"/comparador/clubes?a={a}@{other}&b={a}@{season}"),
         ("comparador-clubes-mismo-largo", f"/comparador/clubes?a={longest}@{other}&b={longest}@{season}"),
         ("comparador-clubes-temporadas", f"/comparador/clubes?a={a}@{other}&b={b}@{season}&cond_a=local"),
+        ("equipo-comparar", f"/equipos/{longest}-x?season={season}&objetivo={season}&referencia={other}&referencia={seasons[2]}"),
         ("equipo-anterior", f"/equipos/{a}-x?season={other}"),
         ("comparador-jugadores", f"/comparador/jugadores?season={season}&ids={ids}"),
         ("simulador", f"/simulador?season={season}"),
