@@ -125,8 +125,11 @@ METRICS: dict[str, Metric] = {
 }
 
 PROFILES: dict[str, tuple[str, ...]] = {
-    "F": ("goals_p90", "npxg_p90", "shots_p90", "sot_pct", "assists_p90", "xa_p90", "key_passes_p90", "dribbles_won_p90", "dribble_pct", "dispossessed_p90", "aerials_won_p90", "fouled_p90"),
-    "M": ("npxg_p90", "shots_p90", "assists_p90", "xa_p90", "key_passes_p90", "passes_p90", "pass_pct", "prog_carries_p90", "dribbles_won_p90", "ti_p90", "recoveries_p90", "duel_pct", "dispossessed_p90"),
-    "D": ("tackles_p90", "interceptions_p90", "clearances_p90", "blocks_p90", "recoveries_p90", "aerials_won_p90", "aerial_pct", "duel_pct", "pass_pct", "long_ball_pct", "prog_carries_p90", "fouls_p90"),
-    "G": ("saves_p90", "save_pct", "goals_conceded_p90", "high_claims_p90", "sweeper_p90", "pass_pct", "long_ball_pct"),
+    "F": ("goals_p90", "npxg_p90", "shots_p90", "sot_pct", "assists_p90", "xa_p90", "key_passes_p90", "passes_p90", "pass_pct", "dribbles_won_p90", "dribble_pct", "dispossessed_p90",
+          "ti_p90", "recoveries_p90", "duel_pct", "aerials_won_p90", "fouled_p90"),
+    "M": ("goals_p90", "npxg_p90", "shots_p90", "assists_p90", "xa_p90", "key_passes_p90", "passes_p90", "pass_pct", "prog_carries_p90", "dribbles_won_p90", "ti_p90", "interceptions_p90",
+          "recoveries_p90", "duel_pct", "dispossessed_p90"),
+    "D": ("goals_p90", "shots_p90", "key_passes_p90", "tackles_p90", "interceptions_p90", "clearances_p90", "blocks_p90", "recoveries_p90", "aerials_won_p90", "aerial_pct", "duel_pct", "passes_p90",
+          "pass_pct", "long_ball_pct", "prog_carries_p90", "dribbles_won_p90", "fouls_p90"),
+    "G": ("saves_p90", "save_pct", "goals_conceded_p90", "high_claims_p90", "sweeper_p90", "passes_p90", "pass_pct", "long_ball_pct", "clearances_p90", "recoveries_p90", "aerials_won_p90"),
 }

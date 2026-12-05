@@ -68,13 +68,21 @@ def test_radar_gives_player_values_and_the_pool_average_per_axis() -> None:
 
 
 def test_axis_without_metrics_for_the_role_is_unavailable_and_has_no_average() -> None:
-    radar = build_radar("F", "Delantero", [], _pool(), {})
-    defensa = next(axis for axis in radar["axes"] if axis["key"] == "defensa")
-    assert defensa["available"] is False
-    assert defensa["average"] is None
-    assert defensa["metrics"] == []
+    radar = build_radar("G", "Arquero", [], _pool(), {})
+    tiro = next(axis for axis in radar["axes"] if axis["key"] == "tiro")
+    assert tiro["available"] is False
+    assert tiro["average"] is None
+    assert tiro["metrics"] == []
 
 
 def test_an_ineligible_player_has_no_values_at_all() -> None:
     radar = build_radar("F", "Delantero", [{"player_id": 9, "eligible": False}], _pool(), {})
     assert radar["players"] == [{"player_id": 9, "values": {key: None for key, _ in AXES}}]
+
+
+def test_los_perfiles_de_campo_cubren_los_seis_ejes_y_el_arquero_al_menos_cuatro() -> None:
+    from gronestats.analysis.player_axes import AXES, axis_metrics
+
+    for role in ("F", "M", "D"):
+        assert [key for key, _ in AXES if not axis_metrics(key, role) and key != "resistencia"] == [], role
+    assert len([key for key, _ in AXES if axis_metrics(key, "G") or key == "resistencia"]) >= 4
