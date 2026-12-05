@@ -7,6 +7,7 @@ import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
 import PlayerCompareTable, { SWAPPED_TITLE, playerColors } from "@/components/PlayerCompareTable";
 import PlayerPhoto from "@/components/PlayerPhoto";
+import RadarChart from "@/components/RadarChart";
 import { CompareShortlistLink } from "@/components/Shortlist";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { MAX_COMPARED, parsePlayerCompare, playerCompareHref, playerCompareParams } from "@/lib/compare";
@@ -153,11 +154,21 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
         </p>
       ) : (
         <section aria-label="Comparación">
+          <h2 className="mb-2 text-lg font-semibold tracking-tight">Radar</h2>
+          <div className="mb-8 rounded-lg border border-line bg-surface p-3">
+            <RadarChart data={comparison.data} colors={colors} />
+          </div>
+          <h2 className="mb-2 text-lg font-semibold tracking-tight">Comparación completa</h2>
           <PlayerCompareTable data={comparison.data} colors={colors} />
           <MethodNote>
             <p>
               Percentil frente a los {comparison.data.role_label.toLowerCase()}s de {comparison.data.season} con al menos {number(comparison.data.min_minutes)} minutos (la raya marca el 50); más alto siempre es mejor, incluso donde menos es mejor. Se resalta al mejor
               de cada fila por percentil.
+            </p>
+            <p>
+              Radar: cada eje va de 0 a 100 y es el promedio de los percentiles de sus métricas frente al mismo grupo. Tiro (goles, xG, tiros), Pase (asistencias, xA, pases clave, pases y su precisión), Regate (regates, conducciones, despojos, faltas recibidas), Defensa (entradas,
+              intercepciones, despejes, bloqueos, faltas cometidas) e Intensidad (recuperaciones y duelos ganados). Resistencia es la carga de minutos (minutos totales y por partido jugado), no una medida física: la distancia y los sprints solo se registran por equipo. El polígono punteado es el
+              promedio del grupo; un eje sin métricas para la posición no se dibuja.
             </p>
             <p>Quien no llega a los minutos mínimos aparece con sus cifras y sin percentil. Una métrica que la fuente no registró en {comparison.data.season} no aparece.</p>
           </MethodNote>

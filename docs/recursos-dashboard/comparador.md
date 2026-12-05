@@ -35,6 +35,27 @@ De **dos a cuatro jugadores de la misma posición** y temporada, lado a lado: po
 - **El mejor de la fila** se decide por percentil, y solo si al menos dos jugadores lo tienen. Quien no llega a los 450 minutos se muestra con su cifra y sin percentil; si solo uno tiene percentil, no se resalta a nadie (no se mezclan un percentil y una cifra sin comparar). Un empate no resalta.
 - **Cómo se llega.** Desde la ficha de un jugador («Comparar con otro jugador»), desde la lista corta («Comparar N jugadores»), desde el buscador de la propia pantalla (busca dentro de la posición del primero) o con la lista corta del navegador. La URL lleva los jugadores (`?ids=`), así que se comparte.
 
+### Radar de ejes (jugadores)
+
+Hecho el **2026-12-05**. Sobre la tabla, un radar con un polígono relleno por jugador (color del club, o de respaldo si se confunden), los valores 0-100 junto a cada eje y un polígono punteado gris con el «Promedio de <posición>» (delanteros, mediocampistas…). La tabla sigue debajo como «Comparación completa». Código: `gronestats/analysis/player_axes.py` (módulo puro, pruebas en `tests/test_player_axes.py` y `tests/test_api_compare.py`), `_players_radar` en `gronestats/api/queries.py`, `web/components/RadarChart.tsx` y `radarSeries` en `web/lib/compare.ts`. La API añade el campo opcional `radar` a `compare/players` (`axes`, `players[].values`, `average_label`); las respuestas anteriores no lo traen y el front lo tolera.
+
+**Cómo se calcula cada eje (0 a 100, más alto siempre es mejor).** Cada eje es el **promedio simple de los percentiles** de sus métricas, los que ya se calculan frente a los jugadores de la misma posición y temporada con al menos 450 minutos. Cuentan solo las métricas que el perfil de la posición incluye y que la temporada registró. Cada métrica cuenta en un solo eje.
+
+| Eje | Métricas |
+|---|---|
+| Tiro | goles, xG sin penales, tiros por 90, % de tiros al arco |
+| Pase | asistencias, xA, pases clave, pases por 90, precisión de pases, precisión de pases largos |
+| Regate | regates ganados (por 90 y %), conducciones progresivas, veces despojado (invertido), faltas recibidas |
+| Defensa | entradas, intercepciones, entradas + intercepciones, despejes, bloqueos, faltas cometidas (invertido) |
+| Intensidad | recuperaciones, % de duelos ganados, duelos aéreos ganados (por 90 y %) |
+| Resistencia | **carga de minutos**: promedio del percentil de minutos totales y del percentil de minutos por partido jugado, dentro del mismo grupo |
+
+- **Qué NO es Resistencia ni Intensidad.** No hay distancia recorrida, sprints ni presión **por jugador** (la distancia y los sprints existen solo por equipo, y presión no se registra). Por eso Resistencia mide cuántos minutos acumula y cuánto aguanta cuando juega (alguien que casi siempre juega 90 puntúa alto), no condición física; y Intensidad es actividad en recuperaciones y duelos. Se dice así en la nota de la pantalla.
+- **Promedio de la posición.** Es la media del valor del eje de todos los jugadores del grupo (los que alcanzan los 450 minutos), con la misma definición. Se calcula, no se fija en 50; sale entre 49 y 50 porque cada percentil promedia 50.
+- **Ejes sin datos.** Un eje sin ninguna métrica para la posición no vale 0: no se dibuja y la pantalla avisa «Sin datos para esta posición». Hoy: el delantero no tiene Defensa; el defensa no tiene Tiro; el arquero solo tiene Pase y Resistencia (menos de tres ejes: no hay radar). Por eso el polígono es un hexágono solo para el mediocampista; con cinco o cuatro ejes es un pentágono o un cuadrado.
+- **Quién no se dibuja.** Quien no llega a los 450 minutos no tiene percentil y no sale en el radar (se avisa bajo el gráfico); tampoco quien no tenga valor en alguno de los ejes visibles: nunca se rellena con 0.
+- **Accesibilidad.** El SVG es `role="img"` con un `aria-label` que lista los valores y hay una tabla oculta a la vista (solo para lectores de pantalla) con los mismos números.
+
 ## Límites
 
 - Es por temporada completa; no hay una comparación de un mismo jugador entre temporadas ni el historial de partidos entre los dos clubes (la siguiente mejora natural).

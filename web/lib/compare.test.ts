@@ -1,4 +1,4 @@
-import { MAX_COMPARED, clubParams, contextLabel, metricText, parseClubView, parsePlayerCompare, playerCompareHref, playerCompareParams, sideShare, winner, type ClubView } from "./compare";
+import { MAX_COMPARED, radarPoint, radarPolygon, radarSeries, clubParams, contextLabel, metricText, parseClubView, parsePlayerCompare, playerCompareHref, playerCompareParams, sideShare, winner, type ClubView } from "./compare";
 
 const view = (over: Partial<ClubView> = {}): ClubView => ({ season: 2026, a: 7, b: 9, tournament: "Acumulada", side: "favor", condA: "general", condB: "general", altA: "todas", altB: "todas", ...over });
 
@@ -108,5 +108,60 @@ describe("metricText", () => {
   });
   it("sin dato, un guion", () => {
     expect(metricText(null, "%", 1)).toBe("—");
+  });
+});
+
+const axis = (key: string, available = true, average: number | null = 50) => ({ key, label: key, metrics: [], available, average: available ? average : null });
+const radar = {
+  axes: [axis("tiro"), axis("pase"), axis("regate"), axis("defensa", false), axis("intensidad"), axis("resistencia")],
+  players: [
+    { player_id: 1, values: { tiro: 80, pase: 60, regate: 40, defensa: null, intensidad: 20, resistencia: 100 } },
+    { player_id: 2, values: { tiro: null, pase: null, regate: null, defensa: null, intensidad: null, resistencia: null } },
+    { player_id: 3, values: { tiro: 10, pase: null, regate: 30, defensa: null, intensidad: 50, resistencia: 70 } },
+  ],
+  average_label: "Promedio de delanteros",
+};
+
+describe("radarPoint", () => {
+  it("el primer eje apunta arriba y el valor 100 llega al radio", () => {
+    const top = radarPoint(0, 6, 100, 100, 100, 80);
+    expect(top.x).toBeCloseTo(100);
+    expect(top.y).toBeCloseTo(20);
+  });
+  it("va en el sentido del reloj: con cuatro ejes el segundo queda a la derecha", () => {
+    const right = radarPoint(1, 4, 50, 100, 100, 80);
+    expect(right.x).toBeCloseTo(140);
+    expect(right.y).toBeCloseTo(100);
+  });
+  it("el valor 0 es el centro y fuera de 0-100 se recorta", () => {
+    expect(radarPoint(2, 6, 0, 50, 60, 40)).toEqual({ x: 50, y: 60 });
+    expect(radarPoint(0, 6, 250, 100, 100, 80).y).toBeCloseTo(20);
+  });
+});
+
+describe("radarPolygon", () => {
+  it("une los puntos con coma y espacio", () => {
+    expect(radarPolygon([100, 100, 100], 0, 0, 10).split(" ")).toHaveLength(3);
+  });
+});
+
+describe("radarSeries", () => {
+  it("deja fuera los ejes sin datos y conserva el orden de los demás", () => {
+    expect(radarSeries(radar).axes.map((item) => item.key)).toEqual(["tiro", "pase", "regate", "intensidad", "resistencia"]);
+  });
+  it("dibuja solo a quien tiene valor en todos los ejes visibles; el resto se avisa y no se rellena con ceros", () => {
+    const result = radarSeries(radar);
+    expect(result.series.map((item) => item.player_id)).toEqual([1]);
+    expect(result.series[0].values).toEqual([80, 60, 40, 20, 100]);
+    expect(result.skipped).toEqual([2, 3]);
+  });
+  it("el promedio de la posición sigue el orden de los ejes visibles", () => {
+    expect(radarSeries(radar).average).toEqual([50, 50, 50, 50, 50]);
+  });
+  it("con menos de tres ejes con datos no hay radar", () => {
+    expect(radarSeries({ ...radar, axes: [axis("tiro"), axis("pase"), axis("regate", false)] }).axes).toEqual([]);
+  });
+  it("sin el campo (respuesta antigua) no hay radar", () => {
+    expect(radarSeries(undefined)).toEqual({ axes: [], series: [], skipped: [], average: [], averageLabel: "" });
   });
 });

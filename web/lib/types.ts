@@ -877,6 +877,23 @@ export interface ComparedPlayer extends PlayerRef {
   eligible: boolean;
 }
 
+/** Un eje del radar: promedio de los percentiles de sus métricas; `available` es falso si la posición no tiene ninguna (no se dibuja, no vale 0). */
+export interface RadarAxis {
+  key: string;
+  label: string;
+  metrics: string[];
+  available: boolean;
+  /** Promedio del eje en el grupo de la posición (0 a 100); nulo si el eje no tiene datos. */
+  average: number | null;
+}
+
+export interface RadarData {
+  axes: RadarAxis[];
+  players: { player_id: number; values: Record<string, number | null> }[];
+  /** «Promedio de delanteros». */
+  average_label: string;
+}
+
 export interface ComparePlayersData {
   release_id: string;
   season: number;
@@ -885,6 +902,8 @@ export interface ComparePlayersData {
   min_minutes: number;
   players: ComparedPlayer[];
   groups: { group: string; metrics: CompareMetric[] }[];
+  /** Campo añadido después: las respuestas anteriores no lo traen. */
+  radar?: RadarData;
 }
 
 /* --- carrera de puntos ------------------------------------------------------------------------------------------------- */

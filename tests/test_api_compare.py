@@ -148,6 +148,21 @@ def test_a_player_below_the_minutes_threshold_has_values_but_no_percentile_and_n
     assert key_passes["leader_id"] is None  # no se mezclan un percentil y una cifra sin comparar
 
 
+def test_compare_players_adds_the_radar_with_axes_pool_average_and_no_values_below_the_threshold(client: TestClient) -> None:
+    body = players(client, "11,12,41").json()
+    radar = body["radar"]
+    axes = {axis["key"]: axis for axis in radar["axes"]}
+    by_player = {entry["player_id"]: entry["values"] for entry in radar["players"]}
+
+    assert list(axes) == ["tiro", "pase", "regate", "defensa", "intensidad", "resistencia"]
+    assert radar["average_label"] == "Promedio de delanteros"
+    assert axes["defensa"]["available"] is False and axes["defensa"]["average"] is None  # un delantero no tiene entradas ni despejes en su perfil
+    assert axes["pase"]["available"] is True and 0 <= axes["pase"]["average"] <= 100
+    assert all(value is None for value in by_player[12].values())  # sin 450 minutos no hay percentil: no se dibuja
+    assert by_player[41]["pase"] > by_player[11]["pase"]  # 41 tiene el mayor percentil de pases clave
+    assert all(0 <= value <= 100 for value in by_player[41].values() if value is not None)
+
+
 def test_compare_players_rejects_bad_requests(client: TestClient) -> None:
     assert players(client, "11").status_code == 422  # menos de dos
     assert players(client, "11,21,31,41,12").status_code == 422  # más de cuatro

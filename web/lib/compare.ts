@@ -3,6 +3,7 @@ import { number } from "@/lib/format";
 import { first, numberOf, type RawSearch } from "@/lib/players";
 import { href, type Params } from "@/lib/query";
 import { parseIds } from "@/lib/shortlist";
+import type { RadarAxis, RadarData } from "@/lib/types";
 
 export const TOURNAMENTS = ["Acumulada", "Apertura", "Clausura"];
 export const CONDITIONS = ["general", "local", "visita"];
@@ -124,4 +125,51 @@ export function winner(a: number | null, b: number | null, lowerIsBetter: boolea
 export function metricText(value: number | null | undefined, unit: string, digits: number): string {
   if (value === null || value === undefined) return "—";
   return unit === "%" ? `${number(value, 1)} %` : number(value, digits);
+}
+
+/* --- radar de jugadores ------------------------------------------------------------------------------------------------ */
+
+/** Punto del eje `index` de `count` (el primero arriba, en el sentido del reloj) para un valor de 0 a 100; fuera de ese rango se recorta. */
+export function radarPoint(index: number, count: number, value: number, cx: number, cy: number, radius: number): { x: number; y: number } {
+  const angle = -Math.PI / 2 + (2 * Math.PI * index) / count;
+  const reach = (Math.min(Math.max(value, 0), 100) / 100) * radius;
+  return { x: cx + Math.cos(angle) * reach, y: cy + Math.sin(angle) * reach };
+}
+
+/** Los puntos de un polígono del radar, listos para el atributo `points` de un SVG. */
+export function radarPolygon(values: number[], cx: number, cy: number, radius: number): string {
+  return values
+    .map((value, index) => radarPoint(index, values.length, value, cx, cy, radius))
+    .map(({ x, y }) => `${x.toFixed(1)},${y.toFixed(1)}`)
+    .join(" ");
+}
+
+export const MIN_RADAR_AXES = 3;
+
+export interface RadarSeries {
+  /** Solo los ejes con datos (un eje sin ninguna métrica para la posición no se dibuja ni vale 0). Vacío si quedan menos de tres. */
+  axes: RadarAxis[];
+  /** Jugadores con valor en todos los ejes visibles, con los valores en el orden de `axes`. */
+  series: { player_id: number; values: number[] }[];
+  /** Jugadores que no se dibujan (sin percentil por tener pocos minutos, o sin dato en algún eje visible). */
+  skipped: number[];
+  /** Promedio de la posición en cada eje visible. */
+  average: number[];
+  averageLabel: string;
+}
+
+/** Del campo `radar` de la API a lo que se dibuja. Nunca rellena un dato ausente con 0. */
+export function radarSeries(radar: RadarData | undefined): RadarSeries {
+  const empty: RadarSeries = { axes: [], series: [], skipped: [], average: [], averageLabel: "" };
+  if (!radar) return empty;
+  const axes = radar.axes.filter((item) => item.available && item.average !== null);
+  if (axes.length < MIN_RADAR_AXES) return empty;
+  const series: RadarSeries["series"] = [];
+  const skipped: number[] = [];
+  for (const player of radar.players) {
+    const values = axes.map((item) => player.values[item.key]);
+    if (values.every((value): value is number => value !== null && value !== undefined)) series.push({ player_id: player.player_id, values });
+    else skipped.push(player.player_id);
+  }
+  return { axes, series, skipped, average: axes.map((item) => item.average as number), averageLabel: radar.average_label };
 }

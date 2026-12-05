@@ -25,6 +25,7 @@ from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
 from gronestats.api.upcoming import schedule_legs
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
+from gronestats.analysis.player_axes import build_radar
 from gronestats.analysis.player_scouting import metric_values
 from gronestats.analysis.positions import LABELS as POSITION_LABELS
 from gronestats.analysis.positions import MIN_MINUTES as POSITION_MIN_MINUTES
@@ -1612,7 +1613,18 @@ def _compare_players(release: Release, season: int, ids: list[int], maximum: int
     return {
         "release_id": release.release_id, "season": season, "role": role, "role_label": ROLES[role], "min_minutes": MIN_POOL_MINUTES, "players": players,
         "groups": [{"group": name, "metrics": metrics} for name, metrics in groups.items()],
+        "radar": _players_radar(release, season, role, players),
     }
+
+
+def _players_radar(release: Release, season: int, role: str, players: list[dict[str, Any]]) -> dict[str, Any]:
+    """Radar de seis ejes (``analysis.player_axes``): los percentiles de todo el grupo de la posición dan el promedio de cada eje; los de los comparados, sus valores."""
+    pool_percentiles: dict[int, dict[str, float | None]] = {}
+    for row in records(release.q("SELECT player_id, metric, percentile FROM player_percentiles WHERE season = ? AND role = ?", [season, role])):
+        pool_percentiles.setdefault(int(row["player_id"]), {})[row["metric"]] = row["percentile"]
+    pool = release.q("SELECT player_id, minutes, matches FROM player_season WHERE season = ? AND role = ? AND minutes >= ?", [season, role, MIN_POOL_MINUTES])
+    pool_load = {int(row["player_id"]): (float(row["minutes"]), float(row["matches"] or 0)) for row in records(pool)}
+    return build_radar(role, ROLES[role], players, pool_percentiles, pool_load)
 
 
 def status(release: Release) -> dict[str, Any]:
