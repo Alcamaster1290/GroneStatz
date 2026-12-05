@@ -202,7 +202,8 @@ def competition_routes(api: httpx.Client) -> list[tuple[str, str]]:
 def routes() -> list[tuple[str, str]]:
     """Páginas representativas con ids reales de la API: (nombre corto, ruta)."""
     api = httpx.Client(base_url=API, timeout=30)
-    season = api.get("/v1/release").json()["seasons"][0]
+    seasons = api.get("/v1/release").json()["seasons"]
+    season, other = seasons[0], seasons[1]  # ``other`` = una temporada anterior, para comparar un club consigo mismo
     standings = api.get(f"/v1/seasons/{season}/standings", params={"tournament": "Clausura"}).json()
     leader, second = standings["rows"][0], standings["rows"][1]
     strip = api.get(f"/v1/teams/{leader['team_id']}/seasons/{season}/matches").json()
@@ -213,6 +214,7 @@ def routes() -> list[tuple[str, str]]:
     forwards = api.get(f"/v1/seasons/{season}/players", params={"role": "F", "limit": 3}).json()["rows"]
     ids = ",".join(str(player["player_id"]) for player in forwards)
     a, b = leader["team_id"], second["team_id"]
+    longest = max(standings["rows"], key=lambda row: len(row.get("name") or ""))["team_id"]  # el nombre más largo: el peor caso de texto en los recuadros
     return [
         ("liga", f"/liga/{season}/Clausura"),
         ("liga-altura-totales", f"/liga/{season}/Clausura?cond=visita&altura=altura&valores=total"),
@@ -226,6 +228,10 @@ def routes() -> list[tuple[str, str]]:
         ("lista", f"/jugadores/lista?ids={scorer['player_id']},{runner_up['player_id']}&season={season}"),
         ("comparador-clubes", f"/comparador/clubes?season={season}&a={a}&b={b}"),
         ("comparador-clubes-contra", f"/comparador/clubes?season={season}&a={a}&b={b}&torneo=Clausura&cond=local&lado=contra"),
+        ("comparador-clubes-mismo", f"/comparador/clubes?a={a}@{other}&b={a}@{season}"),
+        ("comparador-clubes-mismo-largo", f"/comparador/clubes?a={longest}@{other}&b={longest}@{season}"),
+        ("comparador-clubes-temporadas", f"/comparador/clubes?a={a}@{other}&b={b}@{season}&cond_a=local"),
+        ("equipo-anterior", f"/equipos/{a}-x?season={other}"),
         ("comparador-jugadores", f"/comparador/jugadores?season={season}&ids={ids}"),
         ("simulador", f"/simulador?season={season}"),
         ("simulador-llaves", "/simulador?season=2022&torneo=Llaves"),
