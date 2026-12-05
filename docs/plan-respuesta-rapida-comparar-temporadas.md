@@ -1,6 +1,6 @@
 # Plan: responder en minutos «¿el equipo X jugó peor en la temporada A que en B?»
 
-Escrito el 2026-12-05 a partir de un caso real: **«¿Universitario jugó peor en 2026 que en el tricampeonato 2023-2025?»**. El caso completo (informe y bitácora de fricciones) está en `docs/recursos-dashboard/casos/universitario-2026/`. Este plan no ejecuta nada nuevo: fija qué construir, en qué orden y con qué criterio de aceptación.
+Escrito el 2026-12-05 a partir de un caso real: **«¿Universitario jugó peor en 2026 que en el tricampeonato 2023-2025?»**. El caso completo (informe y bitácora de fricciones) está en `docs/recursos-dashboard/casos/universitario-2026/`. Este plan fija qué construir, en qué orden y con qué criterio de aceptación. **Estado al 2026-12-05: E1-E6 y E8 construidos (§2b); E7 son datos y los lanza Alvaro.**
 
 ## 1. El problema, medido
 
@@ -25,6 +25,20 @@ Y dos errores de datos: `lineups.team_id` con otra numeración (la consulta de e
 | La formación toma el equipo de su partido (`align_lineup_teams`); la fixture usa otra numeración para que la prueba lo detecte | `2054e41` | Formaciones de Universitario en la API: 7/8/8/3 de 36/36/34/35 → 36/36/34/35 completas; un partido comprobado a mano (Comerciantes–Universitario, 3-1-4-2 de visita) |
 | `points` de la última fecha de un torneo terminado incluye la sanción | `957cda8` | Diferencias bloque contra tabla oficial: 2026, 2022 y 2023 (9 combinaciones) → ninguna |
 | `/liga/{temporada}/acumulada` en minúsculas deja de dar 404 | `0a106c6` | 200 en minúsculas, 404 en un torneo inexistente; 419 tests de jest |
+
+## 2b. Construido después del plan (esquema 1.13.0 → 1.15.0)
+
+| Entrega | Qué quedó | Evidencia medida con el release real |
+|---|---|---|
+| E1 `team_match` | 3.236 filas equipo-partido (`analysis/team_tables.py`) | Universitario: GC 1,26, xGA 1,12, penales en contra 2/2/3/10, portería a cero 26 % en 2026; puntos por equipo = tabla sin sanciones |
+| E2 `team_season` + `GET /v1/teams/{id}/seasons` | valor, puesto y z por liga y temporada (7.670 filas) | una llamada devuelve las cifras del caso |
+| E3 `coach_matches` + `coaches` + `/seasons/{s}/coaches` | 3.140 de 3.246 equipo-partidos (96,7 %); huecos en `known_gaps` | Universitario 2026: Rabanal 10 (1,80 pts, xGA 1,08), Araujo 5, Cúper 11, Bustos 7 y 1 sin ficha: igual que el caso |
+| E4 `goalkeeper_season` + `/seasons/{s}/goalkeepers` | paradas con y sin penales; 85 de 3.170 filas de arquero fuera (dos arqueros, sin tiros o menos de 90') | Romero 2026 solo liga: 79/108 = 73,2 % con penales y 77,5 % sin ellos |
+| E5 club contra sí mismo | `a=2305@2024&b=2305@2026`; API con `season_a`/`season_b`, misma respuesta sin ellos | pruebas de API y de jest; **sin medir en navegador** (extensión no conectada) |
+| E6 `team_level` | nivel por temporada (cortes 4/4/6/4 de la liga de 18, en proporción) y cabecera «Nivel X en {año}» | 2022: 8 partidos de Universitario «contra Descenso», no 18; 62 de 175 partidos cambian de etiqueta |
+| E8 `analysis/season_compare.py` + `GET /v1/teams/{id}/compare-seasons` | receta fija con veredicto, tres partes de la brecha y informe en Markdown | Universitario 2026 vs 2023-25: «SÍ, peor», DG −0,67 (IC95 −1,35 a −0,03), partes 27/38/35 % |
+
+Correcciones al criterio de aceptación: (1) el «73,9 % sin penales» de E4 mezclaba dos cifras: Romero no paró ningún penal, así que sin ellos su porcentaje sube (77,5 %); el 73,9 % es su cifra **con** penales incluyendo la final (82/111). (2) El `z` de `team_season` usa la desviación poblacional; el informe del caso usó la muestral (z de 2026: 1,10 contra 1,1 y similares): el signo y el orden no cambian. (3) Con IC95 pegado al cero (Sporting Cristal 2026 vs 2023-25) el veredicto depende de la semilla; la API lo marca `borderline`.
 
 ## 3. Qué construir, en orden
 
