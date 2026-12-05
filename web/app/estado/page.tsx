@@ -19,7 +19,7 @@ const KINDS: [string, string][] = [
   ["team_stats", "Estadísticas de equipo"],
   ["average_positions", "Posiciones medias"],
 ];
-const GAP_LABEL: Record<string, string> = { detail: "Detalle", matches: "Partidos", venue: "Estadio", lineups: "Alineaciones", momentum: "Momentum", cards: "Tarjetas" };
+const GAP_LABEL: Record<string, string> = { detail: "Detalle", matches: "Partidos", venue: "Estadio", lineups: "Alineaciones", momentum: "Momentum", cards: "Tarjetas", coach: "Entrenador" };
 
 function metricsOf(model: ModelRun): Record<string, unknown>[] {
   if (typeof model.metrics === "string") {

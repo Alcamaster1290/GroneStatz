@@ -198,7 +198,8 @@ def test_status_exposes_coverage_known_gaps_models_and_the_release_log(client: T
     body = client.get("/v1/status").json()
 
     assert {"season", "kind", "expected", "present", "missing"} <= set(body["coverage"][0])
-    assert len(body["known_gaps"]) == 1 and body["known_gaps"][0]["kind"] == "venue"
+    kinds = [gap["kind"] for gap in body["known_gaps"]]
+    assert kinds.count("venue") == 1 and set(kinds) == {"venue", "coach"}  # también los partidos sin entrenador cruzado quedan declarados
     assert {model["model"] for model in body["models"]} == {"xg", "elo"}
     assert body["release_log"] and body["stale"] is False and body["data_as_of"]
 

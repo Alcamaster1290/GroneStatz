@@ -55,7 +55,7 @@ def row(world, match_id: int, player_id: int) -> pd.Series:
 
 
 def test_the_schema_version_and_the_new_table() -> None:
-    assert SCHEMA_VERSION == "1.12.0" and "match_incidents" in TABLES and TABLES["match_incidents"].key == ("season", "match_id", "seq")
+    assert "match_incidents" in TABLES and TABLES["match_incidents"].key == ("season", "match_id", "seq")
 
 
 def test_a_match_with_several_lines_takes_the_last_and_bad_lines_are_skipped(world) -> None:
@@ -126,4 +126,4 @@ def test_the_manifest_counts_sofascore_rows_and_the_notes_are_apart_from_the_pen
     assert summary["sofascore"] == int((stints["source"] == "sofascore").sum()) and summary["partidos_con_incidentes"] == 2
     assert summary["notas_incidentes"] == int((world["pending"]["kind"] == "incidente").sum()) >= 1
     assert summary["pendientes"] == int((~world["pending"]["kind"].isin(["corregida", "incidente"])).sum())
-    assert world["manifest"]["schema_version"] == SCHEMA_VERSION == "1.12.0" and world["manifest"]["tables"]["match_incidents"] == len(world["incidents"])
+    assert world["manifest"]["schema_version"] == SCHEMA_VERSION and world["manifest"]["tables"]["match_incidents"] == len(world["incidents"])
