@@ -7,6 +7,7 @@ import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
 import TitleOdds from "@/components/TitleOdds";
 import { getJson, getJsonSafe } from "@/lib/api";
+import { canonicalName } from "@/lib/format";
 import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
@@ -24,13 +25,13 @@ type Props = {
 };
 
 export function generateMetadata({ params }: Props): Metadata {
-  return { title: `Liga 1 ${params.season} · ${params.tournament}` };
+  return { title: `Liga 1 ${params.season} · ${canonicalName(decodeURIComponent(params.tournament), TOURNAMENTS) ?? params.tournament}` };
 }
 
 export default async function LigaPage({ params, searchParams }: Props) {
   const season = Number(params.season);
-  const tournament = decodeURIComponent(params.tournament);
-  if (!Number.isInteger(season) || !TOURNAMENTS.includes(tournament)) notFound();
+  const tournament = canonicalName(decodeURIComponent(params.tournament), TOURNAMENTS); // «acumulada» en minúsculas también es la acumulada
+  if (!Number.isInteger(season) || tournament === null) notFound();
   const asked = Number(searchParams.fecha);
   const round = searchParams.fecha !== undefined && Number.isInteger(asked) && asked >= 0 ? asked : undefined; // una fecha mal escrita se ignora: se muestra la tabla vigente
   const view: LeagueView = {

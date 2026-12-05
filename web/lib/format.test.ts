@@ -1,4 +1,4 @@
-import { formatDate, formatKickoff, idFromSlug, meters, pct, shownPercentile, signedMeters, slug } from "./format";
+import { canonicalName, formatDate, formatKickoff, idFromSlug, meters, pct, shownPercentile, signedMeters, slug } from "./format";
 
 describe("shownPercentile", () => {
   it("redondea al entero y no muestra 0 ni 100", () => {
@@ -68,5 +68,18 @@ describe("formatKickoff con la hora sin confirmar", () => {
     expect(formatKickoff("2026-12-13T15:00:00-05:00", false)).toBe("dom 13 dic 2026 · hora por confirmar");
     expect(formatKickoff("2026-12-13T15:00:00-05:00", true)).toBe("dom 13 dic 2026 · 15:00");
     expect(formatKickoff("2026-12-13T15:00:00-05:00")).toBe("dom 13 dic 2026 · 15:00");
+  });
+});
+
+describe("canonicalName", () => {
+  const options = ["Apertura", "Clausura", "Acumulada"];
+  it("devuelve el nombre del catálogo sin importar mayúsculas, minúsculas ni la codificación de la URL", () => {
+    expect(canonicalName("acumulada", options)).toBe("Acumulada");
+    expect(canonicalName("CLAUSURA", options)).toBe("Clausura");
+    expect(canonicalName("Apertura", options)).toBe("Apertura");
+  });
+  it("devuelve null si no está en el catálogo", () => {
+    expect(canonicalName("final", options)).toBeNull();
+    expect(canonicalName("", options)).toBeNull();
   });
 });

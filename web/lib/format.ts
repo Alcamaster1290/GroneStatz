@@ -99,3 +99,9 @@ export function contrast(a: string, b: string): number {
 export function shownPercentile(percentile: number): number {
   return Math.min(99, Math.max(1, Math.round(percentile)));
 }
+
+/** El nombre del catálogo que corresponde a ``value`` sin importar mayúsculas ni la codificación de la URL («acumulada» → «Acumulada»); null si no está. */
+export function canonicalName(value: string, options: string[]): string | null {
+  const wanted = value.toLowerCase();
+  return options.find((option) => option.toLowerCase() === wanted) ?? null;
+}
