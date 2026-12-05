@@ -92,6 +92,9 @@ def _write_dechalaca(data_dir: Path, analytics_dir: Path) -> None:
     pd.DataFrame([{"dechalaca_nombre": "Beta FC", "team_id": 2, "club": "Beta", "evidencia": "prueba"}]).to_csv(analytics_dir / "dechalaca_alias_equipos.csv", index=False, encoding="utf-8-sig")
 
 
+LINEUP_ID_OFFSET = 900_000  # el endpoint de alineaciones numera los clubes distinto que los partidos: el build debe tomar el equipo del partido
+
+
 def make_web_inputs(root: Path) -> WebInputs:
     data_dir, analytics_dir, images_dir = root / "data", root / "analytics", root / "images" / "players"
     images_dir.mkdir(parents=True)
@@ -187,7 +190,7 @@ def make_web_inputs(root: Path) -> WebInputs:
                     shots.append({"season": season, "match_id": row.match_id, "shot_id": row.match_id * 10 + (0 if side == "home" else 5) + n, "player_id": team * 10 + 1, "name": f"Jugador {team}1",
                                   "team_id": team, "team_name": TEAMS[team][0], "is_home": side == "home", "shot_type": "miss", "situation": "regular", "body_part": "right-foot",
                                   "time": 10 + n * 30, "x": 8.0 + 6 * n, "y": 45.0 + 5 * n, "is_goal": int(n == 0 and side == "home" and row.home_score > 0), "xg": 0.1 + 0.2 * n, "xg_source": "oos"})
-                lineups.append({"season": season, "match_id": row.match_id, "side": side, "team_id": team, "formation": "4-3-3", "confirmed": True, "expected": "4-3-3", "counted": "4-3-3",
+                lineups.append({"season": season, "match_id": row.match_id, "side": side, "team_id": team + LINEUP_ID_OFFSET, "formation": "4-3-3", "confirmed": True, "expected": "4-3-3", "counted": "4-3-3",
                                 "diff": "", "consistent": True, "defenders_ok": not (season == 2026 and row.match_id == played[2026][0] and side == "away"), "reason": ""})
         for tournament in ("Apertura", "Clausura"):
             names = matches[matches["tournament"] == f"Liga 1, {tournament}"]
