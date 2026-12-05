@@ -154,7 +154,7 @@ def test_compare_players_adds_the_radar_with_axes_pool_average_and_no_values_bel
     axes = {axis["key"]: axis for axis in radar["axes"]}
     by_player = {entry["player_id"]: entry["values"] for entry in radar["players"]}
 
-    assert list(axes) == ["tiro", "pase", "regate", "defensa", "intensidad", "resistencia"]
+    assert list(axes) == ["tiro", "pase", "regate", "defensa", "intensidad"]
     assert radar["average_label"] == "Promedio de delanteros"
     assert axes["defensa"]["available"] is False and axes["defensa"]["average"] is None  # un delantero no tiene entradas ni despejes en su perfil
     assert axes["pase"]["available"] is True and 0 <= axes["pase"]["average"] <= 100

@@ -48,11 +48,10 @@ Hecho el **2026-12-05**. Sobre la tabla, un radar con un polígono relleno por j
 | Regate | regates ganados (por 90 y %), conducciones progresivas, veces despojado (invertido), faltas recibidas |
 | Defensa | entradas, intercepciones, entradas + intercepciones, despejes, bloqueos, faltas cometidas (invertido) |
 | Intensidad | recuperaciones, % de duelos ganados, duelos aéreos ganados (por 90 y %) |
-| Resistencia | **carga de minutos**: promedio del percentil de minutos totales y del percentil de minutos por partido jugado, dentro del mismo grupo |
 
-- **Qué NO es Resistencia ni Intensidad.** No hay distancia recorrida, sprints ni presión **por jugador** (la distancia y los sprints existen solo por equipo, y presión no se registra). Por eso Resistencia mide cuántos minutos acumula y cuánto aguanta cuando juega (alguien que casi siempre juega 90 puntúa alto), no condición física; y Intensidad es actividad en recuperaciones y duelos. Se dice así en la nota de la pantalla.
+- **Qué no hay.** No hay distancia recorrida, sprints ni presión **por jugador** (la distancia y los sprints existen solo por equipo, y presión no se registra), así que no hay un eje de resistencia ni de condición física: se descartó.
 - **Promedio de la posición.** Es la media del valor del eje de todos los jugadores del grupo (los que alcanzan los 450 minutos), con la misma definición. Se calcula, no se fija en 50; sale entre 49 y 50 porque cada percentil promedia 50.
-- **Ejes sin datos.** Un eje sin ninguna métrica para la posición no vale 0: no se dibuja y la pantalla avisa «Sin datos para esta posición». Hoy: delanteros, mediocampistas y defensas tienen los seis ejes (el perfil de cada posición incluye métricas de todos); el arquero no tiene Tiro ni Regate y su radar tiene cuatro ejes (Pase, Defensa, Intensidad, Resistencia: despejes, recuperaciones y duelos aéreos); con menos de tres ejes no habría radar.
+- **Ejes sin datos.** Un eje sin ninguna métrica para la posición no vale 0: no se dibuja y la pantalla avisa «Sin datos para esta posición». Hoy: delanteros, mediocampistas y defensas tienen los cinco ejes; el arquero no tiene Tiro ni Regate y su radar tiene tres ejes (Pase, Defensa, Intensidad: despejes, recuperaciones y duelos aéreos); con menos de tres no habría radar.
 - **Quién no se dibuja.** Quien no llega a los 450 minutos no tiene percentil y no sale en el radar (se avisa bajo el gráfico); tampoco quien no tenga valor en alguno de los ejes visibles: nunca se rellena con 0.
 - **Accesibilidad.** El SVG es `role="img"` con un `aria-label` que lista los valores y hay una tabla oculta a la vista (solo para lectores de pantalla) con los mismos números.
 

@@ -13,9 +13,9 @@ const RINGS = [25, 50, 75, 100];
 const swatch = (color: string): React.CSSProperties => ({ background: color, boxShadow: "0 0 0 1px color-mix(in srgb, var(--ink) 22%, transparent)" });
 
 /**
- * Radar de los ejes del jugador (Tiro, Pase, Regate, Defensa, Intensidad, Resistencia; los que no tienen datos para la posición no se dibujan): un polígono por jugador,
+ * Radar de los ejes del jugador (Tiro, Pase, Regate, Defensa, Intensidad; los que no tienen datos para la posición no se dibujan): un polígono por jugador,
  * los valores de 0 a 100 junto a cada eje y el promedio de la posición como polígono punteado gris. Cada eje es el promedio de los percentiles de sus métricas
- * (`gronestats/analysis/player_axes.py`); Resistencia es la carga de minutos, no una medida física. Quien no llega a los minutos mínimos no se dibuja.
+ * (`gronestats/analysis/player_axes.py`). Quien no llega a los minutos mínimos no se dibuja.
  */
 export default function RadarChart({ data, colors }: { data: ComparePlayersData; colors: Map<number, AssignedColor> }) {
   const radar = radarSeries(data.radar);

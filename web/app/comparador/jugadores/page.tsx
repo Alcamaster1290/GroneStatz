@@ -167,7 +167,7 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
             </p>
             <p>
               Radar: cada eje va de 0 a 100 y es el promedio de los percentiles de sus métricas frente al mismo grupo. Tiro (goles, xG, tiros), Pase (asistencias, xA, pases clave, pases y su precisión), Regate (regates, conducciones, despojos, faltas recibidas), Defensa (entradas,
-              intercepciones, despejes, bloqueos, faltas cometidas) e Intensidad (recuperaciones y duelos ganados). Resistencia es la carga de minutos (minutos totales y por partido jugado), no una medida física: la distancia y los sprints solo se registran por equipo. El polígono punteado es el
+              intercepciones, despejes, bloqueos, faltas cometidas) e Intensidad (recuperaciones y duelos ganados). El polígono punteado es el
               promedio del grupo; un eje sin métricas para la posición no se dibuja.
             </p>
             <p>Quien no llega a los minutos mínimos aparece con sus cifras y sin percentil. Una métrica que la fuente no registró en {comparison.data.season} no aparece.</p>

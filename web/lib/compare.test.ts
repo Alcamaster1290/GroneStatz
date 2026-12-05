@@ -113,11 +113,11 @@ describe("metricText", () => {
 
 const axis = (key: string, available = true, average: number | null = 50) => ({ key, label: key, metrics: [], available, average: available ? average : null });
 const radar = {
-  axes: [axis("tiro"), axis("pase"), axis("regate"), axis("defensa", false), axis("intensidad"), axis("resistencia")],
+  axes: [axis("tiro"), axis("pase"), axis("regate"), axis("defensa", false), axis("intensidad")],
   players: [
-    { player_id: 1, values: { tiro: 80, pase: 60, regate: 40, defensa: null, intensidad: 20, resistencia: 100 } },
-    { player_id: 2, values: { tiro: null, pase: null, regate: null, defensa: null, intensidad: null, resistencia: null } },
-    { player_id: 3, values: { tiro: 10, pase: null, regate: 30, defensa: null, intensidad: 50, resistencia: 70 } },
+    { player_id: 1, values: { tiro: 80, pase: 60, regate: 40, defensa: null, intensidad: 20 } },
+    { player_id: 2, values: { tiro: null, pase: null, regate: null, defensa: null, intensidad: null } },
+    { player_id: 3, values: { tiro: 10, pase: null, regate: 30, defensa: null, intensidad: 50 } },
   ],
   average_label: "Promedio de delanteros",
 };
@@ -147,16 +147,16 @@ describe("radarPolygon", () => {
 
 describe("radarSeries", () => {
   it("deja fuera los ejes sin datos y conserva el orden de los demás", () => {
-    expect(radarSeries(radar).axes.map((item) => item.key)).toEqual(["tiro", "pase", "regate", "intensidad", "resistencia"]);
+    expect(radarSeries(radar).axes.map((item) => item.key)).toEqual(["tiro", "pase", "regate", "intensidad"]);
   });
   it("dibuja solo a quien tiene valor en todos los ejes visibles; el resto se avisa y no se rellena con ceros", () => {
     const result = radarSeries(radar);
     expect(result.series.map((item) => item.player_id)).toEqual([1]);
-    expect(result.series[0].values).toEqual([80, 60, 40, 20, 100]);
+    expect(result.series[0].values).toEqual([80, 60, 40, 20]);
     expect(result.skipped).toEqual([2, 3]);
   });
   it("el promedio de la posición sigue el orden de los ejes visibles", () => {
-    expect(radarSeries(radar).average).toEqual([50, 50, 50, 50, 50]);
+    expect(radarSeries(radar).average).toEqual([50, 50, 50, 50]);
   });
   it("con menos de tres ejes con datos no hay radar", () => {
     expect(radarSeries({ ...radar, axes: [axis("tiro"), axis("pase"), axis("regate", false)] }).axes).toEqual([]);

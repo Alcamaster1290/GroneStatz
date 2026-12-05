@@ -1618,13 +1618,11 @@ def _compare_players(release: Release, season: int, ids: list[int], maximum: int
 
 
 def _players_radar(release: Release, season: int, role: str, players: list[dict[str, Any]]) -> dict[str, Any]:
-    """Radar de seis ejes (``analysis.player_axes``): los percentiles de todo el grupo de la posición dan el promedio de cada eje; los de los comparados, sus valores."""
+    """Radar de cinco ejes (``analysis.player_axes``): los percentiles de todo el grupo de la posición dan el promedio de cada eje; los de los comparados, sus valores."""
     pool_percentiles: dict[int, dict[str, float | None]] = {}
     for row in records(release.q("SELECT player_id, metric, percentile FROM player_percentiles WHERE season = ? AND role = ?", [season, role])):
         pool_percentiles.setdefault(int(row["player_id"]), {})[row["metric"]] = row["percentile"]
-    pool = release.q("SELECT player_id, minutes, matches FROM player_season WHERE season = ? AND role = ? AND minutes >= ?", [season, role, MIN_POOL_MINUTES])
-    pool_load = {int(row["player_id"]): (float(row["minutes"]), float(row["matches"] or 0)) for row in records(pool)}
-    return build_radar(role, ROLES[role], players, pool_percentiles, pool_load)
+    return build_radar(role, ROLES[role], players, pool_percentiles)
 
 
 def status(release: Release) -> dict[str, Any]:
