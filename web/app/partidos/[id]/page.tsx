@@ -10,10 +10,12 @@ import { BallIcon, BootIcon, Cards, MoveText, Repeat } from "@/components/MatchI
 import MatchStats from "@/components/MatchStats";
 import { ImportanceChip } from "@/components/MatchStrip";
 import MomentumChart from "@/components/MomentumChart";
+import MatchStretches from "@/components/MatchStretches";
 import StintsTimeline from "@/components/StintsTimeline";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import ShotMap from "@/components/ShotMap";
 import { getJson, getJsonSafe } from "@/lib/api";
+import type { MatchStretches as MatchStretchesData } from "@/lib/matchStretchesTypes";
 import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref, matchHref } from "@/lib/matches";
@@ -103,7 +105,7 @@ export default async function MatchPage({ params }: Props) {
   const tournamentParam = knockout ? "" : `&torneo=${match.tournament}`; // la fase final no es un torneo de la tabla: sin filtro
   const teamLink = (team: MatchSide["team"]) => (team ? `/equipos/${slug(team.team_id, team.name)}?season=${match.season}${tournamentParam}` : "#");
   // los demás partidos de la misma fecha, para pasar de uno a otro sin volver al catálogo
-  const [round, statsResult, momentumResult, positionsResult, stintsResult] = await Promise.all([
+  const [round, statsResult, momentumResult, positionsResult, stintsResult, stretchesResult] = await Promise.all([
     match.round_number !== null && !knockout
       ? getJson<MatchCatalog>(`/v1/seasons/${match.season}/matches?tournament=${match.tournament}&round=${match.round_number}&sort=date&order=asc&limit=30`)
       : Promise.resolve(null),
@@ -111,11 +113,13 @@ export default async function MatchPage({ params }: Props) {
     getJsonSafe<MatchMomentumData>(`/v1/matches/${id}/momentum`),
     getJsonSafe<MatchPositionsData>(`/v1/matches/${id}/positions`),
     getJsonSafe<MatchStintsData>(`/v1/matches/${id}/stints`), // si falla o el partido no trae minutos, la ficha sigue sin esa parte
+    getJsonSafe<MatchStretchesData>(`/v1/matches/${id}/stretches`), // idem para la banda de tramos
   ]);
   const stats = statsResult.ok && statsResult.data.available ? statsResult.data : null;
   const momentum = momentumResult.ok && momentumResult.data.available ? momentumResult.data : null;
   const positions = positionsResult.ok && positionsResult.data.available ? positionsResult.data : null;
   const stints = stintsResult.ok && stintsResult.data.available ? stintsResult.data : null;
+  const stretches = stretchesResult.ok && stretchesResult.data.available ? stretchesResult.data : null;
   const stintOf = new Map((stints ? [...stints.players.home, ...stints.players.away] : []).map((item) => [item.player_id, item] as [number, StintPlayer]));
   const markers = markersFrom(stints, shots);
   const momentumScale = momentum ? momentumLayout(momentum.points, momentum.max_abs ?? 0, MOMENTUM_WIDTH, 220).xMax : 91;
@@ -248,6 +252,7 @@ export default async function MatchPage({ params }: Props) {
             <Empty>Este partido no tiene curva de impulso en el origen.</Empty>
           )}
           {stints ? <StintsTimeline data={stints} home={homeName} away={awayName} season={match.season} xMax={momentumScale} colors={colors} /> : null}
+          {stretches ? <MatchStretches data={stretches} xMax={momentumScale} colors={colors} home={homeName} away={awayName} /> : null}
         </div>
       </section>
 

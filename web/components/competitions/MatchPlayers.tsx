@@ -28,7 +28,7 @@ export default function MatchPlayers({ club, players, stints }: { club: CompClub
           <p className="border-t border-line px-3 py-3 text-sm text-muted">{NO_DATA}: no hay alineación de este club.</p>
         </>
       ) : (
-        <div className="overflow-x-auto">
+        <div className="relative overflow-x-auto">
           <table className="w-full min-w-[420px] border-collapse text-sm">
             <caption className="px-3 py-2 text-left font-semibold">
               <span className="flex items-center gap-2">
