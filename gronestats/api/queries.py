@@ -571,6 +571,32 @@ def team_history(release: Release, team_id: int, tournament: str) -> dict[str, A
     return {"release_id": release.release_id, "team": team, "tournament": tournament, "seasons": entries}
 
 
+def team_seasons(release: Release, team_id: int, metrics: list[str], tournament: str, seasons: list[int] | None) -> dict[str, Any]:
+    """Las métricas del equipo temporada por temporada (de la más antigua a la más reciente), cada una con su valor, su puesto y su z dentro de la liga de esa temporada.
+
+    Sirve para comparar al equipo con sí mismo entre años sin reconstruir el equipo-partido ni el puesto en cada liga (``team_season`` del release)."""
+    team = release.team(team_id)
+    if team is None:
+        raise NotFound(f"no existe el equipo {team_id}")
+    frame = release.q("SELECT season, metric, value, rank, z, pool FROM team_season WHERE team_id = ? AND tournament = ? ORDER BY season", [team_id, tournament])
+    entries: dict[int, dict[str, Any]] = {}
+    for row in frame.itertuples():
+        if row.metric not in metrics or (seasons is not None and int(row.season) not in seasons):
+            continue
+        cell = {"value": None if pd.isna(row.value) else float(row.value), "rank": None if pd.isna(row.rank) else int(row.rank), "z": None if pd.isna(row.z) else float(row.z), "pool": int(row.pool)}
+        entries.setdefault(int(row.season), {"season": int(row.season), "values": {}})["values"][row.metric] = cell
+    return {"release_id": release.release_id, "team": team, "tournament": tournament, "metrics": metrics, "seasons": [entries[season] for season in sorted(entries)]}
+
+
+def team_match_table(release: Release, team_id: int, season: int) -> dict[str, Any]:
+    """Una fila por partido jugado de la fase regular del equipo en la temporada (``team_match`` del release), con el espejo del rival, el xG, los puntos esperados y el descanso."""
+    team = release.team(team_id)
+    if team is None:
+        raise NotFound(f"no existe el equipo {team_id}")
+    frame = release.q("SELECT * FROM team_match WHERE team_id = ? AND season = ? ORDER BY date, match_id", [team_id, season])
+    return {"release_id": release.release_id, "team": team, "season": season, "matches": records(frame)}
+
+
 def _altitude_splits(grouped: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
     """Récord del equipo en los partidos de llano y de altura (por la altitud de la sede) de cada torneo y de los dos juntos («Acumulada»); los anulados no cuentan.
     ``unknown`` son los partidos jugados sin altitud de la sede, que no entran en ninguno de los dos."""

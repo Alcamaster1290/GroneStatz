@@ -19,6 +19,7 @@ from fastapi.staticfiles import StaticFiles
 
 from gronestats.api import competitions, queries
 from gronestats.api.competitions_store import CompetitionStore
+from gronestats.analysis.team_tables import DEFAULT_METRICS, METRIC_NAMES
 from gronestats.api.upcoming import Upcoming
 from gronestats.api.store import ReleaseError, Store
 from gronestats.web_bundle.schema import SCHEMA_VERSION
@@ -294,6 +295,27 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     @app.get("/v1/teams/{team_id}/seasons/{season}/matches")
     def team_matches(team_id: int, season: int) -> dict[str, Any]:
         return run(queries.team_matches, team_id, season)
+
+    @app.get("/v1/teams/{team_id}/seasons")
+    def team_seasons(
+        team_id: int,
+        metrics: str | None = Query(default=None, max_length=600, description="métricas separadas por coma (ver METRIC_NAMES); sin valor, el conjunto estándar"),
+        tournament: Tournament = Tournament.acumulada,
+        seasons: str | None = Query(default=None, max_length=80, description="temporadas separadas por coma; sin valor, todas"),
+    ) -> dict[str, Any]:
+        wanted = [token.strip() for token in metrics.split(",") if token.strip()] if metrics else list(DEFAULT_METRICS)
+        unknown = [name for name in wanted if name not in METRIC_NAMES]
+        if unknown:
+            raise HTTPException(status_code=422, detail=f"métricas desconocidas: {', '.join(unknown)}; disponibles: {', '.join(METRIC_NAMES)}")
+        try:
+            years = [int(token) for token in seasons.split(",") if token.strip()] if seasons else None
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="seasons debe ser una lista de años separados por coma") from exc
+        return run(queries.team_seasons, team_id, wanted, tournament.value, years)
+
+    @app.get("/v1/teams/{team_id}/seasons/{season}/match-table")
+    def team_match_table(team_id: int, season: int) -> dict[str, Any]:
+        return run(queries.team_match_table, team_id, season)
 
     @app.get("/v1/teams/{team_id}/history")
     def team_history(team_id: int, tournament: Tournament = Tournament.acumulada) -> dict[str, Any]:

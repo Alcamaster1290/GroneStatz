@@ -30,6 +30,7 @@ from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, se
 from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
 from gronestats.analysis.stints import reconcile, repair
 from gronestats.scrapers.dechalaca.mapping import bundle_aliases, load_aliases, match_to_bundle, norm_team
+from gronestats.analysis.team_tables import team_match_table, team_season_table
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
 from gronestats.analysis.teammates import heat_grids, pair_pieces, pair_table, team_results, xg_difference
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
@@ -42,7 +43,7 @@ STINT_ALIASES_FILE = "dechalaca_alias_equipos.csv"  # cómo escribe DeChalaca a 
 STINTS_REPORT_FILE = "stints_pendientes.csv"  # lo que no cruzó al emparejar las fichas con el bundle: junto al release, nunca se adivina
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
-INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together"}
+INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "opp_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together"}
 DECIMAL_COLUMNS = {("match_momentum", "minute")}  # el minuto del impulso es decimal (45,5 y 90,5 son los descuentos), no un entero como en los tiros
 
 
@@ -748,6 +749,8 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, detailed), "team_cards")
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, detailed, tables["shot_events"]), "team_match_stats")
     tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, detailed, tables["shot_events"]), "team_stat_values")
+    tables["team_match"] = _typed(team_match_table(matches, tables["shot_events"], tables["team_match_stats"]), "team_match")
+    tables["team_season"] = _typed(team_season_table(tables["team_match"]), "team_season")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
     tables["final_matches"] = final_matches

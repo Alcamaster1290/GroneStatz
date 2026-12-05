@@ -25,7 +25,8 @@ from dataclasses import dataclass
 # 1.10.0: player_stints gana ``yellows`` (amarillas del jugador en el partido, de la ficha de DeChalaca). Cambios compatibles: solo añaden.
 # 1.11.0: shot_events gana la ubicación del tiro en la portería (``goal_mouth_y``, ``goal_mouth_z``) y player_pairs puede ganar columnas de la sinergia recalibrada. Cambios compatibles: solo añaden.
 # 1.12.0: se añade match_incidents (tarjetas, cambios y goles de SofaScore por partido, con minuto efectivo y equipo) y player_stints gana el valor ``sofascore`` en ``source`` (minuto exacto por incidentes, manda sobre la ficha) y la columna ``reds`` (rojas del jugador; ``yellows`` ya existía). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.12.0"
+# 1.13.0: se añaden team_match (una fila por equipo y partido de la fase regular, con el espejo del rival, xG, xPts, penales, descanso y minutos según el marcador) y team_season (cada métrica de equipo con valor, puesto y z dentro de la liga de su temporada). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.13.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -135,6 +136,20 @@ TABLES: dict[str, TableSpec] = {
         ),
         ("season", "player_id", "mate_id"),
     ),
+    # Una fila por equipo y partido jugado de la fase regular (``analysis.team_tables``). ``xga`` y los ``*_against`` son los del rival en el mismo partido; ``administrative`` marca
+    # el resultado adjudicado sin partido. Nulo = el partido no trae el dato (no un cero). ``xpts`` son los puntos esperados con el xG propio y en contra; ``lead/level/trail_minutes`` los minutos
+    # ganando, empatando y perdiendo (nulos si los tiros de gol no cuadran con el marcador); ``rest_days`` los días desde el partido anterior del equipo en la temporada.
+    "team_match": TableSpec(
+        (
+            "season", "tournament", "round_number", "match_id", "date", "team_id", "opp_id", "is_home", "administrative", "gf", "ga", "points", "win", "clean_sheet",
+            "xg", "xga", "npxg", "npxga", "xpts", "xg_provider", "xga_provider", "shots", "shots_against", "shots_on_target", "shots_on_target_against", "shots_inside_box", "shots_inside_box_against",
+            "pens_for", "pens_against", "pen_goals_for", "pen_goals_against", "rest_days", "lead_minutes", "level_minutes", "trail_minutes",
+        ),
+        ("season", "match_id", "team_id"),
+    ),
+    # Cada métrica de equipo por temporada y torneo (Apertura, Clausura y Acumulada): ``value`` es el promedio por partido (o el total en las ``*_total``), ``rank`` el puesto en su liga (1 = mejor),
+    # ``z`` la distancia a la media de esa liga en desviaciones (positivo = mejor que la media, también en las métricas donde menos es mejor) y ``pool`` los equipos con dato.
+    "team_season": TableSpec(("season", "tournament", "team_id", "metric", "value", "rank", "z", "pool"), ("season", "tournament", "team_id", "metric")),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
 }

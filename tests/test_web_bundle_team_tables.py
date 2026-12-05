@@ -1,0 +1,46 @@
+"""El release publica ``team_match`` y ``team_season`` y sus totales cuadran con los partidos y con la tabla de posiciones."""
+
+from __future__ import annotations
+
+import pandas as pd
+
+from gronestats.analysis.standings import tournament_table
+from gronestats.web_bundle.build import build_web_bundle
+from gronestats.web_bundle.schema import TABLES
+from tests.fixtures.web_inputs import SEASONS, make_web_inputs
+
+
+def _release(tmp_path):
+    inputs = make_web_inputs(tmp_path / "inputs")
+    return build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, tmp_path / "out", seasons=SEASONS, images_dir=inputs.images_dir, release_id="r")
+
+
+def test_the_release_has_both_tables_with_the_contract_columns(tmp_path) -> None:
+    release = _release(tmp_path)
+    for name in ("team_match", "team_season"):
+        frame = pd.read_parquet(release / f"{name}.parquet")
+        assert list(frame.columns) == list(TABLES[name].columns) and len(frame) > 0
+
+
+def test_team_match_totals_agree_with_the_standings_without_sanctions(tmp_path) -> None:
+    release = _release(tmp_path)
+    team_match, matches = pd.read_parquet(release / "team_match.parquet"), pd.read_parquet(release / "matches.parquet")
+    for season, group in matches.groupby("season"):  # la tabla sin ajustes oficiales: los puntos de los partidos, sin la sanción
+        table = tournament_table(group).set_index("team_id")[["pj", "gf", "gc", "pts"]].sort_index()
+        mine = team_match[team_match["season"] == season].groupby("team_id").agg(pj=("match_id", "size"), gf=("gf", "sum"), gc=("ga", "sum"), pts=("points", "sum")).sort_index()
+        assert list(mine.index) == list(table.index) and (mine.to_numpy().astype(int) == table.to_numpy().astype(int)).all()
+    assert not team_match.duplicated(["season", "match_id", "team_id"]).any()
+
+
+def test_the_annulled_and_the_unplayed_matches_have_no_row(tmp_path) -> None:
+    release = _release(tmp_path)
+    team_match, matches = pd.read_parquet(release / "team_match.parquet"), pd.read_parquet(release / "matches.parquet")
+    out = matches[(matches["status"].isin(["annulled"])) | matches["home_score"].isna()]["match_id"]
+    assert len(out) > 0 and not team_match["match_id"].isin(out).any()
+
+
+def test_team_season_has_one_pool_per_season_and_tournament(tmp_path) -> None:
+    release = _release(tmp_path)
+    season = pd.read_parquet(release / "team_season.parquet")
+    pool = season[season["metric"] == "points_per_match"].groupby(["season", "tournament"])["pool"].first()
+    assert (pool == 4).all() and set(season["tournament"]) == {"Apertura", "Clausura", "Acumulada"}
