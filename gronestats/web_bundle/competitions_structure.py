@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import csv
 from dataclasses import dataclass
+from datetime import date
 from itertools import combinations
 from pathlib import Path
 from typing import Iterable
@@ -191,9 +192,14 @@ class MatchAction:
     phase: str           # fase y grupo destino de `mover` (vacíos: asignación automática)
     group_key: str
     evidence: str
+    date: str = ""       # solo `agregar`: el partido que la fuente no trae (fecha ISO, clubes y marcador)
+    home: str = ""
+    away: str = ""
+    home_goals: int | None = None
+    away_goals: int | None = None
 
 
-ACTIONS = ("mover", "excluir")
+ACTIONS = ("mover", "excluir", "agregar")
 
 
 def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]:
@@ -203,6 +209,8 @@ def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]
     * `accion` vacía o `mover`: el partido va a `fase` y `grupo`. Sin `liga_destino`/`temporada_destino` se queda en su liga y temporada (partido mal etiquetado);
       con ellas pasa a otra liga o temporada (la fuente lo archivó en la competición equivocada). Con `fase` y `grupo` vacíos se asigna solo.
     * `accion=excluir`: el partido no es de ninguna competición del bundle (se descarta con todo lo suyo: goles, alineaciones y tarjetas). Exige `evidencia`.
+    * `accion=agregar`: un partido jugado que la fuente no trae. Columnas extra `fecha` (AAAA-MM-DD), `local`, `visitante`, `goles_local`, `goles_visitante`; exige
+      `evidencia`, `fase` y `grupo`. El `match_key` se deriva (`fecha|local|visitante` plegados) y puede dejarse vacío. Entra sin ficha: sin alineaciones ni goles.
     """
     actions: list[MatchAction] = []
     errors: list[str] = []
@@ -223,6 +231,19 @@ def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]
             errors.append(f"{label}: liga desconocida ({liga!r} o {dest_liga!r})")
         elif action == "excluir" and not (r.get("evidencia") or "").strip():
             errors.append(f"{label}: excluir exige evidencia (el motivo en texto)")
+        elif action == "agregar":
+            home, away, day = (r.get("local") or "").strip(), (r.get("visitante") or "").strip(), (r.get("fecha") or "").strip()
+            try:
+                goals = int(r.get("goles_local") or ""), int(r.get("goles_visitante") or "")
+                date.fromisoformat(day)
+            except ValueError:
+                errors.append(f"{label}: agregar exige fecha AAAA-MM-DD y los dos marcadores enteros")
+                continue
+            if not (home and away and (r.get("evidencia") or "").strip() and r["fase"].strip() and r["grupo"].strip()):
+                errors.append(f"{label}: agregar exige local, visitante, fase, grupo y evidencia")
+                continue
+            key = key or f"{day}|{fold(home)}|{fold(away)}"
+            actions.append(MatchAction(liga, season, key, action, dest_liga, dest_season, r["fase"].strip(), slugify(r["grupo"]), (r.get("evidencia") or "").strip(), day, home, away, *goals))
         else:
             actions.append(MatchAction(liga, season, key, action, dest_liga, dest_season, r["fase"].strip(), slugify(r["grupo"]) if r["grupo"].strip() else "", (r.get("evidencia") or "").strip()))
     return actions, errors
@@ -231,7 +252,7 @@ def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]
 def load_match_exceptions(path: Path | None) -> dict[tuple[str, int, str], tuple[str, str]]:
     """`{(liga, temporada, match_key): (fase, group_key)}` de las filas `mover` con fase y grupo. La clave lleva la liga y la temporada DESTINO,
     que es donde `assign_groups` busca el partido una vez movido."""
-    return {(a.dest_liga, a.dest_season, a.match_key): (a.phase, a.group_key) for a in load_match_actions(path)[0] if a.action == "mover" and a.phase and a.group_key}
+    return {(a.dest_liga, a.dest_season, a.match_key): (a.phase, a.group_key) for a in load_match_actions(path)[0] if a.action in ("mover", "agregar") and a.phase and a.group_key}
 
 
 def load_adjustments(path: Path | None, alias_path: Path | None = None) -> pd.DataFrame:

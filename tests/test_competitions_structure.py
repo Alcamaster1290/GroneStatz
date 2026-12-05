@@ -4,6 +4,7 @@ from datetime import date
 from pathlib import Path
 
 import pandas as pd
+import pytest
 
 from gronestats.web_bundle import competitions_structure as cst
 from tests.fixtures.competitions_inputs import L3_FIRST_DAY, SEASON, make_competition_inputs
@@ -249,3 +250,54 @@ def test_el_aviso_de_un_partido_fuera_de_grupo_se_lee_sin_identificadores_intern
     assert "Liga 2 2025, Play-offs: partido Melgar B – Defensor Arguedas, 12 oct 2025: partido fuera de su grupo (ningún grupo de la fase tiene a los dos clubes)" in errors
     assert not any("|" in e or "liga-2" in e or "definiciones" in e for e in errors)
     assert "Liga 2 2025, Play-offs: club sin asignar a ningún grupo (Melgar B)" in errors
+
+
+# --- agregar: partidos jugados que la fuente no trae ------------------------
+
+MANUAL_HEADER = ACTIONS_HEADER.rstrip("\n") + ",fecha,local,visitante,goles_local,goles_visitante\n"
+
+
+def _manual(tmp_path: Path, rows: list[str]) -> tuple[list[cst.MatchAction], list[str], dict]:
+    path = tmp_path / "partidos.csv"
+    path.write_text(MANUAL_HEADER + "".join(rows), encoding="utf-8-sig")
+    actions, errors = cst.load_match_actions(path)
+    return actions, errors, cst.load_match_exceptions(path)
+
+
+def test_agregar_lee_el_marcador_la_fecha_y_fija_el_grupo(tmp_path: Path) -> None:
+    actions, errors, exceptions = _manual(tmp_path, ["liga-2,2024,,fase-zonal,Zona Norte,agregar,,,Wikipedia y prensa,2024-06-28,FC San Marcos,ADA Jaén,6,0\n"])
+    a = actions[0]
+    assert errors == [] and a.action == "agregar" and (a.date, a.home, a.away, a.home_goals, a.away_goals) == ("2024-06-28", "FC San Marcos", "ADA Jaén", 6, 0)
+    assert a.match_key == "2024-06-28|fc san marcos|ada jaen"
+    assert exceptions == {("liga-2", 2024, "2024-06-28|fc san marcos|ada jaen"): ("fase-zonal", "zona-norte")}
+
+
+@pytest.mark.parametrize("row", [
+    "liga-2,2024,,fase-zonal,Zona Norte,agregar,,,,2024-06-28,A,B,1,0\n",         # sin evidencia
+    "liga-2,2024,,fase-zonal,Zona Norte,agregar,,,fuente,,A,B,1,0\n",             # sin fecha
+    "liga-2,2024,,fase-zonal,Zona Norte,agregar,,,fuente,28/06/2024,A,B,1,0\n",   # fecha no ISO
+    "liga-2,2024,,fase-zonal,Zona Norte,agregar,,,fuente,2024-06-28,A,B,,0\n",    # sin goles
+    "liga-2,2024,,,,agregar,,,fuente,2024-06-28,A,B,1,0\n",                       # sin fase y grupo
+])
+def test_agregar_incompleto_es_un_error(tmp_path: Path, row: str) -> None:
+    actions, errors, _ = _manual(tmp_path, [row])
+    assert actions == [] and len(errors) == 1
+
+
+def test_apply_agregar_suma_un_partido_sin_ficha_y_no_toca_el_resto() -> None:
+    from gronestats.web_bundle import competitions_build as cb
+
+    matches = pd.DataFrame({"match_uid": ["u1"], "match_id": ["x"], "fase": ["zonal"], "fecha": ["Sábado 07/05/2024"], "local": ["ADA Jaén"], "visitante": ["FC San Marcos"], "goles_local": [0], "goles_visitante": [2],
+                            "arbitro": ["A"], "estadio": ["E"], "dt_local": [None], "dt_visitante": [None], "url": ["u"], "walkover": [False], "fecha_iso": ["2024-05-07"], "dia_semana_ok": [True],
+                            "match_key": ["2024-05-07|ada jaen|fc san marcos"], "dt_local_key": [None], "dt_local_display": [None], "dt_visitante_key": [None], "dt_visitante_display": [None]})
+    empty = pd.DataFrame(columns=["match_uid"])
+    source = cb.Source("liga-2", 2024, matches, empty, empty, empty, empty, empty)
+    action = cst.MatchAction("liga-2", 2024, "2024-06-28|fc san marcos|ada jaen", "agregar", "liga-2", 2024, "fase-zonal", "zona-norte", "fuente", "2024-06-28", "FC San Marcos", "ADA Jaén", 6, 0)
+    out, errors, counts = cb.apply_match_actions([source], [action])
+    frame = out[0].matches
+    new = frame[frame["match_key"] == action.match_key].iloc[0]
+    assert errors == [] and counts["added"] == 1 and len(frame) == 2
+    assert (new["local"], new["visitante"], new["goles_local"], new["goles_visitante"], new["fecha_iso"], bool(new["walkover"])) == ("FC San Marcos", "ADA Jaén", 6, 0, "2024-06-28", False)
+    assert new["match_uid"] not in set(out[0].lineups["match_uid"])      # sin ficha: no hay alineaciones
+    again, errors, _ = cb.apply_match_actions(out, [action])             # un partido que ya existe no se duplica
+    assert len(again[0].matches) == 2 and len(errors) == 1

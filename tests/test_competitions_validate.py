@@ -417,7 +417,7 @@ def test_mover_un_partido_a_otra_liga_lo_pasa_con_sus_goles_alineaciones_y_tarje
     assert (matches["liga"] == "liga-2").sum() == 14 + WO_MATCHES and (matches["liga"] == "liga-3").sum() == 7
     assert cv.check_competitions(current, strict=False).errors == []                       # sin huérfanos en goals, lineups ni cards
     manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["match_actions"] == {"moved": 1, "excluded": 0}
+    assert manifest["match_actions"] == {"moved": 1, "excluded": 0, "added": 0}
 
 
 @pytest.mark.parametrize("target, text", [
@@ -472,7 +472,7 @@ def test_un_partido_ajeno_es_fuera_de_grupo_salvo_que_se_excluya(tmp_path: Path)
     assert not gaps["home_key"].isin(["ajeno-fc"]).any() and not gaps["away_key"].isin(["ajeno-fc"]).any()
     assert cv.check_competitions(current).errors == []                                       # sin huérfanos
     manifest = json.loads((current / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["match_actions"] == {"moved": 0, "excluded": 1} and manifest["warnings"] == []
+    assert manifest["match_actions"] == {"moved": 0, "excluded": 1, "added": 0} and manifest["warnings"] == []
 
 
 def test_excluir_un_partido_que_no_existe_es_error(tmp_path: Path) -> None:

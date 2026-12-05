@@ -107,15 +107,28 @@ def apply_match_actions(sources: list[Source], actions: Iterable[MatchAction]) -
       se calcula con la liga y la temporada destino y no queda ninguna fila en el origen (no se cuenta dos veces ni deja huérfanos). Un `mover` dentro de la
       misma temporada no transfiere nada: solo fija el grupo (`load_match_exceptions`).
     * `excluir`: el partido y todo lo suyo se descartan.
+    * `agregar`: un partido jugado que la fuente no trae entra a la temporada con su fecha y marcador, sin ficha (sin goles ni alineaciones). Si ya existe uno con esa clave, es un error.
     Una acción cuyo origen no está entre las temporadas cargadas no se aplica. Devuelve las fuentes nuevas, los errores y `{moved, excluded}`."""
     by_key = {(s.liga, s.season): replace(s, matches=s.matches.copy(), goals=s.goals.copy(), lineups=s.lineups.copy(), cards=s.cards.copy(), quality=s.quality.copy()) for s in sources}
     errors: list[str] = []
-    counts = {"moved": 0, "excluded": 0}
+    counts = {"moved": 0, "excluded": 0, "added": 0}
     for action in actions:
         origin = by_key.get((action.liga, action.season))
         if origin is None:
             continue
         what = f"el partido {action.match_key} de {LIGA_NAMES[action.liga]} {action.season}"
+        if action.action == "agregar":
+            if (origin.matches["match_key"] == action.match_key).any():
+                errors.append(f"no se puede agregar {what}: ya existe en esa temporada (quitar la fila de competiciones_partidos.csv)")
+                continue
+            row = {column: None for column in origin.matches.columns}
+            row.update({
+                "match_uid": f"manual-{action.match_key}", "match_id": f"manual-{action.match_key}", "fase": action.phase, "fecha": action.date, "fecha_iso": action.date, "local": action.home,
+                "visitante": action.away, "goles_local": action.home_goals, "goles_visitante": action.away_goals, "url": "", "walkover": False, "dia_semana_ok": None, "match_key": action.match_key,
+            })
+            origin.matches = pd.concat([origin.matches, pd.DataFrame([row]).astype(origin.matches.dtypes.to_dict(), errors="ignore")], ignore_index=True)
+            counts["added"] += 1
+            continue
         uids = set(origin.matches.loc[origin.matches["match_key"] == action.match_key, "match_uid"])
         if not uids:
             errors.append(f"no se puede {action.action} {what}: no existe en esa temporada")
@@ -615,7 +628,7 @@ class Assembly:
     inputs: dict[str, str]
     seasons: dict[str, list[int]]
     data_as_of: str | None
-    match_actions: dict[str, int] = field(default_factory=lambda: {"moved": 0, "excluded": 0})
+    match_actions: dict[str, int] = field(default_factory=lambda: {"moved": 0, "excluded": 0, "added": 0})
 
 
 def parse_seasons(text: str) -> dict[str, tuple[int, ...]]:
