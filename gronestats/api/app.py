@@ -256,10 +256,13 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
         altitude: Altitude = Query(default=Altitude.todas, description="solo los partidos de llano o de altura según la altitud de la sede, para los dos clubes"),
         altitude_a: Altitude | None = Query(default=None, description="altura solo del club A; sin ella vale `altitude`"),
         altitude_b: Altitude | None = Query(default=None, description="altura solo del club B; sin ella vale `altitude`"),
+        season_a: int | None = Query(default=None, description="temporada solo del club A; sin ella vale la de la ruta"),
+        season_b: int | None = Query(default=None, description="temporada solo del club B; sin ella vale la de la ruta (con otra temporada, A y B pueden ser el mismo club)"),
     ) -> dict[str, Any]:
         context_a = ((condition_a or condition).value, (altitude_a or altitude).value)
         context_b = ((condition_b or condition).value, (altitude_b or altitude).value)
-        return run(queries.compare_clubs, season, a, b, tournament.value, side.value, context_a, context_b)
+        first = season_a if season_a is not None else season
+        return run(queries.compare_clubs, first, a, b, tournament.value, side.value, context_a, context_b, season_b if season_b is not None else season)
 
     @app.get("/v1/seasons/{season}/title-odds")
     def title_odds(season: int) -> dict[str, Any]:
@@ -316,6 +319,29 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     @app.get("/v1/teams/{team_id}/seasons/{season}/match-table")
     def team_match_table(team_id: int, season: int) -> dict[str, Any]:
         return run(queries.team_match_table, team_id, season)
+
+    @app.get("/v1/teams/{team_id}/compare-seasons")
+    def team_compare_seasons(
+        team_id: int,
+        target: str = Query(default="2026", max_length=40, description="temporada(s) a evaluar, separadas por coma"),
+        reference: str = Query(default="2023,2024,2025", max_length=40, description="temporadas de referencia, separadas por coma"),
+        n_boot: int = Query(default=4000, ge=200, le=20000),
+    ) -> dict[str, Any]:
+        try:
+            wanted, base = [int(token) for token in target.split(",") if token.strip()], [int(token) for token in reference.split(",") if token.strip()]
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail="target y reference deben ser años separados por coma") from exc
+        if not wanted or not base or set(wanted) & set(base):
+            raise HTTPException(status_code=422, detail="target y reference no pueden estar vacíos ni compartir temporadas")
+        return run(queries.team_compare_seasons, team_id, wanted, base, n_boot)
+
+    @app.get("/v1/teams/{team_id}/seasons/{season}/coaches")
+    def team_coaches(team_id: int, season: int) -> dict[str, Any]:
+        return run(queries.team_coaches, team_id, season)
+
+    @app.get("/v1/teams/{team_id}/seasons/{season}/goalkeepers")
+    def team_goalkeepers(team_id: int, season: int) -> dict[str, Any]:
+        return run(queries.team_goalkeepers, team_id, season)
 
     @app.get("/v1/teams/{team_id}/history")
     def team_history(team_id: int, tournament: Tournament = Tournament.acumulada) -> dict[str, Any]:

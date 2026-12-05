@@ -274,3 +274,86 @@ def test_a_home_club_against_a_high_club_playing_away_in_the_lowlands(tall: Test
     assert body["matches"] == {"a": 2, "b": 1}  # el 3 de visita en Alfa (llano) una vez; el 1, de local, dos
     assert possession["a"]["value"] == 60 and possession["b"]["value"] == 40
     assert body["note"]
+
+
+# ---- un club contra sí mismo en dos temporadas: season_a y season_b ----
+
+
+def test_the_same_club_can_be_compared_across_two_seasons(client: TestClient) -> None:
+    body = clubs(client, a=1, b=1, season_b=2025).json()
+
+    assert body["teams"]["a"]["name"] == "Alfa" and body["teams"]["b"]["name"] == "Alfa"
+    assert body["season"] == 2026 and body["seasons"] == {"a": 2026, "b": 2025}
+    assert body["matches"] == {"a": 2, "b": 2}
+    assert body["note"] and "temporada" in body["note"].lower()
+
+
+def test_without_season_b_or_with_the_same_season_the_response_is_byte_for_byte_the_old_one(client: TestClient) -> None:
+    legacy = clubs(client, a=1, b=2)
+    explicit = clubs(client, a=1, b=2, season_a=2026, season_b=2026)
+
+    assert legacy.status_code == explicit.status_code == 200
+    assert legacy.content == explicit.content
+    assert "seasons" not in legacy.json()
+
+
+def test_season_a_overrides_the_season_of_the_path(client: TestClient) -> None:
+    by_path = clubs(client, a=1, b=1, season_b=2025)
+    by_param = client.get("/v1/seasons/2025/compare/clubs", params={"a": 1, "b": 1, "season_a": 2026})
+
+    assert by_param.status_code == 200 and by_param.content == by_path.content
+
+
+def test_the_same_club_in_the_same_season_is_still_rejected(client: TestClient) -> None:
+    assert clubs(client, a=1, b=1, season_b=2026).status_code == 422
+    assert clubs(client, a=1, b=1, season_a=2025, season_b=2025).status_code == 422
+
+
+def test_cross_season_requests_reject_unknown_seasons_clubs_and_tournaments(client: TestClient) -> None:
+    assert clubs(client, a=1, b=1, season_b=1999).status_code == 404  # sin partidos en 1999
+    assert clubs(client, a=1, b=999, season_b=2025).status_code == 404
+    assert clubs(client, a=1, b=1, season_b=2025, tournament="Verano").status_code == 422
+    assert clubs(client, a=1, b=1, season_b="dosmil").status_code == 422
+
+
+@pytest.fixture(scope="module")
+def seasons_apart(world, tmp_path_factory: pytest.TempPathFactory) -> TestClient:
+    """El mismo mundo, pero en 2025 la posesión es diez puntos menor (50 % el local y 30 % el visitante) y Delta no jugó."""
+    release = next((world["out"] / "releases").iterdir())
+    copy = tmp_path_factory.mktemp("api_compare_seasons") / "web"
+    shutil.copytree(release, copy)
+    values = pd.read_parquet(copy / "team_stat_values.parquet")
+    changed = (values["season"] == 2025) & (values["key"] == "ballPossession")
+    values.loc[changed, "value"] = values.loc[changed, "value"] - 10
+    values.to_parquet(copy / "team_stat_values.parquet", index=False)
+    matches = pd.read_parquet(copy / "matches.parquet")
+    matches = matches[~((matches["season"] == 2025) & ((matches["home_id"] == 4) | (matches["away_id"] == 4)))]
+    matches.to_parquet(copy / "matches.parquet", index=False)
+    return TestClient(create_app(bundle_dir=copy, images_dir=world["images"]))
+
+
+def test_each_side_is_measured_against_the_league_of_its_own_season(seasons_apart: TestClient) -> None:
+    cross = metrics(clubs(seasons_apart, a=1, b=1, season_b=2025).json())
+    now = metrics(clubs(seasons_apart, a=1, b=2).json())
+    then = metrics(seasons_apart.get("/v1/seasons/2025/compare/clubs", params={"a": 1, "b": 2}).json())
+
+    assert cross["ballPossession"]["a"]["value"] == 60 and cross["ballPossession"]["b"]["value"] == 50
+    for key, metric in cross.items():
+        assert metric["a"] == now[key]["a"], key  # Alfa 2026, frente a la liga de 2026
+        assert metric["b"] == then[key]["a"], key  # Alfa 2025, frente a la liga de 2025
+    assert cross["ballPossession"]["league"] == now["ballPossession"]["league"]  # los campos de siempre son los del lado A
+
+
+def test_different_clubs_in_different_seasons(seasons_apart: TestClient) -> None:
+    body = clubs(seasons_apart, a=1, b=2, season_b=2025).json()
+    then = seasons_apart.get("/v1/seasons/2025/compare/clubs", params={"a": 3, "b": 2}).json()
+
+    assert body["seasons"] == {"a": 2026, "b": 2025} and body["teams"]["b"]["name"] == "Beta"
+    assert body["matches"]["b"] == then["matches"]["b"]
+    assert metrics(body)["ballPossession"]["b"] == metrics(then)["ballPossession"]["b"]
+
+
+def test_a_club_that_did_not_play_that_season_is_not_found(seasons_apart: TestClient) -> None:
+    response = clubs(seasons_apart, a=4, b=4, season_b=2025)
+
+    assert response.status_code == 404 and "2025" in response.json()["detail"]

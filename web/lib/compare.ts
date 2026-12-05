@@ -3,7 +3,7 @@ import { number } from "@/lib/format";
 import { first, numberOf, type RawSearch } from "@/lib/players";
 import { href, type Params } from "@/lib/query";
 import { parseIds } from "@/lib/shortlist";
-import type { RadarAxis, RadarData } from "@/lib/types";
+import type { CompareClubsData, RadarAxis, RadarData } from "@/lib/types";
 
 export const TOURNAMENTS = ["Acumulada", "Apertura", "Clausura"];
 export const CONDITIONS = ["general", "local", "visita"];
@@ -12,9 +12,13 @@ export const MAX_COMPARED = 4; // lo que admite la API
 
 const HEIGHTS = ALTITUDES.map(([key]) => key as string);
 
-/** Cada club se mide en su propio contexto: condición (general, local, visita) y altura de la sede (todas, llano, altura). El torneo y lo que se mide son comunes. */
+/**
+ * Cada club se mide en su propio contexto: condición (general, local, visita) y altura de la sede (todas, llano, altura). El torneo y lo que se mide son comunes.
+ * `season` es la temporada del club A (y la de la página) y `seasonB` la del B: con temporadas distintas, A y B pueden ser el mismo club.
+ */
 export interface ClubView {
   season: number;
+  seasonB: number;
   a: number | null;
   b: number | null;
   tournament: string;
@@ -32,19 +36,32 @@ function positiveInt(value: string | undefined): number | null {
 
 const pick = (value: string | undefined, allowed: string[]): string | undefined => (value !== undefined && allowed.includes(value) ? value : undefined);
 
+/** Un lado de la URL: `2305@2024` (club y temporada) o `2305` (solo el club). Una temporada inválida se ignora; un club inválido anula el lado entero. */
+export function parseClubRef(raw: string | undefined): { id: number | null; season: number | null } {
+  const parts = (raw ?? "").split("@").map((part) => part.trim());
+  const id = parts.length <= 2 ? positiveInt(parts[0]) : null;
+  if (id === null) return { id: null, season: null };
+  return { id, season: parts.length === 2 ? positiveInt(parts[1]) : null };
+}
+
 /**
  * Filtros del comparador de clubes a partir de la URL; un valor inválido vuelve al valor por defecto.
  * `cond` y `altura` valen para los dos clubes (los enlaces antiguos siguen funcionando); `cond_a`, `cond_b`, `altura_a` y `altura_b` los anulan en cada club.
+ * `a=2305@2024&b=2305@2026` pone cada club en su temporada; un lado sin `@` usa `season` (o la temporada por defecto).
  */
 export function parseClubView(search: RawSearch, season: number): ClubView {
   const tournament = first(search.torneo) ?? "";
   const side = first(search.lado) ?? "";
   const condition = pick(first(search.cond), CONDITIONS) ?? "general";
   const height = pick(first(search.altura), HEIGHTS) ?? "todas";
+  const base = positiveInt(first(search.season)) ?? season;
+  const refA = parseClubRef(first(search.a));
+  const refB = parseClubRef(first(search.b));
   return {
-    season: positiveInt(first(search.season)) ?? season,
-    a: positiveInt(first(search.a)),
-    b: positiveInt(first(search.b)),
+    season: refA.season ?? base,
+    seasonB: refB.season ?? base,
+    a: refA.id,
+    b: refB.id,
     tournament: TOURNAMENTS.includes(tournament) ? tournament : "Acumulada",
     side: SIDES.includes(side) ? side : "favor",
     condA: pick(first(search.cond_a), CONDITIONS) ?? condition,
@@ -54,15 +71,25 @@ export function parseClubView(search: RawSearch, season: number): ClubView {
   };
 }
 
-/** Parámetros de la URL del comparador de clubes; los valores por defecto se omiten (la temporada y los clubes siempre van) y, si los dos clubes comparten contexto, va la forma corta. */
+/** El lado A y el B están en temporadas distintas. */
+export const crossSeason = (view: ClubView): boolean => view.season !== view.seasonB;
+
+/** Valor de un club en la URL o en el selector: `2305@2024` entre temporadas, `2305` en una sola (la forma antigua). */
+export const clubOption = (id: number, season: number, cross: boolean): string => (cross ? `${id}@${season}` : String(id));
+
+/**
+ * Parámetros de la URL del comparador de clubes; los valores por defecto se omiten (la temporada y los clubes siempre van) y, si los dos clubes comparten contexto, va la forma corta.
+ * Con la misma temporada en los dos lados la URL es la de siempre; con temporadas distintas cada club va como `club@temporada`.
+ */
 export function clubParams(view: ClubView): Params {
   const sameCondition = view.condA === view.condB;
   const sameHeight = view.altA === view.altB;
   const keep = (value: string, standard: string) => (value === standard ? undefined : value);
+  const cross = crossSeason(view);
   return {
     season: view.season,
-    a: view.a ?? undefined,
-    b: view.b ?? undefined,
+    a: view.a !== null ? (cross ? clubOption(view.a, view.season, true) : view.a) : undefined,
+    b: view.b !== null ? (cross ? clubOption(view.b, view.seasonB, true) : view.b) : undefined,
     torneo: view.tournament === "Acumulada" ? undefined : view.tournament,
     cond: sameCondition ? keep(view.condA, "general") : undefined,
     cond_a: sameCondition ? undefined : keep(view.condA, "general"),
@@ -72,6 +99,31 @@ export function clubParams(view: ClubView): Params {
     altura_b: sameHeight ? undefined : keep(view.altB, "todas"),
     lado: view.side === "favor" ? undefined : view.side,
   };
+}
+
+/** El nombre de un lado: con la temporada cuando los lados están en temporadas distintas («Universitario 2024»). */
+export const sideName = (name: string, season: number, cross: boolean): string => (cross ? `${name} ${season}` : name);
+
+/** «Universitario 2024 vs Universitario 2026», o «Universitario vs Alianza Lima» si los dos están en la misma temporada. */
+export function duelTitle(nameA: string, seasonA: number, nameB: string, seasonB: number): string {
+  const cross = seasonA !== seasonB;
+  return `${sideName(nameA, seasonA, cross)} vs ${sideName(nameB, seasonB, cross)}`;
+}
+
+/** Por qué el lado B no lleva el color de su club: el mismo club en dos temporadas, o un rival de color parecido. */
+export const swapNote = (sameClub: boolean): string => `Color distinto al de su club para ${sameClub ? "distinguir las dos temporadas" : "no confundirlo con el rival"}`;
+
+/** La temporada que se propone para comparar un club consigo mismo: la anterior más cercana o, si no hay, la siguiente más cercana. */
+export function otherSeason(seasons: number[], season: number): number | null {
+  const before = seasons.filter((item) => item < season).sort((x, y) => y - x);
+  const after = seasons.filter((item) => item > season).sort((x, y) => x - y);
+  return before[0] ?? after[0] ?? null;
+}
+
+/** Cada lado tiene su propio promedio de liga: los contextos difieren o los lados están en temporadas distintas. */
+export function perSideLeague(data: Pick<CompareClubsData, "contexts" | "seasons">): boolean {
+  const { a, b } = data.contexts;
+  return a.condition !== b.condition || a.altitude !== b.altitude || (data.seasons !== undefined && data.seasons.a !== data.seasons.b);
 }
 
 /** El contexto de un club dicho en pocas palabras: «De local», «De visita · sedes de llano», «Todos sus partidos». */

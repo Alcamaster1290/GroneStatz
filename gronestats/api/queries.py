@@ -397,6 +397,7 @@ def league_table(
         for position, team in enumerate(ranked, start=1):
             results[team]["pos"] = position
 
+    levels = _season_levels(release, season)
     rows = []
     for team_id, result in results.items():
         games = result["pj"]
@@ -410,7 +411,7 @@ def league_table(
             "n_stats": int(n_stats.get(team_id, 0)),
         }
         team = release.team(team_id) or {}
-        rows.append({**row, **{key: team.get(key) for key in ("name", "color", "crest", "level")}})
+        rows.append({**row, **{key: team.get(key) for key in ("name", "color", "crest")}, "level": levels.get(team_id)})
     descending = order == "desc"
     rows.sort(key=lambda item: (item[sort] is None, -(item[sort] or 0) if descending else (item[sort] or 0), item["pos"]))
     return {
@@ -476,6 +477,11 @@ def _league_note(condition: str, altitude: str, unknown_altitude: int) -> str | 
     return " ".join(parts)
 
 
+def _season_levels(release: Release, season: int) -> dict[int, str]:
+    """Nivel de cada club en la temporada (por su puesto en la acumulada de ese año), no el nivel fijo de referencia de ``teams.level``."""
+    return {int(row.team_id): row.level for row in release.q("SELECT team_id, level FROM team_level WHERE season = ?", [season]).itertuples()}
+
+
 def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
     team = release.team(team_id)
     if team is None:
@@ -497,6 +503,7 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
         (int(row.match_id), int(row.team_id)): (int(row.yellow), int(row.red))
         for row in release.q("SELECT c.match_id, c.team_id, c.yellow, c.red FROM team_cards c JOIN matches m ON m.match_id = c.match_id WHERE c.season = ? AND (m.home_id = ? OR m.away_id = ?)", [season, team_id, team_id]).itertuples()
     }
+    season_levels = _season_levels(release, season)
     after: dict[int, float] = {}
     before: dict[int, float] = {}
     for _, group in release.q("SELECT tournament, match_id, k, p_title FROM title_probability WHERE season = ? AND team_id = ? ORDER BY tournament, k", [season, team_id]).groupby("tournament"):
@@ -524,7 +531,7 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
                 "date": _iso(row.date),
                 "status": _py(row.status),
                 "is_home": is_home,
-                "rival": release.team(rival_id),
+                "rival": {**rival, "level": season_levels.get(rival_id)} if (rival := release.team(rival_id)) else None,
                 "estadio": _py(row.estadio),
                 "ciudad": _py(row.ciudad),
                 "altitude_m": altitude,
@@ -546,7 +553,7 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
             }
         )
     return {
-        "release_id": release.release_id, "team": team, "season": season, "base_altitude_m": base_altitude, "tournaments": grouped,
+        "release_id": release.release_id, "team": team, "season": season, "team_level": season_levels.get(team_id), "base_altitude_m": base_altitude, "tournaments": grouped,
         "altitude": {"cuts": {"llano_max_m": elevation.LLANO_MAX_M, "altura_min_m": elevation.ALTURA_MIN_M}, "base_band": elevation.band(base_altitude), "tournaments": _altitude_splits(grouped)},
         "contexts": {"tournaments": _context_splits(grouped)},
     }
@@ -595,6 +602,75 @@ def team_match_table(release: Release, team_id: int, season: int) -> dict[str, A
         raise NotFound(f"no existe el equipo {team_id}")
     frame = release.q("SELECT * FROM team_match WHERE team_id = ? AND season = ? ORDER BY date, match_id", [team_id, season])
     return {"release_id": release.release_id, "team": team, "season": season, "matches": records(frame)}
+
+
+def _plain(value: Any) -> Any:
+    """Estructura JSON: los NaN pasan a ``None`` y los tipos de numpy a los de Python."""
+    if isinstance(value, dict):
+        return {str(key): _plain(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_plain(item) for item in value]
+    if isinstance(value, pd.DataFrame):
+        return records(value)
+    if hasattr(value, "item") and not isinstance(value, (str, bytes)):
+        value = value.item()
+    return None if isinstance(value, float) and value != value else value
+
+
+def team_compare_seasons(release: Release, team_id: int, target: list[int], reference: list[int], n_boot: int) -> dict[str, Any]:
+    """¿Jugó peor el equipo en ``target`` que en ``reference``? Aplica el método fijo de ``analysis.season_compare`` sobre ``team_match`` (diferencia de gol primero, intervalos del 95 %,
+    descomposición de los goles en contra en tres partes, puntos esperados) y devuelve el veredicto con su informe en Markdown."""
+    from dataclasses import asdict
+
+    from gronestats.analysis.season_compare import compare_seasons, render_markdown
+
+    team = release.team(team_id)
+    if team is None:
+        raise NotFound(f"no existe el equipo {team_id}")
+    frame = release.q("SELECT * FROM team_match WHERE team_id = ?", [team_id])
+    for label, years in (("objetivo", target), ("referencia", reference)):
+        missing = [year for year in years if not (frame["season"] == year).any()]
+        if missing:
+            raise NotFound(f"el equipo {team_id} no jugó la temporada {missing[0]} ({label})")
+    all_matches = release.q("SELECT * FROM team_match")
+    result = compare_seasons(all_matches, team_id, tuple(target), tuple(reference), n_boot=n_boot)
+    body = {key: value for key, value in asdict(result).items() if key not in ("n_boot", "seed")}
+    return {"release_id": release.release_id, "team": team, **_plain(body), "markdown": render_markdown(result)}
+
+
+def team_coaches(release: Release, team_id: int, season: int) -> dict[str, Any]:
+    """Las cifras del equipo en la temporada repartidas por entrenador (fase regular): partidos, puntos, goles y xG a favor y en contra. ``without_coach`` son los partidos sin técnico cruzado
+    (fichas ausentes: están declarados en ``known_gaps``); ``final_matches`` son los de fase final que dirigió cada uno y no entran en las medias."""
+    team = release.team(team_id)
+    if team is None:
+        raise NotFound(f"no existe el equipo {team_id}")
+    rows = release.q(
+        "SELECT t.match_id, t.date, t.points, t.gf, t.ga, t.xg, t.xga, t.clean_sheet, c.coach_key, k.name FROM team_match t "
+        "LEFT JOIN coach_matches c ON c.match_id = t.match_id AND c.team_id = t.team_id LEFT JOIN coaches k ON k.coach_key = c.coach_key WHERE t.team_id = ? AND t.season = ? ORDER BY t.date",
+        [team_id, season],
+    )
+    finals = release.q("SELECT coach_key, COUNT(*) AS n FROM coach_matches WHERE team_id = ? AND season = ? AND match_id NOT IN (SELECT match_id FROM team_match WHERE season = ?) GROUP BY 1", [team_id, season, season])
+    final_count = {row.coach_key: int(row.n) for row in finals.itertuples()}
+    entries = []
+    for key, group in rows[rows["coach_key"].notna()].groupby("coach_key", sort=False):
+        entries.append(
+            {
+                "coach_key": key, "name": group["name"].iloc[0], "matches": int(len(group)), "points_per_match": float(group["points"].mean()), "gf_per_match": float(group["gf"].mean()), "ga_per_match": float(group["ga"].mean()),
+                "xg_per_match": None if group["xg"].isna().all() else float(group["xg"].mean()), "xga_per_match": None if group["xga"].isna().all() else float(group["xga"].mean()),
+                "clean_sheet_rate": float(group["clean_sheet"].astype(float).mean()), "first_date": group["date"].min().isoformat(), "last_date": group["date"].max().isoformat(), "final_matches": final_count.get(key, 0),
+            }
+        )
+    entries.sort(key=lambda entry: entry["first_date"])
+    return {"release_id": release.release_id, "team": team, "season": season, "coaches": entries, "without_coach": int(rows["coach_key"].isna().sum())}
+
+
+def team_goalkeepers(release: Release, team_id: int, season: int) -> dict[str, Any]:
+    """Los arqueros del equipo en la temporada con sus paradas con y sin penales (``goalkeeper_season``). Solo cuentan los partidos con un único arquero de 90 minutos o más: ``excluded_matches`` son los demás."""
+    team = release.team(team_id)
+    if team is None:
+        raise NotFound(f"no existe el equipo {team_id}")
+    frame = release.q("SELECT g.*, p.name FROM goalkeeper_season g LEFT JOIN players p ON p.player_id = g.player_id WHERE g.team_id = ? AND g.season = ? ORDER BY g.minutes DESC", [team_id, season])
+    return {"release_id": release.release_id, "team": team, "season": season, "goalkeepers": records(frame)}
 
 
 def _altitude_splits(grouped: dict[str, list[dict[str, Any]]]) -> dict[str, dict[str, Any]]:
@@ -1520,20 +1596,8 @@ def _club_stats(rows: pd.DataFrame, context: ClubContext, side: str) -> tuple[di
     return found, matches
 
 
-def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tournament: str, side: str, context_a: ClubContext, context_b: ClubContext) -> dict[str, Any]:
-    """Dos clubes frente a frente con las estadísticas de equipo de la temporada (promedio por partido, o porcentaje agregado), el puesto de cada uno entre
-    los clubes de la liga y el promedio de la liga. ``side`` «favor» es lo que hace el club; «contra», lo que le hacen sus rivales (se invierte qué es mejor).
-
-    Cada club se mide en su propio contexto (condición y altura de la sede): el puesto y el promedio de liga de cada lado son frente a los clubes que jugaron en ese mismo
-    contexto, así que se puede comparar, por ejemplo, un club de local con otro de visita en el llano."""
-    if team_a == team_b:
-        raise Invalid("elige dos clubes distintos")
-    in_season = {int(value) for value in release.q("SELECT home_id AS t FROM matches WHERE season = ? UNION SELECT away_id FROM matches WHERE season = ?", [season, season])["t"]}
-    if not in_season:
-        raise NotFound(f"no hay partidos de {season}")
-    for team_id in (team_a, team_b):
-        if team_id not in in_season:
-            raise NotFound(f"el equipo {team_id} no jugó la temporada {season}")
+def _club_season_rows(release: Release, season: int, tournament: str, side: str) -> pd.DataFrame:
+    """Las estadísticas de equipo de una temporada, una fila por (partido, club, clave), con el club que se mide según ``side`` y si jugó de local."""
     rows = release.q(
         "SELECT v.match_id, v.team_id, v.key, v.value, v.total, m.tournament, m.home_id, m.away_id, ven.altitud_msnm AS altitude_m "
         "FROM team_stat_values v JOIN matches m ON m.match_id = v.match_id "
@@ -1545,10 +1609,32 @@ def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tourn
         rows = rows[rows["tournament"] == tournament]
     opponent = rows["away_id"].where(rows["team_id"] == rows["home_id"], rows["home_id"])
     club = rows["team_id"] if side == "favor" else opponent
-    rows = rows.assign(club_id=club, at_home=club == rows["home_id"])
-    results = {context: _club_stats(rows, context, side) for context in {context_a, context_b}}
-    stats_a, matches_a = results[context_a]
-    stats_b, matches_b = results[context_b]
+    return rows.assign(club_id=club, at_home=club == rows["home_id"])
+
+
+def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tournament: str, side: str, context_a: ClubContext, context_b: ClubContext, season_b: int | None = None) -> dict[str, Any]:
+    """Dos clubes frente a frente con las estadísticas de equipo de la temporada (promedio por partido, o porcentaje agregado), el puesto de cada uno entre
+    los clubes de la liga y el promedio de la liga. ``side`` «favor» es lo que hace el club; «contra», lo que le hacen sus rivales (se invierte qué es mejor).
+
+    Cada club se mide en su propio contexto (condición y altura de la sede): el puesto y el promedio de liga de cada lado son frente a los clubes que jugaron en ese mismo
+    contexto, así que se puede comparar, por ejemplo, un club de local con otro de visita en el llano.
+
+    ``season`` es la temporada del club A y ``season_b`` la del B (por omisión, la misma). Con temporadas distintas cada lado se mide frente a la liga de la suya,
+    A y B pueden ser el mismo club y la respuesta añade ``seasons``; con la misma, la respuesta es la de siempre."""
+    season_a = season
+    season_b = season if season_b is None else season_b
+    if team_a == team_b and season_a == season_b:
+        raise Invalid("elige dos clubes distintos, o el mismo club en dos temporadas")
+    for team_id, year in ((team_a, season_a), (team_b, season_b)):
+        in_season = {int(value) for value in release.q("SELECT home_id AS t FROM matches WHERE season = ? UNION SELECT away_id FROM matches WHERE season = ?", [year, year])["t"]}
+        if not in_season:
+            raise NotFound(f"no hay partidos de {year}")
+        if team_id not in in_season:
+            raise NotFound(f"el equipo {team_id} no jugó la temporada {year}")
+    rows = {year: _club_season_rows(release, year, tournament, side) for year in {season_a, season_b}}
+    results = {(year, context): _club_stats(rows[year], context, side) for year, context in {(season_a, context_a), (season_b, context_b)}}
+    stats_a, matches_a = results[(season_a, context_a)]
+    stats_b, matches_b = results[(season_b, context_b)]
 
     def cell(team_id: int, found: tuple[pd.Series, pd.Series, pd.Series] | None) -> dict[str, Any]:
         if found is None:
@@ -1582,8 +1668,10 @@ def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tourn
         notes.append("Lo que hacen los rivales contra cada club (los tiros que recibe, la posesión que cede…): para el club, menos suele ser mejor; en lo negativo (faltas o tarjetas del rival) es al revés.")
     if context_a != context_b:
         notes.append("Cada club se mide en su contexto (condición y altura de la sede): el puesto (#) y el promedio de liga de cada lado son frente a los clubes que jugaron en ese mismo contexto.")
-    return {
-        "release_id": release.release_id, "season": season, "tournament": tournament, "condition": context_a[0], "side": side,
+    if season_a != season_b:
+        notes.append(f"Cada lado se mide frente a la liga de su temporada ({season_a} y {season_b}): el puesto (#) y el promedio de liga de cada lado son de esa temporada.")
+    body = {
+        "release_id": release.release_id, "season": season_a, "tournament": tournament, "condition": context_a[0], "side": side,
         "contexts": {"a": {"condition": context_a[0], "altitude": context_a[1]}, "b": {"condition": context_b[0], "altitude": context_b[1]}},
         "teams": {"a": ref(team_a), "b": ref(team_b)},
         "matches": {"a": int(matches_a.get(team_a, 0)), "b": int(matches_b.get(team_b, 0))},
@@ -1591,6 +1679,9 @@ def compare_clubs(release: Release, season: int, team_a: int, team_b: int, tourn
         "unavailable": unavailable,
         "note": " ".join(notes) or None,
     }
+    if season_a != season_b:  # solo entre temporadas: con una sola, la respuesta es la de siempre
+        body["seasons"] = {"a": season_a, "b": season_b}
+    return body
 
 
 def compare_players(release: Release, season: int, ids: list[int]) -> dict[str, Any]:

@@ -1,4 +1,4 @@
-import { metricText, sideShare, winner } from "@/lib/compare";
+import { metricText, perSideLeague, sideShare, winner } from "@/lib/compare";
 import type { ClubCell, ClubMetric, CompareClubsData } from "@/lib/types";
 
 /** Los colores de los dos clubes (A, B): el del Excel base de cada uno o, si se confundían, el de respaldo que asignó `assignColors`. */
@@ -42,7 +42,7 @@ function Row({ metric, matches, differ, colors }: { metric: ClubMetric; matches:
             ) : null}
           </span>
           {differ ? (
-            <p className="num mt-0.5 flex items-center justify-center gap-1.5 text-xs text-muted" title="Promedio de la liga en el contexto de cada club">
+            <p className="num mt-0.5 flex items-center justify-center gap-1.5 text-xs text-muted" title="Promedio de la liga en el contexto y la temporada de cada club">
               Liga:
               <span aria-hidden className="inline-block h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: colors[0], boxShadow: RING }} />
               {metricText(metric.a.league, metric.unit, metric.digits)}
@@ -61,7 +61,7 @@ function Row({ metric, matches, differ, colors }: { metric: ClubMetric; matches:
 
 /** Las estadísticas de dos clubes frente a frente, con barras de dos lados como en una transmisión. */
 export default function ClubDuel({ data, colors }: { data: CompareClubsData; colors: DuelColors }) {
-  const differ = data.contexts.a.condition !== data.contexts.b.condition || data.contexts.a.altitude !== data.contexts.b.altitude;
+  const differ = perSideLeague(data);
   return (
     <div className="lg:columns-2 lg:gap-x-12">
       {data.groups.map((group) => (

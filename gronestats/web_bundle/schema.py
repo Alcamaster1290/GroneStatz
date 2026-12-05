@@ -26,7 +26,9 @@ from dataclasses import dataclass
 # 1.11.0: shot_events gana la ubicación del tiro en la portería (``goal_mouth_y``, ``goal_mouth_z``) y player_pairs puede ganar columnas de la sinergia recalibrada. Cambios compatibles: solo añaden.
 # 1.12.0: se añade match_incidents (tarjetas, cambios y goles de SofaScore por partido, con minuto efectivo y equipo) y player_stints gana el valor ``sofascore`` en ``source`` (minuto exacto por incidentes, manda sobre la ficha) y la columna ``reds`` (rojas del jugador; ``yellows`` ya existía). Cambios compatibles: solo añaden.
 # 1.13.0: se añaden team_match (una fila por equipo y partido de la fase regular, con el espejo del rival, xG, xPts, penales, descanso y minutos según el marcador) y team_season (cada métrica de equipo con valor, puesto y z dentro de la liga de su temporada). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.13.0"
+# 1.14.0: se añade team_level (nivel de cada club en cada temporada según su puesto en la acumulada de esa temporada; ``teams.level`` queda como nivel de referencia). Cambios compatibles: solo añaden.
+# 1.15.0: se añaden coach_matches y coaches (entrenador de cada equipo y partido, de las fichas de DeChalaca, con alias de ortografía) y goalkeeper_season (paradas de los arqueros con y sin penales). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.15.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -61,6 +63,22 @@ TABLES: dict[str, TableSpec] = {
     "standings": TableSpec(
         ("season", "tournament", "round_number", "team_id", "pos", "pj", "pg", "pe", "pp", "gf", "gc", "dg", "pts"),
         ("season", "tournament", "round_number", "team_id"),
+    ),
+    # Nivel de cada club en cada temporada (Candidato, Competitivo, Promedio, Descenso) por su puesto en la acumulada de esa temporada, con los cortes de la liga de 18 (4/4/6/4) en proporción
+    # (``analysis.season_level``). ``basis`` es «final» o «parcial» (temporada en curso). ``teams.level`` es el nivel de referencia fijo (la acumulada de 2024), no el de cada año.
+    "team_level": TableSpec(("season", "team_id", "level", "final_pos", "basis"), ("season", "team_id")),
+    # Entrenador de cada equipo en cada partido (fase regular y final) con el cruce de las fichas de DeChalaca; ``match_rule`` es «fecha», «fecha_corrida» o «pareja_marcador». Un partido sin ficha o sin técnico no
+    # tiene fila y queda declarado en ``known_gaps`` (``kind`` = coach). ``coaches`` es el catálogo (``coach_key`` agrupa las variantes de ortografía).
+    "coach_matches": TableSpec(("season", "match_id", "team_id", "coach_key", "coach_name", "match_rule", "source_slug"), ("match_id", "team_id")),
+    "coaches": TableSpec(("coach_key", "name"), ("coach_key",)),
+    # Arqueros por temporada y equipo (``analysis.goalkeepers``): solo se atribuyen los tiros de los partidos en que el equipo usó un único arquero de 90 minutos o más; ``excluded_matches`` son los demás.
+    # ``save_pct`` incluye los penales y ``np_*`` los excluye; ``saves_provider`` son las paradas que registra el proveedor (pueden diferir de las de los tiros).
+    "goalkeeper_season": TableSpec(
+        (
+            "season", "player_id", "team_id", "matches", "minutes", "full_matches", "excluded_matches", "shots_on_target_against", "goals_against", "saves", "save_pct",
+            "np_shots_on_target_against", "np_goals_against", "np_saves", "np_save_pct", "pens_faced", "pens_saved", "pens_scored", "saves_provider",
+        ),
+        ("season", "player_id", "team_id"),
     ),
     "venues": TableSpec(("estadio", "ciudad", "altitud_msnm", "precision", "fuente"), ("estadio", "ciudad")),
     "model_runs": TableSpec(("model", "version", "trained_on", "params", "metrics"), ("model", "version")),

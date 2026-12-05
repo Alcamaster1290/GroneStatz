@@ -30,6 +30,9 @@ from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, se
 from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
 from gronestats.analysis.stints import reconcile, repair
 from gronestats.scrapers.dechalaca.mapping import bundle_aliases, load_aliases, match_to_bundle, norm_team
+from gronestats.analysis.coach_matches import coach_matches_table, coaches_table
+from gronestats.analysis.goalkeepers import goalkeeper_season_table
+from gronestats.analysis.season_level import season_levels
 from gronestats.analysis.team_tables import team_match_table, team_season_table
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
 from gronestats.analysis.teammates import heat_grids, pair_pieces, pair_table, team_results, xg_difference
@@ -749,6 +752,12 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, detailed), "team_cards")
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, detailed, tables["shot_events"]), "team_match_stats")
     tables["team_stat_values"] = _typed(build_team_stat_values(data_dir, seasons, detailed, tables["shot_events"]), "team_stat_values")
+    fichas = {season: pd.read_parquet(data_dir / str(season) / "dechalaca" / "curated" / "matches.parquet") for season in seasons if (data_dir / str(season) / "dechalaca" / "curated" / "matches.parquet").exists()}
+    coach_rows, coach_gaps = coach_matches_table(fichas, detailed, tables["teams"], team_aliases=load_aliases(reference_dir / STINT_ALIASES_FILE))
+    tables["coach_matches"], tables["coaches"] = _typed(coach_rows, "coach_matches"), _typed(coaches_table(coach_rows), "coaches")
+    tables["known_gaps"] = _typed(pd.concat([tables["known_gaps"], coach_gaps], ignore_index=True), "known_gaps")
+    tables["goalkeeper_season"] = _typed(goalkeeper_season_table(tables["player_match"], tables["shot_events"], detailed), "goalkeeper_season")
+    tables["team_level"] = _typed(season_levels(tables["standings"], matches), "team_level")
     tables["team_match"] = _typed(team_match_table(matches, tables["shot_events"], tables["team_match_stats"]), "team_match")
     tables["team_season"] = _typed(team_season_table(tables["team_match"]), "team_season")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))

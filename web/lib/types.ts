@@ -233,6 +233,8 @@ export interface TeamMatches {
   release_id: string;
   team: Team;
   season: number;
+  /** Nivel del club en esa temporada (por su puesto en la acumulada), no el de referencia de `team.level`. */
+  team_level?: string | null;
   base_altitude_m?: number | null;
   tournaments: Record<string, StripMatch[]>;
   altitude?: TeamAltitude;
@@ -849,6 +851,8 @@ export interface CompareClubsData {
   groups: { group: string; metrics: ClubMetric[] }[];
   unavailable: string[];
   note: string | null;
+  /** Solo entre temporadas (`season_b` distinto): la temporada de cada lado. Sin el campo, los dos lados son de `season`. */
+  seasons?: { a: number; b: number };
 }
 
 export interface CompareCell {

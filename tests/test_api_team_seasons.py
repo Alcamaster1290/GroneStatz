@@ -55,3 +55,40 @@ def test_the_match_table_lists_each_played_match_of_the_season_with_the_mirror_f
     assert all(row["points"] == (3 if row["gf"] > row["ga"] else 1 if row["gf"] == row["ga"] else 0) for row in rows)
     assert [row["date"] for row in rows] == sorted(row["date"] for row in rows)
     assert client.get("/v1/teams/2/seasons/1999/match-table").json()["matches"] == []
+
+
+def test_the_rival_level_is_the_one_of_that_season_not_the_fixed_reference(client: TestClient) -> None:
+    for season in (2025, 2026):
+        page = client.get(f"/v1/teams/2/seasons/{season}/matches").json()
+        levels = {game["rival"]["team_id"]: game["rival"]["level"] for games in page["tournaments"].values() for game in games}
+        assert len(levels) > 0 and all(level in {"Candidato", "Competitivo", "Promedio", "Descenso"} for level in levels.values())  # los 4 clubes tienen nivel en cada temporada, también el sin nivel de referencia
+
+
+def test_the_coaches_of_a_season_split_the_team_figures_and_declare_the_matches_without_one(client: TestClient) -> None:
+    body = client.get("/v1/teams/1/seasons/2026/coaches").json()
+    assert body["team"]["name"] == "Alfa" and body["season"] == 2026
+    assert len(body["coaches"]) >= 1 and {"coach_key", "name", "matches", "points_per_match", "gf_per_match", "ga_per_match", "xga_per_match", "first_date", "last_date"} <= set(body["coaches"][0])
+    table = client.get("/v1/teams/1/seasons/2026/match-table").json()["matches"]
+    assert sum(entry["matches"] for entry in body["coaches"]) + body["without_coach"] == len(table)  # cada partido está con un técnico o declarado sin él
+    assert client.get("/v1/teams/999/seasons/2026/coaches").status_code == 404
+
+
+def test_the_goalkeepers_endpoint_answers_even_when_the_season_has_none(client: TestClient) -> None:
+    body = client.get("/v1/teams/1/seasons/2026/goalkeepers").json()
+    assert body["team"]["name"] == "Alfa" and isinstance(body["goalkeepers"], list)
+    assert client.get("/v1/teams/999/seasons/2026/goalkeepers").status_code == 404
+
+
+def test_compare_seasons_answers_the_verdict_with_the_fixed_method_in_one_call(client: TestClient) -> None:
+    body = client.get("/v1/teams/2/compare-seasons", params={"target": "2026", "reference": "2025", "n_boot": 500}).json()
+    assert body["team"]["name"] == "Beta" and body["target"] == [2026] and body["reference"] == [2025]
+    assert body["verdict"] in {"SÍ, peor", "NO, mejor", "EN PARTE", "sin diferencia distinguible"} and body["verdict_reason"]
+    assert {"gd", "points", "ga", "xga"} <= set(body["metrics"]) and {"diff", "ci_low", "ci_high"} <= set(body["metrics"]["gd"])
+    assert "markdown" in body and "# " in body["markdown"] and {"penalties", "npxga", "finishing"} <= set(body["ga_decomposition"])
+
+
+def test_compare_seasons_rejects_bad_input(client: TestClient) -> None:
+    assert client.get("/v1/teams/2/compare-seasons", params={"target": "x"}).status_code == 422
+    assert client.get("/v1/teams/2/compare-seasons", params={"target": "2026", "reference": "2026"}).status_code == 422  # el mismo año en los dos lados
+    assert client.get("/v1/teams/2/compare-seasons", params={"target": "1999", "reference": "2025"}).status_code == 404
+    assert client.get("/v1/teams/999/compare-seasons").status_code == 404

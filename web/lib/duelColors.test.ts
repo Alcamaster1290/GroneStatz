@@ -52,6 +52,13 @@ describe("assignColors", () => {
     ]);
   });
 
+  it("gives the same club in two seasons its own color on side A and a theme-aware fallback on side B", () => {
+    const [left, right] = assignColors(["#e6e879", "#e6e879"]);
+    expect(left).toEqual({ color: "#e6e879", swapped: false });
+    expect(right.swapped).toBe(true);
+    expect(right.color).toMatch(/^var\(--cmp-\d\)$/);
+  });
+
   it("returns one entry per input, in order", () => {
     expect(assignColors([])).toEqual([]);
     expect(assignColors(["#112548"])).toHaveLength(1);

@@ -44,3 +44,14 @@ def test_team_season_has_one_pool_per_season_and_tournament(tmp_path) -> None:
     season = pd.read_parquet(release / "team_season.parquet")
     pool = season[season["metric"] == "points_per_match"].groupby(["season", "tournament"])["pool"].first()
     assert (pool == 4).all() and set(season["tournament"]) == {"Apertura", "Clausura", "Acumulada"}
+
+
+def test_the_release_has_coaches_and_goalkeepers_with_the_contract_columns(tmp_path) -> None:
+    release = _release(tmp_path)
+    for name in ("coach_matches", "coaches", "goalkeeper_season", "team_level"):
+        frame = pd.read_parquet(release / f"{name}.parquet")
+        assert list(frame.columns) == list(TABLES[name].columns)
+    coach_matches, coaches = pd.read_parquet(release / "coach_matches.parquet"), pd.read_parquet(release / "coaches.parquet")
+    assert not coach_matches.duplicated(["match_id", "team_id"]).any() and set(coach_matches["coach_key"]) <= set(coaches["coach_key"])
+    known = pd.read_parquet(release / "known_gaps.parquet")
+    assert list(known.columns) == list(TABLES["known_gaps"].columns)

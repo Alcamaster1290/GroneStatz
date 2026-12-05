@@ -84,7 +84,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
             {team.name}
           </h1>
           <p className="mt-1 text-sm text-muted">
-            {team.level ? `Nivel ${team.level} · ` : ""}
+            {strip.team_level ? `Nivel ${strip.team_level} en ${season} · ` : ""}
             {team.stadium ?? "sin estadio"}
             {strip.base_altitude_m !== null && strip.base_altitude_m !== undefined ? ` · local a ${meters(strip.base_altitude_m)}` : ""}
           </p>

@@ -443,19 +443,13 @@ def test_title_odds_cover_each_tournament_and_the_accumulated_table_and_every_ro
     assert odds["round"].dtype.name == "Int64" and (odds["p_title"].between(0, 1)).all()
 
 
-def test_title_odds_points_are_the_match_points_and_the_sanction_does_not_touch_them(built) -> None:
+def test_title_odds_points_of_the_last_round_include_the_sanction_and_match_the_official_table(built) -> None:
     _, _, release = built
-    odds = _table(release, "title_odds")
-    matches = _table(release, "matches")
-    played = matches[(matches["season"] == 2026) & (matches["tournament"] == "Apertura") & matches["home_score"].notna()]
-    earned: dict[int, int] = {}
-    for row in played.itertuples():
-        home, away = (3, 0) if row.home_score > row.away_score else (1, 1) if row.home_score == row.away_score else (0, 3)
-        earned[row.home_id] = earned.get(row.home_id, 0) + home
-        earned[row.away_id] = earned.get(row.away_id, 0) + away
+    odds, standings = _table(release, "title_odds"), _table(release, "standings")
     final = odds[(odds["season"] == 2026) & (odds["tournament"] == "Apertura") & (odds["round"] == 3)].set_index("team_id")["points"]
+    official = standings[(standings["season"] == 2026) & (standings["tournament"] == "Apertura") & (standings["round_number"] == 3)].set_index("team_id")["pts"]
 
-    assert final.to_dict() == earned  # la sanción de -3 del equipo 4 está en la tabla oficial, no en los puntos de los partidos
+    assert final.to_dict() == official.to_dict()  # la sanción de -3 del equipo 4 se ve en la última fecha, igual que en la tabla oficial
 
 
 def test_the_manifest_counts_the_title_odds_rows(built) -> None:
