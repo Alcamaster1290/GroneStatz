@@ -217,9 +217,11 @@ def _estimate(row: dict[str, Any]) -> None:
 def repair(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
     """Corrige las filas de un equipo y partido que la ficha contradice por más de ``SEVERE`` minutos, con tres patrones y un resto. Devuelve ``(filas, correcciones)``.
 
-    1. **Intercambio:** la ficha pone la salida a un jugador y SofaScore dice que salió otro (el titular sin salida cuyos minutos coinciden): la salida pasa a quien salió.
+    1. **Intercambio:** la ficha pone la salida a un jugador y SofaScore dice que salió otro (el titular sin salida cuyos minutos coinciden, ±3): la salida pasa a quien salió.
+       Solo entre una pareja única: si dos titulares caben en la misma salida, o dos salidas en el mismo titular, no se toca.
     2. **Salida omitida:** titular sin ``min_sale`` y con menos de ``LATE_EXIT`` minutos: salió al cumplirlos (estimado).
-    3. **Roja inconsistente:** su minuto no cuadra con los minutos del jugador (es de otro con el mismo nombre): no se usa y la salida se estima.
+    3. **Roja inconsistente:** su minuto no cuadra con los minutos del jugador (es de otro con el mismo nombre): no se usa y la salida se estima. Una roja en el
+       descuento (90' o más) a quien jugó hasta el final sí cuadra: SofaScore no cuenta el tiempo añadido en los minutos.
     4. **Resto:** una fila exacta que sigue más de ``SEVERE`` minutos desfasada se degrada a estimada; nunca se publica un tramo que contradice así a SofaScore.
     Los desfases menores no se tocan (siguen marcados ``review``)."""
     rows = frame.to_dict("records")
@@ -229,19 +231,30 @@ def repair(frame: pd.DataFrame) -> tuple[pd.DataFrame, list[dict[str, Any]]]:
         fixes.append({"player_id": int(row["player_id"]), "motivo": motivo})
 
     exact = lambda r: r["source"] == "dechalaca" and r["review"]  # noqa: E731
+    def red_in_added_time(row: dict[str, Any]) -> bool:  # roja del 90' en adelante (90+x) a quien SofaScore deja en cancha hasta el final: cuadra aunque los minutos no lleguen al descuento
+        return row["minute_out"] >= MATCH_MINUTES and row["minute_in"] + row["minutes"] >= MATCH_MINUTES - MINUTES_TOLERANCE
+
     for row in rows:  # 3. rojas que no cuadran
-        if exact(row) and row["exit_reason"] == "expulsion" and abs(_gap(row)) > RED_TOLERANCE:
+        if exact(row) and row["exit_reason"] == "expulsion" and abs(_gap(row)) > RED_TOLERANCE and not red_in_added_time(row):
             _estimate(row)
             note(row, "roja inconsistente")
-    for target in rows:  # 1. intercambio
-        if not (exact(target) and target["is_starter"] is True and not _has(target["minute_out"]) and target["minutes"] < LATE_EXIT):
-            continue
-        donors = [
+    # 1. intercambio: las parejas se buscan antes de tocar nada y solo se corrige la que no tiene competidores por ningún lado (dos titulares para una salida, o dos salidas para un titular, no se adivinan)
+    targets = [row for row in rows if exact(row) and row["is_starter"] is True and not _has(row["minute_out"]) and row["minutes"] < LATE_EXIT]
+    donors_of = {
+        id(target): [
             other for other in rows
             if other is not target and exact(other) and _has(other["minute_out"]) and other["exit_reason"] != "expulsion"
             and abs(other["minute_out"] - target["minutes"]) <= 3 and abs(_gap(other)) > MINUTES_TOLERANCE
         ]
-        if len(donors) != 1:
+        for target in targets
+    }
+    claims: dict[int, int] = {}
+    for donors in donors_of.values():
+        for donor in donors:
+            claims[id(donor)] = claims.get(id(donor), 0) + 1
+    for target in targets:
+        donors = donors_of[id(target)]
+        if len(donors) != 1 or claims[id(donors[0])] != 1:
             continue
         donor = donors[0]
         target.update(minute_out=donor["minute_out"], exit_reason="cambio")

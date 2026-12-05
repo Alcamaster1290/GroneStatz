@@ -776,6 +776,10 @@ export interface ScoutingMetric {
   value: number;
   percentile: number | null;
   pool: number | null;
+  /** Puesto entre los de su posición y temporada (1 = el mejor, también donde menos es mejor); `null` sin percentil. */
+  rank: number | null;
+  /** Media de la métrica en ese grupo, con las mismas unidades que `value`. */
+  pool_mean: number | null;
   lower_is_better: boolean;
 }
 

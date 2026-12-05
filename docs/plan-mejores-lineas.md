@@ -1,0 +1,72 @@
+# Plan: mejores duplas de centrales, tríos de mediocampistas y duplas de delanteros
+
+Escrito el 2026-12-05. Pide Alvaro, con una infografía de referencia («Mejores parejas de centrales»: 1.º-10.º por goles recibidos por partido, con PJ juntos, % sin recibir gol y % de victorias, mínimo 30 partidos juntos). Este documento fija qué se puede medir con honestidad con los datos que hay, qué construir y en qué orden. No ejecuta nada.
+
+## 1. Qué dicen los datos (medido en el release, titulares 2022-2026)
+
+Se cuenta cuántas combinaciones de titulares de un mismo equipo comparten al menos N partidos de inicio. La posición sale de `player_match.position` (D, M, F); la de defensa incluye laterales, así que el recuento de duplas de «centrales» está **sobrestimado** hasta separar a los centrales (ver §3).
+
+| Línea | ≥30 partidos juntos | ≥20 | ≥15 | ≥10 |
+|---|---|---|---|---|
+| Duplas de defensas (D, D) | 80 | 256 | 407 | 685 |
+| Tríos de medios (M, M, M) | 26 | 105 | 216 | 548 |
+| Duplas de delanteros (F, F) | **4** | 16 | 30 | 61 |
+| Tríos de delanteros (F, F, F) | **0** | 0 | 2 | 3 |
+
+Consecuencias, sin maquillar:
+- **Centrales:** la infografía de referencia es viable con mínimo 30 partidos (un campeonato de 34 fechas más playoffs); la liga mexicana de la imagen usa 11 años de datos y aquí hay 5.
+- **Mediocampistas:** viable con 30 en una lista corta (26) o con 20 en una más útil (105). Se propone 20 y mostrar los PJ de cada trío.
+- **Delanteros:** el trío no es viable (ninguno llega a 15 partidos). La **dupla** solo con 15 (30 combinaciones). Se propone dupla de delanteros con mínimo 15 y **no publicar tríos de delanteros**; si más adelante hay más temporadas, se reabre.
+
+## 2. Qué se mide en cada línea
+
+Una infografía de ranking necesita **una** métrica ordenadora y otras de contexto, siempre con el mismo método y el tamaño de la muestra a la vista.
+
+| Línea | Métrica que ordena | Contexto que se muestra |
+|---|---|---|
+| Centrales (dupla) | goles recibidos por partido (menos es mejor) | PJ juntos, % sin recibir gol, % de victorias, xGA por partido |
+| Mediocampistas (trío) | puntos por partido (más es mejor) | PJ juntos, diferencia de gol y xGD por partido, % de victorias |
+| Delanteros (dupla) | goles a favor por partido del equipo con ambos | PJ juntos, xG por partido, % de victorias |
+
+Solo se cuenta el partido en que **todos los integrantes empezaron juntos** (titulares) y jugaron al menos la primera parte; el resultado es el del equipo en ese partido (fase regular, como `team_match`). Es la misma convención de la infografía («pareja que inició junta»).
+
+### Lo que estas cifras NO son
+Un equipo con buen arco y buenos laterales hace buenos a sus centrales. Un ranking de duplas por goles recibidos mide **al equipo con esa dupla**, no a la dupla. Tres salvaguardas, fijas desde el diseño:
+1. **Contraste con el propio equipo:** junto a cada dupla se muestra el mismo indicador del equipo en los partidos **sin** esa dupla (la comparación con y sin ya existe en `analysis/teammates.py`: reutilizarla). Si la dupla no mejora al equipo, se ve.
+2. **Intervalo y encogimiento:** goles recibidos por partido con su IC95 (bootstrap por partido) y ordenar por el valor encogido hacia la media de la liga, como `shrunk_difference` (`n/(n+SHRINK)`); con 30 partidos el orden de los puestos 3 a 8 casi nunca es distinguible, y la infografía lo debe decir.
+3. **Rótulo:** «asociación, no causa», igual que en el resto de la web.
+
+## 3. Cómo reconocer a los centrales
+
+`position == D` mezcla centrales y laterales. Opciones, de más a menos fiable:
+- **A (recomendada):** de los defensas titulares de cada equipo-partido, tomar como centrales a los 2 (o 3 si la formación es de 3 atrás, de `lineups.formation`) con menor distancia al eje central del campo según `average_positions.average_y`. Es medible y reproducible; se valida contra una muestra de 30 partidos.
+- B: usar la formación (4-x: 2 centrales; 3-x y 5-x: 3) y un ranking por posición declarada. Más simple, pero cuando hay un lateral que juega de central no lo ve.
+- C: etiqueta manual por jugador. No escala.
+
+Con 3 centrales (3-5-2, 5-3-2) la unidad es la **dupla central de dos de los tres**, o la tripleta: decisión a tomar antes de construir (ver §6). Mientras no se decida, solo se publican partidos con 4 atrás.
+
+## 4. Qué construir (en orden)
+
+| Entrega | Qué | Tamaño |
+|---|---|---|
+| L1 | Módulo puro `gronestats/analysis/lines.py`: titulares de cada equipo-partido por línea (centrales con la regla A, medios, delanteros), combinaciones, PJ juntos, métricas de §2 con IC95 y encogimiento, y el contraste con el equipo sin ellos. Pruebas con partidos sintéticos de resultado conocido. | mediano |
+| L2 | Tabla `line_combos` del release (temporada o toda la carrera, línea, ids ordenados, equipo, PJ, las métricas y sus extremos, `n_without`, métricas del equipo sin la combinación). Esquema 1.17. | mediano |
+| L3 | `GET /v1/lines?line=centrales\|medios\|delanteros&season=&min_matches=` con el tope de §1 por defecto y `limit`. Estado «sin muestra suficiente» cuando no se cumple el mínimo. | pequeño |
+| L4 | Web `/lineas`: una tabla por línea al estilo de la infografía (puesto, fotos, nombres, equipo, PJ, la métrica que ordena, el contexto), filtro de temporada («todas» = la carrera 2022-2026) y mínimo de partidos; cada fila enlaza a los jugadores. Medida en navegador a 390, 768 y 1280 px, claro y oscuro. | grande |
+| L5 | Infografía exportable (imagen) con la tabla de cada línea: **solo si** L1-L4 están cerradas y con la nota de muestra visible. | opcional |
+
+Orden y reparto: L1 solo (es la regla de negocio), L2 y L3 en un agente, L4 en otro con la API ya fijada, crítico en frío al final.
+
+## 5. Criterios de aceptación
+
+- Una dupla conocida se reproduce a mano: Di Benedetto y Riveros (93 partidos de titulares juntos, medido) con sus goles recibidos por partido calculados desde `team_match`.
+- Ninguna fila con menos del mínimo; las de muestra justa llevan marca visible.
+- Suma de `PJ juntos` ≤ partidos del equipo; ningún jugador aparece en una dupla con un equipo en el que no jugó esa temporada.
+- Toda la lista se explica con el contraste «con y sin»: si el equipo recibe lo mismo sin la dupla, la dupla no figura como «la mejor» sin esa advertencia.
+
+## 6. Decisiones abiertas (necesito tu respuesta antes de L1)
+
+1. **Defensa de 3:** ¿se publican trios de centrales (3-5-2) o solo duplas con 4 atrás? Recomendación: solo 4 atrás en la primera versión y decir cuántos partidos quedan fuera.
+2. **Mínimos:** 30 centrales, 20 medios, 15 delanteros (propuesta por los datos). ¿Los aceptas, o prefieres uno solo para las tres líneas?
+3. **Delanteros:** ¿dupla con 15 y sin tríos (propuesta) o esperar a tener más temporadas para tríos?
+4. **Alcance temporal:** ¿ranking por temporada, por toda la carrera 2022-2026 o ambos? Recomendación: ambos, con la carrera por defecto porque es la única que alcanza los mínimos.

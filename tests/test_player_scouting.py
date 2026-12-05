@@ -168,3 +168,17 @@ def test_profiles_only_name_known_metrics() -> None:
     known = {*SOURCE, *SHOT_COLUMNS, *TIMED_COLUMNS}
     assert all(set(metric.columns) <= known for metric in METRICS.values())
     assert all(key == metric.key for key, metric in METRICS.items())
+
+
+def test_each_percentile_row_carries_the_rank_of_the_player_and_the_mean_of_his_group() -> None:
+    percentiles = compute_percentiles(pool(goals=[0, 2, 4, 6, 8], dispossessed=[10, 20, 30, 40, 50]))
+    goals = percentiles[percentiles["metric"] == "goals_p90"].set_index("player_id")
+    assert goals.loc[5, "rank"] == 1 and goals.loc[1, "rank"] == 5  # 1 = el mejor
+    lost = percentiles[percentiles["metric"] == "dispossessed_p90"].set_index("player_id")
+    assert lost.loc[1, "rank"] == 1 and lost.loc[5, "rank"] == 5  # perder menos balones es mejor: el rango también se invierte
+    assert goals["mean"].nunique() == 1 and goals["mean"].iloc[0] == pytest.approx(goals["value"].mean())  # la media del grupo, igual para todos
+
+
+def test_tied_players_share_the_best_rank() -> None:
+    percentiles = compute_percentiles(pool(goals=[0, 0, 0, 0, 5])).set_index("player_id")
+    assert percentiles.loc[5, "rank"] == 1 and percentiles.loc[[1, 2, 3, 4], "rank"].eq(2).all()  # empatan en el 2.º puesto

@@ -28,7 +28,8 @@ from dataclasses import dataclass
 # 1.13.0: se añaden team_match (una fila por equipo y partido de la fase regular, con el espejo del rival, xG, xPts, penales, descanso y minutos según el marcador) y team_season (cada métrica de equipo con valor, puesto y z dentro de la liga de su temporada). Cambios compatibles: solo añaden.
 # 1.14.0: se añade team_level (nivel de cada club en cada temporada según su puesto en la acumulada de esa temporada; ``teams.level`` queda como nivel de referencia). Cambios compatibles: solo añaden.
 # 1.15.0: se añaden coach_matches y coaches (entrenador de cada equipo y partido, de las fichas de DeChalaca, con alias de ortografía) y goalkeeper_season (paradas de los arqueros con y sin penales). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.15.0"
+# 1.16.0: player_percentiles gana ``rank`` (puesto del jugador en su grupo, 1 = el mejor) y ``mean`` (media de la métrica en ese grupo). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.16.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -109,7 +110,7 @@ TABLES: dict[str, TableSpec] = {
         ("season", "player_id"),
     ),
     # Percentil (más alto = mejor) de cada jugador con minutos suficientes frente a los de su rol y temporada; ``value`` es la cifra sin invertir.
-    "player_percentiles": TableSpec(("season", "player_id", "role", "metric", "value", "percentile", "pool"), ("season", "player_id", "metric")),
+    "player_percentiles": TableSpec(("season", "player_id", "role", "metric", "value", "percentile", "pool", "rank", "mean"), ("season", "player_id", "metric")),
     # Los cinco jugadores más parecidos (mismo rol y temporada); ``similarity`` es 100 con un perfil idéntico.
     "player_similarity": TableSpec(("season", "player_id", "neighbor_id", "rank", "similarity"), ("season", "player_id", "rank")),
     # Impulso del partido por minuto (de SofaScore): positivo = domina el local, negativo = la visita. ``minute`` es decimal: 45,5 y 90,5 son los bloques de descuento.

@@ -182,3 +182,15 @@ def test_clean_sheets_report_unknown_seasons_and_players(client: TestClient) -> 
 
     assert body["summary"] is None and body["games"] == [] and body["missing_reason"] == "no_data_for_season"
     assert client.get("/v1/players/999999/clean-sheets").status_code == 404
+
+
+def test_scouting_gives_the_rank_of_the_player_in_his_group_and_the_mean_of_that_group(client: TestClient) -> None:
+    metrics = {metric["key"]: metric for group in client.get("/v1/players/41/scouting", params={"season": 2026}).json()["groups"] for metric in group["metrics"]}
+    cell = metrics["key_passes_p90"]
+    assert cell["percentile"] == 87.5 and cell["pool"] == 4 and cell["rank"] == 1  # el mejor de 4
+    assert cell["pool_mean"] is not None and cell["pool_mean"] < cell["value"]  # el mejor está por encima de la media del grupo
+
+
+def test_scouting_of_a_player_below_the_threshold_has_no_rank_nor_group_mean(client: TestClient) -> None:
+    metrics = [metric for group in client.get("/v1/players/42/scouting", params={"season": 2026}).json()["groups"] for metric in group["metrics"]]
+    assert metrics and all(metric["rank"] is None and metric["pool_mean"] is None for metric in metrics)

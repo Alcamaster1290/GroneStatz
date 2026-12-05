@@ -38,7 +38,7 @@ from gronestats.analysis.player_metrics import (
 ROW_COLUMNS = ("id", "teamId", "match_id", "position", "substitute", "minutesPlayed", "rating", "dateOfBirthTimestamp", "height", "touches")
 NOT_A_SHOT = ("autogol", "tanda")  # prefijos de ``xg_source`` de filas que no son un tiro del jugador
 PENALTY = "penal"
-PERCENTILE_COLUMNS = ["season", "player_id", "role", "metric", "value", "percentile", "pool"]
+PERCENTILE_COLUMNS = ["season", "player_id", "role", "metric", "value", "percentile", "pool", "rank", "mean"]
 SIMILARITY_COLUMNS = ["season", "player_id", "neighbor_id", "rank", "similarity"]
 
 
@@ -159,10 +159,11 @@ def compute_percentiles(player_season: pd.DataFrame) -> pd.DataFrame:
             below = values.rank(method="min") - 1
             equal = values.groupby(values).transform("size")
             percentile = (below + 0.5 * equal) / len(values) * 100
+            rank = values.rank(ascending=metric.lower_is_better, method="min").astype(int)  # 1 = el mejor del grupo; los empatados comparten puesto
             frames.append(
                 pd.DataFrame(
                     {"season": season, "player_id": pool.loc[values.index, "player_id"].astype(int), "role": role, "metric": key, "value": values,
-                     "percentile": (100 - percentile if metric.lower_is_better else percentile).round(1), "pool": len(values)}
+                     "percentile": (100 - percentile if metric.lower_is_better else percentile).round(1), "pool": len(values), "rank": rank, "mean": float(values.mean())}
                 )
             )
     return pd.concat(frames, ignore_index=True)[PERCENTILE_COLUMNS] if frames else pd.DataFrame(columns=PERCENTILE_COLUMNS)

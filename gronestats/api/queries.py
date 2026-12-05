@@ -1531,7 +1531,7 @@ def player_scouting(release: Release, player_id: int, season: int | None) -> dic
     if role not in PROFILES:
         return {**base, "season": selected, "available": False, "missing_reason": "no_role", **summary, "groups": [], "similar": []}
     eligible = float(player["minutes"]) >= MIN_POOL_MINUTES
-    percentiles = {item["metric"]: item for item in records(release.q("SELECT metric, value, percentile, pool FROM player_percentiles WHERE season = ? AND player_id = ?", [selected, player_id]))}
+    percentiles = {item["metric"]: item for item in records(release.q("SELECT metric, value, percentile, pool, rank, mean FROM player_percentiles WHERE season = ? AND player_id = ?", [selected, player_id]))}
     groups: dict[str, list[dict[str, Any]]] = {}
     for key in PROFILES[role]:
         metric = METRICS[key]
@@ -1540,7 +1540,7 @@ def player_scouting(release: Release, player_id: int, season: int | None) -> dic
             continue
         percentile = percentiles.get(key)
         groups.setdefault(metric.group, []).append(
-            {"key": key, "label": metric.label, "unit": metric.unit, "value": round(float(value), 3), "percentile": percentile["percentile"] if percentile else None, "pool": percentile["pool"] if percentile else None, "lower_is_better": metric.lower_is_better}
+            {"key": key, "label": metric.label, "unit": metric.unit, "value": round(float(value), 3), "percentile": percentile["percentile"] if percentile else None, "pool": percentile["pool"] if percentile else None, "rank": percentile["rank"] if percentile else None, "pool_mean": round(float(percentile["mean"]), 3) if percentile else None, "lower_is_better": metric.lower_is_better}
         )
     similar = release.q(
         "SELECT s.rank, s.similarity, s.neighbor_id AS player_id, p.name, p.short_name, p.photo, ps.team_id, ps.role, ps.age, ps.minutes "
