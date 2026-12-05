@@ -266,3 +266,13 @@ def test_todos_los_apostrofos_valen_lo_mismo_y_no_se_borran():
     for other in ("Taco, D" + chr(0x00b4) + "Alessandro", "Taco, D" + chr(0x2019) + "Alessandro", "Taco, D" + chr(0x0060) + "Alessandro", "Taco, D" + chr(0x02bc) + "Alessandro"):
         assert person_key(other) == plain, other
     assert clean_player_name("Cavero; Srbasti" + chr(0x00e1) + "n") == "Cavero Srbasti" + chr(0x00e1) + "n"   # un punto y coma en lugar de la coma no deja un símbolo suelto
+
+
+def test_un_ano_mal_escrito_se_repara_solo_si_el_dia_de_la_semana_lo_confirma() -> None:
+    from gronestats.scrapers.dechalaca.normalize import parse_fecha_iso
+
+    assert parse_fecha_iso("Viernes 28/02/22020") == (date(2020, 2, 28), True)    # un 2 de más
+    assert parse_fecha_iso("Domingo 09/02/2920") == (date(2020, 2, 9), True)      # un 9 por un 0
+    assert parse_fecha_iso("Lunes 28/02/22020")[0] is None                       # el día de la semana no cuadra con ningún año cercano: no se adivina
+    assert parse_fecha_iso("28/02/22020")[0] is None                              # sin día de la semana no hay con qué confirmar
+    assert parse_fecha_iso("Domingo 03/08/2025") == (date(2025, 8, 3), True)      # un año normal no se toca

@@ -23,7 +23,7 @@ import pandas as pd
 
 FUZZY_MIN_RATIO = 0.88
 
-_DATE_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4})")
+_DATE_RE = re.compile(r"(\d{1,2})/(\d{1,2})/(\d{4,5})")
 _WEEKDAYS = {"lunes": 0, "martes": 1, "miercoles": 2, "jueves": 3, "viernes": 4, "sabado": 5, "domingo": 6}
 
 
@@ -89,10 +89,30 @@ def parse_fecha(text: str | None) -> date | None:
     m = _DATE_RE.search((text or "").replace("//", "/"))   # una errata de la hoja: «29/08//2026»
     if not m:
         return None
+    day_, month, year_text = int(m.group(1)), int(m.group(2)), m.group(3)
     try:
-        return date(int(m.group(3)), int(m.group(2)), int(m.group(1)))
+        if len(year_text) == 4 and 2015 <= int(year_text) <= 2030:
+            return date(int(year_text), month, day_)
+        return _repaired_year(text or "", day_, month, year_text)
     except ValueError:
         return None
+
+
+def _repaired_year(text: str, day_: int, month: int, year_text: str) -> date | None:
+    """Un año con un dígito de más o de menos (`22020`, `2920`) se repara solo si el día de la semana del texto deja un único año cercano posible (2015-2030, a una letra de distancia)."""
+    first = fold(text).split(" ")[0] if text else ""
+    if first not in _WEEKDAYS:
+        return None
+    found = []
+    for year in range(2015, 2031):
+        target = str(year)
+        near = sum(a != b for a, b in zip(year_text, target)) <= 1 and len(year_text) == len(target) or (len(year_text) == len(target) + 1 and any(year_text[:i] + year_text[i + 1:] == target for i in range(len(year_text))))
+        try:
+            if near and date(year, month, day_).weekday() == _WEEKDAYS[first]:
+                found.append(date(year, month, day_))
+        except ValueError:
+            continue
+    return found[0] if len(found) == 1 else None
 
 
 def parse_fecha_iso(text: object) -> tuple[date | None, bool | None]:
