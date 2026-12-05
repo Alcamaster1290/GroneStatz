@@ -36,7 +36,7 @@ function positiveInt(value: string | undefined): number | null {
 
 const pick = (value: string | undefined, allowed: string[]): string | undefined => (value !== undefined && allowed.includes(value) ? value : undefined);
 
-/** Un lado de la URL: `2305@2024` (club y temporada) o `2305` (solo el club). Una temporada inválida se ignora; un club inválido anula el lado entero. */
+/** Un lado de la URL: `2305@2024` (club y temporada) o `2305` (solo el club). Una temporada mal escrita se ignora (una bien escrita pero no publicada da 404 de página); un club inválido anula el lado entero. */
 export function parseClubRef(raw: string | undefined): { id: number | null; season: number | null } {
   const parts = (raw ?? "").split("@").map((part) => part.trim());
   const id = parts.length <= 2 ? positiveInt(parts[0]) : null;

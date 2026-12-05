@@ -756,7 +756,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     coach_rows, coach_gaps = coach_matches_table(fichas, detailed, tables["teams"], team_aliases=load_aliases(reference_dir / STINT_ALIASES_FILE))
     tables["coach_matches"], tables["coaches"] = _typed(coach_rows, "coach_matches"), _typed(coaches_table(coach_rows), "coaches")
     tables["known_gaps"] = _typed(pd.concat([tables["known_gaps"], coach_gaps], ignore_index=True), "known_gaps")
-    tables["goalkeeper_season"] = _typed(goalkeeper_season_table(tables["player_match"], tables["shot_events"], detailed), "goalkeeper_season")
+    tables["goalkeeper_season"] = _typed(goalkeeper_season_table(tables["player_match"], tables["shot_events"], matches), "goalkeeper_season")  # fase regular, como team_match: la final no entra
     tables["team_level"] = _typed(season_levels(tables["standings"], matches), "team_level")
     tables["team_match"] = _typed(team_match_table(matches, tables["shot_events"], tables["team_match_stats"]), "team_match")
     tables["team_season"] = _typed(team_season_table(tables["team_match"]), "team_season")

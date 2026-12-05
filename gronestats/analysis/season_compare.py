@@ -188,8 +188,12 @@ def _compare(spec: MetricSpec, target: np.ndarray, reference: np.ndarray, n_boot
     )
 
 
+MIN_GAP_FOR_SHARES = 0.1  # con una brecha menor (goles por partido) el reparto en porcentajes se dispara y no dice nada
+MC_ERRORS_BORDERLINE = 3  # errores Monte Carlo de margen para avisar «en el borde»
+
+
 def is_borderline(metric: MetricDiff, n_boot: int) -> bool:
-    """El extremo del IC95 más cercano al cero está a menos de dos errores Monte Carlo del percentil: otra semilla puede cambiar si «cruza el cero».
+    """El extremo del IC95 más cercano al cero está a menos de tres errores Monte Carlo del percentil: otra semilla puede cambiar si «cruza el cero».
 
     Error del percentil q con ``n_boot`` remuestreos (aproximación normal): sd · sqrt(q(1−q)/n_boot) / φ(z_q).
     """
@@ -197,7 +201,7 @@ def is_borderline(metric: MetricDiff, n_boot: int) -> bool:
         return False
     q = ALPHA / 2
     mc_error = metric.boot_sd * np.sqrt(q * (1 - q) / n_boot) / stats.norm.pdf(stats.norm.ppf(1 - q))
-    return bool(min(abs(metric.ci_low), abs(metric.ci_high)) < 2 * mc_error)
+    return bool(min(abs(metric.ci_low), abs(metric.ci_high)) < MC_ERRORS_BORDERLINE * mc_error)
 
 
 def _decompose(target: pd.DataFrame, reference: pd.DataFrame) -> GaDecomposition:
@@ -217,7 +221,7 @@ def _decompose(target: pd.DataFrame, reference: pd.DataFrame) -> GaDecomposition
     ga_t, pen_t, np_t, fin_t = parts(t)
     ga_r, pen_r, np_r, fin_r = parts(r)
     gap, penalties, npxga, finishing = ga_t - ga_r, pen_t - pen_r, np_t - np_r, fin_t - fin_r
-    shares = {"penales": penalties / gap, "xga_sin_penales": npxga / gap, "finalizacion": finishing / gap} if abs(gap) > 1e-12 else {}
+    shares = {"penales": penalties / gap, "xga_sin_penales": npxga / gap, "finalizacion": finishing / gap} if abs(gap) >= MIN_GAP_FOR_SHARES else {}
     return GaDecomposition(len(t), len(r), float(gap), float(penalties), float(npxga), float(finishing), {k: float(v) for k, v in shares.items()})
 
 
@@ -318,6 +322,9 @@ def compare_seasons(
     if set(target_seasons) & set(reference_seasons):
         raise ValueError(f"Las temporadas objetivo y de referencia se solapan: {sorted(set(target_seasons) & set(reference_seasons))}.")
     own = _prepared(team_match[team_match["team_id"] == team_id])
+    desk = int(own["administrative"].astype(bool).sum()) if "administrative" in own.columns else 0
+    if desk:
+        own = own[~own["administrative"].astype(bool)]  # el resultado de escritorio no es un partido jugado (plan E8.2)
     if own.empty:
         raise ValueError(f"El equipo {team_id} no tiene partidos en team_match.")
     target_frame = own[own["season"].isin(target_seasons)]
@@ -332,6 +339,8 @@ def compare_seasons(
     seasons = _season_table(own[own["season"].isin((*target_seasons, *reference_seasons))], team_match, team_id, target_seasons, reference_seasons)
 
     warnings = []
+    if desk:
+        warnings.append(f"{desk} resultado(s) administrativo(s) (adjudicado, aplazado o cancelado) quedan fuera: no son partidos jugados.")
     for label, frame in (("objetivo", target_frame), ("referencia", reference_frame)):
         if len(frame) < MIN_MATCHES:
             warnings.append(f"El grupo {label} tiene pocos partidos ({len(frame)} < {MIN_MATCHES}): el IC95 es ancho y el veredicto, frágil.")

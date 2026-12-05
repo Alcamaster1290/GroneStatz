@@ -113,7 +113,7 @@ def test_the_score_state_minutes_use_the_goals_only_when_they_add_up_to_the_scor
     assert (row.loc[(1, 2), "lead_minutes"], row.loc[(1, 2), "trail_minutes"]) == (0, 80)
     # partido 2: 1-1 con goles al 20' (3) y 80' (1): equipo 1 pierde 60, empata 30
     assert (row.loc[(2, 1), "trail_minutes"], row.loc[(2, 1), "level_minutes"], row.loc[(2, 1), "lead_minutes"]) == (60, 30, 0)
-    # partido 6: 0-1 con el tiro de gol al 50' del equipo 1 → no cuadra con el marcador (1 gol de 1: sí cuadra): equipo 2 pierde 40
+    # partido 6: 0-1 con un solo tiro de gol, al 50' del equipo 1: el gol cuadra con el marcador, así que el equipo 2 pierde 40
     assert row.loc[(6, 1), "lead_minutes"] == 40 and row.loc[(6, 2), "trail_minutes"] == 40
     assert np.isnan(row.loc[(5, 1), "lead_minutes"])  # sin goles registrados no se inventa
 
@@ -155,3 +155,45 @@ def test_a_metric_without_data_has_no_row_and_the_mean_ignores_the_missing_match
     table = team_season_table(frame).set_index(["tournament", "team_id", "metric"])
     assert ("Apertura", 3, "xga_per_match") not in table.index
     assert table.loc[("Apertura", 2, "xga_per_match"), "pool"] == 2
+
+
+def test_rest_days_count_calendar_days_even_with_a_kickoff_time() -> None:
+    matches = _matches().assign(date=lambda f: f["date"] + pd.to_timedelta([20, 15, 15, 15, 15, 15, 15], unit="h"))
+    matches.loc[matches["match_id"] == 2, "date"] = pd.Timestamp("2025-02-08 13:00")  # 6 d 17 h después del primero: son 7 días de calendario
+    row = team_match_table(matches, _shots(), _stats()).set_index(["match_id", "team_id"])
+    assert row.loc[(2, 1), "rest_days"] == 7
+
+
+def test_the_poisson_sum_is_exact_for_a_high_xg() -> None:
+    from scipy.stats import skellam
+
+    win, draw = 1 - skellam.cdf(0, 5.0, 1.0), skellam.pmf(0, 5.0, 1.0)
+    assert math.isclose(expected_points(5.0, 1.0), 3 * win + draw, abs_tol=1e-6)
+
+
+def test_the_season_totals_are_ranked_per_match_with_data_so_missing_shots_do_not_win_a_rank() -> None:
+    rows = []
+    for team, matches_with_data, pens in ((1, 2, 2), (2, 20, 2)):  # el 1 tiene 2 penales en 2 partidos con datos; el 2, los mismos en 20
+        for index in range(20):
+            has = index < matches_with_data
+            rows.append({"season": 2025, "tournament": "Apertura", "match_id": team * 100 + index, "team_id": team, "is_home": True, "gf": 1, "ga": 1, "points": 1, "clean_sheet": False,
+                         "pens_against": (1 if index < pens else 0) if has else np.nan})
+    table = team_season_table(pd.DataFrame(rows)).set_index(["tournament", "team_id", "metric"])
+    assert table.loc[("Acumulada", 1, "pens_against_total"), "rank"] > table.loc[("Acumulada", 2, "pens_against_total"), "rank"]  # peor, no empatado ni mejor
+    assert table.loc[("Acumulada", 1, "pens_against_total"), "value"] == 2  # el valor sigue siendo el total
+
+
+def test_goals_that_do_not_add_up_to_the_score_leave_the_minutes_null() -> None:
+    shots = _shots()
+    shots = shots[~((shots["match_id"] == 1) & (shots["minute"] == 70))]  # el 2-0 del partido 1 solo tiene un tiro de gol: el otro pudo ser un autogol
+    row = team_match_table(_matches(), shots, _stats()).set_index(["match_id", "team_id"])
+    assert np.isnan(row.loc[(1, 1), "lead_minutes"]) and np.isnan(row.loc[(1, 2), "trail_minutes"])
+    assert row.loc[(2, 1), "trail_minutes"] == 60  # los demás partidos no se tocan
+
+
+def test_a_postponed_result_with_a_desk_score_is_a_row_marked_administrative_without_shots() -> None:
+    matches = _matches().copy()
+    matches.loc[matches["match_id"] == 4, ["home_score", "away_score"]] = [3, 0]  # aplazado con 3-0 de escritorio
+    row = team_match_table(matches, _shots(), _stats()).set_index(["match_id", "team_id"])
+    assert row.loc[(4, 2), "administrative"] and row.loc[(4, 2), "points"] == 3 and np.isnan(row.loc[(4, 2), "xg"])
+    assert not row.loc[(1, 1), "administrative"]

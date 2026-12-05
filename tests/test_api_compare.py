@@ -288,7 +288,7 @@ def test_the_same_club_can_be_compared_across_two_seasons(client: TestClient) ->
     assert body["note"] and "temporada" in body["note"].lower()
 
 
-def test_without_season_b_or_with_the_same_season_the_response_is_byte_for_byte_the_old_one(client: TestClient) -> None:
+def test_without_season_b_or_with_the_same_season_passing_the_route_season_explicitly_changes_nothing(client: TestClient) -> None:
     legacy = clubs(client, a=1, b=2)
     explicit = clubs(client, a=1, b=2, season_a=2026, season_b=2026)
 

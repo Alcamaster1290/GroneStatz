@@ -21,7 +21,7 @@ import pandas as pd
 from gronestats.analysis.match_status import is_administrative, is_annulled
 
 MATCH_MINUTES = 90
-MAX_GOALS = 12  # corte de la suma de Poisson: la masa por encima de 12 goles es despreciable
+MAX_GOALS = 25  # corte de la suma de Poisson: con xG de hasta 5 la masa por encima de 25 goles es < 1e-9
 
 TEAM_MATCH_COLUMNS = (
     "season", "tournament", "round_number", "match_id", "date", "team_id", "opp_id", "is_home", "administrative",
@@ -111,7 +111,7 @@ def _score_state(rows: pd.DataFrame, shots: pd.DataFrame) -> pd.DataFrame:
 
 def _rest_days(rows: pd.DataFrame) -> pd.Series:
     chain = rows[~rows["administrative"]].sort_values(["season", "team_id", "date", "match_id"])
-    gaps = chain.groupby(["season", "team_id"])["date"].diff().dt.days
+    gaps = chain.assign(day=chain["date"].dt.normalize()).groupby(["season", "team_id"])["day"].diff().dt.days  # días de calendario, no horas de saque
     return gaps.reindex(rows.index)
 
 
@@ -221,6 +221,7 @@ def team_season_table(team_match: pd.DataFrame) -> pd.DataFrame:
                 if metric.column not in frame.columns:
                     continue
                 grouped = frame.groupby("team_id")[metric.column]
+                coverage = grouped.count().astype(float)
                 if metric.how == "count":
                     values = grouped.count().astype(float)
                 elif metric.how == "sum":
@@ -234,9 +235,10 @@ def team_season_table(team_match: pd.DataFrame) -> pd.DataFrame:
                 if metric.lower_is_better is None:
                     rank, z = pd.Series(np.nan, index=values.index), pd.Series(np.nan, index=values.index)
                 else:
-                    rank = values.rank(ascending=metric.lower_is_better, method="min")
-                    spread = values.std(ddof=0)
-                    z = (values - values.mean()) / spread if spread > 0 else pd.Series(0.0, index=values.index)
+                    scored = values / coverage.reindex(values.index) if metric.how == "sum" else values  # un total se ordena por partido con dato: sin tiros cargados no hay penales que contar
+                    rank = scored.rank(ascending=metric.lower_is_better, method="min")
+                    spread = scored.std(ddof=0)
+                    z = (scored - scored.mean()) / spread if spread > 0 else pd.Series(0.0, index=values.index)
                     z = -z if metric.lower_is_better else z
                 out.append(pd.DataFrame({"season": season, "tournament": tournament, "team_id": values.index, "metric": metric.name, "value": values.to_numpy(), "rank": rank.to_numpy(), "z": z.to_numpy(), "pool": pool}))
     if not out:

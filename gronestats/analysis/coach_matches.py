@@ -43,6 +43,7 @@ COACH_ALIASES: dict[str, str] = {
     "castillo lazon rafael": "castillo rafael",  # Municipal 2023
     "del guillermo jose solar": "del jose solar",  # Vallejo 2021: José Guillermo Del Solar
     "del guillermo solar": "del jose solar",  # Vallejo 2020-2021
+    "eduardo rabanal": "javier rabanal",  # Cusco 2026: una sola ficha (01/08, Cusco–UTC) entre los partidos de Javier Rabanal
     "edgar ospina": "edgard ospina",  # Ayacucho 2022
     "guilllermo salas": "guillermo salas",  # Alianza Lima 2023
     "hernan lissi": "hernan lisi",  # Cantolao 2020

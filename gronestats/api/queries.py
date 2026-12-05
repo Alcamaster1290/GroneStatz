@@ -595,11 +595,18 @@ def team_seasons(release: Release, team_id: int, metrics: list[str], tournament:
     return {"release_id": release.release_id, "team": team, "tournament": tournament, "metrics": metrics, "seasons": [entries[season] for season in sorted(entries)]}
 
 
+def _played_season(release: Release, team_id: int, season: int) -> None:
+    """404 si el equipo no jugó la temporada (una lista vacía parecería «sin datos»)."""
+    if release.q("SELECT 1 FROM team_match WHERE team_id = ? AND season = ? LIMIT 1", [team_id, season]).empty:
+        raise NotFound(f"el equipo {team_id} no jugó la temporada {season}")
+
+
 def team_match_table(release: Release, team_id: int, season: int) -> dict[str, Any]:
     """Una fila por partido jugado de la fase regular del equipo en la temporada (``team_match`` del release), con el espejo del rival, el xG, los puntos esperados y el descanso."""
     team = release.team(team_id)
     if team is None:
         raise NotFound(f"no existe el equipo {team_id}")
+    _played_season(release, team_id, season)
     frame = release.q("SELECT * FROM team_match WHERE team_id = ? AND season = ? ORDER BY date, match_id", [team_id, season])
     return {"release_id": release.release_id, "team": team, "season": season, "matches": records(frame)}
 
@@ -635,6 +642,8 @@ def team_compare_seasons(release: Release, team_id: int, target: list[int], refe
     all_matches = release.q("SELECT * FROM team_match")
     result = compare_seasons(all_matches, team_id, tuple(target), tuple(reference), n_boot=n_boot)
     body = {key: value for key, value in asdict(result).items() if key not in ("n_boot", "seed")}
+    for name, metric in result.metrics.items():
+        body["metrics"][name].update(significant=metric.significant, direction=metric.direction)
     return {"release_id": release.release_id, "team": team, **_plain(body), "markdown": render_markdown(result)}
 
 
@@ -644,6 +653,7 @@ def team_coaches(release: Release, team_id: int, season: int) -> dict[str, Any]:
     team = release.team(team_id)
     if team is None:
         raise NotFound(f"no existe el equipo {team_id}")
+    _played_season(release, team_id, season)
     rows = release.q(
         "SELECT t.match_id, t.date, t.points, t.gf, t.ga, t.xg, t.xga, t.clean_sheet, c.coach_key, k.name FROM team_match t "
         "LEFT JOIN coach_matches c ON c.match_id = t.match_id AND c.team_id = t.team_id LEFT JOIN coaches k ON k.coach_key = c.coach_key WHERE t.team_id = ? AND t.season = ? ORDER BY t.date",
@@ -669,6 +679,7 @@ def team_goalkeepers(release: Release, team_id: int, season: int) -> dict[str, A
     team = release.team(team_id)
     if team is None:
         raise NotFound(f"no existe el equipo {team_id}")
+    _played_season(release, team_id, season)
     frame = release.q("SELECT g.*, p.name FROM goalkeeper_season g LEFT JOIN players p ON p.player_id = g.player_id WHERE g.team_id = ? AND g.season = ? ORDER BY g.minutes DESC", [team_id, season])
     return {"release_id": release.release_id, "team": team, "season": season, "goalkeepers": records(frame)}
 

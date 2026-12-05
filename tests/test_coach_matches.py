@@ -152,3 +152,9 @@ def test_coaches_table_da_el_nombre_de_cada_clave_como_liga_2_y_3() -> None:
     coaches = coaches_table(table)
     assert list(coaches.columns) == ["coach_key", "name"]
     assert coaches.values.tolist() == [["guede pablo", "Pablo Guede"], ["javier rabanal", "Javier Rabanal"]]
+
+
+def test_a_typo_of_a_first_name_in_one_sheet_joins_the_same_coach() -> None:
+    from gronestats.analysis.coach_matches import coach_key
+
+    assert coach_key("Eduardo Rabanal") == coach_key("Javier Rabanal")

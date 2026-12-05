@@ -54,7 +54,7 @@ def test_the_match_table_lists_each_played_match_of_the_season_with_the_mirror_f
     assert len(rows) > 0 and {"match_id", "opp_id", "gf", "ga", "points", "xg", "xga", "xpts", "pens_against", "rest_days"} <= set(rows[0])
     assert all(row["points"] == (3 if row["gf"] > row["ga"] else 1 if row["gf"] == row["ga"] else 0) for row in rows)
     assert [row["date"] for row in rows] == sorted(row["date"] for row in rows)
-    assert client.get("/v1/teams/2/seasons/1999/match-table").json()["matches"] == []
+    assert client.get("/v1/teams/2/seasons/1999/match-table").status_code == 404  # una temporada que el equipo no jugó no es una lista vacía
 
 
 def test_the_rival_level_is_the_one_of_that_season_not_the_fixed_reference(client: TestClient) -> None:
@@ -92,3 +92,13 @@ def test_compare_seasons_rejects_bad_input(client: TestClient) -> None:
     assert client.get("/v1/teams/2/compare-seasons", params={"target": "2026", "reference": "2026"}).status_code == 422  # el mismo año en los dos lados
     assert client.get("/v1/teams/2/compare-seasons", params={"target": "1999", "reference": "2025"}).status_code == 404
     assert client.get("/v1/teams/999/compare-seasons").status_code == 404
+
+
+def test_coaches_and_goalkeepers_of_a_season_the_team_did_not_play_are_404(client: TestClient) -> None:
+    assert client.get("/v1/teams/2/seasons/1999/coaches").status_code == 404
+    assert client.get("/v1/teams/2/seasons/1999/goalkeepers").status_code == 404
+
+
+def test_compare_seasons_metrics_carry_their_significance_and_direction(client: TestClient) -> None:
+    metric = client.get("/v1/teams/2/compare-seasons", params={"target": "2026", "reference": "2025", "n_boot": 500}).json()["metrics"]["gd"]
+    assert metric["significant"] in (True, False) and metric["direction"] in {"peor", "mejor", "sin diferencia"}

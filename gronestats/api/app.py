@@ -325,7 +325,7 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
         team_id: int,
         target: str = Query(default="2026", max_length=40, description="temporada(s) a evaluar, separadas por coma"),
         reference: str = Query(default="2023,2024,2025", max_length=40, description="temporadas de referencia, separadas por coma"),
-        n_boot: int = Query(default=4000, ge=200, le=20000),
+        n_boot: int = Query(default=10000, ge=200, le=20000),
     ) -> dict[str, Any]:
         try:
             wanted, base = [int(token) for token in target.split(",") if token.strip()], [int(token) for token in reference.split(",") if token.strip()]

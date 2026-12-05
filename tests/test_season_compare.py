@@ -251,3 +251,25 @@ def test_render_markdown():
     assert "Penales concedidos" in text and "xGA sin penales" in text and "Finalización y portería" in text
     assert "IC95" in text
     assert "1,50" in text  # decimales con coma
+
+
+def _spec(gf, ga):
+    return {"gf": gf, "ga": ga}
+
+
+def test_administrative_results_do_not_count_as_played_matches() -> None:
+    frame = _frame({2025: _spec([1, 2] * 10, [1, 1] * 10), 2026: _spec([1, 2] * 10, [1, 1] * 10)})
+    frame["administrative"] = False
+    desk = frame[(frame["season"] == 2026) & (frame["team_id"] == 1)].index[:3]  # tres 3-0 de escritorio del equipo 1: sin juego, solo marcador
+    frame.loc[desk, ["gf", "ga", "points", "administrative"]] = [3, 0, 3, True]
+    result = compare_seasons(frame, 1, [2026], [2025], n_boot=500)
+    assert result.metrics["gd"].n_target == 17 and any("administrativ" in warning for warning in result.warnings)
+    assert result.seasons.set_index("season").loc[2026, "matches"] == 17
+
+
+def test_the_gap_shares_are_not_published_when_the_gap_is_almost_zero() -> None:
+    frame = _frame({2025: _spec([1, 2] * 10, [1, 1] * 10), 2026: _spec([1, 2] * 10, [1, 1] * 9 + [1, 2])})  # brecha de 0,05 goles por partido
+    decomposition = compare_seasons(frame, 1, [2026], [2025], n_boot=500).ga_decomposition
+    assert 0 < abs(decomposition.gap) < 0.1 and decomposition.shares == {}  # un porcentaje de casi nada se dispara
+    wide = _frame({2025: _spec([1, 2] * 10, [1, 1] * 10), 2026: _spec([1, 2] * 10, [2, 2] * 10)})
+    assert set(compare_seasons(wide, 1, [2026], [2025], n_boot=500).ga_decomposition.shares) == {"penales", "xga_sin_penales", "finalizacion"}
