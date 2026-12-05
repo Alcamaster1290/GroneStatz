@@ -266,6 +266,8 @@ def _fmt(value: float, signed: bool = False) -> str:
     if value is None or (isinstance(value, float) and np.isnan(value)):
         return "s/d"
     text = f"{value:+.2f}" if signed else f"{value:.2f}"
+    if float(text) == 0:
+        text = "0.00"  # un valor que redondea a cero no lleva signo (−0,00 no existe)
     return text.replace("-", "−").replace(".", ",")
 
 

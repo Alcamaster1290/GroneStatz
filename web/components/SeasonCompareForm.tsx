@@ -40,17 +40,16 @@ export default function SeasonCompareForm({
             {years.map((year) => {
               const isTarget = year === current;
               return (
-                <label key={year} className={`flex min-h-[44px] items-center gap-2 rounded-md px-2 text-sm ${isTarget ? "cursor-not-allowed text-muted" : "cursor-pointer hover:bg-wash"}`}>
+                <label key={year} className="flex min-h-[44px] cursor-pointer items-center gap-2 rounded-md px-2 text-sm hover:bg-wash">
                   <input
                     type="checkbox"
                     name="referencia"
                     value={year}
                     defaultChecked={!isTarget && chosen.has(year)}
-                    disabled={isTarget}
                     className="h-5 w-5 accent-[var(--accent)]"
                   />
                   <span className="num">{year}</span>
-                  {isTarget ? <span className="text-xs">(objetivo)</span> : null}
+                  {isTarget ? <span className="text-xs text-muted">(objetivo)</span> : null}
                 </label>
               );
             })}

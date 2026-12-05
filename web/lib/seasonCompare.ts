@@ -193,3 +193,22 @@ export function compareHref(base: string, params: Record<string, string | undefi
   }
   return `${base}?${query.toString()}`;
 }
+
+/**
+ * Qué temporadas compara la ficha: el objetivo (la temporada de la ficha salvo que se elija otra) y la referencia (lo elegido o, si queda vacío, las anteriores).
+ * Solo se ofrecen las temporadas que el club jugó (`clubSeasons`); sin ese dato, las de la liga.
+ */
+export function compareSelection(input: {
+  clubSeasons: number[];
+  leagueSeasons: number[];
+  pageSeason: number;
+  objetivo?: string | string[];
+  referencia?: string | string[];
+}): { options: number[]; target: number; reference: number[]; usedDefault: boolean; emptiedByTarget: boolean } {
+  const options = (input.clubSeasons.length > 0 ? input.clubSeasons : input.leagueSeasons).slice().sort((a, b) => a - b);
+  const target = parseYears(input.objetivo, options)[0] ?? (options.includes(input.pageSeason) ? input.pageSeason : options[options.length - 1]);
+  const chosen = parseYears(input.referencia, options);
+  const reference = chosen.filter((year) => year !== target);
+  if (reference.length > 0) return { options, target, reference, usedDefault: false, emptiedByTarget: false };
+  return { options, target, reference: defaultReference(options, target), usedDefault: true, emptiedByTarget: chosen.length > 0 };
+}

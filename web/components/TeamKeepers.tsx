@@ -15,10 +15,8 @@ export default function TeamKeepers({
   hrefFor?: (playerId: number, name: string | null) => string;
 }) {
   const keepers = sortKeepers(data.goalkeepers);
-  const title = `Arqueros de ${season}`;
   return (
     <div className="min-w-0">
-      <h3 className="mb-1 text-sm font-semibold">{title}</h3>
       {keepers.length === 0 ? (
         <p className="rounded-lg border border-line bg-surface px-3 py-4 text-sm text-muted">Sin arqueros con partidos atribuibles esta temporada.</p>
       ) : (

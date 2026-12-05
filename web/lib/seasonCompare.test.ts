@@ -1,4 +1,4 @@
-import { compareHref, defaultReference, gaSegments, METRIC_ORDER, metricCells, parseYears, readingOf, shortfall, signed, verdictTone } from "./seasonCompare";
+import { compareHref, compareSelection, defaultReference, gaSegments, METRIC_ORDER, metricCells, parseYears, readingOf, shortfall, signed, verdictTone } from "./seasonCompare";
 import type { SeasonCompare, SeasonMetric } from "./types";
 
 function metric(over: Partial<SeasonMetric> = {}): SeasonMetric {
@@ -180,5 +180,52 @@ describe("compareHref", () => {
   });
   it("ignora parámetros vacíos y quita el objetivo de la referencia", () => {
     expect(compareHref("/x", { season: undefined, objetivo: "2020" }, 2025, [2025, 2024])).toBe("/x?objetivo=2025&referencia=2024");
+  });
+});
+
+describe("compareSelection", () => {
+  const league = [2022, 2023, 2024, 2025, 2026];
+
+  it("un club recién ascendido compara solo con las temporadas que jugó", () => {
+    const pick = compareSelection({ clubSeasons: [2024, 2025, 2026], leagueSeasons: league, pageSeason: 2026 });
+    expect(pick.target).toBe(2026);
+    expect(pick.reference).toEqual([2024, 2025]); // no 2023, que el club no jugó
+    expect(pick.options).toEqual([2024, 2025, 2026]);
+    expect(pick.usedDefault).toBe(true);
+  });
+
+  it("un club con una sola temporada no tiene con qué comparar", () => {
+    const pick = compareSelection({ clubSeasons: [2026], leagueSeasons: league, pageSeason: 2026 });
+    expect(pick.reference).toEqual([]);
+  });
+
+  it("sin historial del club usa las temporadas de la liga", () => {
+    const pick = compareSelection({ clubSeasons: [], leagueSeasons: league, pageSeason: 2026 });
+    expect(pick.options).toEqual(league);
+    expect(pick.reference).toEqual([2023, 2024, 2025]);
+  });
+
+  it("respeta lo elegido y saca el objetivo de la referencia", () => {
+    const pick = compareSelection({ clubSeasons: league, leagueSeasons: league, pageSeason: 2026, objetivo: "2025", referencia: ["2025", "2024"] });
+    expect(pick.target).toBe(2025);
+    expect(pick.reference).toEqual([2024]);
+    expect(pick.usedDefault).toBe(false);
+  });
+
+  it("si la referencia elegida queda vacía usa la de por omisión y lo dice", () => {
+    const pick = compareSelection({ clubSeasons: league, leagueSeasons: league, pageSeason: 2026, objetivo: "2025", referencia: "2025" });
+    expect(pick.reference).toEqual([2022, 2023, 2024]);
+    expect(pick.usedDefault).toBe(true);
+    expect(pick.emptiedByTarget).toBe(true);
+  });
+
+  it("ignora basura y años que el club no jugó", () => {
+    const pick = compareSelection({ clubSeasons: [2024, 2025, 2026], leagueSeasons: league, pageSeason: 2026, objetivo: "abc", referencia: "2023,xyz,2024" });
+    expect(pick.target).toBe(2026);
+    expect(pick.reference).toEqual([2024]);
+  });
+
+  it("si la temporada de la ficha no está entre las del club, el objetivo es la última del club", () => {
+    expect(compareSelection({ clubSeasons: [2024, 2025], leagueSeasons: league, pageSeason: 2026 }).target).toBe(2025);
   });
 });

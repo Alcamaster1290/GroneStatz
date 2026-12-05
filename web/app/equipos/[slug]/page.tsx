@@ -22,7 +22,7 @@ import { canonicalName, idFromSlug, meters, number, pct, slug } from "@/lib/form
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
-import { defaultReference, parseYears } from "@/lib/seasonCompare";
+import { compareSelection } from "@/lib/seasonCompare";
 import { simHref } from "@/lib/simulator";
 import type { SeasonCompare as SeasonCompareData, SeasonInfo, TeamCoaches as TeamCoachesData, TeamHistoryData, TeamKeepers as TeamKeepersData, TeamMatches, TeamPlayers, TeamStyle as TeamStyleData, TitleRace } from "@/lib/types";
 
@@ -37,6 +37,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   if (id === null) return { title: "Equipo" };
   const seasons = await loadSeasons();
   const season = searchParams.season ? Number(searchParams.season) : seasons[0].season;
+  if (!Number.isInteger(season)) return { title: "Equipo" }; // la página responde 404; la metadata no debe fallar antes
   const strip = await getJson<TeamMatches>(`/v1/teams/${id}/seasons/${season}/matches`);
   return { title: `${strip.team.name} ${season}` };
 }
@@ -61,10 +62,14 @@ export default async function TeamPage({ params, searchParams }: Props) {
       ])
     : [null, null, null];
   // Comparar temporadas: el objetivo es la temporada de la ficha salvo que se elija otra; la referencia, las tres anteriores salvo que se elija
-  const allSeasons = seasons.map((item) => item.season);
-  const target = parseYears(searchParams.objetivo, allSeasons)[0] ?? season;
-  const reference = parseYears(searchParams.referencia, allSeasons.filter((value) => value !== target));
-  const compareReference = reference.length > 0 ? reference : defaultReference(allSeasons, target);
+  const pick = compareSelection({
+    clubSeasons: history?.ok ? history.data.seasons.map((item) => item.season) : [], // solo las temporadas que el club jugó
+    leagueSeasons: seasons.map((item) => item.season),
+    pageSeason: season,
+    objetivo: searchParams.objetivo,
+    referencia: searchParams.referencia,
+  });
+  const { options: allSeasons, target, reference: compareReference } = pick;
   const [coaches, keepers, compare] = await Promise.all([
     getJsonSafe<TeamCoachesData>(`/v1/teams/${id}/seasons/${season}/coaches`),
     getJsonSafe<TeamKeepersData>(`/v1/teams/${id}/seasons/${season}/goalkeepers`),
@@ -246,6 +251,9 @@ export default async function TeamPage({ params, searchParams }: Props) {
             <h2 id="comparar-temporadas" className="mb-1 text-lg font-semibold">¿Jugó peor que en otras temporadas?</h2>
             <p className="mb-3 text-sm text-muted">Compara {team.name} de {target} con las temporadas que elijas, partido a partido y frente a su propia liga.</p>
             <SeasonCompareForm seasons={allSeasons} target={[target]} reference={compareReference} action={`/equipos/${slug(team.team_id, team.name)}`} hidden={{ season: String(season), ...(tournament ? { torneo: tournament } : {}) }} />
+            {pick.usedDefault && searchParams.referencia !== undefined ? (
+              <p className="mt-2 text-xs text-muted">{pick.emptiedByTarget ? "La referencia elegida era la misma temporada objetivo: se comparó con las anteriores." : "La referencia elegida no tiene temporadas que el club haya jugado: se comparó con las anteriores."}</p>
+            ) : null}
             <div className="mt-4">
               {compare === null ? (
                 <p className="text-sm text-muted">No hay otra temporada con la que comparar.</p>

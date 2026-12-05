@@ -282,3 +282,10 @@ def test_a_borderline_verdict_is_labelled_as_a_frontier_in_the_report_and_a_firm
     object.__setattr__(frontier, "borderline", True)  # el estado lo fija ``compare_seasons``; aquí se prueba solo cómo se rotula
     line = render_markdown(frontier).split("**Veredicto:")[1].splitlines()[0]
     assert "en la frontera" in line
+
+
+def test_a_value_that_rounds_to_zero_is_written_without_a_sign() -> None:
+    from gronestats.analysis.season_compare import _fmt
+
+    assert _fmt(-0.0004, signed=True) == "0,00" and _fmt(0.0004, signed=True) == "0,00"
+    assert _fmt(-0.67, signed=True) == "−0,67" and _fmt(0.66, signed=True) == "+0,66"
