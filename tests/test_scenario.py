@@ -269,6 +269,17 @@ def test_a_sanction_only_counts_in_the_last_round_like_in_the_official_tables() 
     assert at(sanctioned, "Clausura", 3, "p_title") == at(plain, "Clausura", 3, "p_title")
 
 
+def test_the_points_of_the_last_round_include_the_sanction_so_they_match_the_official_table() -> None:
+    plain, sanctioned = odds(), odds(sanctions={"Apertura": {1: -6}, "Acumulada": {1: -6}})
+    expected = at(plain, "Apertura", 3, "points")
+
+    assert at(sanctioned, "Apertura", 3, "points") == [expected[0] - 6, *expected[1:]]  # 9 − 6, igual que la tabla oficial
+    assert at(sanctioned, "Apertura", 2, "points") == at(plain, "Apertura", 2, "points")  # antes de la última fecha nadie sabía de la sanción
+    accumulated = at(plain, "Acumulada", 6, "points")
+    assert at(sanctioned, "Acumulada", 6, "points") == [accumulated[0] - 6, *accumulated[1:]]
+    assert at(sanctioned, "Clausura", 3, "points") == at(plain, "Clausura", 3, "points")
+
+
 def test_a_tournament_in_progress_stops_at_its_last_round_with_a_score() -> None:
     running = [row if row[0] < 3 else (row[0], row[1], row[2], None, None) for row in CLAUSURA]
     table = odds(clausura=running)

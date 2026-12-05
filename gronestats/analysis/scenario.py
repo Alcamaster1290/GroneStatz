@@ -272,7 +272,7 @@ def title_odds(
 ) -> pd.DataFrame:
     """Probabilidad de campeonar de cada equipo tras cada fecha, del Apertura, del Clausura y de la acumulada (terminar primero entre los dos torneos).
 
-    Una fila por (torneo, fecha, equipo) con ``p_title`` y ``points`` (los de los partidos). Las fechas van de 0 (antes del primer partido) a la última con marcador; la acumulada
+    Una fila por (torneo, fecha, equipo) con ``p_title`` y ``points`` (los de los partidos; en la última fecha de un torneo terminado, con su sanción). Las fechas van de 0 (antes del primer partido) a la última con marcador; la acumulada
     cuenta las fechas del Apertura y después las del Clausura (con el Apertura ya terminado). Todas las fechas de un torneo usan la misma semilla, de modo que la curva no
     tiembla por el azar de cada simulación. ``sanctions`` (torneo -> equipo -> puntos) se aplica solo en la última fecha de un torneo terminado, como en las tablas oficiales."""
     sanctions = sanctions or {}
@@ -289,9 +289,11 @@ def title_odds(
     rows: list[dict] = []
 
     def add(label: str, cut: int, state: TournamentState, last: bool) -> None:
-        result = simulate_scenario(state, params, None, n_sim=n_sim, sigma=sigma, seed=seed, sanctions=sanctions.get(label) if last else None)
+        applied = sanctions.get(label) if last else None
+        result = simulate_scenario(state, params, None, n_sim=n_sim, sigma=sigma, seed=seed, sanctions=applied)
         for position, team in enumerate(state.teams):
-            rows.append({"season": season, "tournament": label, "round": cut, "team_id": team, "p_title": float(result.p_title[position]), "points": int(state.points[position])})
+            points = int(state.points[position]) + (applied or {}).get(team, 0)  # la última fecha lleva la sanción, como la tabla oficial
+            rows.append({"season": season, "tournament": label, "round": cut, "team_id": team, "p_title": float(result.p_title[position]), "points": points})
 
     for tour, (done, last_round, complete) in progress.items():
         for cut in range(done + 1):
