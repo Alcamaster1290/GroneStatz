@@ -55,3 +55,15 @@ def test_the_release_has_coaches_and_goalkeepers_with_the_contract_columns(tmp_p
     assert not coach_matches.duplicated(["match_id", "team_id"]).any() and set(coach_matches["coach_key"]) <= set(coaches["coach_key"])
     known = pd.read_parquet(release / "known_gaps.parquet")
     assert list(known.columns) == list(TABLES["known_gaps"].columns)
+
+
+def test_season_minutes_of_a_player_equal_his_stint_minutes_in_the_regular_phase(tmp_path) -> None:
+    """``player_season`` suma solo la fase regular; ``player_stints`` también la fase final: la diferencia entre ambos son los minutos de las llaves, no un error."""
+    release = _release(tmp_path)
+    stints, season, matches = (pd.read_parquet(release / f"{name}.parquet") for name in ("player_stints", "player_season", "matches"))
+    regular = set(zip(matches["season"], matches["match_id"]))
+    stints = stints[[(s, m) in regular for s, m in zip(stints["season"], stints["match_id"])]]
+    mine = stints.groupby(["season", "player_id"])["minutes"].sum()
+    theirs = season.groupby(["season", "player_id"])["minutes"].sum()
+    joined = pd.concat([mine.rename("stints"), theirs.rename("season")], axis=1).fillna(0)
+    assert len(joined) > 0 and (joined["stints"] == joined["season"]).all()

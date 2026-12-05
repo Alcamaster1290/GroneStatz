@@ -152,6 +152,13 @@ def align_lineup_teams(lineups: pd.DataFrame, matches: pd.DataFrame) -> pd.DataF
     return lineups.assign(team_id=team.where(team.notna(), joined["team_id"]).astype(lineups["team_id"].dtype)).reset_index(drop=True)
 
 
+def without_orphan_lineups(lineups: pd.DataFrame, matches: pd.DataFrame) -> pd.DataFrame:
+    """Quita las formaciones de partidos que el release no publica (p. ej. los play-offs de descenso de 2022): sin su partido no hay cómo alinear el club y traerían el id de la fuente."""
+    known = matches[["season", "match_id"]].drop_duplicates().assign(_known=True)
+    kept = lineups.merge(known, on=["season", "match_id"], how="left")
+    return lineups[kept["_known"].notna().to_numpy()].reset_index(drop=True)
+
+
 TEAM_COLORS_FILE = ("master_data", "BD Alkagrone 2025.xlsx")  # el Excel base, junto a las carpetas de liga: su hoja «Equipos» asigna el color de cada club
 HEX_COLOR = re.compile(r"^#[0-9a-fA-F]{6}$")
 
@@ -747,7 +754,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     }
     final_matches = build_final_matches(data_dir, seasons)
     detailed = with_final_matches(matches, final_matches)  # el detalle por partido también cubre la fase final
-    tables["lineups"] = _typed(align_lineup_teams(tables["lineups"], detailed), "lineups")
+    tables["lineups"] = _typed(without_orphan_lineups(align_lineup_teams(tables["lineups"], detailed), detailed), "lineups")
     tables["data_coverage"] = _typed(build_coverage(data_dir, seasons, matches, tables), "data_coverage")
     tables["team_cards"] = _typed(build_team_cards(data_dir, seasons, detailed), "team_cards")
     tables["team_match_stats"] = _typed(build_team_match_stats(data_dir, seasons, detailed, tables["shot_events"]), "team_match_stats")

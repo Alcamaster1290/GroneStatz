@@ -46,3 +46,23 @@ def test_the_built_release_gives_every_formation_the_team_of_its_match(tmp_path)
     joined = lineups.merge(matches[["season", "match_id", "home_id", "away_id"]], on=["season", "match_id"])
     expected = joined["home_id"].where(joined["side"] == "home", joined["away_id"])
     assert len(joined) > 0 and (joined["team_id"] == expected).all() and (joined["team_id"] < LINEUP_ID_OFFSET).all()
+
+
+def test_a_formation_of_a_match_the_release_does_not_publish_is_dropped_so_it_cannot_show_a_wrong_club() -> None:
+    from gronestats.web_bundle.build import without_orphan_lineups
+
+    lineups = pd.DataFrame({"season": [2025, 2025, 2025], "match_id": [1, 1, 99], "side": ["home", "away", "home"], "team_id": [2305, 213609, 306660], "formation": ["3-5-2", "4-4-2", "3-5-1-1"]})
+    kept = without_orphan_lineups(lineups, _matches())  # el partido 99 (play-off de descenso) no está entre los partidos del release
+    assert kept["match_id"].tolist() == [1, 1] and 306660 not in kept["team_id"].tolist()
+    assert without_orphan_lineups(lineups.iloc[0:0], _matches()).empty
+
+
+def test_the_built_release_has_no_formation_without_a_published_match(tmp_path) -> None:
+    from gronestats.web_bundle.build import build_web_bundle
+    from tests.fixtures.web_inputs import SEASONS, make_web_inputs
+
+    inputs = make_web_inputs(tmp_path / "inputs")
+    release = build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, tmp_path / "out", seasons=SEASONS, images_dir=inputs.images_dir, release_id="r")
+    lineups, matches, finals = (pd.read_parquet(release / f"{name}.parquet") for name in ("lineups", "matches", "final_matches"))
+    published = set(zip(matches["season"], matches["match_id"])) | set(zip(finals["season"], finals["match_id"]))
+    assert all((season, match) in published for season, match in zip(lineups["season"], lineups["match_id"]))

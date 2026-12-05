@@ -18,7 +18,7 @@ import TeamStyle from "@/components/TeamStyle";
 import TitleChart from "@/components/TitleChart";
 import { ALTITUDE_CAUTION, pctText, recordText } from "@/lib/altitude";
 import { getJson, getJsonSafe } from "@/lib/api";
-import { idFromSlug, meters, number, pct, slug } from "@/lib/format";
+import { canonicalName, idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
 import { href } from "@/lib/query";
@@ -50,8 +50,9 @@ export default async function TeamPage({ params, searchParams }: Props) {
 
   const [strip, squad] = await Promise.all([getJson<TeamMatches>(`/v1/teams/${id}/seasons/${season}/matches`), getJson<TeamPlayers>(`/v1/teams/${id}/seasons/${season}/players`)]);
   const team = strip.team;
-  const tournaments = Object.keys(strip.tournaments);
-  const tournament = searchParams.torneo && tournaments.includes(searchParams.torneo) ? searchParams.torneo : tournaments.includes("Clausura") ? "Clausura" : tournaments[0];
+  const shortTournaments = Object.keys(strip.tournaments);
+  const tournaments = shortTournaments.length > 1 ? [...shortTournaments, "Acumulada"] : shortTournaments; // la acumulada junta los partidos de los dos torneos de la temporada
+  const tournament = (searchParams.torneo ? canonicalName(searchParams.torneo, tournaments) : null) ?? (tournaments.includes("Clausura") ? "Clausura" : tournaments[0]);
   const [race, style, history] = tournament
     ? await Promise.all([
         getJson<TitleRace>(`/v1/teams/${id}/seasons/${season}/title-race?tournament=${tournament}`),
@@ -71,7 +72,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
   ]);
   const historySeasons = history?.ok && history.data.seasons.length > 1 ? history.data.seasons : [];
   const historyHref = (value: number) => `/equipos/${slug(team.team_id, team.name)}?season=${value}&torneo=${tournament}`;
-  const matches = tournament ? strip.tournaments[tournament] : [];
+  const matches = !tournament ? [] : tournament === "Acumulada" ? Object.values(strip.tournaments).flat().sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.match_id - b.match_id) : strip.tournaments[tournament];
   const played = matches.filter((match) => match.result !== null && match.status !== "annulled"); // un partido anulado no cuenta en ninguna tabla
   const wins = played.filter((match) => match.result === "G").length;
   const draws = played.filter((match) => match.result === "E").length;
