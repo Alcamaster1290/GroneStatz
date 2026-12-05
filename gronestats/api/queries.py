@@ -644,6 +644,7 @@ def team_compare_seasons(release: Release, team_id: int, target: list[int], refe
     body = {key: value for key, value in asdict(result).items() if key not in ("n_boot", "seed")}
     for name, metric in result.metrics.items():
         body["metrics"][name].update(significant=metric.significant, direction=metric.direction)
+    body["verdict_status"] = "frontera" if result.borderline else "firme"  # «frontera»: el IC95 que decide toca el cero dentro del error Monte Carlo
     return {"release_id": release.release_id, "team": team, **_plain(body), "markdown": render_markdown(result)}
 
 

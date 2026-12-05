@@ -102,3 +102,8 @@ def test_coaches_and_goalkeepers_of_a_season_the_team_did_not_play_are_404(clien
 def test_compare_seasons_metrics_carry_their_significance_and_direction(client: TestClient) -> None:
     metric = client.get("/v1/teams/2/compare-seasons", params={"target": "2026", "reference": "2025", "n_boot": 500}).json()["metrics"]["gd"]
     assert metric["significant"] in (True, False) and metric["direction"] in {"peor", "mejor", "sin diferencia"}
+
+
+def test_compare_seasons_says_whether_the_verdict_is_firm_or_on_the_frontier(client: TestClient) -> None:
+    body = client.get("/v1/teams/2/compare-seasons", params={"target": "2026", "reference": "2025", "n_boot": 500}).json()
+    assert body["verdict_status"] == ("frontera" if body["borderline"] else "firme")

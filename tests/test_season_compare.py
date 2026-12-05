@@ -273,3 +273,12 @@ def test_the_gap_shares_are_not_published_when_the_gap_is_almost_zero() -> None:
     assert 0 < abs(decomposition.gap) < 0.1 and decomposition.shares == {}  # un porcentaje de casi nada se dispara
     wide = _frame({2025: _spec([1, 2] * 10, [1, 1] * 10), 2026: _spec([1, 2] * 10, [2, 2] * 10)})
     assert set(compare_seasons(wide, 1, [2026], [2025], n_boot=500).ga_decomposition.shares) == {"penales", "xga_sin_penales", "finalizacion"}
+
+
+def test_a_borderline_verdict_is_labelled_as_a_frontier_in_the_report_and_a_firm_one_is_not() -> None:
+    firm = compare_seasons(_frame({2025: _spec([1, 2] * 10, [1, 1] * 10), 2026: _spec([1, 2] * 10, [4, 4] * 10)}), 1, [2026], [2025], n_boot=500)
+    assert not firm.borderline and "frontera" not in render_markdown(firm).lower().split("veredicto")[1].splitlines()[0]
+    frontier = compare_seasons(_frame({2025: _spec([1, 2] * 10, [1, 1] * 10), 2026: _spec([1, 2] * 10, [1, 1] * 10)}), 1, [2026], [2025], n_boot=500)
+    object.__setattr__(frontier, "borderline", True)  # el estado lo fija ``compare_seasons``; aquí se prueba solo cómo se rotula
+    line = render_markdown(frontier).split("**Veredicto:")[1].splitlines()[0]
+    assert "en la frontera" in line

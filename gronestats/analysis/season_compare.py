@@ -390,7 +390,8 @@ def render_markdown(result: SeasonComparison) -> str:
     lines = [
         f"# Equipo {result.team_id}: {target} frente a {reference}",
         "",
-        f"**Veredicto: {result.verdict}.** {result.verdict_reason}",
+        f"**Veredicto: {result.verdict}{' (en la frontera)' if result.borderline else ''}.** {result.verdict_reason}",
+        *(["", "El intervalo toca el cero dentro del error del bootstrap: con otra semilla el veredicto podría cambiar. Léase como frontera, no como conclusión firme."] if result.borderline else []),
         "",
         f"Base: fase regular, por partido; las temporadas de cada grupo se juntan partido a partido. IC95 por bootstrap ({result.n_boot} remuestreos, semilla {result.seed}); "
         "p de permutación bilateral («¿distinto?») y unilateral hacia «peor», y Mann-Whitney bilateral. Un dato nulo (xG sin tiros) se descarta solo en su métrica. "
