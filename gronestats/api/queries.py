@@ -648,6 +648,39 @@ def team_compare_seasons(release: Release, team_id: int, target: list[int], refe
     return {"release_id": release.release_id, "team": team, **_plain(body), "markdown": render_markdown(result)}
 
 
+LINES_METRIC = {"centrales": ("ga_pg", True), "delanteros": ("gf_pg", False)}  # (columna que ordena, menos es mejor)
+LINES_NOTE = (
+    "Asociación, no causa: la cifra es la del equipo cuando esa combinación empezó el partido, no el aporte de los jugadores. Se compara con el mismo equipo en los partidos sin ella; "
+    "si el intervalo de esa diferencia cruza el cero, la combinación no se distingue de su equipo sin ella. «Justa» marca una muestra de menos de 1,5 veces el mínimo."
+)
+
+
+def lines_ranking(release: Release, line: str, season: int, min_matches: int | None, limit: int) -> dict[str, Any]:
+    """Las mejores combinaciones de una línea (duplas de centrales o de delanteros) por la métrica que ordena, con su intervalo y el contraste con el equipo sin ellas (``line_combos``).
+
+    ``season`` 0 es toda la carrera 2022-2026. ``min_matches`` solo puede subir el mínimo: el release ya solo publica las que lo cumplen."""
+    from gronestats.analysis.lines import MIN_MATCHES, PUBLISHED_LINES
+
+    if season != 0 and release.q("SELECT 1 FROM matches WHERE season = ? LIMIT 1", [season]).empty:
+        raise NotFound(f"no existe la temporada {season}")
+    metric, lower = LINES_METRIC[line]
+    frame = release.q("SELECT * FROM line_combos WHERE line = ? AND season = ? AND matches >= ? ORDER BY rank, matches DESC LIMIT ?", [line, season, int(min_matches or 0), limit])
+    members = sorted({int(value) for ids in frame["player_ids"] for value in str(ids).split(",") if value})
+    people = {int(item["player_id"]): item for item in records(release.q(f"SELECT player_id, name, short_name, photo FROM players WHERE player_id IN ({','.join('?' * len(members))})", members))} if members else {}
+    rows = []
+    for item in records(frame):
+        ids = [int(value) for value in str(item["player_ids"]).split(",") if value]
+        item["players"] = [{"player_id": value, "name": (people.get(value) or {}).get("name"), "short_name": (people.get(value) or {}).get("short_name"), "photo": Release.photo_url((people.get(value) or {}).get("photo"))} for value in ids]
+        item["team"] = _ref(release, int(item["team_id"]))
+        del item["player_ids"], item["team_id"]
+        rows.append(item)
+    coverage = records(release.q("SELECT reason, team_matches FROM line_coverage WHERE line = ? AND season = ? ORDER BY team_matches DESC", [line, season]))
+    return {
+        "release_id": release.release_id, "line": line, "season": season, "metric": metric, "lower_is_better": lower, "minimums": {name: MIN_MATCHES[name] for name in PUBLISHED_LINES},
+        "coverage": coverage, "rows": rows, "note": LINES_NOTE,
+    }
+
+
 def team_coaches(release: Release, team_id: int, season: int) -> dict[str, Any]:
     """Las cifras del equipo en la temporada repartidas por entrenador (fase regular): partidos, puntos, goles y xG a favor y en contra. ``without_coach`` son los partidos sin técnico cruzado
     (fichas ausentes: están declarados en ``known_gaps``); ``final_matches`` son los de fase final que dirigió cada uno y no entran en las medias."""

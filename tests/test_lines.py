@@ -1,0 +1,301 @@
+"""Pruebas de ``gronestats.analysis.lines``: mejores duplas de centrales, tríos de medios y duplas de delanteros, con partidos sintéticos de resultado conocido."""
+
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+import pytest
+
+from gronestats.analysis import lines
+from gronestats.analysis.teammates import SHRINK
+
+KEEPER = 900
+
+
+def _lineup(centrals=(1, 2), laterals=(3, 4), mids=(5, 6, 7), fwds=(8, 9), minutes=None, ys=None, offset=0):
+    """Titulares como ``(player_id, posición, average_y, minutos)``: laterales pegados a la banda (y 8 y 92), centrales cerca del centro (y 38 y 62)."""
+    minutes = minutes or {}
+    ys = ys or {}
+    rows = [(KEEPER + offset, "G", 50.0, 90)]
+    for pid, y in zip(laterals, (8.0, 92.0)):
+        rows.append((pid, "D", ys.get(pid, y), minutes.get(pid, 90)))
+    for pid, y in zip(centrals, (38.0, 62.0)):
+        rows.append((pid, "D", ys.get(pid, y), minutes.get(pid, 90)))
+    for pid in mids:
+        rows.append((pid, "M", ys.get(pid, 50.0), minutes.get(pid, 90)))
+    for pid in fwds:
+        rows.append((pid, "F", ys.get(pid, 50.0), minutes.get(pid, 90)))
+    return rows
+
+
+def _frames(matches):
+    """``matches``: dicts con season, match_id, team_id, formation, gf, ga, starters (de ``_lineup``) y opcionales xg, xga, administrative."""
+    stints, pm, ap, lu, tm = [], [], [], [], []
+    for m in matches:
+        season, match_id, team_id = m["season"], m["match_id"], m["team_id"]
+        for pid, pos, y, mins in m.get("starters", []):
+            stints.append({"season": season, "match_id": match_id, "player_id": pid, "team_id": team_id, "is_starter": True, "minute_in": 0, "minutes": mins})
+            pm.append({"season": season, "match_id": match_id, "player_id": pid, "team_id": team_id, "position": pos})
+            ap.append({"season": season, "match_id": match_id, "player_id": pid, "team_id": team_id, "average_x": 40.0, "average_y": y, "is_starter": True})
+        if m.get("starters"):
+            lu.append({"season": season, "match_id": match_id, "side": "home", "team_id": team_id, "formation": m.get("formation", "4-3-3")})
+        gf, ga = m["gf"], m["ga"]
+        tm.append({
+            "season": season, "match_id": match_id, "team_id": team_id, "date": pd.Timestamp(season, 1, 1) + pd.Timedelta(days=match_id % 300),
+            "administrative": m.get("administrative", False), "gf": gf, "ga": ga, "points": 3 if gf > ga else 1 if gf == ga else 0,
+            "win": gf > ga, "clean_sheet": ga == 0, "xg": m.get("xg", np.nan), "xga": m.get("xga", np.nan),
+        })
+    return {
+        "stints": pd.DataFrame(stints), "player_match": pd.DataFrame(pm), "average_positions": pd.DataFrame(ap),
+        "lineups": pd.DataFrame(lu), "team_match": pd.DataFrame(tm),
+    }
+
+
+def _series(team_id, season, first_id, goals_against, **lineup):
+    """Un partido por cada valor de ``goals_against`` con la misma alineación (4-3-3, gana 2-x)."""
+    return [
+        {"season": season, "match_id": first_id + i, "team_id": team_id, "formation": "4-3-3", "gf": 2, "ga": ga, "starters": _lineup(**lineup)}
+        for i, ga in enumerate(goals_against)
+    ]
+
+
+def _coverage(coverage, line, reason, season=lines.CAREER):
+    rows = coverage[(coverage["line"] == line) & (coverage["season"] == season) & (coverage["reason"] == reason)]
+    return int(rows["team_matches"].sum())
+
+
+# --- reconocimiento de cada línea -----------------------------------------------------------------
+
+
+def test_centrales_son_los_dos_defensas_mas_cercanos_al_centro_y_no_los_laterales():
+    frames = _frames([{"season": 2024, "match_id": 1, "team_id": 10, "formation": "4-4-2", "gf": 1, "ga": 0, "starters": _lineup(centrals=(21, 22), laterals=(23, 24))}])
+    units, _ = lines.line_units(**frames, line="centrales")
+    assert units["player_ids"].tolist() == ["21,22"]
+
+
+def test_centrales_con_lateral_cerrado_elige_por_average_y():
+    # el que la prueba llama «lateral» 23 juega por dentro (y 45) y el «central» 22 se va a la banda (y 8): manda la posición media
+    frames = _frames([{"season": 2024, "match_id": 1, "team_id": 10, "formation": "4-2-3-1", "gf": 1, "ga": 0,
+                       "starters": _lineup(centrals=(21, 22), laterals=(23, 24), ys={23: 45.0, 22: 8.0})}])
+    units, _ = lines.line_units(**frames, line="centrales")
+    assert units["player_ids"].tolist() == ["21,23"]
+
+
+def test_centrales_con_la_linea_corrida_a_una_banda_son_los_dos_del_medio():
+    # toda la línea de 4 corrida a la derecha: el lateral 3 (y 20) queda más cerca de 50 que el central 2 (y 81), pero los centrales son los dos del medio
+    frames = _frames([{"season": 2024, "match_id": 1, "team_id": 10, "formation": "4-2-3-1", "gf": 1, "ga": 0,
+                       "starters": _lineup(centrals=(1, 2), laterals=(3, 4), ys={3: 20.0, 1: 41.0, 2: 81.0, 4: 95.0})}])
+    units, _ = lines.line_units(**frames, line="centrales")
+    assert units["player_ids"].tolist() == ["1,2"]
+
+
+def test_centrales_con_tres_defensas_son_los_dos_mas_cercanos_al_centro():
+    frames = _frames([{"season": 2024, "match_id": 1, "team_id": 10, "formation": "4-3-3", "gf": 1, "ga": 0,
+                       "starters": _lineup(centrals=(1, 2), laterals=(3,), ys={3: 15.0, 1: 45.0, 2: 70.0})}])
+    units, _ = lines.line_units(**frames, line="centrales")
+    assert units["player_ids"].tolist() == ["1,2"]
+
+
+def test_defensa_de_3_y_de_5_quedan_fuera_y_se_cuentan():
+    frames = _frames([
+        {"season": 2024, "match_id": 1, "team_id": 10, "formation": "3-5-2", "gf": 1, "ga": 0, "starters": _lineup()},
+        {"season": 2024, "match_id": 2, "team_id": 10, "formation": "5-3-2", "gf": 1, "ga": 0, "starters": _lineup()},
+        {"season": 2024, "match_id": 3, "team_id": 10, "formation": "4-3-3", "gf": 1, "ga": 0, "starters": _lineup()},
+    ])
+    units, coverage = lines.line_units(**frames, line="centrales")
+    assert units["match_id"].tolist() == [3]
+    assert _coverage(coverage, "centrales", "defensa de 3", season=2024) == 1
+    assert _coverage(coverage, "centrales", "defensa de 5", season=2024) == 1
+    assert _coverage(coverage, "centrales", "entra", season=2024) == 1
+    assert _coverage(coverage, "centrales", "defensa de 3") == 1  # la carrera suma las temporadas
+
+
+def test_centrales_sin_average_y_quedan_fuera_y_se_cuentan():
+    frames = _frames([{"season": 2024, "match_id": 1, "team_id": 10, "formation": "4-3-3", "gf": 1, "ga": 0, "starters": _lineup()}])
+    frames["average_positions"].loc[frames["average_positions"]["player_id"] == 3, "average_y"] = np.nan
+    units, coverage = lines.line_units(**frames, line="centrales")
+    assert units.empty
+    assert _coverage(coverage, "centrales", "sin average_y", season=2024) == 1
+
+
+def test_trio_de_medios_solo_con_exactamente_tres_medios():
+    frames = _frames([
+        {"season": 2024, "match_id": 1, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(mids=(7, 5, 6))},
+        {"season": 2024, "match_id": 2, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(mids=(5, 6, 7, 11))},
+    ])
+    units, coverage = lines.line_units(**frames, line="medios")
+    assert units["player_ids"].tolist() == ["5,6,7"]
+    assert _coverage(coverage, "medios", "no exactamente 3 medios", season=2024) == 1
+
+
+def test_dupla_de_delanteros_solo_con_exactamente_dos_delanteros():
+    frames = _frames([
+        {"season": 2024, "match_id": 1, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(fwds=(9, 8))},
+        {"season": 2024, "match_id": 2, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(fwds=(8, 9, 12))},
+    ])
+    units, coverage = lines.line_units(**frames, line="delanteros")
+    assert units["player_ids"].tolist() == ["8,9"]
+    assert _coverage(coverage, "delanteros", "no exactamente 2 delanteros", season=2024) == 1
+
+
+def test_integrante_con_menos_de_45_minutos_no_cuenta_el_partido():
+    frames = _frames([
+        {"season": 2024, "match_id": 1, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(minutes={1: 44})},
+        {"season": 2024, "match_id": 2, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(minutes={1: 45})},
+    ])
+    units, coverage = lines.line_units(**frames, line="centrales")
+    assert units["match_id"].tolist() == [2]
+    assert _coverage(coverage, "centrales", "integrante con menos de 45 min", season=2024) == 1
+    assert lines.MIN_MINUTES == 45
+
+
+def test_partido_administrativo_no_entra():
+    frames = _frames([{"season": 2024, "match_id": 1, "team_id": 10, "gf": 3, "ga": 0, "administrative": True, "starters": _lineup()}])
+    units, coverage = lines.line_units(**frames, line="centrales")
+    assert units.empty
+    assert _coverage(coverage, "centrales", "administrativo", season=2024) == 1
+
+
+# --- ranking ---------------------------------------------------------------------------------------
+
+
+def test_minimos_por_linea():
+    assert lines.MIN_MATCHES == {"centrales": 20, "medios": 20, "delanteros": 15}  # centrales bajó de 30 a 20 (decisión de Alvaro, 2026-12-05): con 30 solo quedaban 2 duplas
+    frames = _frames(_series(10, 2024, 1, [1] * 19) + _series(20, 2024, 100, [1] * 20, centrals=(31, 32), offset=1))
+    table = lines.rank_lines(**frames, line="centrales", season=None, n_boot=50)
+    assert table["player_ids"].tolist() == ["31,32"]
+    assert table["matches"].tolist() == [20]
+    assert lines.rank_lines(**frames, line="centrales", season=None, min_matches=19, n_boot=50)["matches"].sort_values().tolist() == [19, 20]
+
+
+def test_centrales_ordenan_por_menos_goles_recibidos_y_empates_comparten_puesto():
+    frames = _frames(
+        _series(10, 2024, 1, [2, 1] * 5)  # 1,5 por partido
+        + _series(20, 2024, 100, [0, 1] * 5, centrals=(31, 32), offset=1)  # 0,5
+        + _series(30, 2024, 200, [1, 0] * 5, centrals=(41, 42), offset=2)  # 0,5 (empate exacto)
+    )
+    table = lines.rank_lines(**frames, line="centrales", season=2024, min_matches=10, n_boot=50)
+    assert table["metric"].unique().tolist() == ["ga_pg"]
+    by = table.set_index("player_ids")
+    assert by.loc["31,32", "ga_pg"] == pytest.approx(0.5)
+    assert by.loc["31,32", "rank"] == 1 and by.loc["41,42", "rank"] == 1
+    assert by.loc["1,2", "rank"] == 3
+    assert table["rank"].tolist() == sorted(table["rank"].tolist())
+
+
+def test_medios_y_delanteros_ordenan_de_mayor_a_menor():
+    good = [{"season": 2024, "match_id": i, "team_id": 10, "gf": 3, "ga": 0, "starters": _lineup()} for i in range(1, 21)]
+    bad = [{"season": 2024, "match_id": 100 + i, "team_id": 20, "gf": 0, "ga": 1, "starters": _lineup(mids=(51, 52, 53), fwds=(61, 62), centrals=(31, 32), offset=1)} for i in range(20)]
+    frames = _frames(good + bad)
+    mids = lines.rank_lines(**frames, line="medios", season=2024, n_boot=50)
+    assert mids["metric"].unique().tolist() == ["points_pg"]
+    assert mids["player_ids"].tolist() == ["5,6,7", "51,52,53"]
+    fwds = lines.rank_lines(**frames, line="delanteros", season=2024, n_boot=50)
+    assert fwds["metric"].unique().tolist() == ["gf_pg"]
+    assert fwds["player_ids"].tolist() == ["8,9", "61,62"]
+    assert fwds.iloc[0]["gf_pg"] == pytest.approx(3.0)
+
+
+def test_metricas_de_contexto():
+    matches = [
+        {"season": 2024, "match_id": 1, "team_id": 10, "gf": 2, "ga": 0, "xg": 1.0, "xga": 0.5, "starters": _lineup()},
+        {"season": 2024, "match_id": 2, "team_id": 10, "gf": 1, "ga": 1, "xg": 3.0, "xga": 1.5, "starters": _lineup()},
+        {"season": 2024, "match_id": 3, "team_id": 10, "gf": 0, "ga": 2, "starters": _lineup()},  # sin xG: no se inventa un cero
+    ]
+    row = lines.rank_lines(**_frames(matches), line="centrales", season=2024, min_matches=1, n_boot=50).iloc[0]
+    assert row["matches"] == 3
+    assert row["ga_pg"] == pytest.approx(1.0) and row["gf_pg"] == pytest.approx(1.0) and row["gd_pg"] == pytest.approx(0.0)
+    assert row["points_pg"] == pytest.approx(4 / 3)
+    assert row["win_share"] == pytest.approx(1 / 3) and row["clean_sheet_share"] == pytest.approx(1 / 3)
+    assert row["xg_pg"] == pytest.approx(2.0) and row["xga_pg"] == pytest.approx(1.0) and row["xg_matches"] == 2
+
+
+def test_contraste_con_y_sin_la_combinacion():
+    together = _series(10, 2024, 1, [0, 1] * 5)  # 0,5 con la dupla 1-2
+    without = _series(10, 2024, 50, [2, 3] * 3, centrals=(1, 5))  # 2,5 sin ella (falta el 2)
+    excluded = [{"season": 2024, "match_id": 90, "team_id": 10, "formation": "3-5-2", "gf": 0, "ga": 9, "starters": _lineup()}]  # empezaron juntos con 3 atrás: ni con ni sin
+    row = lines.rank_lines(**_frames(together + without + excluded), line="centrales", season=2024, min_matches=10, n_boot=500).set_index("player_ids").loc["1,2"]
+    assert row["n_without"] == 6
+    assert row["without_value"] == pytest.approx(2.5) and row["without_ga_pg"] == pytest.approx(2.5)
+    assert row["diff"] == pytest.approx(-2.0)
+    assert row["diff_high"] < 0 and bool(row["distinguishable"]) is True
+
+
+def test_sin_diferencia_con_el_equipo_no_es_distinguible():
+    together = _series(10, 2024, 1, [0, 2] * 5)
+    without = _series(10, 2024, 50, [2, 0] * 5, centrals=(1, 5))
+    row = lines.rank_lines(**_frames(together + without), line="centrales", season=2024, min_matches=10, n_boot=500).set_index("player_ids").loc["1,2"]
+    assert row["diff"] == pytest.approx(0.0)
+    assert row["diff_low"] < 0 < row["diff_high"]
+    assert bool(row["distinguishable"]) is False
+
+
+def test_encogimiento_favorece_la_muestra_grande():
+    small = _series(10, 2024, 1, [0, 1] * 15)  # 30 partidos, 0,50
+    big = _series(20, 2024, 1000, [0] * 45 + [1] * 55, centrals=(31, 32), offset=1)  # 100 partidos, 0,55
+    filler = [{"season": 2024, "match_id": 5000 + i, "team_id": 30, "gf": 0, "ga": 3} for i in range(200)]  # resto de la liga, sin alineación
+    frames = _frames(small + big + filler)
+    table = lines.rank_lines(**frames, line="centrales", season=2024, n_boot=50).set_index("player_ids")
+    league = frames["team_match"]["ga"].mean()
+    for ids, n, value in (("1,2", 30, 0.5), ("31,32", 100, 0.55)):
+        assert table.loc[ids, "league_mean"] == pytest.approx(league)
+        assert table.loc[ids, "shrunk"] == pytest.approx(league + n / (n + SHRINK) * (value - league))
+    assert table.loc["31,32", "rank"] == 1 and table.loc["1,2", "rank"] == 2
+
+
+def test_intervalo_reproducible_por_semilla():
+    frames = _frames(_series(10, 2024, 1, [0, 1, 3, 2, 0, 1, 4, 0, 1, 2]))
+    first = lines.rank_lines(**frames, line="centrales", season=2024, min_matches=5, n_boot=300, seed=7)
+    again = lines.rank_lines(**frames, line="centrales", season=2024, min_matches=5, n_boot=300, seed=7)
+    other = lines.rank_lines(**frames, line="centrales", season=2024, min_matches=5, n_boot=300, seed=8)
+    assert first[["ci_low", "ci_high"]].equals(again[["ci_low", "ci_high"]])
+    assert not first[["ci_low", "ci_high"]].equals(other[["ci_low", "ci_high"]])
+    assert first.iloc[0]["ci_low"] <= first.iloc[0]["ga_pg"] <= first.iloc[0]["ci_high"]
+
+
+def test_muestra_justa_o_suficiente():
+    frames = _frames(_series(10, 2024, 1, [1] * 29) + _series(20, 2024, 100, [1] * 30, centrals=(31, 32), offset=1))
+    by = lines.rank_lines(**frames, line="centrales", season=2024, n_boot=50).set_index("player_ids")
+    assert by.loc["1,2", "sample"] == "justa"  # 29 < 1,5 × 20
+    assert by.loc["31,32", "sample"] == "suficiente"
+
+
+def test_carrera_suma_temporadas_del_mismo_equipo():
+    frames = _frames(_series(10, 2023, 1, [1] * 12) + _series(10, 2024, 100, [0] * 8))
+    career = lines.rank_lines(**frames, line="centrales", season=0, min_matches=10, n_boot=50)
+    assert career["season"].tolist() == [lines.CAREER]
+    assert career.iloc[0]["matches"] == 20 and career.iloc[0]["ga_pg"] == pytest.approx(0.6)
+    assert lines.rank_lines(**frames, line="centrales", season=None, min_matches=10, n_boot=50)["matches"].tolist() == [20]
+    assert lines.rank_lines(**frames, line="centrales", season=2023, min_matches=10, n_boot=50)["matches"].tolist() == [12]
+    assert lines.rank_lines(**frames, line="centrales", season=2024, min_matches=10, n_boot=50).empty
+
+
+def test_jugadores_que_cambian_de_club_no_unen_sus_partidos():
+    # 1 y 2 juegan juntos en el 10 en 2023 y juntos en el 20 en 2024: dos filas de carrera, una por club
+    frames = _frames(_series(10, 2023, 1, [1] * 6) + _series(20, 2024, 100, [0] * 7, offset=1))
+    career = lines.rank_lines(**frames, line="centrales", season=0, min_matches=1, n_boot=50)
+    assert sorted(zip(career["team_id"], career["matches"])) == [(10, 6), (20, 7)]
+    assert (career["player_ids"] == "1,2").all()
+
+
+def test_build_lines_columnas_estables_y_cobertura():
+    frames = _frames(_series(10, 2023, 1, [1] * 20) + _series(10, 2024, 100, [0, 1] * 8))
+    table, coverage = lines.build_lines(**frames, min_matches={"centrales": 10, "medios": 10, "delanteros": 10}, n_boot=50, lines=lines.LINES)
+    assert list(table.columns) == lines.COLUMNS
+    assert set(table["line"]) == {"centrales", "medios", "delanteros"}
+    assert set(table["season"]) == {2023, 2024, lines.CAREER}
+    career = table[(table["season"] == lines.CAREER) & (table["line"] == "centrales")]
+    assert career["matches"].tolist() == [36]
+    assert list(coverage.columns) == ["season", "line", "reason", "team_matches"]
+    assert _coverage(coverage, "medios", "entra") == 36
+    # ninguna fila por debajo del mínimo y la suma de PJ no supera los partidos del equipo
+    assert (table["matches"] >= 10).all()
+    assert table.groupby(["season", "line", "team_id"])["matches"].max().max() <= 36
+
+
+def test_la_tabla_publicada_no_trae_medios_salvo_que_se_pidan():
+    frames = _frames(_series(10, 2024, 1, [1] * 20, centrals=(1, 2)))
+    table, coverage = lines.build_lines(**frames, n_boot=50)
+    assert set(table["line"]) <= {"centrales", "delanteros"} and "medios" not in set(coverage["line"])
+    _, with_midfield = lines.build_lines(**frames, n_boot=50, lines=lines.LINES)
+    assert "medios" in set(with_midfield["line"])

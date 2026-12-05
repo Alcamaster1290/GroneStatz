@@ -30,7 +30,8 @@ from dataclasses import dataclass
 # 1.15.0: se añaden coach_matches y coaches (entrenador de cada equipo y partido, de las fichas de DeChalaca, con alias de ortografía) y goalkeeper_season (paradas de los arqueros con y sin penales). Cambios compatibles: solo añaden.
 # 1.16.0: player_percentiles gana ``rank`` (puesto del jugador en su grupo, 1 = el mejor) y ``mean`` (media de la métrica en ese grupo). Cambios compatibles: solo añaden.
 # 1.17.0: se añade match_stretches (tramos entre cambios y rojas de cada equipo en cada partido, con su impulso relativo y si cumplen las reglas de validez). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.17.0"
+# 1.18.0: se añaden line_combos (las mejores duplas de centrales y duplas de delanteros: partidos juntos como titulares, la métrica que ordena con su intervalo, el contraste con el equipo sin ellos y el puesto encogido) y line_coverage (qué partidos entran y cuáles quedan fuera por línea). ``season`` 0 es la carrera. Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.18.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -177,6 +178,13 @@ TABLES: dict[str, TableSpec] = {
         ("season", "match_id", "team_id", "is_home", "stretch", "start", "end", "duration", "lineup", "xi_size", "exact", "team_momentum", "relative", "valid", "reason"),
         ("season", "match_id", "team_id", "stretch"),
     ),
+    # Combinaciones de jugadores por línea (``analysis.lines``): ``centrales`` = dupla de centrales con 4 atrás, ``delanteros`` = dupla con exactamente 2 delanteros titulares; ``medios`` no se publica. ``player_ids`` son los ids
+    # ordenados y separados por coma; ``matches`` los partidos en que todos empezaron (45 minutos o más) en la fase regular. ``metric`` es la columna que ordena (``ga_pg``: menos es mejor; ``gf_pg``: más es mejor) y ``without_*`` las cifras
+    # del mismo equipo en los partidos sin la combinación; ``diff`` (con menos sin) trae su IC95 y ``distinguishable`` dice si ese intervalo no cruza el cero (si cruza, la combinación no se distingue de su equipo sin ella). ``shrunk`` acerca ``value`` a la media de la liga
+    # con ``n/(n+6)`` y ``rank`` se asigna por él dentro de cada temporada y línea (1 = el mejor). ``sample`` es «justa» con menos de 1,5 veces el mínimo. Los mínimos son 20 (centrales) y 15 (delanteros).
+    "line_combos": TableSpec(("season", "line", "team_id", "player_ids", "matches", "seasons", "metric", "value", "ga_pg", "gf_pg", "gd_pg", "points_pg", "win_share", "clean_sheet_share", "xg_pg", "xga_pg", "xg_matches", "n_without", "without_value", "without_ga_pg", "without_gf_pg", "without_points_pg", "diff", "diff_low", "diff_high", "ci_low", "ci_high", "league_mean", "shrunk", "rank", "sample", "distinguishable"), ("season", "line", "team_id", "player_ids")),
+    # Cuántos equipo-partido de cada línea entran y por qué quedan fuera los demás (formación de 3 o 5 atrás, sin posición media, número de titulares distinto, menos de 45 minutos...).
+    "line_coverage": TableSpec(("season", "line", "reason", "team_matches")),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
 }

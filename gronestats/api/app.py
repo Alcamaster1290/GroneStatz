@@ -35,6 +35,11 @@ class Tournament(str, Enum):
     acumulada = "Acumulada"
 
 
+class PublishedLine(str, Enum):
+    centrales = "centrales"
+    delanteros = "delanteros"  # medios no se publica: el trío exacto casi no existe en los datos
+
+
 class Condition(str, Enum):
     general = "general"
     local = "local"
@@ -319,6 +324,15 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     @app.get("/v1/teams/{team_id}/seasons/{season}/match-table")
     def team_match_table(team_id: int, season: int) -> dict[str, Any]:
         return run(queries.team_match_table, team_id, season)
+
+    @app.get("/v1/lines")
+    def lines(
+        line: PublishedLine,
+        season: int = Query(default=0, description="0 = toda la carrera 2022-2026"),
+        min_matches: int | None = Query(default=None, ge=1, le=500, description="sube el mínimo de partidos juntos (nunca lo baja)"),
+        limit: int = Query(default=20, ge=1, le=100),
+    ) -> dict[str, Any]:
+        return run(queries.lines_ranking, line.value, season, min_matches, limit)
 
     @app.get("/v1/teams/{team_id}/compare-seasons")
     def team_compare_seasons(

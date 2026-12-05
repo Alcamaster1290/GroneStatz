@@ -78,3 +78,14 @@ def test_match_stretches_cover_each_team_of_a_match_from_start_to_end_without_ga
         group = group.sort_values("stretch")
         assert group["start"].iloc[0] == 0 and (group["start"].iloc[1:].to_numpy() == group["end"].iloc[:-1].to_numpy()).all()  # contiguos, sin huecos ni solapes
         assert (group["duration"] > 0).all() and group["lineup"].str.split(",").map(len).eq(group["xi_size"]).all()
+
+
+def test_the_release_has_the_line_tables_with_the_contract_columns_and_only_published_lines(tmp_path) -> None:
+    release = _release(tmp_path)
+    combos, coverage = pd.read_parquet(release / "line_combos.parquet"), pd.read_parquet(release / "line_coverage.parquet")
+    assert list(combos.columns) == list(TABLES["line_combos"].columns) and list(coverage.columns) == list(TABLES["line_coverage"].columns)
+    assert not combos.duplicated(["season", "line", "team_id", "player_ids"]).any()
+    assert set(combos["line"]) <= {"centrales", "delanteros"}  # medios no se publica (decisión de Alvaro, 2026-12-05)
+    assert set(coverage["line"]) <= {"centrales", "delanteros"}
+    ids = combos["player_ids"].map(lambda value: [int(item) for item in str(value).split(",")])
+    assert all(members == sorted(members) for members in ids)  # los ids van ordenados: la misma combinación no aparece dos veces
