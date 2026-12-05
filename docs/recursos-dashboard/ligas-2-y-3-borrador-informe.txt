@@ -1,0 +1,96 @@
+Huecos por temporada, tipo y categoría:
+  liga-2 2023  partido_faltante  retiro                      2
+  liga-2 2023  partido_faltante  sin_explicar                1
+  liga-2 2024  error_calidad     no_disponible_en_origen     2
+  liga-2 2024  error_calidad     sin_explicar                1
+  liga-2 2024  hoja_faltante     no_disponible_en_origen     2
+  liga-2 2024  partido_faltante  descalificacion            41
+  liga-2 2024  partido_faltante  sin_explicar               10
+  liga-2 2026  partido_faltante  por_jugar                   2
+  liga-2 2026  partido_faltante  retiro                     18
+  liga-2 2026  partido_faltante  sin_explicar                1
+  liga-3 2025  error_calidad     sin_explicar                2
+  liga-3 2025  partido_faltante  descalificacion            15
+  liga-3 2025  partido_faltante  sin_explicar                4
+  liga-3 2026  error_calidad     sin_explicar               22
+  liga-3 2026  partido_faltante  descalificacion            12
+  liga-3 2026  partido_faltante  retiro                     11
+  liga-3 2026  partido_faltante  sin_explicar                3
+Sin explicar: 44
+  liga-2 2023 reducido final  partido_faltante  los-chankas - alianza-universidad  
+  liga-2 2024 fase-zonal zona-norte  partido_faltante  ada-jaen - alianza-universidad  
+  liga-2 2024 fase-zonal zona-norte  partido_faltante  fc-san-marcos - ada-jaen  
+  liga-2 2024 fase-zonal zona-norte  partido_faltante  carlos-stein - juan-pablo-ii-college  
+  liga-2 2024 fase-zonal zona-norte  partido_faltante  deportivo-llacuabamba - pirata-fc  
+  liga-2 2024 fase-zonal zona-sur  partido_faltante  academia-cantolao - ucv-moquegua  
+  liga-2 2024 fase-zonal zona-sur  partido_faltante  comerciantes-fc - universidad-san-martin  
+  liga-2 2024 fase-zonal zona-sur  partido_faltante  santos-fc - comerciantes-fc  
+  liga-2 2024 fase-zonal zona-sur  partido_faltante  santos-fc - deportivo-binacional  
+  liga-2 2024 fase-zonal zona-sur  partido_faltante  universidad-san-martin - ucv-moquegua  
+  liga-2 2024 reducido semifinal-2  partido_faltante  juan-pablo-ii-college - comerciantes-fc  
+  liga-2 2026 fase-regional grupo-1  partido_faltante  deportivo-llacuabamba - pirata-fc  
+  liga-3 2025 fase-regional grupo-3  partido_faltante  construccion-civil - uda  
+  liga-3 2025 fase-regional grupo-3  partido_faltante  ecosem-pasco - uda  
+  liga-3 2025 definiciones cuartos-3  partido_faltante  fbc-melgar-b - defensor-arguedas  
+  liga-3 2025 definiciones cuartos-4  partido_faltante  sport-huancayo-b - nacional-fbc  
+  liga-3 2026 fase-regional grupo-1  partido_faltante  carlos-stein - juventud-cautivo  
+  liga-3 2026 fase-regional grupo-3  partido_faltante  uda - nuevo-san-cristobal  
+  liga-3 2026 fase-regional grupo-4  partido_faltante  fbc-melgar-b - sporting-company  
+  liga-2 2024 fase-zonal zona-norte  error_calidad  ada-jaen - pirata-fc  jugador_repetido: Pirata FC: el mismo jugador dos veces
+  liga-3 2025 fase-regional grupo-2  error_calidad  sport-boys-b - estudiantil-cni  jugador_fuera_de_alineacion: gol de Ríos, Ronald (Estudiantil CNI)
+  liga-3 2025 fase-final grupo-c  error_calidad  nacional-fbc - deportivo-ucrania  minutos: Torres, Eduardo: entra 67.0, sale 57.0
+  liga-3 2026 fase-final grupo-c  error_calidad  sporting-company - valle-sagrado-fc  goles_vs_marcador: Valle Sagrado FC: marcador 2, goles listados 3
+  liga-3 2026 fase-final grupo-a  error_calidad  union-santo-domingo - cultural-volante  goles_vs_marcador: Unión Santo Domingo: marcador 4, goles listados 5
+  liga-3 2026 fase-final grupo-b  error_calidad  juventud-cautivo - alianza-lima-b  jugador_fuera_de_alineacion: gol de Icochea, Jorge (Alianza Lima B)
+  liga-3 2026 fase-regional grupo-3  error_calidad  ucayali-fc - municipal-de-pangoa  jugador_fuera_de_alineacion: gol de Chacaliaza, Franklin (Municipal de Pangoa)
+  liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - juan-aurich  jugador_fuera_de_alineacion: gol de Tapia, Jesús (Juventus Huamachuco)
+  liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - universidad-cesar-vallejo-b  jugador_fuera_de_alineacion: gol de Huamán, Ronald (Juventus Huamachuco)
+  liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - universidad-cesar-vallejo-b  jugador_fuera_de_alineacion: gol de Rondón, Ángel (Juventus Huamachuco)
+  liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - universidad-cesar-vallejo-b  jugador_fuera_de_alineacion: gol de Urtecho, Eduardo (Universidad César Vallejo B)
+  liga-3 2026 fase-regional grupo-3  error_calidad  nuevo-san-cristobal - uda  jugador_fuera_de_alineacion: gol de Castillo, Ítalo (UDA)
+  liga-3 2026 fase-regional grupo-3  error_calidad  nuevo-san-cristobal - uda  jugador_fuera_de_alineacion: gol de Ramírez, Eduardo (UDA)
+  liga-3 2026 fase-regional grupo-3  error_calidad  ucayali-fc - uda  jugador_fuera_de_alineacion: gol de Niguessan, Oki (UDA)
+  liga-3 2026 fase-regional grupo-3  error_calidad  uda - deportivo-ucrania  jugador_fuera_de_alineacion: gol de Oki, Niguessan (UDA)
+  liga-3 2026 fase-final grupo-d  error_calidad  nacional-fbc - ecosem-pasco  jugador_repetido: Nacional FBC: el mismo jugador dos veces
+  liga-3 2026 fase-regional grupo-4  error_calidad  corazon-de-leon - anba-peru  titulares: ANBA Perú: 9 titulares
+  liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - juventud-santo-domingo  titulares: Juventud Santo Domingo: 9 titulares
+  liga-3 2026 fase-regional grupo-1  error_calidad  juventus-huamachuco - universidad-cesar-vallejo-b  titulares: Universidad César Vallejo B: 5 titulares
+  liga-3 2026 fase-regional grupo-1  error_calidad  carlos-stein - juventus-huamachuco  titulares: Carlos Stein: 9 titulares
+  liga-3 2026 fase-regional grupo-3  error_calidad  ucayali-fc - ecosem-pasco  titulares: Ecosem Pasco: 5 titulares
+  liga-3 2026 fase-regional grupo-3  error_calidad  uda - ecosem-pasco  jugador_repetido: Ecosem Pasco: el mismo jugador dos veces
+  liga-3 2026 fase-regional grupo-1  error_calidad  universidad-cesar-vallejo-b - deportivo-lute  titulares: Universidad César Vallejo B: 8 titulares
+  liga-3 2026 fase-regional grupo-4  error_calidad  corazon-de-leon - anba-peru  minutos: Vásquez, Noe: entra 46.0, sale 26.0
+  liga-3 2026 fase-regional grupo-2  error_calidad  pacifico-fc - centro-social-pariacoto  minutos: García, Yosef: entra 73.0, sale 46.0
+Contraste con el calendario: 3 avisos
+  liga-2 2024 fase-zonal «Zona Norte»: Juan Aurich sin partidos
+  liga-2 2024 fase-zonal «Zona Norte»: Unión Huaral sin partidos
+  liga-2 2026 fase-final «Descenso A»: FC San Marcos sin partidos
+release 20261203_170041 (borrador; datos hasta 2026-11-29) en C:\Users\Alvaro\Proyectos\Proyecto Gronestats\GroneStatz\gronestats\data\competiciones\web\releases\20261203_170041
+  competitions          6
+  phases               17
+  groups               65
+  group_teams         282
+  teams                71
+  matches           1,392
+  goals             3,883
+  lineups          51,966
+  cards             7,357
+  coaches             189
+  coach_matches     2,770
+  standings           220
+  known_gaps          149
+  release_log           2
+Avisos: 13
+  - liga-2 2025 definiciones: partido 2025-10-12|melgar b|defensor arguedas: fuera de grupo (Melgar B - Defensor Arguedas)
+  - liga-2 2025 definiciones: club sin asignar (Melgar B)
+  - liga-2 2025 definiciones: club sin asignar (Defensor Arguedas)
+  - liga-3 2025 definiciones: partido 2025-10-05|universitario b|juan pablo ii college: fuera de grupo (Universitario B - Juan Pablo II College)
+  - liga-3 2025 definiciones: club sin asignar (Juan Pablo II College)
+  - liga-2 2024: 1 alineaciones repetidas (misma persona, club y partido); se deja la primera
+  - liga-3 2026: 2 alineaciones repetidas (misma persona, club y partido); se deja la primera
+  - 2 partidos sin grupo quedan fuera del bundle
+  - goles: en 2 partidos con hoja los goles por club no igualan al marcador
+  - minuto de entrada posterior al de salida en 3 filas de alineaciones
+  - known_gaps: 44 huecos sin_explicar
+  - estructura: 151 filas sin verificar (evidencia que empieza por «sin verificar»)
+  - ajustes de tabla: 2 filas sin verificar

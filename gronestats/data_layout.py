@@ -46,6 +46,25 @@ class PublishedTargetLayout:
 
 
 @dataclass(frozen=True)
+class SourceDataLayout:
+    """Carpetas de una fuente que comparte temporada con el pipeline de SofaScore y no debe pisar sus archivos."""
+
+    root_dir: Path
+
+    @property
+    def raw_dir(self) -> Path:
+        return self.root_dir / "raw"
+
+    @property
+    def staging_dir(self) -> Path:
+        return self.root_dir / "staging"
+
+    @property
+    def curated_dir(self) -> Path:
+        return self.root_dir / "curated"
+
+
+@dataclass(frozen=True)
 class SeasonDataLayout:
     repo_root: Path
     league: str
@@ -86,6 +105,10 @@ class SeasonDataLayout:
     @property
     def fantasy(self) -> PublishedTargetLayout:
         return PublishedTargetLayout(self.season_dir / "fantasy")
+
+    @property
+    def dechalaca(self) -> SourceDataLayout:
+        return SourceDataLayout(self.season_dir / "dechalaca")
 
     @property
     def legacy_normalized_dir(self) -> Path:

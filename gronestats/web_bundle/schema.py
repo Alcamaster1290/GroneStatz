@@ -1,0 +1,144 @@
+"""Contrato del bundle de servicio: tablas, columnas y claves.
+
+El constructor (``build``) lo escribe, ``validate`` lo comprueba y la API lo lee. Un cambio de versión mayor rompe a la API:
+ella rechaza un release con otra versión mayor y sigue sirviendo el anterior.
+
+Coordenadas (verificadas con el código de Streamlit, ver ``docs/recursos-dashboard/coordenadas-y-orientacion.md``):
+- ``shot_events.x``: distancia a la línea de fondo del arco que se ataca (0 = línea de gol), igual para local y visita;
+  ``y`` va de 0 a 100, centrado en 50.
+- ``heatmap_points.x``: dirección de ataque (0 = arco propio, 100 = arco rival).
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+# 1.1.0: data_coverage clasifica cada hueco con el registro de scrapeo y se añade team_cards.
+# 1.2.0: se añade team_match_stats (estadísticas de equipo por partido para las tablas de liga). Cambios compatibles: solo añaden.
+# 1.3.0: se añaden player_season (totales por jugador y temporada), player_percentiles y player_similarity (scouting). Cambios compatibles: solo añaden.
+# 1.4.0: se añade team_stat_values (las estadísticas de equipo de «Team Stats» por partido, en formato largo, para comparar clubes). Cambios compatibles: solo añaden.
+# 1.5.0: se añaden match_momentum (impulso por minuto) y average_positions (posición media de cada jugador en el partido) para el detalle del partido. Cambios compatibles: solo añaden.
+# 1.6.0: se añade title_odds (probabilidad de campeonar fecha a fecha del Apertura, el Clausura y la acumulada). Cambios compatibles: solo añaden.
+# 1.7.0: se añade final_matches (los partidos «Grand Final»: llaves de fin de año, con los penales aparte del marcador). Cambios compatibles: solo añaden.
+# 1.8.0: se añade player_pairs (compañeros de equipo: minutos juntos estimados, resultados con y sin, sinergia, zona compartida; ``season`` 0 es la carrera). Cambios compatibles: solo añaden.
+# 1.9.0: se añade player_stints (minutos de entrada y salida de cada jugador en cada partido: exactos con las fichas de DeChalaca o estimados con los minutos de SofaScore). Cambios compatibles: solo añaden.
+# 1.10.0: player_stints gana ``yellows`` (amarillas del jugador en el partido, de la ficha de DeChalaca). Cambios compatibles: solo añaden.
+# 1.11.0: shot_events gana la ubicación del tiro en la portería (``goal_mouth_y``, ``goal_mouth_z``) y player_pairs puede ganar columnas de la sinergia recalibrada. Cambios compatibles: solo añaden.
+# 1.12.0: se añade match_incidents (tarjetas, cambios y goles de SofaScore por partido, con minuto efectivo y equipo) y player_stints gana el valor ``sofascore`` en ``source`` (minuto exacto por incidentes, manda sobre la ficha) y la columna ``reds`` (rojas del jugador; ``yellows`` ya existía). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.12.0"
+TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
+
+
+@dataclass(frozen=True)
+class TableSpec:
+    columns: tuple[str, ...]
+    key: tuple[str, ...] = ()  # vacío = sin clave única
+
+
+TABLES: dict[str, TableSpec] = {
+    "matches": TableSpec(
+        ("season", "tournament", "round_number", "match_id", "status", "home_id", "away_id", "home_score", "away_score", "date", "estadio", "ciudad", "arbitro"),
+        ("match_id",),
+    ),
+    "teams": TableSpec(("team_id", "name", "full_name", "color", "level", "stadium", "department", "region"), ("team_id",)),
+    "players": TableSpec(("player_id", "name", "short_name", "position", "team_id", "photo"), ("player_id",)),
+    "player_match": TableSpec(
+        ("season", "match_id", "player_id", "team_id", "position", "minutesplayed", "goals", "assists", "yellowcards", "redcards", "saves", "rating"),
+        ("season", "match_id", "player_id"),
+    ),
+    "shot_events": TableSpec(
+        ("season", "match_id", "shot_id", "player_id", "team_id", "is_home", "shot_type", "situation", "body_part", "minute", "x", "y", "is_goal", "xg", "goal_mouth_y", "goal_mouth_z", "goal_mouth_zone"),
+        ("season", "match_id", "shot_id"),
+    ),
+    "heatmap_points": TableSpec(("season", "match_id", "player_id", "team_id", "x", "y")),
+    "lineups": TableSpec(("season", "match_id", "side", "team_id", "formation", "expected", "counted", "consistent", "defenders_ok"), ("season", "match_id", "side")),
+    "match_importance": TableSpec(
+        ("season", "tournament", "match_id", "round_number", "team_id", "matches_before", "points_before", "matches_remaining", "threshold_used", "points_needed", "lives", "band", "band_name"),
+        ("season", "match_id", "team_id"),
+    ),
+    "title_probability": TableSpec(("season", "tournament", "match_id", "team_id", "k", "p_title", "points", "rating"), ("season", "tournament", "team_id", "k")),
+    "standings": TableSpec(
+        ("season", "tournament", "round_number", "team_id", "pos", "pj", "pg", "pe", "pp", "gf", "gc", "dg", "pts"),
+        ("season", "tournament", "round_number", "team_id"),
+    ),
+    "venues": TableSpec(("estadio", "ciudad", "altitud_msnm", "precision", "fuente"), ("estadio", "ciudad")),
+    "model_runs": TableSpec(("model", "version", "trained_on", "params", "metrics"), ("model", "version")),
+    # missing = missing_from_source (SofaScore respondió 404) + pending (nunca se pidió) + failed (error) + blocked (bloqueo)
+    "data_coverage": TableSpec(("season", "kind", "expected", "present", "missing", "missing_from_source", "pending", "failed", "blocked"), ("season", "kind")),
+    # Estadísticas de equipo por partido, de «Team Stats» (periodo ALL), y el xG propio (suma de los tiros del equipo). Nulo = el partido no la trae.
+    "team_match_stats": TableSpec(
+        ("season", "match_id", "team_id", "possession", "shots", "shots_on_target", "shots_inside_box", "corners", "saves", "fouls", "passes", "accurate_passes", "tackles", "interceptions", "xg_provider", "xg"),
+        ("season", "match_id", "team_id"),
+    ),
+    # Estadísticas de equipo por partido en formato largo (catálogo en ``analysis.team_metrics``): ``key`` es la clave de «Team Stats» o ``xgOwn`` (xG propio),
+    # ``value`` el dato del equipo en ese partido y ``total`` los intentos cuando la estadística es «aciertos/intentos». Una clave que el partido no trae no tiene fila
+    # (dato ausente); los ceros que SofaScore omite se completan en los partidos con detalle.
+    "team_stat_values": TableSpec(("season", "match_id", "team_id", "key", "value", "total"), ("season", "match_id", "team_id", "key")),
+    # Tarjetas por equipo y partido, de «Team Stats» (periodo ALL). «Player Stats» no trae tarjetas por jugador.
+    "team_cards": TableSpec(("season", "match_id", "team_id", "yellow", "red"), ("season", "match_id", "team_id")),
+    # Totales por jugador y temporada (ver ``analysis.player_scouting``). Nulo = la estadística no se registró ese año, no un cero.
+    # ``role`` es la posición con más minutos (G, D, M, F); ``age`` es la edad al 1 de julio; ``goals`` y ``assists`` suman todo partido y ``*_timed`` solo
+    # los de minutos registrados; ``minutes_detail`` y ``minutes_shots`` son los minutos de partidos con estadísticas detalladas y con mapa de tiros.
+    "player_season": TableSpec(
+        (
+            "season", "player_id", "team_id", "role", "age", "height", "matches", "starts", "minutes", "minutes_detail", "minutes_shots", "rating",
+            "goals", "assists", "xa", "big_chances_created", "big_chances_missed", "key_passes", "crosses", "crosses_accurate", "dribbles", "dribbles_won", "dispossessed", "fouled",
+            "passes", "passes_accurate", "long_balls", "long_balls_accurate", "touches", "carries", "progressive_carries", "carry_distance",
+            "tackles", "tackles_won", "interceptions", "clearances", "blocks", "recoveries", "duels_won", "duels_lost", "aerials_won", "aerials_lost", "fouls",
+            "saves", "goals_conceded", "saves_inside_box", "punches", "high_claims", "sweeper", "goals_timed", "assists_timed", "shots", "shots_on_target", "xg", "npxg",
+        ),
+        ("season", "player_id"),
+    ),
+    # Percentil (más alto = mejor) de cada jugador con minutos suficientes frente a los de su rol y temporada; ``value`` es la cifra sin invertir.
+    "player_percentiles": TableSpec(("season", "player_id", "role", "metric", "value", "percentile", "pool"), ("season", "player_id", "metric")),
+    # Los cinco jugadores más parecidos (mismo rol y temporada); ``similarity`` es 100 con un perfil idéntico.
+    "player_similarity": TableSpec(("season", "player_id", "neighbor_id", "rank", "similarity"), ("season", "player_id", "rank")),
+    # Impulso del partido por minuto (de SofaScore): positivo = domina el local, negativo = la visita. ``minute`` es decimal: 45,5 y 90,5 son los bloques de descuento.
+    "match_momentum": TableSpec(("season", "match_id", "minute", "value"), ("season", "match_id", "minute")),
+    # Posición media de cada jugador en el partido, en el sentido de ataque de su equipo (``average_x``: 0 = arco propio, 100 = arco rival), igual que ``heatmap_points``.
+    # Incluye a los titulares y a los que entraron; ``points_count`` son los toques que sostienen el promedio.
+    # Minutos de entrada y salida de cada jugador que jugó. ``minute_in`` es 0 para el titular y nulo si no se sabe; ``minute_out`` es nulo si jugó hasta el final; ``minutes`` son los de
+    # SofaScore. ``exit_reason`` es «cambio» o «expulsion». ``source`` es «sofascore» (minuto exacto de los incidentes de SofaScore; manda donde existen), «dechalaca» (minuto exacto de la ficha) o «estimado» (deducido de los minutos: las entradas pueden errar
+    # unos minutos). ``review`` marca la fila cuya ficha contradice a SofaScore (otro titular o un tiempo en cancha que no cuadra con sus minutos). ``yellows`` cuenta las amarillas de la ficha
+    # (0 si la ficha no lista ninguna; nulo sin ficha o con la pareja dudosa); ``reds`` cuenta las rojas con el mismo criterio de nulo/cero: en filas «sofascore» (y en el estimado de un partido
+    # con incidentes) son las rojas del jugador por ``player_id`` (red + yellowRed, también la de minuto desconocido o la de quien ya había salido en un cambio); en filas «dechalaca», 1 si ``exit_reason`` es «expulsion». ``exit_reason``
+    # sigue diciendo cómo salió: una roja de minuto −5 de quien ya había salido en cambio no cambia su salida. El jugador que no jugó no tiene fila: su tarjeta solo está en ``match_incidents``.
+    "player_stints": TableSpec(
+        ("season", "match_id", "player_id", "team_id", "shirt_number", "is_starter", "minute_in", "minute_out", "minutes", "exit_reason", "source", "review", "yellows", "reds"),
+        ("season", "match_id", "player_id"),
+    ),
+    # Incidentes de SofaScore (``/event/{id}/incidents``) de los partidos descargados (cobertura parcial): ``type`` es card, substitution o goal; ``class`` la clase de SofaScore (yellow, red,
+    # yellowRed, regular, injury...); ``minute`` y ``added_time`` son los de la fuente (45'+8) y ``effective_minute`` su suma (nulo si ``minute`` es negativo: −5 es «minuto desconocido»; ``minute`` conserva el valor crudo); ``team_id`` sale de ``is_home``; ``player_id`` es nulo en el
+    # cambio (usa ``player_in_id`` y ``player_out_id``) y en la tarjeta de un integrante del cuerpo técnico; ``assist_id`` solo en goles; ``is_staff`` es verdadero en la tarjeta sin ``player_id`` (el DT o el cuerpo técnico del equipo: no se atribuye a ningún jugador). ``seq`` es el orden en la fuente.
+    "match_incidents": TableSpec(
+        ("season", "match_id", "seq", "type", "class", "minute", "added_time", "effective_minute", "is_home", "team_id", "player_id", "player_in_id", "player_out_id", "assist_id", "is_staff"),
+        ("season", "match_id", "seq"),
+    ),
+    "average_positions": TableSpec(("season", "match_id", "player_id", "team_id", "shirt_number", "position", "average_x", "average_y", "points_count", "is_starter"), ("season", "match_id", "player_id")),
+    # Probabilidad de campeonar de cada equipo tras cada fecha, con el estado completo del torneo en ese momento (las probabilidades de una fecha suman 1). ``tournament`` es
+    # Apertura, Clausura o Acumulada (terminar primero entre los dos torneos; sus fechas cuentan las del Apertura y luego las del Clausura); ``round`` 0 es antes del primer
+    # partido y ``points`` son los de los partidos (sin sanciones). Las sanciones oficiales solo cuentan en la última fecha de un torneo terminado.
+    "title_odds": TableSpec(("season", "tournament", "round", "team_id", "p_title", "points"), ("season", "tournament", "round", "team_id")),
+    # Partidos «Grand Final» de la fuente: las llaves de fin de año (semifinales y final por el título o, desde 2025, la llave por el subcampeonato). No son parte de ``matches``
+    # (no son de ningún torneo corto). El marcador es el del tiempo reglamentario; ``pens_*`` son los penales de la tanda, si la hubo. ``round_number`` es el de la fuente y no ordena nada.
+    "final_matches": TableSpec(
+        ("season", "match_id", "round_number", "status", "home_id", "away_id", "home_score", "away_score", "pens_home", "pens_away", "date", "estadio", "ciudad"),
+        ("match_id",),
+    ),
+    # Parejas de compañeros de equipo (una fila por jugador y compañero, en las dos direcciones). ``season`` 0 es toda la carrera. ``n_with`` son los partidos en que los dos jugaron
+    # 20 minutos o más y ``n_one`` los del equipo en que solo uno lo hizo, mientras los dos estaban en el club. ``pae_*`` son los puntos por partido sobre los que el Elo esperaba;
+    # ``synergy`` es su diferencia (juntos menos uno solo) encogida hacia cero con su intervalo del 95 %. Los minutos juntos son una estimación (no hay minuto de los cambios).
+    "player_pairs": TableSpec(
+        (
+            "season", "player_id", "mate_id", "team_id", "n_with", "n_one", "starts_together", "minutes_together", "share_of_player", "share_of_mate", "pts_with", "pts_one", "pae_with", "pae_one",
+            "gd_with", "gd_one", "xgd_with", "xgd_one", "distance_m", "lane_gap_m", "heat_overlap", "synergy", "synergy_low", "synergy_high",
+        ),
+        ("season", "player_id", "mate_id"),
+    ),
+    "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
+    "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
+}
+
+
+def major(version: str) -> int:
+    return int(str(version).split(".")[0])

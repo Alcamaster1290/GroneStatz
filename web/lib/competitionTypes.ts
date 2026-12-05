@@ -1,0 +1,336 @@
+/** Tipos de las respuestas de `/v1/competiciones/*` (Liga 2 y Liga 3). Contrato en `gronestats/api/competitions.py`. */
+
+export type Liga = "liga-2" | "liga-3";
+
+export interface CompClub {
+  key: string;
+  name: string;
+  /** Color del club tal como lo sirve la API: la web no lo recalcula. */
+  color: string | null;
+  /** URL del escudo (`/assets/teams/<id>.png`) si el club tiene id de SofaScore e imagen; si no, `null` y se pinta el monograma. */
+  crest: string | null;
+}
+
+export interface CompPhaseRef {
+  phase: string;
+  name: string;
+}
+
+export interface CompSeasonInfo {
+  season: number;
+  n_matches: number | null;
+  n_clubs: number | null;
+  n_with_sheet: number | null;
+  n_expected: number | null;
+  data_as_of: string | null;
+  phases: CompPhaseRef[];
+}
+
+export interface CompLigaInfo {
+  liga: Liga;
+  nombre: string;
+  temporadas: CompSeasonInfo[];
+}
+
+export interface CompetitionsIndex {
+  release_id: string;
+  schema_version: string | null;
+  draft: boolean;
+  data_as_of: string | null;
+  fuente: { nombre: string; url: string };
+  ligas: CompLigaInfo[];
+}
+
+export interface StandingRow {
+  pos: number;
+  club: CompClub;
+  pj: number;
+  pg: number;
+  pe: number;
+  pp: number;
+  gf: number;
+  gc: number;
+  dg: number;
+  pts: number;
+  adj_pts: number | null;
+  adj_note: string | null;
+}
+
+export interface CompMatchRow {
+  slug: string;
+  date: string | null;
+  phase: string;
+  group: string | null;
+  home: CompClub | null;
+  away: CompClub | null;
+  home_score: number | null;
+  away_score: number | null;
+  walkover: boolean;
+  has_sheet: boolean;
+}
+
+/** Un partido de una serie que SofaScore ya programó y todavía falta en los datos: la vuelta de hoy, la final. */
+export interface PendingLeg {
+  kickoff: string | null;
+  status: string;
+  home: CompClub | null;
+  away: CompClub | null;
+  venue: string | null;
+}
+
+export interface SeriesAggregate {
+  aggregate: { club: CompClub | null; goals: number }[];
+  complete: boolean;
+  leader: CompClub | null;
+  definition: string | null;
+  /** Partidos programados que faltan en los datos; vacío o ausente si no hay (la API los da solo con partidos programados). */
+  pending?: PendingLeg[];
+}
+
+interface GroupBase {
+  group: string;
+  name: string;
+  kind: "tabla" | "serie";
+  legs: number | null;
+  n_expected: number | null;
+  n_matches: number | null;
+  gaps: number;
+}
+
+export interface TableGroup extends GroupBase {
+  kind: "tabla";
+  table: StandingRow[];
+}
+
+export interface SeriesGroup extends GroupBase, SeriesAggregate {
+  kind: "serie";
+  clubs: (CompClub | null)[];
+  matches: CompMatchRow[];
+}
+
+export type CompGroup = TableGroup | SeriesGroup;
+
+export interface CompPhase {
+  phase: string;
+  name: string;
+  ordinal: number;
+  groups: CompGroup[];
+}
+
+export interface CompSeasonView {
+  liga: Liga;
+  season: number;
+  name: string;
+  data_as_of: string | null;
+  note: string;
+  phases: CompPhase[];
+}
+
+export interface CompMatchList {
+  total: number;
+  pag: number;
+  paginas: number;
+  limit: number;
+  rows: CompMatchRow[];
+}
+
+export interface CompCoachRef {
+  coach_key: string;
+  name: string;
+}
+
+export interface CompPlayerLine {
+  player_key: string;
+  player: string;
+  shirt: number | null;
+  starter: boolean;
+  played: boolean;
+  minute_in: number | null;
+  minute_out: number | null;
+  minutes: number | null;
+  rating: number | null;
+  goals: number;
+  own_goals: number;
+  yellow: number;
+  red: number;
+}
+
+export interface CompGoal {
+  seq: number;
+  club: CompClub | null;
+  scorer_club: CompClub | null;
+  player_key: string | null;
+  player: string | null;
+  minute: number | null;
+  own_goal: boolean;
+}
+
+export interface CompCard {
+  seq: number;
+  club: CompClub | null;
+  player_key: string | null;
+  player: string | null;
+  kind: "amarilla" | "roja";
+  minute: number | null;
+}
+
+export interface CompGap {
+  kind: string;
+  category: string | null;
+  scope: string | null;
+  reason: string | null;
+  source: string | null;
+}
+
+export interface CompMatchDetail {
+  slug: string;
+  liga: Liga;
+  season: number;
+  phase: CompPhaseRef;
+  group: { group: string; name: string; kind: "tabla" | "serie" } | null;
+  date: string | null;
+  date_ok: boolean | null;
+  venue: string | null;
+  referee: string | null;
+  walkover: boolean;
+  has_sheet: boolean;
+  source_url: string | null;
+  home: { club: CompClub | null; score: number | null; coach: CompCoachRef | null };
+  away: { club: CompClub | null; score: number | null; coach: CompCoachRef | null };
+  goals: CompGoal[];
+  lineups: { home: CompPlayerLine[]; away: CompPlayerLine[] };
+  cards: CompCard[];
+  series: ({ matches: CompMatchRow[] } & SeriesAggregate) | null;
+  gaps: CompGap[];
+  nota_escala: string;
+}
+
+export interface CompClubGroup {
+  phase: string;
+  phase_name: string;
+  group: string;
+  name: string;
+  kind: "tabla" | "serie";
+  pos: number | null;
+  pj: number | null;
+  pg: number | null;
+  pe: number | null;
+  pp: number | null;
+  gf: number | null;
+  gc: number | null;
+  dg: number | null;
+  pts: number | null;
+  adj_pts: number | null;
+  adj_note: string | null;
+}
+
+export interface CompClubMatch {
+  slug: string;
+  date: string | null;
+  phase: string;
+  group: string | null;
+  condition: "local" | "visita";
+  rival: CompClub | null;
+  gf: number | null;
+  gc: number | null;
+  result: "G" | "E" | "P" | null;
+  walkover: boolean;
+  has_sheet: boolean;
+}
+
+export interface CompSquadRow {
+  player_key: string;
+  player: string;
+  matches: number;
+  starts: number;
+  minutes: number | null;
+  goals: number;
+  own_goals: number;
+  yellow: number;
+  red: number;
+  rating_avg: number | null;
+  rating_n: number;
+  /** Puntos que sumó el club (3, 1 o 0) en los partidos con resultado en que jugó; nulo si ninguno tiene resultado. */
+  points_on: number | null;
+  /** Esos puntos por partido (de 0 a 3). */
+  ppm: number | null;
+}
+
+/** Uno de los tres mejores del plantel por goles y puntos con él en cancha; `score` va de 0 a 1. Sin nota ni asistencias (la hoja de DeChalaca no las trae). */
+export interface CompFeatured {
+  player_key: string;
+  player: string;
+  score: number;
+  goals: number;
+  ppm: number;
+  points_on: number;
+  matches: number;
+  minutes: number;
+}
+
+export interface CompStint {
+  stint: number;
+  desde: string | null;
+  hasta: string | null;
+  partidos: number;
+  g: number;
+  e: number;
+  p: number;
+  pts: number;
+  pct_pts: number;
+}
+
+export interface CompCoach {
+  coach_key: string;
+  name: string;
+  partidos: number;
+  stints: CompStint[];
+}
+
+export interface CompClubView {
+  liga: Liga;
+  season: number;
+  club: CompClub;
+  groups: CompClubGroup[];
+  matches: CompClubMatch[];
+  record: { pj: number; g: number; e: number; p: number; gf: number; gc: number; pts: number };
+  squad: CompSquadRow[];
+  featured: CompFeatured[];
+  coaches: CompCoach[];
+  coach_unknown_matches: number;
+  nota_escala: string;
+}
+
+export interface CompStatusSeason {
+  liga: Liga;
+  season: number;
+  n_matches: number | null;
+  n_with_sheet: number | null;
+  n_expected: number | null;
+  n_missing: number;
+  missing_by_category: Record<string, number>;
+  open_quality_errors: number;
+}
+
+export interface CompStatusGap {
+  liga: Liga;
+  season: number;
+  phase: string | null;
+  group: string | null;
+  kind: string;
+  category: string | null;
+  home: CompClub | null;
+  away: CompClub | null;
+  slug: string | null;
+  scope: string | null;
+  reason: string | null;
+  source: string | null;
+}
+
+export interface CompStatus {
+  release_id: string;
+  draft: boolean;
+  warnings: string[];
+  seasons: CompStatusSeason[];
+  gaps: CompStatusGap[];
+}

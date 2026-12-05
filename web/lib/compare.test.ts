@@ -1,0 +1,112 @@
+import { MAX_COMPARED, clubParams, contextLabel, metricText, parseClubView, parsePlayerCompare, playerCompareHref, playerCompareParams, sideShare, winner, type ClubView } from "./compare";
+
+const view = (over: Partial<ClubView> = {}): ClubView => ({ season: 2026, a: 7, b: 9, tournament: "Acumulada", side: "favor", condA: "general", condB: "general", altA: "todas", altB: "todas", ...over });
+
+describe("parseClubView", () => {
+  it("sin parámetros usa la temporada dada, toda la temporada, general en los dos clubes, todas las sedes y a favor", () => {
+    expect(parseClubView({}, 2026)).toEqual({ season: 2026, a: null, b: null, tournament: "Acumulada", side: "favor", condA: "general", condB: "general", altA: "todas", altB: "todas" });
+  });
+  it("cond y altura valen para los dos clubes (los enlaces antiguos siguen funcionando)", () => {
+    expect(parseClubView({ season: "2025", a: "7", b: "9", torneo: "Clausura", cond: "local", lado: "contra", altura: "llano" }, 2026)).toEqual(
+      view({ season: 2025, tournament: "Clausura", side: "contra", condA: "local", condB: "local", altA: "llano", altB: "llano" }),
+    );
+  });
+  it("cond_a, cond_b, altura_a y altura_b anulan lo compartido, cada uno en su club", () => {
+    expect(parseClubView({ a: "7", b: "9", cond: "local", cond_b: "visita", altura_b: "llano" }, 2026)).toEqual(view({ condA: "local", condB: "visita", altB: "llano" }));
+    expect(parseClubView({ a: "7", b: "9", altura: "altura", altura_a: "todas" }, 2026)).toEqual(view({ altA: "todas", altB: "altura" }));
+  });
+  it("un valor inválido vuelve al valor por defecto", () => {
+    expect(parseClubView({ season: "x", a: "-3", b: "uno", torneo: "Verano", cond: "neutral", lado: "ambos", cond_a: "x", altura: "cielo", altura_b: "?" }, 2026)).toEqual(parseClubView({}, 2026));
+  });
+});
+
+describe("clubParams", () => {
+  it("omite los valores por defecto pero conserva la temporada y los clubes", () => {
+    expect(clubParams(view())).toEqual({ season: 2026, a: 7, b: 9 });
+  });
+  it("conserva lo que no es el valor por defecto y usa la forma corta cuando los dos clubes coinciden", () => {
+    expect(clubParams(view({ tournament: "Clausura", side: "contra", condA: "visita", condB: "visita", altA: "llano", altB: "llano" }))).toEqual({ season: 2026, a: 7, b: 9, torneo: "Clausura", cond: "visita", altura: "llano", lado: "contra" });
+  });
+  it("usa los parámetros de cada club cuando los contextos difieren", () => {
+    expect(clubParams(view({ condA: "local", condB: "visita", altB: "llano" }))).toEqual({ season: 2026, a: 7, b: 9, cond_a: "local", cond_b: "visita", altura_b: "llano" });
+  });
+  it("lo que se escribe se lee igual: ida y vuelta en todas las combinaciones de contexto", () => {
+    const conditions = ["general", "local", "visita"];
+    const heights = ["todas", "llano", "altura"];
+    for (const condA of conditions) for (const condB of conditions) for (const altA of heights) for (const altB of heights) {
+      const original = view({ condA, condB, altA, altB, tournament: "Clausura", side: "contra" });
+      const params = Object.fromEntries(Object.entries(clubParams(original)).map(([key, value]) => [key, String(value)]));
+      expect(parseClubView(params, 2026)).toEqual(original);
+    }
+  });
+});
+
+describe("contextLabel", () => {
+  it("dice la condición y la altura de las sedes, y sin filtros dice todos los partidos", () => {
+    expect(contextLabel("general", "todas")).toBe("Todos sus partidos");
+    expect(contextLabel("local", "todas")).toBe("De local");
+    expect(contextLabel("visita", "llano")).toBe("De visita · sedes de llano");
+    expect(contextLabel("general", "altura")).toBe("Sedes de altura");
+  });
+});
+
+describe("parsePlayerCompare", () => {
+  it("lee los ids y la búsqueda", () => {
+    expect(parsePlayerCompare({ season: "2025", ids: "3,9", q: " garcia " }, 2026)).toEqual({ season: 2025, ids: [3, 9], q: "garcia" });
+  });
+  it("descarta ids inválidos y repetidos y se queda con los primeros cuatro", () => {
+    expect(parsePlayerCompare({ ids: "3,x,3,9,10,11,12,13" }, 2026).ids).toEqual([3, 9, 10, 11]);
+    expect(MAX_COMPARED).toBe(4);
+  });
+  it("sin parámetros no hay jugadores", () => {
+    expect(parsePlayerCompare({}, 2026)).toEqual({ season: 2026, ids: [], q: "" });
+  });
+});
+
+describe("playerCompareParams y playerCompareHref", () => {
+  it("la URL lleva temporada, ids y búsqueda", () => {
+    expect(playerCompareParams({ season: 2026, ids: [3, 9], q: "gar" })).toEqual({ season: 2026, ids: "3,9", q: "gar" });
+    expect(playerCompareHref([3, 9], 2026)).toBe("/comparador/jugadores?season=2026&ids=3%2C9");
+  });
+  it("sin ids ni búsqueda solo lleva la temporada", () => {
+    expect(playerCompareHref([], 2026)).toBe("/comparador/jugadores?season=2026");
+  });
+});
+
+describe("sideShare", () => {
+  it("es la parte del primero sobre la suma de los dos", () => {
+    expect(sideShare(60, 40)).toBeCloseTo(0.6);
+    expect(sideShare(1, 3)).toBeCloseTo(0.25);
+  });
+  it("con los dos en cero reparte mitad y mitad", () => {
+    expect(sideShare(0, 0)).toBe(0.5);
+  });
+  it("sin uno de los dos no hay barra", () => {
+    expect(sideShare(null, 40)).toBeNull();
+    expect(sideShare(60, null)).toBeNull();
+  });
+});
+
+describe("winner", () => {
+  it("gana el mayor, o el menor donde menos es mejor", () => {
+    expect(winner(60, 40, false, 1)).toBe("a");
+    expect(winner(60, 40, true, 1)).toBe("b");
+  });
+  it("un empate al redondear no tiene ganador", () => {
+    expect(winner(50.01, 50.04, false, 1)).toBeNull();
+  });
+  it("sin dato en alguno no hay ganador", () => {
+    expect(winner(null, 40, false, 1)).toBeNull();
+  });
+});
+
+describe("metricText", () => {
+  it("los porcentajes llevan un decimal y el símbolo, el resto los decimales de la métrica", () => {
+    expect(metricText(55.764, "%", 2)).toBe("55,8 %");
+    expect(metricText(15.789, "por partido", 1)).toBe("15,8");
+    expect(metricText(1.5712, "por partido", 2)).toBe("1,57");
+  });
+  it("sin dato, un guion", () => {
+    expect(metricText(null, "%", 1)).toBe("—");
+  });
+});

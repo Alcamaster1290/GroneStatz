@@ -1,0 +1,151 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { notFound } from "next/navigation";
+import MethodNote from "@/components/MethodNote";
+import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
+import Pills from "@/components/Pills";
+import PointsRace from "@/components/PointsRace";
+import TitleOdds from "@/components/TitleOdds";
+import { getJson, getJsonSafe } from "@/lib/api";
+import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
+import { catalogHref } from "@/lib/matches";
+import { href } from "@/lib/query";
+import { simHref } from "@/lib/simulator";
+import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
+
+const TOURNAMENTS = ["Apertura", "Clausura", "Acumulada"];
+const CONDITIONS: [LeagueCondition, string][] = [["general", "General"], ["local", "Local"], ["visita", "Visitante"]];
+const VALUES: [LeagueValues, string][] = [["promedio", "Promedio por partido"], ["total", "Totales acumulados"]];
+const SORTS = ["pts", "pj", "eff", "gf", "gc", "dg", "xg", "xga", "possession", "shots", "shots_against", "shots_on_target", "corners", "saves", "fouls", "yellow", "red"];
+
+type Props = {
+  params: { season: string; tournament: string };
+  searchParams: { fecha?: string; cond?: string; altura?: string; valores?: string; orden?: string; dir?: string };
+};
+
+export function generateMetadata({ params }: Props): Metadata {
+  return { title: `Liga 1 ${params.season} · ${params.tournament}` };
+}
+
+export default async function LigaPage({ params, searchParams }: Props) {
+  const season = Number(params.season);
+  const tournament = decodeURIComponent(params.tournament);
+  if (!Number.isInteger(season) || !TOURNAMENTS.includes(tournament)) notFound();
+  const asked = Number(searchParams.fecha);
+  const round = searchParams.fecha !== undefined && Number.isInteger(asked) && asked >= 0 ? asked : undefined; // una fecha mal escrita se ignora: se muestra la tabla vigente
+  const view: LeagueView = {
+    fecha: round,
+    cond: CONDITIONS.some(([key]) => key === searchParams.cond) ? (searchParams.cond as string) : "general",
+    altura: parseAltitude(searchParams.altura),
+    valores: VALUES.some(([key]) => key === searchParams.valores) ? (searchParams.valores as string) : "promedio",
+    orden: SORTS.includes(searchParams.orden ?? "") ? (searchParams.orden as string) : "pts",
+    dir: searchParams.dir === "asc" ? "asc" : "desc",
+  };
+
+  const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
+  const [standings, table, perMatchTable, { seasons }, pointsRace, odds] = await Promise.all([
+    getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
+    getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
+    // con totales, el verde y el rojo se deciden con el promedio por partido de la misma vista
+    view.valores === "promedio" ? Promise.resolve(null) : getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery.replace(/values=[a-z]+/, "values=promedio")}`),
+    getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"),
+    getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
+    getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
+  ]);
+  const info = seasons.find((item) => item.season === season);
+  const leader = standings.rows[0];
+  const defaultTournament = (item: SeasonInfo) => (item.tournaments.includes(tournament) ? tournament : item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0]);
+  const rounds = tournament === "Acumulada" ? 0 : standings.rounds;
+  const base = `/liga/${season}/${tournament}`;
+  const keep = { ...view, fecha: undefined }; // al cambiar de temporada o de torneo se conservan la condición, los valores y el orden
+
+  return (
+    <div>
+      <header className="mb-5">
+        <h1 className="text-2xl font-semibold tracking-tight">
+          Liga 1 · {tournament === "Acumulada" ? "Tabla acumulada" : tournament} {season}
+        </h1>
+        {tournament === "Acumulada" ? null : <p className="mt-1 text-sm text-muted">{`Tabla tras la fecha ${standings.round_number} de ${rounds}`}</p>}
+        <nav aria-label="Más sobre la temporada" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
+          <Link href={catalogHref({ season, torneo: tournament === "Acumulada" ? undefined : tournament, fecha: tournament === "Acumulada" || round === undefined ? undefined : round })} className="text-muted underline hover:text-ink">
+            {tournament !== "Acumulada" && round !== undefined ? `Partidos de la fecha ${round}` : `Todos los partidos${tournament === "Acumulada" ? "" : ` del ${tournament}`}`}
+          </Link>
+          <Link href={`/jugadores?season=${season}`} className="text-muted underline hover:text-ink">
+            Jugadores de {season}
+          </Link>
+          <Link href={href("/altura", { season, torneo: tournament === "Acumulada" ? undefined : tournament })} className="text-muted underline hover:text-ink">
+            Partidos en altura
+          </Link>
+          <Link
+            href={simHref({ season, tournament: tournament === "Acumulada" ? "Clausura" : tournament, round: tournament === "Acumulada" || round === undefined || !Number.isInteger(round) ? null : round, real: false, picks: {} })}
+            className="text-muted underline hover:text-ink"
+          >
+            {tournament === "Acumulada" ? "Simulador del torneo" : `Simular lo que queda del ${tournament}`}
+          </Link>
+          <Link href={`/comparador/clubes?season=${season}&a=${leader.team_id}&b=${standings.rows[1]?.team_id ?? ""}${tournament === "Acumulada" ? "" : `&torneo=${tournament}`}`} className="text-muted underline hover:text-ink">
+            Comparar a los dos primeros
+          </Link>
+        </nav>
+      </header>
+
+      <div className="mb-6 flex flex-wrap gap-x-8 gap-y-4" aria-label="Filtros de la tabla">
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">Temporada</p>
+            <Pills
+              keepScroll
+              label="Temporada"
+              items={seasons.map((item) => ({ label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season }))}
+            />
+          </div>
+          {info ? (
+            <div>
+              <p className="mb-1 text-xs uppercase tracking-wide text-muted">Torneo</p>
+              <Pills keepScroll label="Torneo" items={info.tournaments.map((name) => ({ label: name, href: href(`/liga/${season}/${name}`, leagueParams(keep)), active: name === tournament }))} />
+            </div>
+          ) : null}
+          {rounds > 0 ? (
+            <div className="w-full">
+              <p className="mb-1 text-xs uppercase tracking-wide text-muted">Tabla tras la fecha</p>
+              <Pills
+              keepScroll
+                label="Fecha"
+                items={Array.from({ length: rounds }, (_, index) => index + 1).map((value) => ({
+                  label: `F${value}`,
+                  href: href(base, leagueParams({ ...view, fecha: value === rounds ? undefined : value })),
+                  active: value === standings.round_number,
+                }))}
+              />
+            </div>
+          ) : null}
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">Condición</p>
+            <Pills keepScroll label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
+          </div>
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted" title={ALTITUDE_HINT}>
+              Altura de la sede
+            </p>
+            <Pills keepScroll label="Altura de la sede" items={ALTITUDES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, altura: key })), active: key === view.altura }))} />
+          </div>
+          <div>
+            <p className="mb-1 text-xs uppercase tracking-wide text-muted">Valores</p>
+            <Pills keepScroll label="Valores" items={VALUES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, valores: key })), active: key === view.valores }))} />
+          </div>
+      </div>
+
+      <LeagueTable table={table} baseHref={base} view={view} perMatch={perMatchTable?.rows} />
+      {new Set(table.rows.map((row) => row.pj)).size > 1 ? <p className="mt-2 text-xs text-muted">Los colores comparan por partido jugado.</p> : null}
+      {table.note ? <p className="mt-1 text-xs text-muted">{table.note}</p> : null}
+      <MethodNote>
+        <p>Estadísticas de equipo de la fuente de datos; el xG es de nuestro modelo. Los promedios usan solo los partidos que traen estadísticas (pasa el mouse por una cifra para ver cuántos).</p>
+        <p>La columna # es siempre la posición por puntos. Un partido aplazado cuenta en la fecha a la que pertenece.</p>
+      </MethodNote>
+
+      <section aria-label="Gráficos del torneo" className="mt-10 grid grid-cols-1 items-start gap-6 lg:grid-cols-2">
+        {/* la clave solo cambia con la temporada y el torneo: ordenar la tabla o cambiar un filtro no reinicia la animación ni la pestaña elegida */}
+        <PointsRace key={`race-${season}-${tournament}`} data={pointsRace} season={season} />
+        {odds.ok ? <TitleOdds key={`odds-${season}-${tournament}`} data={odds.data} viewed={tournament} viewedRound={tournament === "Acumulada" ? undefined : standings.round_number} /> : null}
+      </section>
+    </div>
+  );
+}

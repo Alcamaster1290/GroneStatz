@@ -1,0 +1,49 @@
+{
+  "status": "passed",
+  "validated_at": "2026-11-26T07:34:59.162700+00:00",
+  "blocking_errors": [],
+  "warnings": [],
+  "targets": {
+    "warehouse": {
+      "status": "passed",
+      "validated_at": "2026-11-26T07:34:58.048173+00:00",
+      "blocking_errors": [],
+      "warnings": [],
+      "stats": {
+        "row_counts": {
+          "matches_canonical": 306,
+          "teams_canonical": 21,
+          "players_canonical": 543,
+          "player_identity_canonical": 543,
+          "player_match_canonical": 7049,
+          "player_totals_season_canonical": 543,
+          "team_stats_canonical": 21594,
+          "average_positions_canonical": 5461,
+          "heatmap_points_canonical": 0,
+          "shot_events_canonical": 4906,
+          "match_momentum_canonical": 16192
+        }
+      }
+    },
+    "fantasy": {
+      "status": "passed",
+      "validated_at": "2026-11-26T07:34:59.162700+00:00",
+      "blocking_errors": [],
+      "warnings": [],
+      "stats": {
+        "row_counts": {
+          "matches": 306,
+          "teams": 21,
+          "players": 543,
+          "players_fantasy": 543,
+          "player_match": 7049,
+          "player_totals": 543,
+          "player_team": 599,
+          "player_transfer": 72,
+          "team_stats": 21594
+        },
+        "timestamp_span_seconds": 0.08303260803222656
+      }
+    }
+  }
+}
