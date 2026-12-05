@@ -29,7 +29,8 @@ from dataclasses import dataclass
 # 1.14.0: se añade team_level (nivel de cada club en cada temporada según su puesto en la acumulada de esa temporada; ``teams.level`` queda como nivel de referencia). Cambios compatibles: solo añaden.
 # 1.15.0: se añaden coach_matches y coaches (entrenador de cada equipo y partido, de las fichas de DeChalaca, con alias de ortografía) y goalkeeper_season (paradas de los arqueros con y sin penales). Cambios compatibles: solo añaden.
 # 1.16.0: player_percentiles gana ``rank`` (puesto del jugador en su grupo, 1 = el mejor) y ``mean`` (media de la métrica en ese grupo). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.16.0"
+# 1.17.0: se añade match_stretches (tramos entre cambios y rojas de cada equipo en cada partido, con su impulso relativo y si cumplen las reglas de validez). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.17.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -169,6 +170,13 @@ TABLES: dict[str, TableSpec] = {
     # Cada métrica de equipo por temporada y torneo (Apertura, Clausura y Acumulada): ``value`` es el promedio por partido (o el total en las ``*_total``), ``rank`` el puesto en su liga (1 = mejor),
     # ``z`` la distancia a la media de esa liga en desviaciones (positivo = mejor que la media, también en las métricas donde menos es mejor) y ``pool`` los equipos con dato.
     "team_season": TableSpec(("season", "tournament", "team_id", "metric", "value", "rank", "z", "pool"), ("season", "tournament", "team_id", "metric")),
+    # Tramos de cada equipo en cada partido (``analysis.stretches``): el intervalo entre dos eventos que cambian su XI (cambio o roja), en el reloj del impulso (0 a 91; 45,5 y 90,5 son los descuentos).
+    # ``lineup`` son los ids de los jugadores en cancha separados por coma; ``team_momentum`` es el impulso medio del tramo desde la perspectiva del equipo (positivo = domina) y ``relative`` ese valor menos
+    # el impulso medio del equipo en todo el partido. ``valid`` es verdadero si el tramo cumple las reglas (minutos exactos, sin roja, sin gol reciente, duración mínima); si no, ``reason`` dice la primera que falla.
+    "match_stretches": TableSpec(
+        ("season", "match_id", "team_id", "is_home", "stretch", "start", "end", "duration", "lineup", "xi_size", "exact", "team_momentum", "relative", "valid", "reason"),
+        ("season", "match_id", "team_id", "stretch"),
+    ),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
 }

@@ -363,6 +363,10 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     def match(match_id: int) -> dict[str, Any]:
         return run(queries.match_detail, match_id)
 
+    @app.get("/v1/matches/{match_id}/stretches")
+    def match_stretches(match_id: int) -> dict[str, Any]:
+        return run(queries.match_stretches, match_id)
+
     @app.get("/v1/matches/{match_id}/stats")
     def match_stats(match_id: int) -> dict[str, Any]:
         return run(queries.match_stats, match_id)

@@ -107,3 +107,21 @@ def test_compare_seasons_metrics_carry_their_significance_and_direction(client: 
 def test_compare_seasons_says_whether_the_verdict_is_firm_or_on_the_frontier(client: TestClient) -> None:
     body = client.get("/v1/teams/2/compare-seasons", params={"target": "2026", "reference": "2025", "n_boot": 500}).json()
     assert body["verdict_status"] == ("frontera" if body["borderline"] else "firme")
+
+
+def test_match_stretches_lists_each_stretch_with_its_lineup_names_and_the_reason_it_is_not_valid(client: TestClient) -> None:
+    matches = client.get("/v1/teams/1/seasons/2026/match-table").json()["matches"]
+    for row in matches:
+        body = client.get(f"/v1/matches/{row['match_id']}/stretches").json()
+        if body["sides"]:
+            break
+    assert body["match_id"] == row["match_id"] and body["sides"]
+    team = body["sides"][0]
+    assert {"team", "stretches", "valid_minutes"} <= set(team) and team["stretches"]
+    stretch = team["stretches"][0]
+    assert {"stretch", "start", "end", "duration", "valid", "reason", "relative", "lineup"} <= set(stretch) and stretch["start"] == 0
+    assert all(isinstance(player["player_id"], int) for player in stretch["lineup"])
+
+
+def test_match_stretches_of_an_unknown_match_is_404(client: TestClient) -> None:
+    assert client.get("/v1/matches/999999999/stretches").status_code == 404

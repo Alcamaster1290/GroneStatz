@@ -67,3 +67,14 @@ def test_season_minutes_of_a_player_equal_his_stint_minutes_in_the_regular_phase
     theirs = season.groupby(["season", "player_id"])["minutes"].sum()
     joined = pd.concat([mine.rename("stints"), theirs.rename("season")], axis=1).fillna(0)
     assert len(joined) > 0 and (joined["stints"] == joined["season"]).all()
+
+
+def test_match_stretches_cover_each_team_of_a_match_from_start_to_end_without_gaps(tmp_path) -> None:
+    release = _release(tmp_path)
+    stretches = pd.read_parquet(release / "match_stretches.parquet")
+    assert list(stretches.columns) == list(TABLES["match_stretches"].columns)
+    assert not stretches.duplicated(["season", "match_id", "team_id", "stretch"]).any()
+    for _, group in stretches.groupby(["season", "match_id", "team_id"]):
+        group = group.sort_values("stretch")
+        assert group["start"].iloc[0] == 0 and (group["start"].iloc[1:].to_numpy() == group["end"].iloc[:-1].to_numpy()).all()  # contiguos, sin huecos ni solapes
+        assert (group["duration"] > 0).all() and group["lineup"].str.split(",").map(len).eq(group["xi_size"]).all()

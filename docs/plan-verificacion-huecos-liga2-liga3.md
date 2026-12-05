@@ -2,6 +2,17 @@
 
 Fecha: 2026-12-04. Inventario de solo lectura. No se modificó ningún dato, no se reprocesó nada y no se consultaron dechalaca.com ni sofascore.com.
 
+**Estado al 2026-12-05 de los huecos revisados** (fuentes y URL en las filas de los CSV de `datos-de-apoyo/`; falta reconstruir el bundle para verlo en la web):
+
+| id | Estado |
+|---|---|
+| H-004 | **Abierto, confianza media.** El −3 a Pirata solo lo da Wikipedia. La prensa no lo nombra, y la tabla de Depor del 23-07-2024 aún le da 16. Hay un indicio indirecto: la composición de los grupos de la fase 2 cuadra con Pirata 6.º. |
+| H-005 | **Cerrado.** Binacional–Municipal (14-07-2024) se suspendió porque se les suspendió la licencia a los dos clubes, y no se reprogramó (comunicado de la LFP, Res. 090-CL-FPF-2024). Nadie suma. Nueva regla `pareja` en `competiciones_huecos.csv` para que no se cuente como W.O. a favor de Binacional, que así queda con los 10 puntos de Wikipedia. El −12 sigue dependiendo solo de Wikipedia, aunque la LFP confirma una pérdida de puntos por la bolsa de minutos. |
+| H-009 | **Ayacucho–Binacional documentado:** 1-0 el 16-06-2024 en Uchuypampa, gol de Loayza. El marcador está bien. La fecha no se puede cargar sin una acción nueva en el código; la hoja sigue faltando (re-descarga, DC). |
+| H-016 | **Bentín–Ayacucho: confianza alta.** Hay 4 notas de prensa independientes (Comisión Disciplinaria, art. 36, 0-3, 1 UIT). El número de la resolución no consta. |
+| H-112 | **Melgar B 3-0 Sporting Company: agregado** con fecha 2026-06-21 (`competiciones_partidos.csv`). Sigue sin verificar si se jugó o fue W.O. |
+| H-115 | **Cerrado, confianza alta:** Res. N.° 035-LINFA-CD-2026, alineación indebida de Bazul, 0-3. |
+
 **Fuentes leídas**
 - Bundle `gronestats/data/competiciones/web/current/*.parquet`: 1399 partidos, 137 huecos declarados, 65 grupos y 220 filas de tabla.
 - CSV de `docs/recursos-dashboard/datos-de-apoyo/`.

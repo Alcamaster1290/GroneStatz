@@ -943,6 +943,29 @@ def _stint_sort(player: dict[str, Any]) -> tuple[int, int, int]:
     return (2, 0, shirt)
 
 
+def match_stretches(release: Release, match_id: int) -> dict[str, Any]:
+    """Los tramos de cada equipo en el partido (entre cambios y rojas) con el XI de cada uno y su impulso relativo al del partido entero (``match_stretches``).
+
+    Es descriptivo, no causal: un tramo corto o con un gol reciente no se compara (``valid`` falso con su ``reason``). ``valid_minutes`` son los minutos de tramos válidos del equipo."""
+    row = _match_row(release, match_id)
+    base = _match_base(release, row)
+    frame = release.q("SELECT * FROM match_stretches WHERE match_id = ? ORDER BY team_id, stretch", [match_id])
+    if frame.empty:
+        return {**base, "available": False, "missing_reason": "no_data", "sides": []}
+    ids = sorted({int(value) for lineup in frame["lineup"] for value in str(lineup).split(",") if value})
+    names = {int(item["player_id"]): item for item in records(release.q(f"SELECT player_id, name, short_name FROM players WHERE player_id IN ({','.join('?' * len(ids))})", ids))} if ids else {}
+    sides = []
+    for team_id, group in frame.groupby("team_id", sort=False):
+        stretches = []
+        for item in records(group):
+            members = [int(value) for value in str(item["lineup"]).split(",") if value]
+            item["lineup"] = [{"player_id": value, "name": (names.get(value) or {}).get("name"), "short_name": (names.get(value) or {}).get("short_name")} for value in members]
+            stretches.append({key: item[key] for key in ("stretch", "start", "end", "duration", "xi_size", "exact", "team_momentum", "relative", "valid", "reason", "lineup")})
+        valid_minutes = float(group.loc[group["valid"].astype(bool), "duration"].sum())
+        sides.append({"team": _ref(release, int(team_id)), "side": "home" if bool(group["is_home"].iloc[0]) else "away", "stretches": stretches, "valid_minutes": valid_minutes})
+    return {**base, "available": True, "sides": sides}
+
+
 def match_stints(release: Release, match_id: int) -> dict[str, Any]:
     """Quién jugó en cada equipo, desde qué minuto y hasta cuál (``minute_in`` 0 es titular; ``minute_out`` nulo es hasta el final), para ponerlo junto al impulso.
 

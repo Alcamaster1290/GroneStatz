@@ -32,6 +32,7 @@ from gronestats.analysis.stints import reconcile, repair
 from gronestats.scrapers.dechalaca.mapping import bundle_aliases, load_aliases, match_to_bundle, norm_team
 from gronestats.analysis.coach_matches import coach_matches_table, coaches_table
 from gronestats.analysis.goalkeepers import goalkeeper_season_table
+from gronestats.analysis.stretches import league_stretches
 from gronestats.analysis.season_level import season_levels
 from gronestats.analysis.team_tables import team_match_table, team_season_table
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
@@ -545,6 +546,15 @@ def build_player_stints(
     return stints, report
 
 
+def build_match_stretches(matches: pd.DataFrame, stints: pd.DataFrame, momentum: pd.DataFrame, incidents: pd.DataFrame) -> pd.DataFrame:
+    """Los tramos de cada equipo en cada partido con stints (``analysis.stretches``), con el XI serializado como ids separados por coma para el parquet."""
+    frame = league_stretches(matches, stints, momentum, incidents)
+    if frame.empty:
+        return pd.DataFrame(columns=list(TABLES["match_stretches"].columns))
+    frame = frame.assign(lineup=frame["lineup"].map(lambda ids: ",".join(str(int(value)) for value in ids)))
+    return frame[list(TABLES["match_stretches"].columns)]
+
+
 def build_title_odds(matches: pd.DataFrame, venues: pd.DataFrame, standings: pd.DataFrame, analytics_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
     """Probabilidad de campeonar fecha a fecha de cada torneo y de la acumulada (``analysis.scenario.title_odds``), con los parámetros del Elo del release. Las sanciones
     oficiales de un torneo terminado (la tabla oficial menos los puntos de los partidos) se aplican en su última fecha, como en las tablas."""
@@ -775,6 +785,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
     tables["match_incidents"] = build_match_incidents(data_dir, seasons, detailed)
     tables["player_stints"], stints_report = build_player_stints(data_dir, seasons, reference_dir, detailed, tables["teams"], tables["players"], tables["player_match"], tables["average_positions"])
+    tables["match_stretches"] = _typed(build_match_stretches(detailed, tables["player_stints"], tables["match_momentum"], tables["match_incidents"]), "match_stretches")
 
     played =matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_official_award(matches["status"]) & ~is_annulled(matches["status"])]
     final_played = tables["final_matches"][tables["final_matches"]["home_score"].notna() & tables["final_matches"]["away_score"].notna() & ~is_annulled(tables["final_matches"]["status"])]
