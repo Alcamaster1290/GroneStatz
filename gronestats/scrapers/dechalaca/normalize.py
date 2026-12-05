@@ -42,10 +42,31 @@ def fold(value: object) -> str:
     return re.sub(r"[^a-z0-9]+", " ", base).strip()
 
 
+_NAME_KEEP = " ,'.-"
+_APOSTROPHES = {ord(char): "'" for char in "\u2019\u00b4`\u02bc\u2018"}
+
+
+def clean_player_name(value: object) -> str | None:
+    """El nombre de un jugador sin el ruido de la hoja: símbolos sueltos (`Jef}erson` -> `Jeferson`), comas dobles o de más y espacios.
+
+    Se conservan letras (con tildes), dígitos (dos jugadores no se funden por un número), espacios, apóstrofos, guiones y puntos. La primera coma separa el apellido del nombre; las demás se vuelven espacios
+    (`Castillo, Jesús, Abdallah` -> `Castillo, Jesús Abdallah`). Sin letras queda `None`."""
+    text = clean_text(value)
+    if text is None:
+        return None
+    text = text.translate(_APOSTROPHES)   # `D´Alessandro`, `D’Alessandro`... valen lo mismo que `D'Alessandro`
+    text = "".join(char for char in text if char.isalnum() or char in _NAME_KEEP)
+    pieces = [piece.strip() for piece in text.split(",") if piece.strip()]
+    if not any(char.isalpha() for char in text) or not pieces:
+        return None
+    text = pieces[0] if len(pieces) == 1 else f"{pieces[0]}, {' '.join(pieces[1:])}"
+    return re.sub(r"\s+", " ", text).strip() or None
+
+
 def person_key(name: object) -> str:
     """Clave de una persona: las palabras del nombre plegadas y ordenadas, así `Gallardo, Giordan`, `Gallardo Giordan` y
     `Giordan Gallardo` coinciden."""
-    return " ".join(sorted(fold(name).split()))
+    return " ".join(sorted(fold(clean_player_name(name)).split()))
 
 
 def has_accents(text: str) -> bool:
@@ -53,8 +74,8 @@ def has_accents(text: str) -> bool:
 
 
 def display_name(name: object) -> str | None:
-    """`Aparicio, Kenji` -> `Kenji Aparicio`; sin coma se deja como viene."""
-    text = clean_text(name)
+    """`Aparicio, Kenji` -> `Kenji Aparicio`; sin coma se deja como viene. Sin símbolos sueltos ni comas de más (`clean_player_name`)."""
+    text = clean_player_name(name)
     if text is None:
         return None
     if "," in text:

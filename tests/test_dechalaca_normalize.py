@@ -228,3 +228,41 @@ def test_los_nombres_de_club_de_liga_1_con_variantes_del_sitio_se_unen_al_club()
     assert {name: canonical_club(name, aliases) for name in ("Cusco FC", "Alianza Atletico", "FINLA: Boys", "FINAL ADT", "SUSPENDIDO: UTC")} == {
         "Cusco FC": "Cusco", "Alianza Atletico": "Alianza Atlético", "FINLA: Boys": "Boys", "FINAL ADT": "ADT", "SUSPENDIDO: UTC": "UTC"}
     assert canonical_club("Alianza Lima", aliases) == "Alianza Lima"   # los clubes sin variante no cambian
+
+
+# --- limpieza de nombres de jugador -------------------------------------------------------------------------------------------------------
+
+def test_un_simbolo_suelto_no_parte_el_nombre_en_dos_palabras():
+    from gronestats.scrapers.dechalaca.normalize import person_key
+
+    assert person_key("Collazos, Jef}erson") == person_key("Collazos, Jeferson") == "collazos jeferson"
+    assert person_key("Núñez, Jhosep#") == person_key("Núñez, Jhosep")
+
+
+def test_las_comas_dobles_o_de_mas_se_normalizan_al_mostrar_el_nombre():
+    from gronestats.scrapers.dechalaca.normalize import clean_player_name, display_name
+
+    assert clean_player_name("Rosell,,José Anthony") == "Rosell, José Anthony"
+    assert clean_player_name("Castillo, Jesús, Abdallah") == "Castillo, Jesús Abdallah"
+    assert clean_player_name("  De la   Cruz ,  José ") == "De la Cruz, José"
+    assert display_name("Rosell,,José Anthony") == "José Anthony Rosell"
+    assert clean_player_name("L0, Jugador") != clean_player_name("L1, Jugador")   # los dígitos no se borran: no funden a dos jugadores
+
+
+def test_la_limpieza_respeta_apostrofos_guiones_puntos_y_tildes():
+    from gronestats.scrapers.dechalaca.normalize import clean_player_name
+
+    assert clean_player_name("Montenegro, D'Alessandro") == "Montenegro, D'Alessandro"
+    assert clean_player_name("Pérez García, Matías") == "Pérez García, Matías"
+    assert clean_player_name("Saint-Jean, J. Pierre") == "Saint-Jean, J. Pierre"
+    assert clean_player_name("Quiñones, Alexander") == "Quiñones, Alexander"
+    assert clean_player_name("-") is None and clean_player_name(None) is None and clean_player_name("}}") is None
+
+
+def test_todos_los_apostrofos_valen_lo_mismo_y_no_se_borran():
+    from gronestats.scrapers.dechalaca.normalize import clean_player_name, person_key
+
+    plain = person_key("Taco, D'Alessandro")
+    for other in ("Taco, D" + chr(0x00b4) + "Alessandro", "Taco, D" + chr(0x2019) + "Alessandro", "Taco, D" + chr(0x0060) + "Alessandro", "Taco, D" + chr(0x02bc) + "Alessandro"):
+        assert person_key(other) == plain, other
+    assert clean_player_name("Cavero; Srbasti" + chr(0x00e1) + "n") == "Cavero Srbasti" + chr(0x00e1) + "n"   # un punto y coma en lugar de la coma no deja un símbolo suelto
