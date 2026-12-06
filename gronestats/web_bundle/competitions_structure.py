@@ -197,9 +197,10 @@ class MatchAction:
     away: str = ""
     home_goals: int | None = None
     away_goals: int | None = None
+    walkover: bool = False   # solo `agregar`: el 3-0 administrativo de un partido que no se jugó (no es un hueco: no hay hoja que esperar)
 
 
-ACTIONS = ("mover", "excluir", "agregar")
+ACTIONS = ("mover", "excluir", "agregar", "fechar")
 
 
 def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]:
@@ -209,7 +210,10 @@ def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]
     * `accion` vacía o `mover`: el partido va a `fase` y `grupo`. Sin `liga_destino`/`temporada_destino` se queda en su liga y temporada (partido mal etiquetado);
       con ellas pasa a otra liga o temporada (la fuente lo archivó en la competición equivocada). Con `fase` y `grupo` vacíos se asigna solo.
     * `accion=excluir`: el partido no es de ninguna competición del bundle (se descarta con todo lo suyo: goles, alineaciones y tarjetas). Exige `evidencia`.
-    * `accion=agregar`: un partido jugado que la fuente no trae. Columnas extra `fecha` (AAAA-MM-DD), `local`, `visitante`, `goles_local`, `goles_visitante`; exige
+    * `accion=fechar`: un partido que la fuente trae SIN fecha (su `match_key` empieza por `|`): se le pone la `fecha` (AAAA-MM-DD) y la clave pasa a `fecha|local|visitante`. Exige `match_key`, `fecha` y
+      `evidencia`; no cambia el marcador ni pisa una fecha que ya tiene. Una regla de huecos de ese partido debe usar la clave nueva.
+    * `accion=agregar`: un partido jugado que la fuente no trae. Columnas extra `fecha` (AAAA-MM-DD), `local`, `visitante`, `goles_local`, `goles_visitante` y, opcional, `walkover`
+      (`si` / `1` / `true`: el partido no se jugó y el marcador es un W.O.; sin la columna o vacía, es un partido jugado); exige
       `evidencia`, `fase` y `grupo`. El `match_key` se deriva (`fecha|local|visitante` plegados) y puede dejarse vacío. Entra sin ficha: sin alineaciones ni goles.
     """
     actions: list[MatchAction] = []
@@ -231,6 +235,17 @@ def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]
             errors.append(f"{label}: liga desconocida ({liga!r} o {dest_liga!r})")
         elif action == "excluir" and not (r.get("evidencia") or "").strip():
             errors.append(f"{label}: excluir exige evidencia (el motivo en texto)")
+        elif action == "fechar":
+            day = (r.get("fecha") or "").strip()
+            try:
+                date.fromisoformat(day)
+            except ValueError:
+                errors.append(f"{label}: fechar exige una fecha AAAA-MM-DD")
+                continue
+            if not (key and (r.get("evidencia") or "").strip()):
+                errors.append(f"{label}: fechar exige el match_key del partido y la evidencia")
+                continue
+            actions.append(MatchAction(liga, season, key, action, dest_liga, dest_season, "", "", (r.get("evidencia") or "").strip(), day))
         elif action == "agregar":
             home, away, day = (r.get("local") or "").strip(), (r.get("visitante") or "").strip(), (r.get("fecha") or "").strip()
             try:
@@ -243,7 +258,8 @@ def load_match_actions(path: Path | None) -> tuple[list[MatchAction], list[str]]
                 errors.append(f"{label}: agregar exige local, visitante, fase, grupo y evidencia")
                 continue
             key = key or f"{day}|{fold(home)}|{fold(away)}"
-            actions.append(MatchAction(liga, season, key, action, dest_liga, dest_season, r["fase"].strip(), slugify(r["grupo"]), (r.get("evidencia") or "").strip(), day, home, away, *goals))
+            walkover = (r.get("walkover") or "").strip().casefold() in ("si", "sí", "1", "true", "verdadero")
+            actions.append(MatchAction(liga, season, key, action, dest_liga, dest_season, r["fase"].strip(), slugify(r["grupo"]), (r.get("evidencia") or "").strip(), day, home, away, *goals, walkover=walkover))
         else:
             actions.append(MatchAction(liga, season, key, action, dest_liga, dest_season, r["fase"].strip(), slugify(r["grupo"]) if r["grupo"].strip() else "", (r.get("evidencia") or "").strip()))
     return actions, errors

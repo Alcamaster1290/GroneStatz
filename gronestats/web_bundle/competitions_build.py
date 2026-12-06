@@ -107,11 +107,12 @@ def apply_match_actions(sources: list[Source], actions: Iterable[MatchAction]) -
       se calcula con la liga y la temporada destino y no queda ninguna fila en el origen (no se cuenta dos veces ni deja huérfanos). Un `mover` dentro de la
       misma temporada no transfiere nada: solo fija el grupo (`load_match_exceptions`).
     * `excluir`: el partido y todo lo suyo se descartan.
+    * `fechar`: un partido que la fuente trae sin fecha recibe la `fecha` de la acción y su `match_key` se recalcula (`fecha|local|visitante`); no toca el marcador ni pisa una fecha existente.
     * `agregar`: un partido jugado que la fuente no trae entra a la temporada con su fecha y marcador, sin ficha (sin goles ni alineaciones). Si ya existe uno con esa clave, es un error.
     Una acción cuyo origen no está entre las temporadas cargadas no se aplica. Devuelve las fuentes nuevas, los errores y `{moved, excluded}`."""
     by_key = {(s.liga, s.season): replace(s, matches=s.matches.copy(), goals=s.goals.copy(), lineups=s.lineups.copy(), cards=s.cards.copy(), quality=s.quality.copy()) for s in sources}
     errors: list[str] = []
-    counts = {"moved": 0, "excluded": 0, "added": 0}
+    counts = {"moved": 0, "excluded": 0, "added": 0, "dated": 0}
     for action in actions:
         origin = by_key.get((action.liga, action.season))
         if origin is None:
@@ -124,10 +125,25 @@ def apply_match_actions(sources: list[Source], actions: Iterable[MatchAction]) -
             row = {column: None for column in origin.matches.columns}
             row.update({
                 "match_uid": f"manual-{action.match_key}", "match_id": f"manual-{action.match_key}", "fase": action.phase, "fecha": action.date, "fecha_iso": action.date, "local": action.home,
-                "visitante": action.away, "goles_local": action.home_goals, "goles_visitante": action.away_goals, "url": "", "walkover": False, "dia_semana_ok": None, "match_key": action.match_key,
+                "visitante": action.away, "goles_local": action.home_goals, "goles_visitante": action.away_goals, "url": "", "walkover": bool(action.walkover), "dia_semana_ok": None, "match_key": action.match_key,
             })
             origin.matches = pd.concat([origin.matches, pd.DataFrame([row]).astype(origin.matches.dtypes.to_dict(), errors="ignore")], ignore_index=True)
             counts["added"] += 1
+            continue
+        if action.action == "fechar":
+            at = origin.matches["match_key"] == action.match_key
+            if not at.any():
+                errors.append(f"no se puede fechar {what}: no existe en esa temporada")
+                continue
+            if not origin.matches.loc[at, "fecha_iso"].map(lambda value: value is None or (isinstance(value, float) and value != value) or str(value).strip() in ("", "<NA>", "nan")).all():
+                errors.append(f"no se puede fechar {what}: ya tiene fecha (quitar la fila de competiciones_partidos.csv)")
+                continue
+            new_key = f"{action.date}{action.match_key[action.match_key.index('|'):]}"
+            if (origin.matches["match_key"] == new_key).any():
+                errors.append(f"no se puede fechar {what}: ya existe otro partido con la clave {new_key}")
+                continue
+            origin.matches.loc[at, ["fecha", "fecha_iso", "match_key"]] = [action.date, action.date, new_key]
+            counts["dated"] += 1
             continue
         uids = set(origin.matches.loc[origin.matches["match_key"] == action.match_key, "match_uid"])
         if not uids:
@@ -628,7 +644,7 @@ class Assembly:
     inputs: dict[str, str]
     seasons: dict[str, list[int]]
     data_as_of: str | None
-    match_actions: dict[str, int] = field(default_factory=lambda: {"moved": 0, "excluded": 0, "added": 0})
+    match_actions: dict[str, int] = field(default_factory=lambda: {"moved": 0, "excluded": 0, "added": 0, "dated": 0})
 
 
 def parse_seasons(text: str) -> dict[str, tuple[int, ...]]:

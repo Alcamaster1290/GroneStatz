@@ -301,3 +301,89 @@ def test_apply_agregar_suma_un_partido_sin_ficha_y_no_toca_el_resto() -> None:
     assert new["match_uid"] not in set(out[0].lineups["match_uid"])      # sin ficha: no hay alineaciones
     again, errors, _ = cb.apply_match_actions(out, [action])             # un partido que ya existe no se duplica
     assert len(again[0].matches) == 2 and len(errors) == 1
+
+
+# --- fechar: ponerle fecha a un partido que la fuente trae sin ella ----------
+
+def test_fechar_lee_la_fecha_y_exige_evidencia(tmp_path: Path) -> None:
+    actions, errors, _ = _manual(tmp_path, ["liga-2,2024,|ayacucho fc|deportivo binacional,,,fechar,,,Prensa: se jugó el 16-06-2024,2024-06-16,,,,\n"])
+    a = actions[0]
+    assert errors == [] and a.action == "fechar" and a.date == "2024-06-16" and a.match_key == "|ayacucho fc|deportivo binacional"
+
+
+@pytest.mark.parametrize("row", [
+    "liga-2,2024,|ayacucho fc|deportivo binacional,,,fechar,,,,2024-06-16,,,,\n",                 # sin evidencia
+    "liga-2,2024,|ayacucho fc|deportivo binacional,,,fechar,,,fuente,,,,,\n",                     # sin fecha
+    "liga-2,2024,|ayacucho fc|deportivo binacional,,,fechar,,,fuente,16/06/2024,,,,\n",           # fecha no ISO
+    "liga-2,2024,,,,fechar,,,fuente,2024-06-16,,,,\n",                                            # sin match_key
+])
+def test_fechar_incompleto_es_un_error(tmp_path: Path, row: str) -> None:
+    actions, errors, _ = _manual(tmp_path, [row])
+    assert actions == [] and len(errors) == 1
+
+
+def _undated_source():
+    from gronestats.web_bundle import competitions_build as cb
+
+    cols = ["match_uid", "match_id", "fase", "fecha", "local", "visitante", "goles_local", "goles_visitante", "arbitro", "estadio", "dt_local", "dt_visitante", "url", "walkover", "fecha_iso", "dia_semana_ok",
+            "match_key", "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display"]
+    rows = [
+        ["u1", "x1", "zonal", None, "Ayacucho FC", "Deportivo Binacional", 1, 0, None, None, None, None, "", False, None, None, "|ayacucho fc|deportivo binacional", None, None, None, None],
+        ["u2", "x2", "zonal", "Domingo 23/06/2024", "ADA Jaén", "FC San Marcos", 0, 2, "A", "E", None, None, "u", False, "2024-06-23", True, "2024-06-23|ada jaen|fc san marcos", None, None, None, None],
+    ]
+    empty = pd.DataFrame(columns=["match_uid"])
+    return cb, cb.Source("liga-2", 2024, pd.DataFrame(rows, columns=cols), empty, empty, empty, empty, empty)
+
+
+def test_apply_fechar_pone_la_fecha_y_recalcula_la_clave_sin_tocar_el_resto() -> None:
+    cb, source = _undated_source()
+    action = cst.MatchAction("liga-2", 2024, "|ayacucho fc|deportivo binacional", "fechar", "liga-2", 2024, "", "", "fuente", "2024-06-16")
+    out, errors, counts = cb.apply_match_actions([source], [action])
+    frame = out[0].matches.set_index("match_uid")
+    assert errors == [] and counts["dated"] == 1 and len(frame) == 2
+    assert frame.loc["u1", "fecha_iso"] == "2024-06-16" and frame.loc["u1", "match_key"] == "2024-06-16|ayacucho fc|deportivo binacional"
+    assert (frame.loc["u1", "local"], frame.loc["u1", "visitante"], frame.loc["u1", "goles_local"], frame.loc["u1", "goles_visitante"]) == ("Ayacucho FC", "Deportivo Binacional", 1, 0)  # el marcador no cambia
+    assert frame.loc["u2", "match_key"] == "2024-06-23|ada jaen|fc san marcos" and frame.loc["u2", "fecha_iso"] == "2024-06-23"
+
+
+def test_apply_fechar_no_pisa_una_fecha_ni_inventa_un_partido() -> None:
+    cb, source = _undated_source()
+    dated = cst.MatchAction("liga-2", 2024, "2024-06-23|ada jaen|fc san marcos", "fechar", "liga-2", 2024, "", "", "fuente", "2024-06-24")
+    missing = cst.MatchAction("liga-2", 2024, "|no existe|otro", "fechar", "liga-2", 2024, "", "", "fuente", "2024-06-24")
+    out, errors, counts = cb.apply_match_actions([source], [dated, missing])
+    assert len(errors) == 2 and counts["dated"] == 0
+    assert out[0].matches.set_index("match_uid").loc["u2", "fecha_iso"] == "2024-06-23"  # la fecha que ya tenía no se toca
+
+
+# --- agregar con walkover: un 3-0 administrativo sin partido ------------------
+
+WO_HEADER = MANUAL_HEADER.rstrip("\n") + ",walkover\n"
+
+
+def _wo(tmp_path: Path, rows: list[str]):
+    path = tmp_path / "partidos.csv"
+    path.write_text(WO_HEADER + "".join(rows), encoding="utf-8-sig")
+    return cst.load_match_actions(path)
+
+
+def test_agregar_lee_la_marca_walkover_opcional(tmp_path: Path) -> None:
+    actions, errors = _wo(tmp_path, [
+        "liga-3,2026,,fase-regional,Grupo 4,agregar,,,Prensa: no se jugó,2026-06-21,FBC Melgar B,Sporting Company,3,0,si\n",
+        "liga-3,2026,,fase-regional,Grupo 4,agregar,,,Prensa: se jugó,2026-06-28,FBC Melgar B,Nacional FBC,2,1,\n",
+    ])
+    assert errors == [] and [a.walkover for a in actions] == [True, False]
+
+
+def test_agregar_sin_la_columna_walkover_sigue_siendo_un_partido_jugado(tmp_path: Path) -> None:
+    actions, errors, _ = _manual(tmp_path, ["liga-2,2024,,fase-zonal,Zona Norte,agregar,,,Wikipedia y prensa,2024-06-28,FC San Marcos,ADA Jaén,6,0\n"])
+    assert errors == [] and actions[0].walkover is False
+
+
+def test_apply_agregar_walkover_marca_el_partido_como_wo() -> None:
+    from gronestats.web_bundle import competitions_build as cb
+
+    cb_mod, source = _undated_source()
+    action = cst.MatchAction("liga-2", 2024, "2024-06-28|fc san marcos|ada jaen", "agregar", "liga-2", 2024, "fase-zonal", "zona-norte", "fuente", "2024-06-28", "FC San Marcos", "ADA Jaén", 3, 0, walkover=True)
+    out, errors, _ = cb.apply_match_actions([source], [action])
+    new = out[0].matches[out[0].matches["match_key"] == action.match_key].iloc[0]
+    assert errors == [] and bool(new["walkover"]) is True and (new["goles_local"], new["goles_visitante"]) == (3, 0)

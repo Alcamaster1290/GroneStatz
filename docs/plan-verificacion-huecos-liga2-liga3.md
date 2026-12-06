@@ -6,11 +6,11 @@ Fecha: 2026-12-04. Inventario de solo lectura. No se modificó ningún dato, no 
 
 | id | Estado |
 |---|---|
-| H-004 | **Abierto, confianza media.** El −3 a Pirata solo lo da Wikipedia. La prensa no lo nombra, y la tabla de Depor del 23-07-2024 aún le da 16. Hay un indicio indirecto: la composición de los grupos de la fase 2 cuadra con Pirata 6.º. |
+| H-004 | **Abierto, confianza media (revisado 2026-12-06).** El −3 a Pirata lo dan las dos Wikipedias. La española aporta datos propios y coherentes con el reglamento: se exigían 1620 minutos (2160 prorrateados a 12 PJ), Pirata acumuló 1541 y le faltaron 79, una fracción de 90, es decir, −3. Aun así, ni la prensa ni una resolución nombran el descuento (11 búsquedas, listadas en la fila del CSV), y la tabla de Depor del 23-07-2024 le da 16. Además, la composición de los grupos de la fase 2 cuadra con Pirata 6.º. |
 | H-005 | **Cerrado.** Binacional–Municipal (14-07-2024) se suspendió porque se les suspendió la licencia a los dos clubes, y no se reprogramó (comunicado de la LFP, Res. 090-CL-FPF-2024). Nadie suma. Nueva regla `pareja` en `competiciones_huecos.csv` para que no se cuente como W.O. a favor de Binacional, que así queda con los 10 puntos de Wikipedia. El −12 sigue dependiendo solo de Wikipedia, aunque la LFP confirma una pérdida de puntos por la bolsa de minutos. |
 | H-009 | **Ayacucho–Binacional documentado:** 1-0 el 16-06-2024 en Uchuypampa, gol de Loayza. El marcador está bien. La fecha no se puede cargar sin una acción nueva en el código; la hoja sigue faltando (re-descarga, DC). |
 | H-016 | **Bentín–Ayacucho: confianza alta.** Hay 4 notas de prensa independientes (Comisión Disciplinaria, art. 36, 0-3, 1 UIT). El número de la resolución no consta. |
-| H-112 | **Melgar B 3-0 Sporting Company: agregado** con fecha 2026-06-21 (`competiciones_partidos.csv`). Sigue sin verificar si se jugó o fue W.O. |
+| H-112 | **Cerrado (2026-12-06): fue W.O., no se jugó.** La LINFA suspendió de forma provisional a Sporting Company el 19-06 (sqala.tv) y luego lo excluyó con la Res. 002-LINFA-CD-2026 (Correo Arequipa y futbolperuano, 29-06). Lo reincorporó con la Res. 008-2026-CA-LINFA y −3 puntos (El Pueblo, 18-07). Según El Pueblo del 29-07, el club volvió tras «más de siete semanas» sin competencia oficial, y es.wikipedia marca el partido como «w.o.». Sigue cargado como `agregar` 3-0 sin ficha, porque no hay acción para un W.O. suelto: la tabla no cambia, pero la bandera `walkover` queda en False. Queda pendiente el −3 de la reincorporación: no figura en la tabla de Wikipedia en inglés (Sporting 32), ni en la nuestra. |
 | H-115 | **Cerrado, confianza alta:** Res. N.° 035-LINFA-CD-2026, alineación indebida de Bazul, 0-3. |
 
 **Fuentes leídas**
@@ -217,3 +217,10 @@ Columna «Desc.»: si hace falta una descarga de DeChalaca (DC) o SofaScore (SS)
 - **Los `team_id` de SofaScore**: requieren una consulta a SofaScore, que debe lanzar Alvaro.
 - **Las decisiones D-1 a D-6**: son de criterio, no de datos.
 - **Si Wikipedia está al día**: ninguna de sus tablas es oficial. Donde sea la única fuente (los huecos con «una sola fuente»), hay que buscar un comunicado de la FPF o la LINFA. Si no existe, queda como **[S]** declarado y no se puede cerrar.
+
+## Actualización 2026-12-06
+- **H-009 Ayacucho–Binacional 2024 (Liga 2, Zona Sur):** fechado el 2024-06-16 (1-0, fecha 12) con la acción nueva `fechar` de `competiciones_partidos.csv` (futbolperuano.com y ovacion.pe). La regla de huecos usa la clave nueva `2024-06-16|ayacucho fc|deportivo binacional`. El partido sigue sin hoja de alineaciones.
+- **H-112 Melgar B–Sporting Company 2026 (Liga 3, Grupo 4):** **fue W.O.**, no se jugó (Sporting estaba suspendido y excluido en esas fechas: sqala.tv, Correo Arequipa, futbolperuano.com, El Pueblo). El partido se carga con `agregar` y la columna nueva `walkover=si`.
+- **H-004 Pirata −3 (Liga 2 2024):** sigue en confianza **media**. es.wikipedia trae las cifras (1.541 de 1.620 minutos exigidos, le faltaron 79), pero ninguna prensa ni resolución nombra el descuento (13 búsquedas).
+- **Sporting Company −3 por la reincorporación (Res. 008-2026-CA-LINFA, según El Pueblo del 18-07-2026):** **no se aplica**. La tabla de futbolperuano.com del Grupo 4 le da 32 puntos (42-18), igual que la nuestra, y la fase final le da 1 punto de bonificación por terminar 2.º, que solo cuadra con 32. Una sola fuente lo menciona y la tabla oficial no lo refleja.
+
