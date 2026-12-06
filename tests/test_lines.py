@@ -484,3 +484,122 @@ def test_line_summary_con_minimo_de_partidos_y_tabla_vacia():
     assert "delanteros" not in set(summary["line"])
     empty = lines.line_summary(pd.DataFrame(columns=lines.COLUMNS))
     assert empty.empty and list(empty.columns) == lines.SUMMARY_COLUMNS
+
+
+# --- p-valor por permutación ---------------------------------------------------------------------------
+
+
+def _perm(frames, line="centrales", season=2024, n_perm=500, seed=1, min_matches=1):
+    """``p_value_perm`` de (``season``, ``line``) con la tabla de ``build_lines`` de esos mismos datos."""
+    table, _ = lines.build_lines(**frames, min_matches={name: min_matches for name in lines.LINES}, n_boot=20, lines=(line,))
+    perm = lines.permutation_pvalues(**frames, table=table, n_perm=n_perm, seed=seed)
+    assert list(perm.columns) == ["season", "line", "n_compared", "p_value_perm"]
+    rows = perm[(perm["season"] == season) & (perm["line"] == line)]
+    return float(rows["p_value_perm"].iloc[0]) if len(rows) else np.nan
+
+
+def _two_and_two(con, sin, **extra):
+    """Equipo 10 en 2024: la dupla 1-2 (y la de delanteros 8-9) juntos en 2 partidos (``con``) y sin el 2 (y sin el 9) en otros 2 (``sin``); ``con``/``sin`` son (gf, ga).
+    En los «sin» la otra dupla de centrales (1-5) no tiene contraste (el 5 es medio titular en los «con») y hay 3 delanteros: una sola combinación comparada."""
+    together = [{"season": 2024, "match_id": 1 + i, "team_id": 10, "formation": "4-3-3", "gf": gf, "ga": ga, "starters": _lineup()} for i, (gf, ga) in enumerate(con)]
+    without = [{"season": 2024, "match_id": 3 + i, "team_id": 10, "formation": "4-3-3", "gf": gf, "ga": ga, "starters": _lineup(centrals=(1, 5), fwds=(8, 15, 16))}
+               for i, (gf, ga) in enumerate(sin)]
+    return together + without
+
+
+def test_p_value_perm_exacto_en_un_caso_pequeno():
+    # 4 partidos del equipo: los «con» reciben 0 y 0, los «sin» 1 y 1. Bajo el nulo los 2 «con» son 2 de los 4 resultados al azar: solo {0, 0} es favorable, 1 de 6
+    p = _perm(_frames(_two_and_two([(2, 0)] * 2, [(2, 1)] * 2)), n_perm=4000)
+    assert p == pytest.approx(1 / 6, abs=0.025)
+
+
+def test_p_value_perm_no_mezcla_equipos_ni_temporadas():
+    # mismo caso de 1/6 más partidos con 9 goles recibidos de OTRO equipo en 2024 y del MISMO equipo en 2023 (con 3 atrás: no aportan duplas)
+    base = _two_and_two([(2, 0)] * 2, [(2, 1)] * 2)
+    other_team = [{"season": 2024, "match_id": 100 + i, "team_id": 20, "formation": "3-5-2", "gf": 0, "ga": 9, "starters": _lineup(offset=1)} for i in range(10)]
+    other_season = [{"season": 2023, "match_id": 200 + i, "team_id": 10, "formation": "3-5-2", "gf": 0, "ga": 9, "starters": _lineup()} for i in range(10)]
+    frames = _frames(base + other_team + other_season)
+    assert _perm(frames, n_perm=4000) == pytest.approx(1 / 6, abs=0.025)
+    assert _perm(frames, season=lines.CAREER, n_perm=4000) == pytest.approx(1 / 6, abs=0.025)  # la carrera también baraja dentro de equipo y temporada
+
+
+def test_p_value_perm_respeta_el_sentido_de_cada_linea():
+    # centrales: recibir menos es favorable; al revés, la proporción observada es 0 y p = 1
+    assert _perm(_frames(_two_and_two([(2, 0)] * 2, [(2, 1)] * 2)), n_perm=4000) == pytest.approx(1 / 6, abs=0.025)
+    assert _perm(_frames(_two_and_two([(2, 1)] * 2, [(2, 0)] * 2)), n_perm=200) == pytest.approx(1.0)
+    # delanteros: marcar más es favorable (en los «sin» el 9 no es titular: la dupla 8-15)
+    assert _perm(_frames(_two_and_two([(3, 0)] * 2, [(1, 0)] * 2)), line="delanteros", n_perm=4000) == pytest.approx(1 / 6, abs=0.025)
+    assert _perm(_frames(_two_and_two([(1, 0)] * 2, [(3, 0)] * 2)), line="delanteros", n_perm=200) == pytest.approx(1.0)
+
+
+def test_p_value_perm_pequeno_con_efecto_fuerte():
+    # 8 equipos en que la dupla 1-2 recibe 0 y sin ella 2: las 8 son favorables. Al azar cada una lo es con prob ≈ 0,43 y las 8 a la vez ≈ 0,001
+    matches = []
+    for team in range(10, 90, 10):
+        offset = team // 10
+        together = [{"season": 2024, "match_id": team * 100 + i, "team_id": team, "gf": 3, "ga": 0, "starters": _lineup(offset=offset)} for i in range(15)]
+        without = [{"season": 2024, "match_id": team * 100 + 50 + i, "team_id": team, "gf": 0, "ga": 2, "starters": _lineup(centrals=(1, 5), offset=offset)} for i in range(15)]
+        matches += together + without
+    assert _perm(_frames(matches), n_perm=199) <= 0.02
+
+
+def test_p_value_perm_reproducible_por_semilla():
+    frames = _frames(_two_and_two([(2, 0), (2, 1)], [(2, 1), (2, 2)]))  # p exacto 1/3: con 300 permutaciones dos semillas casi nunca coinciden
+    first = _perm(frames, n_perm=300, seed=7)
+    assert _perm(frames, n_perm=300, seed=7) == first
+    assert _perm(frames, n_perm=300, seed=8) != first
+
+
+def test_p_value_perm_nulo_sin_partidos_sin_la_combinacion():
+    frames = _frames(_series(10, 2024, 1, [0, 1] * 5))  # la dupla 1-2 jugó todos: no hay «sin», no hay contraste
+    assert np.isnan(_perm(frames, n_perm=50))
+
+
+def _null_design(rng, teams=4, matches=40, pool=6, reserve=0):
+    """Índices «con»/«sin» como los de la tabla: en cada equipo (un bloque) una dupla de ``pool`` jugadores al azar por partido, y todas las duplas con «con» y
+    «sin» comparadas; comparten jugadores y partidos, como las reales. En los primeros ``reserve`` partidos de cada equipo juega una dupla de suplentes que no se
+    compara (solo es «sin»). Resultados al azar (0, 1 o 3 puntos): ninguna dupla cambia nada."""
+    block = np.repeat(np.arange(teams), matches)
+    y = rng.choice([0.0, 1.0, 3.0], size=teams * matches, p=[0.4, 0.25, 0.35])
+    together, apart = [], []
+    for team in range(teams):
+        rows = np.flatnonzero(block == team)
+        pairs = [("suplentes",) if k < reserve else tuple(sorted(rng.choice(pool, size=2, replace=False))) for k in range(len(rows))]
+        for pair in set(pairs) - {("suplentes",)}:
+            used = np.array([p == pair for p in pairs])
+            if used.any() and (~used).any():
+                together.append(rows[used])
+                apart.append(rows[~used])
+    return y, block, together, apart
+
+
+def test_p_value_perm_calibrado_sin_efecto():
+    # el motor de ``permutation_pvalues`` con 200 diseños nulos (la ruta completa la cubren los casos exactos de arriba; de punta a punta tardaría ~3 min)
+    rng = np.random.default_rng(2026)
+    pvalues = np.array([lines._perm_pvalue(*_null_design(rng), lower_better=False, n_perm=99, rng=np.random.default_rng(k)) for k in range(200)])
+    assert 0.01 <= (pvalues <= 0.05).mean() <= 0.09  # nominal 0,05 (error de Monte Carlo con 200 simulaciones: ±0,015)
+    assert 0.35 <= (pvalues <= 0.5).mean() <= 0.65
+    assert 0.4 <= pvalues.mean() <= 0.65  # algo por encima de 0,5: contar «≥» con una proporción discreta hace la prueba un poco conservadora
+
+
+def test_p_value_perm_ve_un_efecto_fuerte_en_el_motor():
+    rng = np.random.default_rng(3)
+    y, block, together, apart = _null_design(rng, matches=60, reserve=20)
+    y[np.isin(np.arange(len(y)) % 60, np.arange(20))] -= 1.2  # con suplentes el equipo suma 1,2 puntos menos por partido: las titulares mejoran a su equipo
+    assert lines._perm_pvalue(y, block, together, apart, lower_better=False, n_perm=199, rng=np.random.default_rng(1)) < 0.05
+    # el mismo efecto leído con el sentido de centrales (menos es mejor) es desfavorable
+    assert lines._perm_pvalue(y, block, together, apart, lower_better=True, n_perm=199, rng=np.random.default_rng(1)) > 0.5
+
+
+def test_line_summary_incluye_p_value_perm():
+    frames = _frames(_two_and_two([(2, 0)] * 2, [(2, 1)] * 2))
+    table, _ = lines.build_lines(**frames, min_matches={name: 1 for name in lines.LINES}, n_boot=20, lines=("centrales",))
+    perm = lines.permutation_pvalues(**frames, table=table, n_perm=200)
+    summary = lines.line_summary(table, p_perm=perm).set_index("season")
+    assert list(lines.line_summary(table, p_perm=perm).columns) == lines.SUMMARY_COLUMNS
+    assert lines.SUMMARY_COLUMNS.index("p_value_perm") == lines.SUMMARY_COLUMNS.index("p_value_favorable") + 1
+    assert summary.loc[2024, "p_value_perm"] == pytest.approx(perm.set_index("season").loc[2024, "p_value_perm"])
+    assert np.isnan(lines.line_summary(table).iloc[0]["p_value_perm"])  # sin permutaciones la columna queda nula
+    with pytest.raises(ValueError):  # combinaciones distintas (p. ej. otro mínimo de partidos): no se mezclan
+        lines.line_summary(table, p_perm=perm.assign(n_compared=perm["n_compared"] + 1))
+    assert lines.N_PERM == 500

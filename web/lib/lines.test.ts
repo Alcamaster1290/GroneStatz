@@ -405,6 +405,7 @@ const SUMMARY: LineSummary = {
   share_trend_favorable: 0.3037974684,
   expected_trend_by_chance: 0.2,
   p_value_favorable: 0.0015915053,
+  p_value_perm: 0.001,
   n_distinguishable: 4,
   n_combos_min: 79,
   share_favorable_min: 0.6202531646,
@@ -431,23 +432,45 @@ describe("summaryVerdict", () => {
     expect(summaryVerdict(SUMMARY)).toEqual({ key: "senal", text: "Hay señal en conjunto" });
   });
   it("sin señal: p alto, o p bajo pero sin mayoría favorable", () => {
-    expect(summaryVerdict({ ...SUMMARY, n_compared: 46, share_favorable: 0.587, p_value_favorable: 0.151 })?.key).toBe("sin-senal");
-    expect(summaryVerdict({ ...SUMMARY, share_favorable: 0.3, p_value_favorable: 0.01 })?.text).toBe("Sin señal clara en conjunto");
-    expect(summaryVerdict({ ...SUMMARY, share_favorable: 0.5, p_value_favorable: 0.01 })?.key).toBe("sin-senal");
-    expect(summaryVerdict({ ...SUMMARY, p_value_favorable: 0.05 })?.key).toBe("sin-senal");
-    expect(summaryVerdict({ ...SUMMARY, p_value_favorable: null })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...SUMMARY, n_compared: 46, share_favorable: 0.587, p_value_favorable: 0.151, p_value_perm: 0.14 })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...SUMMARY, share_favorable: 0.3, p_value_perm: 0.01 })?.text).toBe("Sin señal clara en conjunto");
+    expect(summaryVerdict({ ...SUMMARY, share_favorable: 0.5, p_value_perm: 0.01 })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...SUMMARY, p_value_perm: 0.07 })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...SUMMARY, p_value_favorable: null, p_value_perm: null })?.key).toBe("sin-senal");
   });
   it("la señal por partidos no basta si el contraste por minutos no la acompaña (cuartetos: 72 % por partido, 50 % por minutos)", () => {
-    const quartets = { ...SUMMARY, n_compared: 32, share_favorable: 0.72, p_value_favorable: 0.01, share_favorable_min: 0.5, p_value_favorable_min: 0.61 };
+    const quartets = { ...SUMMARY, n_compared: 32, share_favorable: 0.72, p_value_perm: 0.01, share_favorable_min: 0.5, p_value_favorable_min: 0.61 };
     expect(summaryVerdict(quartets)?.key).toBe("sin-senal");
     expect(summaryVerdict({ ...quartets, p_value_favorable_min: 0.04, share_favorable_min: 0.6 })?.key).toBe("senal");
     expect(summaryVerdict({ ...quartets, share_favorable_min: 0.45, p_value_favorable_min: 0.04 })?.key).toBe("sin-senal"); // la mayoría de los minutos va en contra
+  });
+  it("decide la permutación, no la binomial (optimista con combinaciones que comparten jugadores): medios 2026 binomial 0,015 contra permutación 0,05", () => {
+    const medios2026 = { ...SUMMARY, n_compared: 60, share_favorable: 0.62, p_value_favorable: 0.015, p_value_perm: 0.052, share_favorable_min: 0.6, p_value_favorable_min: 0.02 };
+    expect(summaryVerdict(medios2026)?.key).toBe("borde"); // la binomial diría «señal» (0,015); la permutación la deja en el borde
+    expect(summaryVerdict({ ...medios2026, p_value_perm: 0.03 })?.key).toBe("senal");
+    expect(summaryVerdict({ ...medios2026, p_value_perm: 0.08 })?.key).toBe("sin-senal");
+  });
+  it("el texto dice qué prueba se usó: permutación, o binomial si no hay permutación", () => {
+    expect(summaryTexts(SUMMARY, "centrales", 8)?.favorable).toContain("(prueba por permutación: p = 0,001)");
+    expect(summaryTexts({ ...SUMMARY, p_value_perm: null }, "centrales", 8)?.favorable).toContain("(prueba binomial: p = 0,002)");
+  });
+  it("p entre 0,04 y 0,06 es «en el borde»: dentro del error de Monte Carlo de la permutación no se afirma ni se niega", () => {
+    const base = { ...SUMMARY, n_compared: 60, share_favorable: 0.62, share_favorable_min: 0.6, p_value_favorable_min: 0.02 };
+    expect(summaryVerdict({ ...base, p_value_perm: 0.0499 })).toEqual({ key: "borde", text: "Señal en el borde (p cerca de 0,05)" });
+    expect(summaryVerdict({ ...base, p_value_perm: 0.052 })?.key).toBe("borde");
+    expect(summaryVerdict({ ...base, p_value_perm: 0.039 })?.key).toBe("senal");
+    expect(summaryVerdict({ ...base, p_value_perm: 0.061 })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...base, p_value_perm: 0.05, share_favorable: 0.45 })?.key).toBe("sin-senal"); // el borde exige que la mayoría vaya a favor
+  });
+  it("sin permutación (valor nulo), cae a la binomial", () => {
+    expect(summaryVerdict({ ...SUMMARY, p_value_perm: null })?.key).toBe("senal");
+    expect(summaryVerdict({ ...SUMMARY, p_value_perm: null, p_value_favorable: 0.2 })?.key).toBe("sin-senal");
   });
   it("sin dato por minutos, decide solo el contraste por partidos", () => {
     expect(summaryVerdict({ ...SUMMARY, p_value_favorable_min: null, share_favorable_min: null })?.key).toBe("senal");
   });
   it("menos de 20 comparadas: pocas para concluir, aunque el p sea bajo", () => {
-    expect(summaryVerdict({ ...SUMMARY, n_compared: 19, p_value_favorable: 0.001 })).toEqual({ key: "pocas", text: "Pocas combinaciones para concluir" });
+    expect(summaryVerdict({ ...SUMMARY, n_compared: 19, p_value_perm: 0.001 })).toEqual({ key: "pocas", text: "Pocas combinaciones para concluir" });
     expect(summaryVerdict({ ...SUMMARY, n_compared: 20 })?.key).toBe("senal");
     expect(summaryVerdict({ ...SUMMARY, n_compared: 0 })?.key).toBe("pocas");
   });
@@ -460,7 +483,7 @@ describe("summaryTexts", () => {
   it("centrales: concedieron menos, tendencia contra el azar y minutos", () => {
     expect(summaryTexts(SUMMARY, "centrales", 8)).toEqual({
       favorable:
-        "De 79 duplas con al menos 8 partidos juntos, el 67 % concedieron menos goles que su equipo sin ellas; sin ningún efecto serían alrededor del 50 % (prueba binomial: p = 0,002).",
+        "De 79 duplas con al menos 8 partidos juntos, el 67 % concedieron menos goles que su equipo sin ellas; sin ningún efecto serían alrededor del 50 % (prueba por permutación: p = 0,001).",
       trend:
         "24 duplas (30 %) salen mejores que su equipo sin ellas en al menos el 80 % de los remuestreos; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 9.",
       minutes: "Mirando solo los minutos en que estuvieron juntos en cancha (79 duplas): 62 % favorables, xGD por 90 mejor en +0,13 (prueba binomial: p = 0,02).",
@@ -468,12 +491,12 @@ describe("summaryTexts", () => {
   });
   it("tríos y cuartetos en masculino y con puntos", () => {
     const texts = summaryTexts(
-      { ...SUMMARY, n_compared: 89, share_favorable: 0.7303, p_value_favorable: 0.000008, n_trend_favorable: 28, n_trend_unfavorable: 3, share_trend_favorable: 0.3146 },
+      { ...SUMMARY, n_compared: 89, share_favorable: 0.7303, p_value_perm: 0.0004, n_trend_favorable: 28, n_trend_unfavorable: 3, share_trend_favorable: 0.3146 },
       "trios",
       8,
     );
     expect(texts?.favorable).toBe(
-      "De 89 tríos con al menos 8 partidos juntos, el 73 % sumaron más puntos que su equipo sin ellos; sin ningún efecto serían alrededor del 50 % (prueba binomial: p < 0,001).",
+      "De 89 tríos con al menos 8 partidos juntos, el 73 % sumaron más puntos que su equipo sin ellos; sin ningún efecto serían alrededor del 50 % (prueba por permutación: p < 0,001).",
     );
     expect(texts?.trend).toBe(
       "28 tríos (31 %) salen mejores que su equipo sin ellos en al menos el 80 % de los remuestreos; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 3.",
@@ -507,7 +530,7 @@ describe("summaryTexts", () => {
   });
   it("datos faltantes: se omite la frase o la prueba", () => {
     expect(summaryTexts({ ...SUMMARY, n_trend_favorable: null, share_trend_favorable: null }, "centrales", 8)?.trend).toBeNull();
-    expect(summaryTexts({ ...SUMMARY, p_value_favorable: null }, "centrales", 8)?.favorable).toBe(
+    expect(summaryTexts({ ...SUMMARY, p_value_favorable: null, p_value_perm: null }, "centrales", 8)?.favorable).toBe(
       "De 79 duplas con al menos 8 partidos juntos, el 67 % concedieron menos goles que su equipo sin ellas; sin ningún efecto serían alrededor del 50 %.",
     );
   });

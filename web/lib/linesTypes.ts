@@ -112,7 +112,10 @@ export interface LineSummary {
   share_trend_favorable: Num;
   /** Proporción con tendencia que se esperaría por puro azar (0,20). */
   expected_trend_by_chance?: Num;
+  /** Prueba binomial de que más de la mitad son favorables: optimista, porque las combinaciones comparten jugadores y partidos. */
   p_value_favorable: Num;
+  /** El mismo contraste con un nulo por permutación (baraja los resultados dentro de cada equipo y temporada): la que decide el veredicto. Nulo si no se calculó. */
+  p_value_perm?: Num;
   n_distinguishable?: Num;
   n_combos_min?: Num;
   share_favorable_min?: Num;

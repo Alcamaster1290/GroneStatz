@@ -19,6 +19,8 @@ Reglas (decisiones confirmadas el 2026-12-05; el mediocampo se reabrió el mismo
 - **Evidencia graduada.** ``p_better``: probabilidad bootstrap (misma semilla por combinación que el intervalo) de que la combinación sea **mejor** que su equipo sin ella en
   la métrica que ordena: en centrales ``diff < 0`` (menos goles recibidos), en las demás ``diff > 0``; las réplicas empatadas cuentan medio. Nula con menos de 2 partidos sin.
   ``z``: z de Welch de ``diff`` (con − sin, el signo crudo: en centrales negativo es bueno), con varianzas muestrales; nula con menos de 2 partidos en algún lado.
+  En el resumen por línea, ``p_value_perm`` (``permutation_pvalues``) es el p-valor de la proporción favorable con un nulo por permutación dentro de cada equipo y
+  temporada, que respeta que las combinaciones comparten jugadores y partidos; la binomial ``p_value_favorable`` lo ignora y es optimista.
 - **Por minutos** (``line_minutes.py``, solo si se pasan ``incidents``): los sucesos del intervalo en que la combinación estuvo junta en cancha frente al resto del equipo.
 - **Salvaguardas.** (1) Con y sin: la misma métrica del equipo en los partidos del alcance en que la combinación **no** empezó junta (falta al menos uno
   entre los titulares); los partidos en que empezaron juntos pero quedaron fuera por la regla de la línea (3 atrás, menos de 45 minutos…) no están en
@@ -37,7 +39,7 @@ from itertools import combinations
 
 import numpy as np
 import pandas as pd
-from scipy import stats
+from scipy import sparse, stats
 
 from gronestats.analysis import line_minutes
 from gronestats.analysis.teammates import CAREER, SHRINK
@@ -57,6 +59,8 @@ LINE_SEED = {"centrales": 0, "medios": 1, "delanteros": 2, "trios": 3, "cuarteto
 MIDFIELD = {"medios": 2, "trios": 3, "cuartetos": 4}  # tamaño de la unidad dentro del bloque de medios
 TREND = 0.80  # ``p_better`` desde el que una combinación «tiende» a mejorar a su equipo (y hasta 1 − TREND, a empeorarlo)
 ENTERS = "entra"
+N_PERM = 500  # permutaciones del p-valor de ``permutation_pvalues`` (error de Monte Carlo ±0,01 con p ≈ 0,05)
+PERM_SEED = 104729  # sal de la semilla de las permutaciones: no coincide con la de ningún intervalo bootstrap
 MIN_MINUTES_TOGETHER = line_minutes.MIN_MINUTES_TOGETHER
 
 COLUMNS = [
@@ -68,7 +72,7 @@ COLUMNS = [
 ]
 SUMMARY_COLUMNS = [
     "season", "line", "metric", "lower_is_better", "n_combos", "n_compared", "n_favorable", "share_favorable", "mean_diff", "mean_z",
-    "n_trend_favorable", "n_trend_unfavorable", "share_trend_favorable", "expected_trend_by_chance", "p_value_favorable", "n_distinguishable",
+    "n_trend_favorable", "n_trend_unfavorable", "share_trend_favorable", "expected_trend_by_chance", "p_value_favorable", "p_value_perm", "n_distinguishable",
     "n_combos_min", "n_favorable_min", "share_favorable_min", "mean_diff_xgd90", "mean_diff_gd90", "mean_z_min",
     "n_trend_favorable_min", "n_trend_unfavorable_min", "share_trend_favorable_min", "p_value_favorable_min", "n_distinguishable_min",
 ]
@@ -211,13 +215,31 @@ def _welch_z(together: np.ndarray, apart: np.ndarray) -> float:
     return float((together.mean() - apart.mean()) / se) if se > 0 else np.nan
 
 
-def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, minimum: int, n_boot: int, seed: int,
-                min_minutes: float = MIN_MINUTES_TOGETHER) -> pd.DataFrame:
-    metric, source, lower_better = METRIC[line]
+def _scope(context: _Context, units: pd.DataFrame, season: int) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Los equipos-partido jugados (sin administrativos) y las unidades del alcance: una temporada o, con ``CAREER``, todas."""
     played = context.results[~context.results["administrative"]]
     if season != CAREER:
         played = played[played["season"] == season]
         units = units[units["season"] == season]
+    return played, units
+
+
+def _without(context: _Context, played: pd.DataFrame, team: int, group: pd.DataFrame, members: list[int]) -> pd.DataFrame:
+    """El «sin» de una combinación (``group``: sus unidades del alcance): los partidos de su equipo, en las temporadas en que sumó alguno, en que no empezó junta."""
+    seasons = {int(value) for value in group["season"]}
+    scope = played[(played["team_id"] == team) & played["season"].isin(seasons)]
+    member_set = frozenset(members)
+    without_mask = [
+        (int(m), team) in context.starter_sets and not member_set <= context.starter_sets[(int(m), team)]
+        for m in scope["match_id"]
+    ]
+    return scope[np.array(without_mask, dtype=bool)] if len(scope) else scope
+
+
+def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, minimum: int, n_boot: int, seed: int,
+                min_minutes: float = MIN_MINUTES_TOGETHER) -> pd.DataFrame:
+    metric, source, lower_better = METRIC[line]
+    played, units = _scope(context, units, season)
     league = float(played[source].mean()) if len(played) else np.nan
     by_key = played.set_index(["match_id", "team_id"])
     alpha = (1 - CI_LEVEL) / 2 * 100
@@ -230,13 +252,7 @@ def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, 
         team = int(team)
         together = by_key.loc[list(zip(group["match_id"], group["team_id"]))]
         seasons = sorted({int(value) for value in group["season"]})
-        scope = played[(played["team_id"] == team) & played["season"].isin(seasons)]
-        member_set = frozenset(members)
-        without_mask = [
-            (int(m), team) in context.starter_sets and not member_set <= context.starter_sets[(int(m), team)]
-            for m in scope["match_id"]
-        ]
-        without = scope[np.array(without_mask, dtype=bool)] if len(scope) else scope
+        without = _without(context, played, team, group, members)
         values = together[source].to_numpy(dtype=float)
         apart = without[source].to_numpy(dtype=float)
         rng = _rng(seed, line, season, team, members)
@@ -320,6 +336,99 @@ def build_lines(stints: pd.DataFrame, player_match: pd.DataFrame, average_positi
     return table[COLUMNS], pd.concat(coverages, ignore_index=True)
 
 
+def _favorable_counts(y: np.ndarray, together: sparse.csr_matrix, apart: sparse.csr_matrix, n_together: np.ndarray, n_apart: np.ndarray,
+                      lower_better: bool) -> np.ndarray:
+    """Cuántas combinaciones son favorables en cada fila de ``y`` (réplicas × equipos-partido). Las medias salen de sumas divididas por el número de
+    partidos, como en ``_rank_scope``: con resultados enteros las sumas son exactas y un empate da ``diff`` 0 exacto, que no cuenta como favorable."""
+    diff = (together @ y.T).T / n_together - (apart @ y.T).T / n_apart
+    return ((diff < 0) if lower_better else (diff > 0)).sum(axis=1)
+
+
+def _perm_pvalue(y: np.ndarray, block: np.ndarray, together: list[np.ndarray], apart: list[np.ndarray], lower_better: bool,
+                 n_perm: int, rng: np.random.Generator, chunk: int = 100) -> float:
+    """p por permutación de la proporción favorable: los resultados ``y`` se barajan dentro de cada ``block`` (equipo y temporada) y los índices
+    «con»/«sin» de cada combinación quedan fijos. p = (1 + nº de permutaciones con tantas favorables como la observada o más) / (1 + ``n_perm``)."""
+    if not together:
+        return np.nan
+    touched = np.unique(block[np.concatenate(together + apart)])
+    universe = np.flatnonzero(np.isin(block, touched))  # solo los bloques que tocan las combinaciones: los demás no mueven nada
+    local = np.full(len(y), -1)
+    local[universe] = np.arange(len(universe))
+    values = y[universe]
+    _, blocks = np.unique(block[universe], return_inverse=True)
+
+    def incidence(indices: list[np.ndarray]) -> sparse.csr_matrix:
+        rows = np.concatenate([np.full(len(index), k) for k, index in enumerate(indices)])
+        return sparse.csr_matrix((np.ones(len(rows)), (rows, local[np.concatenate(indices)])), shape=(len(indices), len(universe)))
+
+    with_matrix, without_matrix = incidence(together), incidence(apart)
+    n_with = np.array([len(index) for index in together], dtype=float)
+    n_without = np.array([len(index) for index in apart], dtype=float)
+    observed = int(_favorable_counts(values[None, :], with_matrix, without_matrix, n_with, n_without, lower_better)[0])
+    home = np.argsort(blocks, kind="stable")  # posiciones de cada bloque, en orden de bloque
+    hits, done = 0, 0
+    while done < n_perm:
+        size = min(chunk, n_perm - done)
+        # ordenar por «bloque + ruido» deja cada bloque junto y barajado por dentro; en ``home`` vuelve a su sitio: una permutación dentro de cada bloque por fila
+        order = np.argsort(2.0 * blocks[None, :] + rng.random((size, len(universe))), axis=1)
+        shuffled = np.empty_like(order)
+        shuffled[:, home] = order
+        hits += int((_favorable_counts(values[shuffled], with_matrix, without_matrix, n_with, n_without, lower_better) >= observed).sum())
+        done += size
+    return (1 + hits) / (1 + n_perm)
+
+
+def permutation_pvalues(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame, lineups: pd.DataFrame, team_match: pd.DataFrame,
+                        table: pd.DataFrame, *, n_perm: int = N_PERM, seed: int = 1, min_matches: int | None = None) -> pd.DataFrame:
+    """p-valor por permutación de la proporción favorable por partido de cada (``season``, ``line``) de ``table`` (la de ``build_lines`` con los mismos datos),
+    incluida la carrera (``season`` 0). Columnas ``season, line, n_compared, p_value_perm``; se pasa a ``line_summary(table, p_perm=...)``.
+
+    Corrige el optimismo de la binomial de ``p_value_favorable``: las combinaciones comparten jugadores y partidos, no son independientes. Aquí la dependencia
+    se conserva tal cual: las combinaciones, sus partidos «con» y «sin» (los mismos de ``_rank_scope``, vía ``_without``) y cuáles tienen contraste (``diff`` no
+    nula, ``n_compared``) quedan fijos, y lo que se baraja son los resultados (la métrica de ``METRIC[line]``) entre los partidos jugados de cada equipo en cada
+    temporada; es decir, qué partidos del equipo «tocaron» a cada combinación, con el mismo número de partidos «con» y «sin». En cada permutación se cuentan las
+    combinaciones favorables en el sentido de la línea (centrales ``diff < 0``, las demás ``diff > 0``; los empates no cuentan) y
+    p = (1 + nº de permutaciones con al menos las favorables observadas) / (1 + ``n_perm``).
+
+    Se baraja DENTRO de cada equipo y temporada, también en la carrera, porque el nivel del equipo cambia de un año a otro (plantel, técnico, rivales): barajar
+    entre temporadas metería esas diferencias en el nulo, y una combinación que solo jugó en el buen año de su equipo parecería favorable por azar o al revés.
+    Barajar entre equipos sería peor aún (el «con» de un equipo débil recibiría resultados de uno fuerte). El «sin» de la carrera ya se limita a las temporadas
+    en que la combinación jugó, así que este nulo compara lo mismo que el observado.
+
+    Semilla reproducible por (``seed``, línea, temporada): no depende de qué otros alcances se calculen. Con ``n_perm`` permutaciones el p más chico posible es
+    1 / (``n_perm`` + 1) y su error de Monte Carlo es √(p(1−p)/``n_perm``) (±0,01 con p ≈ 0,05 y 500). ``min_matches`` filtra igual que en ``line_summary``.
+    Sin combinaciones con contraste, p nulo."""
+    columns = ["season", "line", "n_compared", "p_value_perm"]
+    if min_matches is not None and len(table):
+        table = table[pd.to_numeric(table["matches"]) >= int(min_matches)]
+    if table.empty:
+        return pd.DataFrame(columns=columns)
+    context = _context(stints, player_match, average_positions, lineups, team_match)
+    every = context.results[~context.results["administrative"]]
+    position = {(int(m), int(t)): k for k, (m, t) in enumerate(zip(every["match_id"], every["team_id"]))}
+    block = every.groupby(["team_id", "season"]).ngroup().to_numpy()
+    rows = []
+    for line in [name for name in LINES if name in set(table["line"])]:
+        _, source, lower_better = METRIC[line]
+        y = every[source].to_numpy(dtype=float)
+        units, _ = _units(context, line)
+        for season in sorted({int(value) for value in table.loc[table["line"] == line, "season"]}):
+            played, scoped = _scope(context, units, season)
+            groups = dict(iter(scoped.groupby(["team_id", "player_ids"])))
+            chosen = table[(table["line"] == line) & (table["season"] == season) & pd.to_numeric(table["diff"], errors="coerce").notna()]
+            together, apart = [], []
+            for row in chosen.itertuples():
+                team, ids = int(row.team_id), str(row.player_ids)
+                group = groups[(team, ids)]
+                without = _without(context, played, team, group, [int(value) for value in ids.split(",")])
+                together.append(np.array([position[(int(m), team)] for m in group["match_id"]]))
+                apart.append(np.array([position[(int(m), team)] for m in without["match_id"]]))
+            rng = np.random.default_rng([int(seed), LINE_SEED[line], int(season), PERM_SEED])
+            rows.append({"season": season, "line": line, "n_compared": len(together),
+                         "p_value_perm": _perm_pvalue(y, block, together, apart, lower_better, int(n_perm), rng)})
+    return pd.DataFrame(rows, columns=columns)
+
+
 def _binomial_greater(successes: int, trials: int) -> float:
     return float(stats.binomtest(successes, trials, 0.5, alternative="greater").pvalue) if trials else np.nan
 
@@ -328,7 +437,7 @@ def _column(frame: pd.DataFrame, name: str) -> pd.Series:
     return pd.to_numeric(frame[name], errors="coerce") if name in frame else pd.Series(np.nan, index=frame.index, dtype=float)
 
 
-def line_summary(table: pd.DataFrame, min_matches: int | None = None) -> pd.DataFrame:
+def line_summary(table: pd.DataFrame, min_matches: int | None = None, *, p_perm: pd.DataFrame | None = None) -> pd.DataFrame:
     """Una fila por (``season``, ``line``) de ``table`` (la de ``build_lines``): ¿las combinaciones, en conjunto, mejoran a su equipo? Columnas ``SUMMARY_COLUMNS``.
 
     Por partido completo, sobre las combinaciones con contraste (``n_compared``: ``diff`` no nula, de ``n_combos``):
@@ -338,7 +447,9 @@ def line_summary(table: pd.DataFrame, min_matches: int | None = None) -> pd.Data
     - ``n_trend_favorable`` (``p_better >= 0,80``), ``n_trend_unfavorable`` (``p_better <= 0,20``) y ``share_trend_favorable`` (sobre ``n_compared``).
     - ``expected_trend_by_chance`` = 0,20: si ninguna combinación cambiara a su equipo, ``1 − p_better`` se comporta como un p-valor de una cola (casi uniforme entre 0 y 1),
       así que ``p_better >= 0,80`` le toca al 20 % por azar (y otro 20 % queda en ``<= 0,20``). Más del 20 % en el sentido bueno y menos en el malo es señal agregada.
-    - ``p_value_favorable``: prueba binomial de una cola de que la proporción favorable supera 0,5.
+    - ``p_value_favorable``: prueba binomial de una cola de que la proporción favorable supera 0,5. Optimista (ver LIMITACIÓN).
+    - ``p_value_perm``: la misma pregunta con un nulo por permutación que respeta la dependencia entre combinaciones (``permutation_pvalues``); se pasa en
+      ``p_perm`` (su salida, calculada con el mismo ``min_matches``: si el ``n_compared`` no coincide, ``ValueError``). Sin ``p_perm``, nula. Es el p a leer.
     - ``n_distinguishable``: IC95 que no cruza el cero.
 
     Por minutos (si la tabla trae ``line_minutes.COLUMNS``), sobre las que tienen ``minutes_ok`` y ``diff_xgd90`` (``n_combos_min``): favorable es ``diff_xgd90 > 0`` en todas
@@ -381,4 +492,15 @@ def line_summary(table: pd.DataFrame, min_matches: int | None = None) -> pd.Data
         })
     if not rows:
         return pd.DataFrame(columns=SUMMARY_COLUMNS)
-    return pd.DataFrame(rows)[SUMMARY_COLUMNS]
+    summary = pd.DataFrame(rows).assign(p_value_perm=np.nan)
+    if p_perm is not None and len(p_perm):
+        keys = p_perm.assign(season=p_perm["season"].astype(int)).set_index(["season", "line"])
+        for index, row in summary.iterrows():
+            key = (int(row["season"]), row["line"])
+            if key not in keys.index:
+                continue
+            if int(keys.loc[key, "n_compared"]) != int(row["n_compared"]):
+                raise ValueError(f"p_perm de {key} se calculó con {int(keys.loc[key, 'n_compared'])} combinaciones y el resumen tiene {int(row['n_compared'])}: "
+                                 "usa el mismo min_matches en permutation_pvalues y line_summary")
+            summary.loc[index, "p_value_perm"] = float(keys.loc[key, "p_value_perm"])
+    return summary[SUMMARY_COLUMNS]

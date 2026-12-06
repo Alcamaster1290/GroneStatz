@@ -3,6 +3,7 @@ import type { LineKey, LineSummary } from "@/lib/linesTypes";
 
 const VERDICT_CLASS: Record<Verdict["key"], string> = {
   senal: "border-win/40 bg-win/10 text-win",
+  borde: "border-[color:var(--warn)] text-[color:var(--warn)]",
   "sin-senal": "border-line-strong text-muted",
   pocas: "border-[color:var(--warn)] text-[color:var(--warn)]",
 };

@@ -293,9 +293,18 @@ export function pValueText(p: number | null | undefined): string | null {
 }
 
 export interface Verdict {
-  key: "senal" | "sin-senal" | "pocas";
+  key: "senal" | "borde" | "sin-senal" | "pocas";
   text: string;
 }
+
+/** El p-valor que decide el veredicto: la permutación (que respeta que las combinaciones comparten jugadores) y, si falta, la binomial. */
+export function summaryP(summary: LineSummary): { value: number | null | undefined; method: "permutación" | "binomial" } {
+  return isNum(summary.p_value_perm) ? { value: summary.p_value_perm, method: "permutación" } : { value: summary.p_value_favorable, method: "binomial" };
+}
+
+/** Franja de p en torno a 0,05 en que el veredicto es «en el borde» (por debajo, señal; por encima, sin señal clara). */
+const EDGE_LOW = 0.04;
+const EDGE_HIGH = 0.06;
 
 /** Máximo p por minutos para no contradecir la señal por partidos (el contraste por minutos es el más cercano a la exposición real de la combinación). */
 const MINUTES_AGREE_P = 0.1;
@@ -304,10 +313,13 @@ const MINUTES_AGREE_P = 0.1;
 export function summaryVerdict(summary: LineSummary | null | undefined): Verdict | null {
   if (!summary) return null;
   if (!(summary.n_compared >= FEW_COMPARED)) return { key: "pocas", text: "Pocas combinaciones para concluir" };
-  const p = summary.p_value_favorable;
+  const p = summaryP(summary).value;
   const favorable = summary.share_favorable;
   const minutesAgree = !isNum(summary.p_value_favorable_min) || !isNum(summary.share_favorable_min) || (summary.share_favorable_min > 0.5 && summary.p_value_favorable_min < MINUTES_AGREE_P);
-  if (isNum(p) && p < 0.05 && isNum(favorable) && favorable > 0.5 && minutesAgree) return { key: "senal", text: "Hay señal en conjunto" };
+  if (isNum(p) && isNum(favorable) && favorable > 0.5 && minutesAgree) {
+    if (p < EDGE_LOW) return { key: "senal", text: "Hay señal en conjunto" };
+    if (p < EDGE_HIGH) return { key: "borde", text: "Señal en el borde (p cerca de 0,05)" }; // la permutación tiene error de Monte Carlo (±0,005 con 2000): ahí no se afirma ni se niega
+  }
   return { key: "sin-senal", text: "Sin señal clara en conjunto" };
 }
 
@@ -329,10 +341,11 @@ export function summaryTexts(summary: LineSummary | null | undefined, line: Line
 
   let favorable: string | null = null;
   if (isNum(summary.share_favorable)) {
-    const p = pValueText(summary.p_value_favorable);
+    const test = summaryP(summary);
+    const p = pValueText(test.value);
     favorable =
       `De ${count(summary.n_compared, noun.one, noun.many)} con al menos ${minimum} partidos juntos, el ${share(summary.share_favorable)} ${FAVORABLE_VERB[line]} que su equipo sin ${them}; ` +
-      `sin ningún efecto serían alrededor del 50 %${p ? ` (prueba binomial: ${p})` : ""}.`;
+      `sin ningún efecto serían alrededor del 50 %${p ? ` (${test.method === "permutación" ? "prueba por permutación" : "prueba binomial"}: ${p})` : ""}.`;
   }
 
   let trend: string | null = null;
