@@ -1,23 +1,28 @@
 import {
   ciText,
+  comboName,
+  comboRows,
   contextFacts,
   contrastText,
   coverageSummary,
-  distinguishSummary,
   emptyText,
+  evidenceTag,
   linesParams,
   linkSeason,
   metricText,
-  pairName,
-  pairRows,
+  minutesText,
   parseLinesView,
+  pValueText,
   rowTags,
   scopeLabel,
   seasonsText,
+  shortListNote,
   signedDiff,
+  summaryTexts,
+  summaryVerdict,
   surname,
 } from "./lines";
-import type { LineRow } from "./linesTypes";
+import type { LineRow, LineSummary } from "./linesTypes";
 
 const SEASONS = [2026, 2025, 2024, 2023, 2022];
 
@@ -53,6 +58,39 @@ function row(over: Partial<LineRow> = {}): LineRow {
     shrunk: 0.79,
     sample: "corta",
     distinguishable: false,
+    z: -1.31,
+    p_better: 0.909,
+    minutes_together: 1130,
+    off_minutes: 3784,
+    on_gf: 24,
+    on_ga: 4,
+    on_xgf: 19.83,
+    on_xga: 8.28,
+    off_gf: 63,
+    off_ga: 24,
+    off_xgf: 60.51,
+    off_xga: 36.54,
+    on_gd90: 1.5929,
+    off_gd90: 0.9276,
+    on_xgd90: 0.9201916806,
+    off_xgd90: 0.570082051,
+    diff_gd90: 0.6653,
+    diff_gd90_low: -0.2302,
+    diff_gd90_high: 1.645,
+    diff_xgd90: 0.3501096296,
+    diff_xgd90_low: -0.3688836142,
+    diff_xgd90_high: 1.1949918922,
+    on_yellows_own: 24,
+    on_reds_own: 2,
+    on_yellows_rival: 36,
+    on_reds_rival: 4,
+    off_yellows_own: 131,
+    off_reds_own: 7,
+    off_yellows_rival: 115,
+    off_reds_rival: 11,
+    p_better_min: 0.814,
+    distinguishable_min: false,
+    minutes_ok: true,
     team: { team_id: 2308, name: "Melgar", color: "#cc0000", crest: "/assets/teams/2308.png" },
     players: [
       { player_id: 122618, name: "Leonel Galeano", short_name: "L. Galeano", photo: "/assets/players/122618.png" },
@@ -70,8 +108,14 @@ describe("parseLinesView", () => {
     expect(parseLinesView({ linea: "delanteros", season: "2024" }, SEASONS)).toEqual({ line: "delanteros", season: 2024, min: null });
     expect(parseLinesView({ linea: "DELANTEROS" }, SEASONS).line).toBe("delanteros");
   });
+  it("lee cada una de las 5 líneas", () => {
+    for (const line of ["centrales", "medios", "trios", "cuartetos", "delanteros"] as const) expect(parseLinesView({ linea: line }, SEASONS).line).toBe(line);
+    expect(parseLinesView({ linea: "Trios" }, SEASONS).line).toBe("trios");
+  });
   it("la basura cae al valor por omisión, sin lanzar", () => {
-    expect(parseLinesView({ linea: "medios", season: "abc" }, SEASONS)).toEqual({ line: "centrales", season: 0, min: null });
+    expect(parseLinesView({ linea: "volantes", season: "abc" }, SEASONS)).toEqual({ line: "centrales", season: 0, min: null });
+    expect(parseLinesView({ linea: "tríos" }, SEASONS).line).toBe("centrales");
+    expect(parseLinesView({ linea: "" }, SEASONS).line).toBe("centrales");
     expect(parseLinesView({ linea: ["delanteros", "x"], season: "1999" }, SEASONS)).toEqual({ line: "delanteros", season: 0, min: null });
     expect(parseLinesView({ season: "2024.5" }, SEASONS).season).toBe(0);
     expect(parseLinesView({ season: "-1" }, SEASONS).season).toBe(0);
@@ -84,6 +128,7 @@ describe("linesParams", () => {
   it("omite los valores por omisión", () => {
     expect(linesParams({ line: "centrales", season: 0, min: null })).toEqual({ linea: undefined, season: undefined, min: undefined });
     expect(linesParams({ line: "delanteros", season: 2025, min: null })).toEqual({ linea: "delanteros", season: 2025, min: undefined });
+    expect(linesParams({ line: "cuartetos", season: 0, min: null })).toEqual({ linea: "cuartetos", season: undefined, min: undefined });
   });
   it("conserva el mínimo elegido", () => {
     expect(linesParams({ line: "centrales", season: 0, min: 20 })).toEqual({ linea: undefined, season: undefined, min: 20 });
@@ -96,7 +141,7 @@ describe("mínimo de partidos de la URL", () => {
     expect(parseLinesView({ min: "20" }, SEASONS).min).toBe(20);
     expect(parseLinesView({ min: "30" }, SEASONS).min).toBe(30);
     expect(parseLinesView({ min: "8" }, SEASONS).min).toBeNull(); // 8 es el mínimo de la tabla: no es un filtro
-    for (const raw of ["abc", "", "-5", "1000", "12.5", "0", "7"]) expect(parseLinesView({ min: raw }, SEASONS).min).toBeNull();
+    for (const raw of ["abc", "", "-5", "1000", "12.5", "0", "7", "5"]) expect(parseLinesView({ min: raw }, SEASONS).min).toBeNull();
     expect(parseLinesView({ min: ["20", "30"] }, SEASONS).min).toBe(20);
   });
 });
@@ -115,7 +160,7 @@ describe("scopeLabel y seasonsText", () => {
   });
 });
 
-describe("surname y pairName", () => {
+describe("surname y comboName", () => {
   it("usa el apellido del nombre corto, con varias iniciales", () => {
     expect(surname({ name: "Leonel Galeano", short_name: "L. Galeano" })).toBe("Galeano");
     expect(surname({ name: "José Miguel Manzaneda", short_name: "J. M. Manzaneda" })).toBe("Manzaneda");
@@ -131,16 +176,32 @@ describe("surname y pairName", () => {
     expect(surname({ name: "Renzo Garcés", short_name: "R. Garces" })).toBe("Garcés");
     expect(surname({ name: "Nicolás Ortíz", short_name: "N. Ortíz" })).toBe("Ortíz");
   });
-  it("«Apellido & Apellido» solo para duplas", () => {
-    expect(pairName(row().players)).toBe("Galeano & Deneumostier");
-    expect(pairName(row().players.slice(0, 1))).toBeNull();
-    expect(pairName([...row().players, { player_id: 1, name: "Otro Más", short_name: null, photo: null }])).toBeNull();
-    expect(pairName([])).toBeNull();
+  it("«Apellido & Apellido» para duplas", () => {
+    expect(comboName(row().players)).toBe("Galeano & Deneumostier");
   });
-  it("pairRows descarta lo que no es dupla", () => {
-    const trio = row({ players: [...row().players, { player_id: 1, name: "Otro", short_name: null, photo: null }] });
-    expect(pairRows([row(), trio, row({ rank: 2 })]).map((item) => item.rank)).toEqual([1, 2]);
-    expect(pairRows([])).toEqual([]);
+  it("tríos y cuartetos: «A, B y C» y «A, B, C y D»", () => {
+    const extra = [
+      { player_id: 1, name: "Jesús Castillo", short_name: "J. Castillo", photo: null },
+      { player_id: 2, name: "Renzo Garcés", short_name: "R. Garces", photo: null },
+    ];
+    expect(comboName([...row().players, extra[0]])).toBe("Galeano, Deneumostier y Castillo");
+    expect(comboName([...row().players, ...extra])).toBe("Galeano, Deneumostier, Castillo y Garcés");
+  });
+  it("con 0, 1 o más de 4 jugadores, null", () => {
+    const one = { player_id: 1, name: "Otro Más", short_name: null, photo: null };
+    expect(comboName([])).toBeNull();
+    expect(comboName(row().players.slice(0, 1))).toBeNull();
+    expect(comboName([...row().players, one, one, one])).toBeNull();
+  });
+  it("comboRows deja las filas con el número de jugadores de la línea", () => {
+    const other = { player_id: 1, name: "Otro", short_name: null, photo: null };
+    const trio = row({ rank: 3, line: "trios", players: [...row().players, other] });
+    const quartet = row({ rank: 4, line: "cuartetos", players: [...row().players, other, other] });
+    expect(comboRows([row(), trio, row({ rank: 2 })], "centrales").map((item) => item.rank)).toEqual([1, 2]);
+    expect(comboRows([row(), trio], "trios").map((item) => item.rank)).toEqual([3]);
+    expect(comboRows([quartet, trio], "cuartetos").map((item) => item.rank)).toEqual([4]);
+    expect(comboRows([row({ line: "medios" })], "medios")).toHaveLength(1);
+    expect(comboRows([], "delanteros")).toEqual([]);
   });
 });
 
@@ -171,6 +232,10 @@ describe("contextFacts", () => {
     expect(contextFacts(forwards)).toEqual(["18 PJ juntos", "xG 1,85 por partido", "61 % victorias"]);
     expect(contextFacts({ ...forwards, xg_matches: 12 })[1]).toBe("xG 1,85 por partido (en 12 PJ)");
   });
+  it("medios, tríos y cuartetos: victorias y goles a favor y en contra por partido", () => {
+    const mids = row({ line: "trios", metric: "points_pg", matches: 11, win_share: 0.818, gf_pg: 1.909, ga_pg: 0.636 });
+    expect(contextFacts(mids)).toEqual(["11 PJ juntos", "82 % victorias", "1,91 goles a favor y 0,64 en contra por partido"]);
+  });
   it("sin dato, guion y no un cero", () => {
     expect(contextFacts(row({ clean_sheet_share: null, win_share: null }))).toEqual(["23 PJ juntos", "— sin recibir gol", "— victorias"]);
     expect(contextFacts(row({ line: "delanteros", xg_pg: null, xg_matches: null }))[1]).toBe("xG — por partido");
@@ -192,19 +257,78 @@ describe("contrastText", () => {
   });
 });
 
+describe("evidenceTag", () => {
+  it("tendencia favorable desde 0,80", () => {
+    expect(evidenceTag(row({ p_better: 0.909 }))).toEqual({ key: "tendencia-favorable", text: "tendencia favorable (91 % de probabilidad de ser mejor que su equipo sin ellos)", tone: "win" });
+    expect(evidenceTag(row({ p_better: 0.8 }))?.key).toBe("tendencia-favorable");
+  });
+  it("tendencia desfavorable hasta 0,20", () => {
+    expect(evidenceTag(row({ p_better: 0.2 }))).toEqual({ key: "tendencia-desfavorable", text: "tendencia desfavorable (20 % de probabilidad de ser mejor que su equipo sin ellos)", tone: "loss" });
+    expect(evidenceTag(row({ p_better: 0.05 }))?.key).toBe("tendencia-desfavorable");
+  });
+  it("entre medias, sin tendencia clara", () => {
+    expect(evidenceTag(row({ p_better: 0.799 }))).toEqual({ key: "sin-tendencia", text: "sin tendencia clara (80 % de probabilidad de ser mejor que su equipo sin ellos)", tone: "neutral" });
+    expect(evidenceTag(row({ p_better: 0.21 }))?.key).toBe("sin-tendencia");
+  });
+  it("los extremos no se redondean a 100 % ni a 0 %", () => {
+    expect(evidenceTag(row({ p_better: 0.999 }))?.text).toBe("tendencia favorable (más de 99 % de probabilidad de ser mejor que su equipo sin ellos)");
+    expect(evidenceTag(row({ p_better: 1 }))?.text).toBe("tendencia favorable (más de 99 % de probabilidad de ser mejor que su equipo sin ellos)");
+    expect(evidenceTag(row({ p_better: 0.001 }))?.text).toBe("tendencia desfavorable (menos de 1 % de probabilidad de ser mejor que su equipo sin ellos)");
+  });
+  it("sin probabilidad, sin etiqueta", () => {
+    expect(evidenceTag(row({ p_better: null }))).toBeNull();
+    expect(evidenceTag(row({ p_better: undefined }))).toBeNull();
+    expect(evidenceTag(row({ p_better: Number.NaN }))).toBeNull();
+  });
+});
+
 describe("rowTags", () => {
-  it("no se distingue y muestra corta", () => {
-    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["no se distingue de su equipo sin ellos", "muestra corta"]);
+  it("tendencia y muestra corta; ya no dice «no se distingue»", () => {
+    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["tendencia favorable (91 % de probabilidad de ser mejor que su equipo sin ellos)", "muestra corta"]);
   });
-  it("se distingue y muestra suficiente", () => {
-    expect(rowTags(row({ distinguishable: true, sample: "suficiente" }))).toEqual([{ key: "distingue", text: "se distingue de su equipo sin ellos", tone: "win" }]);
+  it("se distingue, con su tendencia, y muestra suficiente", () => {
+    expect(rowTags(row({ distinguishable: true, sample: "suficiente", p_better: 0.99 })).map((tag) => tag.key)).toEqual(["distingue", "tendencia-favorable"]);
   });
-  it("sin partidos sin ellos, no se puede comparar", () => {
-    expect(rowTags(row({ without_value: null, n_without: 0, sample: "suficiente" })).map((tag) => tag.text)).toEqual(["sin partidos sin ellos para comparar"]);
+  it("sin partidos sin ellos, no se puede comparar ni hay tendencia", () => {
+    expect(rowTags(row({ without_value: null, n_without: 0, sample: "suficiente", p_better: null })).map((tag) => tag.text)).toEqual(["sin partidos sin ellos para comparar"]);
+    expect(rowTags(row({ without_value: null, n_without: 0, sample: "suficiente", p_better: 0.9 })).map((tag) => tag.key)).toEqual(["sin-contraste"]);
   });
   it("pocos partidos sin ellos se marca", () => {
-    expect(rowTags(row({ n_without: 6, sample: "suficiente" })).map((tag) => tag.text)).toEqual(["no se distingue de su equipo sin ellos", "solo 6 partidos sin ellos"]);
+    expect(rowTags(row({ n_without: 6, sample: "suficiente", p_better: 0.5 })).map((tag) => tag.text)).toEqual(["sin tendencia clara (50 % de probabilidad de ser mejor que su equipo sin ellos)", "solo 6 partidos sin ellos"]);
     expect(rowTags(row({ n_without: 1, sample: "suficiente" })).map((tag) => tag.text)).toContain("solo 1 partido sin ellos");
+  });
+  it("sin probabilidad, solo lo demás", () => {
+    expect(rowTags(row({ p_better: null })).map((tag) => tag.key)).toEqual(["corta"]);
+  });
+});
+
+describe("minutesText", () => {
+  it("minutos juntos, xGD por 90 con y sin ellos, diferencia con IC, goles y tarjetas", () => {
+    expect(minutesText(row())).toBe(
+      "Juntos 1.130 min · xGD/90 +0,92 con ellos, +0,57 sin ellos (diferencia +0,35, IC −0,37 a +1,19) · goles a favor 24 y en contra 4 en esos minutos · tarjetas: 24 amarillas y 2 rojas propias",
+    );
+  });
+  it("redondea los minutos, miles con punto, signos y singulares", () => {
+    expect(
+      minutesText(row({ minutes_together: 3663.5, on_xgd90: 0.12, off_xgd90: -0.05, diff_xgd90: 0.17, diff_xgd90_low: -0.03, diff_xgd90_high: 0.38, on_gf: 48, on_ga: 47, on_yellows_own: 1, on_reds_own: 1 })),
+    ).toBe("Juntos 3.664 min · xGD/90 +0,12 con ellos, −0,05 sin ellos (diferencia +0,17, IC −0,03 a +0,38) · goles a favor 48 y en contra 47 en esos minutos · tarjetas: 1 amarilla y 1 roja propias");
+  });
+  it("sin IC, solo la diferencia; sin goles o tarjetas, se omiten", () => {
+    expect(minutesText(row({ diff_xgd90_low: null, diff_xgd90_high: null, on_gf: null, on_ga: null, on_yellows_own: null, on_reds_own: null }))).toBe(
+      "Juntos 1.130 min · xGD/90 +0,92 con ellos, +0,57 sin ellos (diferencia +0,35)",
+    );
+  });
+  it("cero tarjetas es un dato y se dice", () => {
+    expect(minutesText(row({ on_yellows_own: 3, on_reds_own: 0 }))).toContain("tarjetas: 3 amarillas y 0 rojas propias");
+  });
+  it("sin minutes_ok, sin minutos o sin xGD, nada (nunca un 0)", () => {
+    expect(minutesText(row({ minutes_ok: false }))).toBeNull();
+    expect(minutesText(row({ minutes_ok: null }))).toBeNull();
+    expect(minutesText(row({ minutes_together: null }))).toBeNull();
+    expect(minutesText(row({ minutes_together: 0 }))).toBeNull();
+    expect(minutesText(row({ on_xgd90: null }))).toBeNull();
+    expect(minutesText(row({ off_xgd90: null }))).toBeNull();
+    expect(minutesText(row({ diff_xgd90: null }))).toBeNull();
   });
 });
 
@@ -229,6 +353,29 @@ describe("coverageSummary", () => {
       "Entran 1.322 de 3.093 equipo-partido; quedan fuera 1.770 sin exactamente 2 delanteros titulares y 1 raro.",
     );
   });
+  it("medios: motivos del bloque de mediocampo y el integrante según la línea", () => {
+    expect(
+      coverageSummary(
+        [
+          { reason: "entra", team_matches: 1567 },
+          { reason: "5 o más mediocampistas titulares", team_matches: 1463 },
+          { reason: "menos de 3 mediocampistas titulares", team_matches: 77 },
+          { reason: "integrante con menos de 45 min", team_matches: 25 },
+        ],
+        "trios",
+      ),
+    ).toBe("Entran 1.567 de 3.132 equipo-partido; quedan fuera 1.463 con 5 o más mediocampistas titulares, 77 con menos de 3 mediocampistas titulares y 25 en que un titular del trío jugó menos de 45 minutos.");
+    expect(
+      coverageSummary(
+        [
+          { reason: "entra", team_matches: 5 },
+          { reason: "menos de 4 mediocampistas titulares", team_matches: 2 },
+          { reason: "integrante con menos de 45 min", team_matches: 1 },
+        ],
+        "cuartetos",
+      ),
+    ).toBe("Entran 5 de 8 equipo-partido; quedan fuera 2 con menos de 4 mediocampistas titulares y 1 en que un titular del cuarteto jugó menos de 45 minutos.");
+  });
   it("todo entra, o nada que contar", () => {
     expect(coverageSummary([{ reason: "entra", team_matches: 10 }])).toBe("Entran los 10 equipo-partido.");
     expect(coverageSummary([])).toBeNull();
@@ -238,27 +385,145 @@ describe("coverageSummary", () => {
   });
 });
 
-describe("distinguishSummary", () => {
-  it("cuenta las que se distinguen", () => {
-    const rows = [row({ distinguishable: true }), ...Array.from({ length: 14 }, () => row())];
-    expect(distinguishSummary(rows)).toBe("Solo 1 de 15 duplas se distingue de su equipo sin ella.");
-    expect(distinguishSummary([row(), row(), row()])).toBe("Ninguna de las 3 duplas se distingue de su equipo sin ella.");
-    expect(distinguishSummary([row({ distinguishable: true }), row({ distinguishable: true }), row()])).toBe("2 de 3 duplas se distinguen de su equipo sin ellas.");
-    expect(distinguishSummary([row({ distinguishable: true }), row({ distinguishable: true })])).toBe("Las 2 duplas se distinguen de su equipo sin ellas.");
-    expect(distinguishSummary([row({ distinguishable: true })])).toBe("La única dupla se distingue de su equipo sin ella.");
-    expect(distinguishSummary([row()])).toBe("La única dupla no se distingue de su equipo sin ella.");
+const SUMMARY: LineSummary = {
+  n_combos: 79,
+  n_compared: 79,
+  n_favorable: 53,
+  share_favorable: 0.6708860759,
+  mean_diff: -0.1215973534,
+  mean_z: -0.3445468817,
+  n_trend_favorable: 24,
+  n_trend_unfavorable: 9,
+  share_trend_favorable: 0.3037974684,
+  expected_trend_by_chance: 0.2,
+  p_value_favorable: 0.0015915053,
+  n_distinguishable: 4,
+  n_combos_min: 79,
+  share_favorable_min: 0.6202531646,
+  mean_diff_xgd90: 0.133183078,
+  mean_diff_gd90: 0.1679389733,
+  n_trend_favorable_min: 24,
+  share_trend_favorable_min: 0.3037974684,
+  p_value_favorable_min: 0.021082722,
+  n_distinguishable_min: 4,
+};
+
+describe("pValueText", () => {
+  it("tres cifras bajo 0,01, dos por encima y «< 0,001» en el extremo", () => {
+    expect(pValueText(0.0015915053)).toBe("p = 0,002");
+    expect(pValueText(0.1509978066)).toBe("p = 0,15");
+    expect(pValueText(0.021082722)).toBe("p = 0,02");
+    expect(pValueText(0.0000406975)).toBe("p < 0,001");
+    expect(pValueText(null)).toBeNull();
   });
-  it("lista vacía: nada que decir", () => {
-    expect(distinguishSummary([])).toBeNull();
+});
+
+describe("summaryVerdict", () => {
+  it("hay señal: p < 0,05 y más de la mitad favorable", () => {
+    expect(summaryVerdict(SUMMARY)).toEqual({ key: "senal", text: "Hay señal en conjunto" });
+  });
+  it("sin señal: p alto, o p bajo pero sin mayoría favorable", () => {
+    expect(summaryVerdict({ ...SUMMARY, n_compared: 46, share_favorable: 0.587, p_value_favorable: 0.151 })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...SUMMARY, share_favorable: 0.3, p_value_favorable: 0.01 })?.text).toBe("Sin señal clara en conjunto");
+    expect(summaryVerdict({ ...SUMMARY, share_favorable: 0.5, p_value_favorable: 0.01 })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...SUMMARY, p_value_favorable: 0.05 })?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...SUMMARY, p_value_favorable: null })?.key).toBe("sin-senal");
+  });
+  it("la señal por partidos no basta si el contraste por minutos no la acompaña (cuartetos: 72 % por partido, 50 % por minutos)", () => {
+    const quartets = { ...SUMMARY, n_compared: 32, share_favorable: 0.72, p_value_favorable: 0.01, share_favorable_min: 0.5, p_value_favorable_min: 0.61 };
+    expect(summaryVerdict(quartets)?.key).toBe("sin-senal");
+    expect(summaryVerdict({ ...quartets, p_value_favorable_min: 0.04, share_favorable_min: 0.6 })?.key).toBe("senal");
+    expect(summaryVerdict({ ...quartets, share_favorable_min: 0.45, p_value_favorable_min: 0.04 })?.key).toBe("sin-senal"); // la mayoría de los minutos va en contra
+  });
+  it("sin dato por minutos, decide solo el contraste por partidos", () => {
+    expect(summaryVerdict({ ...SUMMARY, p_value_favorable_min: null, share_favorable_min: null })?.key).toBe("senal");
+  });
+  it("menos de 20 comparadas: pocas para concluir, aunque el p sea bajo", () => {
+    expect(summaryVerdict({ ...SUMMARY, n_compared: 19, p_value_favorable: 0.001 })).toEqual({ key: "pocas", text: "Pocas combinaciones para concluir" });
+    expect(summaryVerdict({ ...SUMMARY, n_compared: 20 })?.key).toBe("senal");
+    expect(summaryVerdict({ ...SUMMARY, n_compared: 0 })?.key).toBe("pocas");
+  });
+  it("sin resumen, nada", () => {
+    expect(summaryVerdict(null)).toBeNull();
+  });
+});
+
+describe("summaryTexts", () => {
+  it("centrales: concedieron menos, tendencia contra el azar y minutos", () => {
+    expect(summaryTexts(SUMMARY, "centrales", 8)).toEqual({
+      favorable:
+        "De 79 duplas con al menos 8 partidos juntos, el 67 % concedieron menos goles que su equipo sin ellas; sin ningún efecto serían alrededor del 50 % (prueba binomial: p = 0,002).",
+      trend:
+        "24 duplas (30 %) tienen una probabilidad de ser mejores que su equipo sin ellas de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 9.",
+      minutes: "Mirando solo los minutos en que estuvieron juntos en cancha (79 duplas): 62 % favorables, xGD por 90 mejor en +0,13 (prueba binomial: p = 0,02).",
+    });
+  });
+  it("tríos y cuartetos en masculino y con puntos", () => {
+    const texts = summaryTexts(
+      { ...SUMMARY, n_compared: 89, share_favorable: 0.7303, p_value_favorable: 0.000008, n_trend_favorable: 28, n_trend_unfavorable: 3, share_trend_favorable: 0.3146 },
+      "trios",
+      8,
+    );
+    expect(texts?.favorable).toBe(
+      "De 89 tríos con al menos 8 partidos juntos, el 73 % sumaron más puntos que su equipo sin ellos; sin ningún efecto serían alrededor del 50 % (prueba binomial: p < 0,001).",
+    );
+    expect(texts?.trend).toBe(
+      "28 tríos (31 %) tienen una probabilidad de ser mejores que su equipo sin ellos de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 3.",
+    );
+    expect(summaryTexts(SUMMARY, "cuartetos", 5)?.favorable).toContain("De 79 cuartetos con al menos 5 partidos juntos");
+  });
+  it("delanteros marcaron más goles; medios son duplas", () => {
+    expect(summaryTexts(SUMMARY, "delanteros", 8)?.favorable).toContain("marcaron más goles que su equipo sin ellas");
+    expect(summaryTexts(SUMMARY, "medios", 8)?.favorable).toContain("De 79 duplas con al menos 8 partidos juntos, el 67 % sumaron más puntos");
+  });
+  it("singulares en la tendencia", () => {
+    expect(summaryTexts({ ...SUMMARY, n_trend_favorable: 1, share_trend_favorable: 0.03, n_trend_unfavorable: 1 }, "trios", 8)?.trend).toBe(
+      "1 trío (3 %) tiene una probabilidad de ser mejor que su equipo sin él de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 1.",
+    );
+    expect(summaryTexts({ ...SUMMARY, n_trend_favorable: 1, share_trend_favorable: 0.03, n_trend_unfavorable: 0 }, "centrales", 8)?.trend).toBe(
+      "1 dupla (3 %) tiene una probabilidad de ser mejor que su equipo sin ella de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) no hay ninguna.",
+    );
+  });
+  it("minutos: peor con el menos tipográfico; sin datos por minutos, null", () => {
+    expect(summaryTexts({ ...SUMMARY, mean_diff_xgd90: -0.051 }, "centrales", 8)?.minutes).toContain("xGD por 90 peor en −0,05");
+    expect(summaryTexts({ ...SUMMARY, n_combos_min: 0 }, "centrales", 8)?.minutes).toBeNull();
+    expect(summaryTexts({ ...SUMMARY, n_combos_min: null, share_favorable_min: null, mean_diff_xgd90: null }, "centrales", 8)?.minutes).toBeNull();
+    expect(summaryTexts({ ...SUMMARY, p_value_favorable_min: null }, "centrales", 8)?.minutes).toBe(
+      "Mirando solo los minutos en que estuvieron juntos en cancha (79 duplas): 62 % favorables, xGD por 90 mejor en +0,13.",
+    );
+    expect(summaryTexts({ ...SUMMARY, n_combos_min: 12 }, "cuartetos", 5)?.minutes).toContain("(12 cuartetos)");
+  });
+  it("sin comparadas o sin resumen, nada que decir", () => {
+    expect(summaryTexts(null, "centrales", 8)).toBeNull();
+    expect(summaryTexts({ ...SUMMARY, n_compared: 0 }, "centrales", 8)).toBeNull();
+  });
+  it("datos faltantes: se omite la frase o la prueba", () => {
+    expect(summaryTexts({ ...SUMMARY, n_trend_favorable: null, share_trend_favorable: null }, "centrales", 8)?.trend).toBeNull();
+    expect(summaryTexts({ ...SUMMARY, p_value_favorable: null }, "centrales", 8)?.favorable).toBe(
+      "De 79 duplas con al menos 8 partidos juntos, el 67 % concedieron menos goles que su equipo sin ellas; sin ningún efecto serían alrededor del 50 %.",
+    );
+  });
+});
+
+describe("shortListNote", () => {
+  it("avisa cuando toda la lista es de muestra corta", () => {
+    expect(shortListNote([row(), row()], "cuartetos")).toBe("Todos los cuartetos de la lista son de muestra corta (menos de 15 partidos juntos): léelos por su intervalo.");
+    expect(shortListNote([row()], "centrales")).toBe("Todas las duplas de la lista son de muestra corta (menos de 15 partidos juntos): léelas por su intervalo.");
+  });
+  it("con alguna suficiente o sin filas, nada", () => {
+    expect(shortListNote([row(), row({ sample: "suficiente" })], "cuartetos")).toBeNull();
+    expect(shortListNote([], "cuartetos")).toBeNull();
   });
 });
 
 describe("emptyText y linkSeason", () => {
-  it("el estado vacío nombra el mínimo y el alcance", () => {
-    expect(emptyText(15, "2023")).toBe("Ninguna dupla alcanza los 15 partidos juntos como titulares en 2023.");
-    expect(emptyText(20, "Carrera 2022-2026")).toBe("Ninguna dupla alcanza los 20 partidos juntos como titulares en la carrera 2022-2026.");
+  it("el estado vacío nombra la combinación, el mínimo y el alcance", () => {
+    expect(emptyText(15, "2023", "centrales")).toBe("Ninguna dupla alcanza los 15 partidos juntos como titulares en 2023.");
+    expect(emptyText(20, "Carrera 2022-2026", "delanteros")).toBe("Ninguna dupla alcanza los 20 partidos juntos como titulares en la carrera 2022-2026.");
+    expect(emptyText(30, "2026", "trios")).toBe("Ningún trío alcanza los 30 partidos juntos como titulares en 2026.");
+    expect(emptyText(15, "2025", "cuartetos")).toBe("Ningún cuarteto alcanza los 15 partidos juntos como titulares en 2025.");
   });
-  it("la ficha del jugador abre en la última temporada de la dupla, o en la del alcance", () => {
+  it("la ficha del jugador abre en la última temporada de la combinación, o en la del alcance", () => {
     expect(linkSeason(row({ seasons: "2022,2023" }), 0)).toBe(2023);
     expect(linkSeason(row({ seasons: "" }), 0)).toBeNull();
     expect(linkSeason(row({ seasons: "2022,2023" }), 2022)).toBe(2022);

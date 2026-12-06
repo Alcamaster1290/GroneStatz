@@ -1,6 +1,11 @@
-/** Tipos de `GET /v1/lines`: ranking de duplas de centrales y de delanteros de un mismo equipo (L3 de `docs/plan-mejores-lineas.md`). */
+/** Tipos de `GET /v1/lines`: ranking de combinaciones de un mismo equipo (L3 de `docs/plan-mejores-lineas.md`).
+ * centrales = dupla de centrales con 4 atrás; medios = dupla dentro de un mediocampo de 3 o 4 titulares; trios = trío dentro de ese bloque;
+ * cuartetos = los 4 mediocampistas de un bloque de 4; delanteros = dupla con exactamente 2 delanteros. */
 
-export type LineKey = "centrales" | "delanteros";
+export type LineKey = "centrales" | "medios" | "trios" | "cuartetos" | "delanteros";
+
+/** Métrica que ordena: goles recibidos (centrales), puntos (medios, tríos, cuartetos) o goles a favor (delanteros), por partido. */
+export type LineMetric = "ga_pg" | "gf_pg" | "points_pg";
 
 export interface LinePlayer {
   player_id: number;
@@ -17,6 +22,8 @@ export interface LineTeam {
   crest: string | null;
 }
 
+type Num = number | null | undefined;
+
 /** Una combinación: las cifras son del equipo en los partidos que empezó con ella. Porcentajes en fracción 0-1. */
 export interface LineRow {
   season: number;
@@ -25,7 +32,7 @@ export interface LineRow {
   matches: number;
   /** Temporadas en que la combinación sumó partidos, separadas por comas: «2022,2023». */
   seasons: string;
-  metric: "ga_pg" | "gf_pg";
+  metric: LineMetric;
   value: number;
   ga_pg: number;
   gf_pg: number;
@@ -50,8 +57,71 @@ export interface LineRow {
   shrunk: number | null;
   sample: "corta" | "suficiente";
   distinguishable: boolean;
+  z?: Num;
+  /** Probabilidad 0-1 de que la combinación sea MEJOR que su equipo sin ella; el sentido (menos o más) ya viene resuelto por línea. */
+  p_better?: Num;
+  /** Contraste por minutos en cancha: solo los minutos en que estuvieron juntos («on») frente al resto del equipo («off»). */
+  minutes_together?: Num;
+  off_minutes?: Num;
+  on_gf?: Num;
+  on_ga?: Num;
+  on_xgf?: Num;
+  on_xga?: Num;
+  off_gf?: Num;
+  off_ga?: Num;
+  off_xgf?: Num;
+  off_xga?: Num;
+  on_gd90?: Num;
+  off_gd90?: Num;
+  on_xgd90?: Num;
+  off_xgd90?: Num;
+  /** Diferencias on menos off, por 90 minutos, con su IC95. */
+  diff_gd90?: Num;
+  diff_gd90_low?: Num;
+  diff_gd90_high?: Num;
+  diff_xgd90?: Num;
+  diff_xgd90_low?: Num;
+  diff_xgd90_high?: Num;
+  on_yellows_own?: Num;
+  on_reds_own?: Num;
+  on_yellows_rival?: Num;
+  on_reds_rival?: Num;
+  off_yellows_own?: Num;
+  off_reds_own?: Num;
+  off_yellows_rival?: Num;
+  off_reds_rival?: Num;
+  /** Probabilidad de que la diferencia de xGD por 90 sea favorable. */
+  p_better_min?: Num;
+  distinguishable_min?: boolean | null;
+  /** Falso = pocos minutos exactos: no se muestra el contraste por minutos. */
+  minutes_ok?: boolean | null;
   team: LineTeam;
   players: LinePlayer[];
+}
+
+/** Resultado agregado de la línea y el alcance (todas las combinaciones que llegan al mínimo de la línea, no solo las listadas). */
+export interface LineSummary {
+  n_combos: number;
+  n_compared: number;
+  n_favorable?: Num;
+  share_favorable: Num;
+  mean_diff?: Num;
+  mean_z?: Num;
+  n_trend_favorable: Num;
+  n_trend_unfavorable?: Num;
+  share_trend_favorable: Num;
+  /** Proporción con tendencia que se esperaría por puro azar (0,20). */
+  expected_trend_by_chance?: Num;
+  p_value_favorable: Num;
+  n_distinguishable?: Num;
+  n_combos_min?: Num;
+  share_favorable_min?: Num;
+  mean_diff_xgd90?: Num;
+  mean_diff_gd90?: Num;
+  n_trend_favorable_min?: Num;
+  share_trend_favorable_min?: Num;
+  p_value_favorable_min?: Num;
+  n_distinguishable_min?: Num;
 }
 
 export interface LineCoverage {
@@ -63,10 +133,11 @@ export interface LinesData {
   release_id: string;
   line: LineKey;
   season: number;
-  metric: "ga_pg" | "gf_pg";
+  metric: LineMetric;
   lower_is_better: boolean;
-  minimums: Record<LineKey, number>;
+  minimums: Partial<Record<LineKey, number>>;
   coverage: LineCoverage[];
+  summary: LineSummary | null;
   note: string;
   rows: LineRow[];
 }
