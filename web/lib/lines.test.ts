@@ -4,7 +4,6 @@ import {
   comboRows,
   contextFacts,
   contrastText,
-  coverageSummary,
   emptyText,
   evidenceTag,
   linesParams,
@@ -16,7 +15,6 @@ import {
   rowTags,
   scopeLabel,
   seasonsText,
-  shortListNote,
   signedDiff,
   summaryTexts,
   summaryVerdict,
@@ -251,37 +249,37 @@ describe("contextFacts", () => {
 });
 
 describe("contrastText", () => {
-  it("con y sin, n y diferencia con su intervalo", () => {
-    expect(contrastText(row())).toBe("Sin ellos: 0,95 (n=39) · diferencia −0,30 (IC −0,77 a +0,16)");
+  it("con y sin y la diferencia con su intervalo; nunca muestra el n", () => {
+    expect(contrastText(row())).toBe("Sin ellos: 0,95 · diferencia −0,30 (IC −0,77 a +0,16)");
   });
   it("sin intervalo de la diferencia, solo la diferencia", () => {
-    expect(contrastText(row({ diff_low: null, diff_high: null }))).toBe("Sin ellos: 0,95 (n=39) · diferencia −0,30");
+    expect(contrastText(row({ diff_low: null, diff_high: null }))).toBe("Sin ellos: 0,95 · diferencia −0,30");
   });
   it("sin partidos sin ellos, lo dice", () => {
     expect(contrastText(row({ without_value: null, n_without: 0, diff: null, diff_low: null, diff_high: null }))).toBe("Sin ellos: no hay partidos para comparar");
   });
-  it("pocos partidos sin ellos, sigue dando la cifra con su n", () => {
-    expect(contrastText(row({ n_without: 1, without_value: 2, diff: -1.35, diff_low: null, diff_high: null }))).toBe("Sin ellos: 2,00 (n=1) · diferencia −1,35");
+  it("pocos partidos sin ellos, la cifra va sin su n", () => {
+    expect(contrastText(row({ n_without: 1, without_value: 2, diff: -1.35, diff_low: null, diff_high: null }))).toBe("Sin ellos: 2,00 · diferencia −1,35");
   });
 });
 
 describe("evidenceTag", () => {
   it("tendencia favorable desde 0,80", () => {
-    expect(evidenceTag(row({ p_better: 0.909 }))).toEqual({ key: "tendencia-favorable", text: "tendencia favorable (sale mejor que su equipo sin ellos en el 91 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)", tone: "win" });
+    expect(evidenceTag(row({ p_better: 0.909 }))).toEqual({ key: "tendencia-favorable", text: "tendencia favorable (mejor en el 91 % de los remuestreos)", tone: "win" });
     expect(evidenceTag(row({ p_better: 0.8 }))?.key).toBe("tendencia-favorable");
   });
   it("tendencia desfavorable hasta 0,20", () => {
-    expect(evidenceTag(row({ p_better: 0.2 }))).toEqual({ key: "tendencia-desfavorable", text: "tendencia desfavorable (sale mejor que su equipo sin ellos en el 20 % de los remuestreos)", tone: "loss" });
+    expect(evidenceTag(row({ p_better: 0.2 }))).toEqual({ key: "tendencia-desfavorable", text: "tendencia desfavorable (mejor en el 20 % de los remuestreos)", tone: "loss" });
     expect(evidenceTag(row({ p_better: 0.05 }))?.key).toBe("tendencia-desfavorable");
   });
   it("entre medias, sin tendencia clara", () => {
-    expect(evidenceTag(row({ p_better: 0.799 }))).toEqual({ key: "sin-tendencia", text: "sin tendencia clara (sale mejor que su equipo sin ellos en el 80 % de los remuestreos)", tone: "neutral" });
+    expect(evidenceTag(row({ p_better: 0.799 }))).toEqual({ key: "sin-tendencia", text: "sin tendencia clara (mejor en el 80 % de los remuestreos)", tone: "neutral" });
     expect(evidenceTag(row({ p_better: 0.21 }))?.key).toBe("sin-tendencia");
   });
   it("los extremos no se redondean a 100 % ni a 0 %", () => {
-    expect(evidenceTag(row({ p_better: 0.999 }))?.text).toBe("tendencia favorable (sale mejor que su equipo sin ellos en más del 99 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)");
-    expect(evidenceTag(row({ p_better: 1 }))?.text).toBe("tendencia favorable (sale mejor que su equipo sin ellos en más del 99 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)");
-    expect(evidenceTag(row({ p_better: 0.001 }))?.text).toBe("tendencia desfavorable (sale mejor que su equipo sin ellos en menos del 1 % de los remuestreos)");
+    expect(evidenceTag(row({ p_better: 0.999 }))?.text).toBe("tendencia favorable (mejor en más del 99 % de los remuestreos)");
+    expect(evidenceTag(row({ p_better: 1 }))?.text).toBe("tendencia favorable (mejor en más del 99 % de los remuestreos)");
+    expect(evidenceTag(row({ p_better: 0.001 }))?.text).toBe("tendencia desfavorable (mejor en menos del 1 % de los remuestreos)");
   });
   it("sin probabilidad, sin etiqueta", () => {
     expect(evidenceTag(row({ p_better: null }))).toBeNull();
@@ -291,8 +289,8 @@ describe("evidenceTag", () => {
 });
 
 describe("rowTags", () => {
-  it("tendencia y muestra corta; ya no dice «no se distingue»", () => {
-    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["tendencia favorable (sale mejor que su equipo sin ellos en el 91 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)", "muestra corta"]);
+  it("solo la tendencia: ya no hay «muestra corta» ni «no se distingue»", () => {
+    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["tendencia favorable (mejor en el 91 % de los remuestreos)"]);
   });
   it("se distingue, con su tendencia, y muestra suficiente", () => {
     expect(rowTags(row({ distinguishable: true, sample: "suficiente", p_better: 0.99 })).map((tag) => tag.key)).toEqual(["distingue", "tendencia-favorable"]);
@@ -301,12 +299,12 @@ describe("rowTags", () => {
     expect(rowTags(row({ without_value: null, n_without: 0, sample: "suficiente", p_better: null })).map((tag) => tag.text)).toEqual(["sin partidos sin ellos para comparar"]);
     expect(rowTags(row({ without_value: null, n_without: 0, sample: "suficiente", p_better: 0.9 })).map((tag) => tag.key)).toEqual(["sin-contraste"]);
   });
-  it("pocos partidos sin ellos se marca", () => {
-    expect(rowTags(row({ n_without: 6, sample: "suficiente", p_better: 0.5 })).map((tag) => tag.text)).toEqual(["sin tendencia clara (sale mejor que su equipo sin ellos en el 50 % de los remuestreos)", "solo 6 partidos sin ellos"]);
-    expect(rowTags(row({ n_without: 1, sample: "suficiente" })).map((tag) => tag.text)).toContain("solo 1 partido sin ellos");
+  it("pocos partidos sin ellos no añade etiqueta", () => {
+    expect(rowTags(row({ n_without: 6, sample: "suficiente", p_better: 0.5 })).map((tag) => tag.key)).toEqual(["sin-tendencia"]);
+    expect(rowTags(row({ n_without: 1, sample: "suficiente" })).map((tag) => tag.text).join(" ")).not.toMatch(/solo \d+ partido/);
   });
   it("sin probabilidad, solo lo demás", () => {
-    expect(rowTags(row({ p_better: null })).map((tag) => tag.key)).toEqual(["corta"]);
+    expect(rowTags(row({ p_better: null })).map((tag) => tag.key)).toEqual([]);
   });
 });
 
@@ -340,56 +338,13 @@ describe("minutesText", () => {
   });
 });
 
-describe("coverageSummary", () => {
-  const centrales = [
-    { reason: "entra", team_matches: 2299 },
-    { reason: "defensa de 3", team_matches: 450 },
-    { reason: "defensa de 5", team_matches: 304 },
-    { reason: "sin titulares", team_matches: 92 },
-    { reason: "integrante con menos de 45 min", team_matches: 69 },
-    { reason: "administrativo", team_matches: 12 },
-    { reason: "sin average_y", team_matches: 7 },
-    { reason: "menos de 2 defensas", team_matches: 3 },
-  ];
-  it("arma la frase en español con miles con punto", () => {
-    expect(coverageSummary(centrales)).toBe(
-      "Entran 2.299 de 3.236 equipo-partido; quedan fuera 450 con defensa de 3, 304 con defensa de 5, 92 sin alineación titular, 69 en que un titular de la dupla jugó menos de 45 minutos, 12 con resultado administrativo, 7 sin posiciones medias para reconocer a los centrales y 3 con menos de 2 defensas.",
-    );
-  });
-  it("delanteros y motivos desconocidos tal cual", () => {
-    expect(coverageSummary([{ reason: "no exactamente 2 delanteros", team_matches: 1770 }, { reason: "entra", team_matches: 1322 }, { reason: "raro", team_matches: 1 }])).toBe(
-      "Entran 1.322 de 3.093 equipo-partido; quedan fuera 1.770 sin exactamente 2 delanteros titulares y 1 raro.",
-    );
-  });
-  it("medios: motivos del bloque de mediocampo y el integrante según la línea", () => {
-    expect(
-      coverageSummary(
-        [
-          { reason: "entra", team_matches: 1567 },
-          { reason: "5 o más mediocampistas titulares", team_matches: 1463 },
-          { reason: "menos de 3 mediocampistas titulares", team_matches: 77 },
-          { reason: "integrante con menos de 45 min", team_matches: 25 },
-        ],
-        "trios",
-      ),
-    ).toBe("Entran 1.567 de 3.132 equipo-partido; quedan fuera 1.463 con 5 o más mediocampistas titulares, 77 con menos de 3 mediocampistas titulares y 25 en que un titular del trío jugó menos de 45 minutos.");
-    expect(
-      coverageSummary(
-        [
-          { reason: "entra", team_matches: 5 },
-          { reason: "menos de 4 mediocampistas titulares", team_matches: 2 },
-          { reason: "integrante con menos de 45 min", team_matches: 1 },
-        ],
-        "cuartetos",
-      ),
-    ).toBe("Entran 5 de 8 equipo-partido; quedan fuera 2 con menos de 4 mediocampistas titulares y 1 en que un titular del cuarteto jugó menos de 45 minutos.");
-  });
-  it("todo entra, o nada que contar", () => {
-    expect(coverageSummary([{ reason: "entra", team_matches: 10 }])).toBe("Entran los 10 equipo-partido.");
-    expect(coverageSummary([])).toBeNull();
-  });
-  it("un solo motivo de exclusión, sin «y»", () => {
-    expect(coverageSummary([{ reason: "entra", team_matches: 5 }, { reason: "defensa de 3", team_matches: 1 }])).toBe("Entran 5 de 6 equipo-partido; queda fuera 1 con defensa de 3.");
+describe("pValueText", () => {
+  it("tres cifras bajo 0,01, dos por encima y «< 0,001» en el extremo", () => {
+    expect(pValueText(0.0015915053)).toBe("p = 0,002");
+    expect(pValueText(0.1509978066)).toBe("p = 0,15");
+    expect(pValueText(0.021082722)).toBe("p = 0,02");
+    expect(pValueText(0.0000406975)).toBe("p < 0,001");
+    expect(pValueText(null)).toBeNull();
   });
 });
 
@@ -416,16 +371,6 @@ const SUMMARY: LineSummary = {
   p_value_favorable_min: 0.021082722,
   n_distinguishable_min: 4,
 };
-
-describe("pValueText", () => {
-  it("tres cifras bajo 0,01, dos por encima y «< 0,001» en el extremo", () => {
-    expect(pValueText(0.0015915053)).toBe("p = 0,002");
-    expect(pValueText(0.1509978066)).toBe("p = 0,15");
-    expect(pValueText(0.021082722)).toBe("p = 0,02");
-    expect(pValueText(0.0000406975)).toBe("p < 0,001");
-    expect(pValueText(null)).toBeNull();
-  });
-});
 
 describe("summaryVerdict", () => {
   it("hay señal: p < 0,05 y más de la mitad favorable", () => {
@@ -533,17 +478,6 @@ describe("summaryTexts", () => {
     expect(summaryTexts({ ...SUMMARY, p_value_favorable: null, p_value_perm: null }, "centrales", 8)?.favorable).toBe(
       "De 79 duplas con al menos 8 partidos juntos, el 67 % concedieron menos goles que su equipo sin ellas; sin ningún efecto serían alrededor del 50 %.",
     );
-  });
-});
-
-describe("shortListNote", () => {
-  it("avisa cuando toda la lista es de muestra corta", () => {
-    expect(shortListNote([row(), row()], "cuartetos")).toBe("Todos los cuartetos de la lista son de muestra corta (menos de 15 partidos juntos): léelos por su intervalo.");
-    expect(shortListNote([row()], "centrales")).toBe("Todas las duplas de la lista son de muestra corta (menos de 15 partidos juntos): léelas por su intervalo.");
-  });
-  it("con alguna suficiente o sin filas, nada", () => {
-    expect(shortListNote([row(), row({ sample: "suficiente" })], "cuartetos")).toBeNull();
-    expect(shortListNote([], "cuartetos")).toBeNull();
   });
 });
 

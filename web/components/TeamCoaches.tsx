@@ -1,5 +1,5 @@
 import MethodNote from "@/components/MethodNote";
-import { barWidth, isFragile, periodText, sortedCoaches } from "@/lib/coaches";
+import { barWidth, periodText, sortedCoaches } from "@/lib/coaches";
 import { number, pct } from "@/lib/format";
 import type { TeamCoaches as TeamCoachesData } from "@/lib/types";
 
@@ -31,7 +31,6 @@ export default function TeamCoaches({ data, season }: { data: TeamCoachesData; s
               <tr key={coach.coach_key} className="border-b border-line last:border-0">
                 <th scope="row" className="px-3 py-2 text-left font-medium">
                   {coach.name}
-                  {isFragile(coach) ? <span className="block text-xs font-normal text-muted">pocos partidos: los promedios son frágiles</span> : null}
                   {coach.final_matches > 0 ? <span className="block text-xs font-normal text-muted">{`+${coach.final_matches} de fase final (fuera de los promedios)`}</span> : null}
                 </th>
                 <td className="whitespace-nowrap px-2 py-2 text-muted">{periodText(coach)}</td>

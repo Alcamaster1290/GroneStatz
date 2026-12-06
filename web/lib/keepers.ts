@@ -2,13 +2,6 @@ import { pct } from "./format";
 import type { TeamKeeper } from "./types";
 
 /** Por debajo de cualquiera de estos umbrales el % de paradas cambia mucho con un solo tiro. */
-export const SHORT_MATCHES = 8;
-export const SHORT_SHOTS = 20;
-
-/** Muestra corta: menos de 8 partidos completos o menos de 20 tiros al arco recibidos (sin dato cuenta como cero). */
-export function isShortSample(keeper: TeamKeeper): boolean {
-  return keeper.full_matches < SHORT_MATCHES || (keeper.shots_on_target_against ?? 0) < SHORT_SHOTS;
-}
 
 /** «recibidos · parados · convertidos» («7 · 0 · 6»); «sin penales» si no recibió ninguno o no se sabe. Una parte desconocida va con guion, nunca con un 0 inventado. */
 export function penaltyText(keeper: TeamKeeper): string {

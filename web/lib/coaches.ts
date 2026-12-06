@@ -1,7 +1,6 @@
 import type { TeamCoach } from "./types";
 
 const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "sep", "oct", "nov", "dic"];
-const MIN_MATCHES = 3; // con menos partidos los promedios por entrenador son frágiles
 const MAX_POINTS = 3;
 
 function dayOf(iso: string): string | null {
@@ -15,10 +14,6 @@ export function periodText(coach: Pick<TeamCoach, "first_date" | "last_date">): 
   const last = dayOf(coach.last_date ?? "");
   if (!first || !last) return "—";
   return first === last ? first : `${first} a ${last}`;
-}
-
-export function isFragile(coach: Pick<TeamCoach, "matches">): boolean {
-  return coach.matches < MIN_MATCHES;
 }
 
 /** Ancho de la barra de puntos por partido, de 0 a 100 %. */

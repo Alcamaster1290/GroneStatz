@@ -8,8 +8,8 @@ const VERDICT_CLASS: Record<Verdict["key"], string> = {
   pocas: "border-[color:var(--warn)] text-[color:var(--warn)]",
 };
 
-/** Bloque «En conjunto»: el resultado agregado de la línea (todas las combinaciones que llegan al mínimo, no solo las listadas), con un veredicto en texto y su advertencia. Sin resumen, nada. */
-export default function LinesSummary({ summary, line, minimum, extra }: { summary: LineSummary | null; line: LineKey; minimum: number; extra?: string | null }) {
+/** Bloque «En conjunto»: el resultado agregado de la línea (todas las combinaciones que llegan al mínimo, no solo las listadas), con un veredicto en texto. Sin resumen, nada. */
+export default function LinesSummary({ summary, line, minimum }: { summary: LineSummary | null; line: LineKey; minimum: number }) {
   const texts = summaryTexts(summary, line, minimum);
   const verdict = summaryVerdict(summary);
   if (!texts || !verdict) return null;
@@ -27,11 +27,6 @@ export default function LinesSummary({ summary, line, minimum, extra }: { summar
       {texts.favorable ? <p className="num">{texts.favorable}</p> : null}
       {texts.trend ? <p className="num">{texts.trend}</p> : null}
       {texts.minutes ? <p className="num text-muted">{texts.minutes}</p> : null}
-      {extra ? <p className="text-muted">{extra}</p> : null}
-      <p role="note" className="border-t border-line pt-2 text-xs leading-relaxed text-muted">
-        Es una asociación, no una causa: las combinaciones que juegan mucho son las titulares habituales y se comparan con partidos en que faltó alguna; las combinaciones comparten jugadores y no son
-        independientes. El contraste por minutos parte siempre del inicio del partido, así que una parte de su señal es el tramo del partido y no la combinación.
-      </p>
     </section>
   );
 }

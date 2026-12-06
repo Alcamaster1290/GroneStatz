@@ -1,4 +1,4 @@
-import { barWidth, isFragile, periodText, sortedCoaches } from "./coaches";
+import { barWidth, periodText, sortedCoaches } from "./coaches";
 import type { TeamCoach } from "./types";
 
 const coach = (over: Partial<TeamCoach> = {}): TeamCoach => ({
@@ -15,13 +15,6 @@ describe("periodText", () => {
   });
   it("sin fechas, un guion", () => {
     expect(periodText(coach({ first_date: "", last_date: "" }))).toBe("—");
-  });
-});
-
-describe("isFragile", () => {
-  it("menos de 3 partidos es frágil", () => {
-    expect(isFragile(coach({ matches: 2 }))).toBe(true);
-    expect(isFragile(coach({ matches: 3 }))).toBe(false);
   });
 });
 

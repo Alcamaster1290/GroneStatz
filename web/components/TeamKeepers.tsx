@@ -1,7 +1,7 @@
 import Link from "next/link";
 import MethodNote from "@/components/MethodNote";
 import { number } from "@/lib/format";
-import { displayName, excludedText, isShortSample, penaltyText, savePctText, SHORT_MATCHES, SHORT_SHOTS, sortKeepers } from "@/lib/keepers";
+import { displayName, excludedText, penaltyText, savePctText, sortKeepers } from "@/lib/keepers";
 import type { TeamKeepers as TeamKeepersData } from "@/lib/types";
 
 /** Los arqueros del equipo en la temporada y su % de paradas, con y sin penales. El enlace al perfil lo arma la página (`hrefFor`); sin él, el nombre va sin enlace. */
@@ -41,7 +41,6 @@ export default function TeamKeepers({
               {keepers.map((keeper) => {
                 const name = displayName(keeper);
                 const extra = excludedText(keeper);
-                const short = isShortSample(keeper);
                 return (
                   <tr key={keeper.player_id} className="border-b border-line last:border-0">
                     <th scope="row" className="px-3 py-2 text-left font-medium">
@@ -52,7 +51,6 @@ export default function TeamKeepers({
                       ) : (
                         name
                       )}
-                      {short ? <span className="block text-xs font-normal text-muted">muestra corta</span> : null}
                     </th>
                     <td className="num whitespace-nowrap px-2 py-2 text-right">
                       {keeper.full_matches}
@@ -60,8 +58,8 @@ export default function TeamKeepers({
                     </td>
                     <td className="num px-2 py-2 text-right">{number(keeper.shots_on_target_against)}</td>
                     <td className="num px-2 py-2 text-right">{number(keeper.saves)}</td>
-                    <td className={`num whitespace-nowrap px-2 py-2 text-right font-semibold ${short ? "text-muted" : ""}`}>{savePctText(keeper.save_pct)}</td>
-                    <td className={`num whitespace-nowrap px-2 py-2 text-right ${short ? "text-muted" : ""}`}>{savePctText(keeper.np_save_pct)}</td>
+                    <td className="num whitespace-nowrap px-2 py-2 text-right font-semibold">{savePctText(keeper.save_pct)}</td>
+                    <td className="num whitespace-nowrap px-2 py-2 text-right">{savePctText(keeper.np_save_pct)}</td>
                     <td className="num whitespace-nowrap px-3 py-2 text-right">{penaltyText(keeper)}</td>
                   </tr>
                 );
@@ -76,7 +74,6 @@ export default function TeamKeepers({
           partido con cambio de arquero no se puede repartir. Esos partidos aparecen como «sin atribuir» y no entran en ninguna cifra.
         </p>
         <p>Tiro al arco recibido = tiro parado o gol. Los autogoles no son tiros y no cuentan. «Sin penales» quita los penales de los tiros y de los goles.</p>
-        <p>{`«Muestra corta»: menos de ${SHORT_MATCHES} partidos completos o menos de ${SHORT_SHOTS} tiros al arco; con tan pocos datos un solo tiro mueve mucho el %.`}</p>
         <p>Es una asociación, no una causa: el % de paradas también depende de la defensa y de la calidad de los tiros que le llegan.</p>
       </MethodNote>
     </div>

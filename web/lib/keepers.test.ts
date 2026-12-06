@@ -1,4 +1,4 @@
-import { displayName, excludedText, isShortSample, penaltyText, savePctText, sortKeepers } from "./keepers";
+import { displayName, excludedText, penaltyText, savePctText, sortKeepers } from "./keepers";
 import type { TeamKeeper } from "./types";
 
 function keeper(over: Partial<TeamKeeper> = {}): TeamKeeper {
@@ -22,30 +22,6 @@ function keeper(over: Partial<TeamKeeper> = {}): TeamKeeper {
     ...over,
   };
 }
-
-describe("isShortSample", () => {
-  it("is false with 8 or more full matches and 20 or more shots on target", () => {
-    expect(isShortSample(keeper())).toBe(false);
-    expect(isShortSample(keeper({ full_matches: 8, shots_on_target_against: 20 }))).toBe(false);
-  });
-
-  it("is true with fewer than 8 full matches even with many shots", () => {
-    expect(isShortSample(keeper({ full_matches: 7, shots_on_target_against: 27 }))).toBe(true);
-  });
-
-  it("is true with fewer than 20 shots even with many matches", () => {
-    expect(isShortSample(keeper({ full_matches: 10, shots_on_target_against: 19 }))).toBe(true);
-  });
-
-  it("treats zero or unknown shots as a short sample", () => {
-    expect(isShortSample(keeper({ shots_on_target_against: 0 }))).toBe(true);
-    expect(isShortSample(keeper({ shots_on_target_against: null }))).toBe(true);
-  });
-
-  it("does not count unattributed matches as full matches", () => {
-    expect(isShortSample(keeper({ matches: 9, full_matches: 3, excluded_matches: 6 }))).toBe(true);
-  });
-});
 
 describe("penaltyText", () => {
   it("joins faced, saved and scored", () => {
