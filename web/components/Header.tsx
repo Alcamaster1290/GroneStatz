@@ -1,0 +1,25 @@
+import Link from "next/link";
+import HeaderNav from "@/components/HeaderNav";
+import LeagueSelector, { type LeagueTarget } from "@/components/competitions/LeagueSelector";
+import type { CompNavIndex, NavSeason } from "@/lib/nav";
+
+/** Encabezado: el logo lleva a la liga más reciente y el menú (cliente) marca la sección activa y conserva la temporada que se mira. Con competiciones, un selector de liga y, bajo Liga 2 y 3, el menú reducido. */
+export default function Header({ seasons, ligaHref, competitions }: { seasons: NavSeason[]; ligaHref: string; competitions: CompNavIndex | null }) {
+  const targets: LeagueTarget[] = competitions
+    ? [
+        { liga: "liga-1", label: "Liga 1", href: ligaHref },
+        ...competitions.ligas.filter((item) => item.temporadas.length > 0).map((item): LeagueTarget => ({ liga: item.liga, label: item.nombre, href: `/${item.liga}/${item.temporadas[0].season}` })),
+      ]
+    : [];
+  return (
+    <header className="border-b border-line bg-surface">
+      <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+        <Link href={ligaHref} className="text-lg font-semibold tracking-tight">
+          Grone<span className="text-accent">Stats</span>
+        </Link>
+        {targets.length > 1 ? <LeagueSelector targets={targets} /> : null}
+        <HeaderNav seasons={seasons} competitions={competitions} />
+      </div>
+    </header>
+  );
+}

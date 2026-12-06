@@ -1,0 +1,158 @@
+"""Simulación de las llaves finales: lo jugado queda fijo, lo que falta se simula con el Elo y las hipótesis solo valen donde ya se conocen los dos equipos."""
+
+from __future__ import annotations
+
+import pytest
+
+from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
+from gronestats.analysis.final_stage import plan_final_stage
+from gronestats.analysis.title_race import EloParams
+
+CRISTAL, ALIANZA, MELGAR, HUANCAYO, UNIVERSITARIO, CUSCO = 2302, 2311, 2308, 2310, 2305, 63760
+PARAMS = EloParams(k=20, home=100, altitude=0, draw_max=0.3)
+RATINGS = {team: 1500.0 for team in (CRISTAL, ALIANZA, MELGAR, HUANCAYO, UNIVERSITARIO, CUSCO)}
+
+
+def run(plan, rank, real=None, picks=None, ratings=None, altitude=None, sigma=0.0, n_sim=2000):
+    return simulate_final_stage(plan, rank, ratings or RATINGS, altitude or {}, PARAMS, sigma, real or {}, picks, n_sim=n_sim)
+
+
+def leg(match_id, home, away, hg=None, ag=None, date="2026-12-01T20:00:00", **extra):
+    return RealLeg(match_id, home, away, hg, ag, date=date, **extra)
+
+
+def tie(result, tie_id):
+    return next(item for item in result.ties if item.spec.tie_id == tie_id)
+
+
+PLAN_2022 = plan_final_stage(2022, MELGAR, ALIANZA, [CRISTAL, ALIANZA, MELGAR])
+RANK_2022 = {CRISTAL: 1, ALIANZA: 2, MELGAR: 3}
+REAL_2022 = {
+    frozenset({MELGAR, CRISTAL}): [leg(1, MELGAR, CRISTAL, 2, 0, "2022-11-02T15:00:00"), leg(2, CRISTAL, MELGAR, 0, 2, "2022-11-06T15:00:00")],
+    frozenset({MELGAR, ALIANZA}): [leg(3, MELGAR, ALIANZA, 1, 0, "2022-11-09T15:00:00"), leg(4, ALIANZA, MELGAR, 2, 0, "2022-11-12T20:00:00")],
+}
+
+
+def test_a_bracket_that_is_all_played_gives_the_real_champion_with_certainty() -> None:
+    result = run(PLAN_2022, RANK_2022, REAL_2022)
+
+    assert result.champion == {ALIANZA: 1.0} and result.runner_up == {MELGAR: 1.0}
+    assert tie(result, "semi1").winner == MELGAR and tie(result, "final").winner == ALIANZA and tie(result, "final").reason == "goles"
+    assert all(item.source == "real" for item_tie in result.ties for item in item_tie.legs)
+
+
+def test_the_final_of_a_tie_not_decided_yet_is_between_the_bye_team_and_whoever_wins_the_semifinal() -> None:
+    real = {frozenset({MELGAR, CRISTAL}): [leg(1, MELGAR, CRISTAL, 0, 0), leg(2, CRISTAL, MELGAR)]}
+    result = run(PLAN_2022, RANK_2022, real)
+
+    semi, final = tie(result, "semi1"), tie(result, "final")
+    assert semi.winner is None and semi.legs[0].score == (0, 0) and semi.legs[1].score is None and semi.legs[1].home == CRISTAL
+    assert final.team_a == ALIANZA and final.team_b is None  # el rival de la final todavía no se conoce
+    assert sum(result.champion.values()) == pytest.approx(1.0) and sum(semi.advance.values()) == pytest.approx(1.0)
+    assert result.finalist[ALIANZA] == 1.0 and result.finalist[MELGAR] + result.finalist[CRISTAL] == pytest.approx(1.0)
+
+
+def test_with_equal_ratings_the_better_placed_team_wins_slightly_more_by_hosting_the_second_leg_only_if_home_advantage_exists() -> None:
+    real = {frozenset({MELGAR, CRISTAL}): [leg(1, MELGAR, CRISTAL, 0, 0), leg(2, CRISTAL, MELGAR)]}
+    result = run(PLAN_2022, RANK_2022, real, n_sim=20000)
+
+    # Cristal (mejor ubicado) hace de local en la vuelta, con 100 puntos Elo de ventaja: pasa más seguido que Melgar
+    assert tie(result, "semi1").advance[CRISTAL] > tie(result, "semi1").advance[MELGAR]
+
+
+def test_a_much_stronger_team_goes_through_almost_always() -> None:
+    ratings = {**RATINGS, CRISTAL: 2000.0}
+    result = run(PLAN_2022, RANK_2022, picks=None, ratings=ratings, n_sim=3000)
+
+    assert tie(result, "semi1").advance[CRISTAL] > 0.9 and result.champion[CRISTAL] > result.champion[ALIANZA]
+
+
+def test_the_first_leg_is_hosted_by_the_worse_placed_team_and_the_second_by_the_better() -> None:
+    result = run(PLAN_2022, RANK_2022)
+    semi = tie(result, "semi1")
+
+    assert [(item.home, item.away) for item in semi.legs] == [(MELGAR, CRISTAL), (CRISTAL, MELGAR)]
+    assert semi.legs[0].odds is not None and sum(semi.legs[0].odds) == pytest.approx(1.0)
+    final = tie(result, "final")
+    assert final.legs[0].home is None  # todavía no se sabe quién juega
+    assert (final.legs[1].home, final.legs[1].away) == (None, None)  # el rival puede estar mejor ubicado que Alianza: quién hace de local en la vuelta depende de la semifinal
+
+
+def test_a_team_with_a_bye_that_is_first_in_the_table_hosts_the_second_leg_of_the_final_against_anyone() -> None:
+    plan = plan_final_stage(2026, ALIANZA, HUANCAYO, [ALIANZA, UNIVERSITARIO, CRISTAL, CUSCO, MELGAR, HUANCAYO])
+    rank = {ALIANZA: 1, UNIVERSITARIO: 2, HUANCAYO: 6}
+
+    final = tie(run(plan, rank), "final")
+
+    assert (final.legs[0].home, final.legs[0].away) == (None, ALIANZA) and (final.legs[1].home, final.legs[1].away) == (ALIANZA, None)
+
+
+def test_a_picked_result_in_a_known_match_fixes_it_and_opens_the_next_tie_when_the_series_is_decided() -> None:
+    real = {frozenset({MELGAR, CRISTAL}): [leg(1, MELGAR, CRISTAL, 0, 0), leg(2, CRISTAL, MELGAR)]}
+    result = run(PLAN_2022, RANK_2022, real, picks={("semi1", 2): (0, 1)})
+
+    semi, final = tie(result, "semi1"), tie(result, "final")
+    assert semi.legs[1].source == "hipotesis" and semi.legs[1].score == (0, 1) and semi.winner == MELGAR
+    assert final.team_b == MELGAR and final.legs[0].pickable  # la final ya tiene rival: se pueden elegir sus resultados
+    assert not result.ignored
+
+
+def test_a_pick_in_a_match_whose_teams_are_not_known_yet_is_ignored() -> None:
+    result = run(PLAN_2022, RANK_2022, picks={("final", 1): (1, 0)})
+
+    assert result.ignored == [("final", 1)] and tie(result, "final").legs[0].source is None
+
+
+def test_a_pick_cannot_change_a_match_that_was_played_and_is_reported_as_ignored() -> None:
+    baseline = run(PLAN_2022, RANK_2022, REAL_2022)
+    result = run(PLAN_2022, RANK_2022, REAL_2022, picks={("final", 2): (0, 3)})
+
+    final, base_final = tie(result, "final"), tie(baseline, "final")
+    assert final.legs[1].source == "real" and final.legs[1].score == base_final.legs[1].score and not final.legs[1].pickable
+    assert final.winner == base_final.winner and result.champion == baseline.champion
+    assert result.ignored == [("final", 2)]
+
+
+def test_a_leg_without_a_score_yet_stays_pickable_even_when_its_match_exists() -> None:
+    real = {frozenset({MELGAR, CRISTAL}): [leg(1, MELGAR, CRISTAL, 0, 0), leg(2, CRISTAL, MELGAR)]}
+    semi = tie(run(PLAN_2022, RANK_2022, real), "semi1")
+
+    assert not semi.legs[0].pickable and semi.legs[1].pickable  # la ida jugada es fija; la vuelta pendiente se puede elegir
+
+
+def test_a_series_tied_on_everything_is_decided_by_a_coin_flip_when_there_is_no_shootout_in_the_data() -> None:
+    real = {frozenset({MELGAR, ALIANZA}): [leg(3, MELGAR, ALIANZA, 1, 0), leg(4, ALIANZA, MELGAR, 1, 0)]}
+    semi_real = REAL_2022[frozenset({MELGAR, CRISTAL})]
+    result = run(PLAN_2022, RANK_2022, {**real, frozenset({MELGAR, CRISTAL}): semi_real}, n_sim=4000)
+
+    final = tie(result, "final")
+    assert final.winner is None and 0.4 < result.champion[ALIANZA] < 0.6 and result.champion[ALIANZA] + result.champion[MELGAR] == pytest.approx(1.0)
+
+
+def test_the_real_shootout_decides_a_series_level_on_everything() -> None:
+    plan = plan_final_stage(2025, UNIVERSITARIO, UNIVERSITARIO, [UNIVERSITARIO, CUSCO, ALIANZA, CRISTAL])
+    rank = {UNIVERSITARIO: 1, CUSCO: 2, ALIANZA: 3, CRISTAL: 4}
+    real = {
+        frozenset({CRISTAL, ALIANZA}): [leg(1, CRISTAL, ALIANZA, 1, 1, "2025-12-02T20:00:00"), leg(2, ALIANZA, CRISTAL, 3, 3, "2025-12-06T20:00:00", pens_home=4, pens_away=5)],
+        frozenset({CRISTAL, CUSCO}): [leg(3, CRISTAL, CUSCO, 1, 0, "2025-12-10T20:00:00"), leg(4, CUSCO, CRISTAL, 2, 0, "2025-12-14T18:00:00")],
+    }
+
+    result = run(plan, rank, real)
+
+    assert tie(result, "fase1").winner == CRISTAL and tie(result, "fase1").reason == "penales"
+    assert tie(result, "fase2").winner == CUSCO
+    assert result.champion == {UNIVERSITARIO: 1.0} and result.runner_up == {CUSCO: 1.0} and result.finalist == {}
+
+
+def test_the_same_inputs_give_the_same_probabilities() -> None:
+    first = run(PLAN_2022, RANK_2022, sigma=100.0)
+    second = run(PLAN_2022, RANK_2022, sigma=100.0)
+
+    assert first.champion == second.champion
+
+
+def test_the_altitude_of_the_host_helps_it() -> None:
+    flat = run(PLAN_2022, RANK_2022, n_sim=20000)
+    high = simulate_final_stage(PLAN_2022, RANK_2022, RATINGS, {MELGAR: 3300.0, CRISTAL: 150.0}, EloParams(k=20, home=100, altitude=60, draw_max=0.3), 0.0, {}, n_sim=20000)
+
+    assert tie(high, "semi1").advance[MELGAR] > tie(flat, "semi1").advance[MELGAR]

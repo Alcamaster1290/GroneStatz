@@ -1,0 +1,176 @@
+"""Prueba de humo de la web con datos reales: cada página responde 200 y trae su contenido clave.
+
+Requiere la API (127.0.0.1:8000) y la web (127.0.0.1:3000) en marcha:
+    py -3.11 -m gronestats.api            # en una terminal
+    cd web && npm run dev                 # en otra
+    py -3.11 scripts/smoke_web.py
+"""
+
+from __future__ import annotations
+
+import html
+import re
+import sys
+
+import httpx
+
+WEB = "http://127.0.0.1:3000"
+API = "http://127.0.0.1:8000"
+
+
+def visible_text(page: str) -> str:
+    """Lo que ve la persona: sin scripts, estilos ni etiquetas (los atributos como href no cuentan)."""
+    page = re.sub(r"<(script|style)\b.*?</\1>", " ", page, flags=re.S)
+    return html.unescape(re.sub(r"<[^>]+>", " ", page))
+
+
+def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], tuple[str, ...]]:
+    """Liga 2 y Liga 3: temporada (tabla, método), partidos, ficha, club, una serie y /estado. Se salta si la API no tiene competiciones (404)."""
+    index = api.get("/v1/competiciones")
+    if index.status_code == 404:
+        print("-- competiciones: la API no tiene el bundle (404); se omiten sus comprobaciones")
+        return [], ()
+    index = index.json()
+    liga, season = "liga-2", next(item for item in index["ligas"] if item["liga"] == "liga-2")["temporadas"][0]["season"]
+    view = api.get(f"/v1/competiciones/{liga}/{season}").json()
+    club = next(g for p in view["phases"] for g in p["groups"] if g["kind"] == "tabla")["table"][0]["club"]
+    rows = api.get(f"/v1/competiciones/{liga}/{season}/partidos", params={"limit": 100}).json()["rows"]
+    match = next(row for row in rows if row["has_sheet"] and not row["walkover"])
+    serie = next((p["phase"] for p in view["phases"] if any(g["kind"] == "serie" for g in p["groups"])), None)
+    draft = ["Borrador: datos sin verificar"] if index["draft"] else []
+    checks = [
+        (f"/{liga}/{season}", ["PTS", "no incluye sanciones", "Tabla de", "Todos los partidos", "Liga 3"] + draft),
+        (f"/{liga}/{season}?fase=inventada", ["PTS"]),  # una fase inválida cae a la de por defecto
+        (f"/{liga}/{season}/partidos", ["Aplicar", "Siguiente →", "Partidos · "]),
+        (f"/{liga}/{season}/partidos?pag=2&club={club['key']}", ["Partidos · "]),
+        (f"/{liga}/{season}/partidos?fase=inventada", ["Los filtros no son válidos"]),  # la API responde 422 y la web lo explica
+        (f"/{liga}/{season}/partidos/{match['slug']}", ["Nota (0-20)", "Titulares", "Alineaciones", "min (est.)"]),
+        (f"/{liga}/{season}/clubes/{club['key']}", ["Plantel", "Técnicos", "Partido a partido", "Nota (0-20)"]),
+        ("/estado", ["Liga 2 y Liga 3", "Cobertura de Liga 2 y Liga 3 por temporada"]),
+    ]
+    if serie:
+        checks.append((f"/{liga}/{season}?fase={serie}", ["Global:"]))
+    return checks, (f"/{liga}/partidos", f"/{liga}/9999", "/liga-4/2025", f"/{liga}/{season}/partidos/no-existe", f"/{liga}/{season}/clubes/no-existe")
+
+
+def main() -> int:
+    api = httpx.Client(base_url=API, timeout=30)
+    web = httpx.Client(base_url=WEB, timeout=60, follow_redirects=True)
+    release = api.get("/v1/release").json()
+    season = release["seasons"][0]
+    standings = api.get(f"/v1/seasons/{season}/standings", params={"tournament": "Clausura"}).json()
+    leader = standings["rows"][0]
+    strip = api.get(f"/v1/teams/{leader['team_id']}/seasons/{season}/matches").json()
+    first_match = next(match for match in strip["tournaments"]["Clausura"] if match["result"])
+    squad = api.get(f"/v1/teams/{leader['team_id']}/seasons/{season}/players").json()["players"]
+    with_photo = next(player for player in squad if player["photo"])
+    without_photo = next((player for player in squad if not player["photo"]), squad[-1])
+    top = api.get(f"/v1/seasons/{season}/player-leaders", params={"limit": 3}).json()["categories"][0]["rows"]
+    scorer, runner_up = top[0], top[1]
+    forwards = api.get(f"/v1/seasons/{season}/players", params={"role": "F", "limit": 3}).json()["rows"]
+    keeper = api.get(f"/v1/seasons/{season}/players", params={"role": "G", "limit": 1}).json()["rows"][0]
+    defender = api.get(f"/v1/seasons/{season}/players", params={"role": "D", "sort": "minutes", "order": "desc", "limit": 1}).json()["rows"][0]
+    second = standings["rows"][1]
+    forward_ids = ",".join(str(player["player_id"]) for player in forwards)
+    open_fixture = api.get(f"/v1/seasons/{season}/simulator", params={"tournament": "Apertura", "round": 0}).json()["remaining"][0]["match_id"]
+
+    checks = [
+        ("/", ["Tabla tras la fecha", leader["name"]]),
+        (f"/liga/{season}/Clausura", ["Probabilidad de campeonar", "PTS", "Efec %", "Atajadas", "Evolución de los puntos", "Reproducir"]),
+        (f"/liga/{season}/Apertura?fecha=5", ["Tabla tras la fecha 5"]),
+        (f"/liga/{season}/Clausura?cond=local&valores=total&orden=shots", ["Totales acumulados", "Tiros", "Sin sanciones de puntos"]),
+        (f"/liga/{season}/Clausura?cond=inventada&orden=magia", ["Efec %", "Pos %"]),  # un filtro inválido cae al valor por defecto
+        (f"/liga/{season}/Acumulada", ["Tabla acumulada", "Evolución de los puntos", "Clausura, partido", "Probabilidad de campeonar", "Acumulado"]),
+        (f"/liga/{season}/Apertura?fecha=5&orden=shots", ["tabla tras la fecha", "Probabilidad de campeonar"]),
+        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Partido a partido", "Plantel", "Próximamente", "Según la altitud de la sede", "En el llano", "En la altura", "Según el rival y la importancia", "Según el nivel del rival", "Según la importancia del partido", "Estilo de juego", "Posesión", "Torneo", leader["name"]]),
+        (f"/jugadores/{with_photo['player_id']}-x?season={season}", ["Mapa de tiros", "Por temporada", with_photo["name"]]),
+        (f"/jugadores/{without_photo['player_id']}-x?season={season}", [without_photo["name"]]),
+        (f"/jugadores/{defender['player_id']}-x?season={season}", ["Vallas invictas", "su equipo no recibió gol", "Goles recibidos con él", "Partido a partido", "Vallas", defender["name"]]),
+        (f"/jugadores/{keeper['player_id']}-x?season={season}", ["Vallas invictas", "su equipo no recibió gol", keeper["name"]]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Posiciones en la cancha", "Perfil de scouting", "Jugadores parecidos", "similitud", scorer["name"]]),
+        (f"/jugadores?season={season}", ["Líderes de", "Ataque y juego", "Defensa y portería", "Quites", "Despejes", "Atajadas", "Vallas invictas", "Explorar jugadores", "En la transmisión", "Scouting", scorer["name"]]),
+        (f"/jugadores?season={season}&valores=por90&orden=xg&min=900", ["Por 90 minutos", "xG"]),
+        (f"/jugadores?season={season}&rol=G&orden=saves", ["Atajadas", "ARQ"]),
+        (f"/jugadores?season={season}&q={scorer['name'].split()[0]}&min=0", [scorer["name"]]),
+        (f"/jugadores?season={season}&q=zzzzzz", ["No hay jugadores con esos filtros"]),
+        (f"/jugadores?season={season}&pag=2", ["← Anterior", "Siguiente →"]),
+        (f"/jugadores?season=inventada&orden=magia&rol=X", ["Explorar jugadores"]),  # parámetros inválidos caen al valor por defecto
+        (f"/jugadores/lista?ids={scorer['player_id']},{runner_up['player_id']}&season={season}", ["Lista corta", scorer["name"], runner_up["name"]]),
+        ("/jugadores/lista", ["Todavía no marcaste a nadie"]),
+        (f"/partidos?season={season}", ["Partidos · ", "Local · empate · visita", "Marcador", "Sede", "Siguiente →"]),
+        (f"/partidos?season={season}&torneo=Clausura&fecha=3", ["Clausura", "fecha 3", "Goles por partido"]),
+        (f"/partidos?season={season}&equipo={leader['team_id']}&cond=local&res=ganado", ["Resultado", "Ganó", "Ganó · empató · perdió", "Ir a "]),
+        (f"/partidos?season={season}&equipo={leader['team_id']}&rival={second['team_id']}", ["Comparar " + leader["name"] + " con " + second["name"], "Resultado"]),
+        (f"/partidos?season={season}&q=zzzzzz", ["No hay partidos con esos filtros"]),
+        (f"/partidos?season={season}&estado=pendientes&orden=xg&dir=asc", ["Partidos · "]),
+        (f"/partidos?season={season}&pag=2", ["← Anterior"]),
+        (f"/partidos?season=inventada&torneo=Verano&equipo=x&res=mal&orden=magia", ["Partidos · ", "Marcador"]),  # parámetros inválidos caen al valor por defecto
+        (f"/partidos?season={season}&altura=altura", ["Altura de la sede", "Partidos · ", "Marcador"]),
+        (f"/liga/{season}/Apertura?altura=llano", ["Altura de la sede", "Solo partidos en sedes de menos de", "Sin sanciones de puntos"]),
+        (f"/liga/{season}/Clausura?cond=visita&altura=altura", ["Altura de la sede", "Solo partidos en sedes de 2.000 m o más"]),
+        (f"/liga/{season}/Clausura?altura=inventada", ["Efec %", "Altura de la sede"]),  # un filtro inválido cae al valor por defecto
+        (f"/altura?season={season}", ["Partidos en altura", "Clubes de altura en el llano", "Clubes de llano en la altura", "G-E-D", "% de puntos", "Efecto", "sede habitual a"]),
+        (f"/altura?season={season}&torneo=Apertura", ["Partidos en altura", "Clubes de altura en el llano"]),
+        ("/altura?season=inventada&torneo=Verano", ["Partidos en altura", "Clubes de altura en el llano"]),  # parámetros inválidos caen al valor por defecto
+        (f"/liga/{season}/Clausura", ["Todos los partidos del Clausura", "Jugadores de", "Comparar a los dos primeros"]),
+        (f"/partidos/{first_match['match_id']}", ["Los partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
+        ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}", ["Comparador · Clubes", leader["name"], second["name"], "Posesión", "Liga:", "Precisión de pases", "Portería"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&torneo=Clausura&cond=local&lado=contra", ["Lo que le hacen", "Lo que hacen los rivales", "menos es mejor"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}", ["Elige dos clubes para compararlos"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={leader['team_id']}", ["elige dos clubes distintos"]),
+        (f"/comparador/jugadores?season={season}&ids={forward_ids}", ["Comparador · Jugadores", forwards[0]["name"], forwards[2]["name"], "Percentil frente a", "Quitar"]),
+        (f"/comparador/jugadores?season={season}&ids={forwards[0]['player_id']}&q={forwards[1]['name'].split()[0]}", ["Resultados de la búsqueda", "Agregar a"]),
+        (f"/comparador/jugadores?season={season}&ids={forwards[0]['player_id']},{keeper['player_id']}", ["misma posición"]),
+        (f"/comparador/jugadores?season={season}", ["Busca al primer jugador"]),
+        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Comparar con otro club"]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Comparar con otro jugador"]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}", ["Con quién juega", "compañeros", "Frente a sus parecidos", "Con quién comparar", "Dónde juegan", "Estadísticas por 90", "Buscar por nombre", "De tu lista corta"]),
+        (f"/jugadores/{scorer['player_id']}-x?season={season}&vs=-&buscar=a&lista=1,2", ["Con quién comparar", "No hay con quién comparar todavía", "Volver a los sugeridos"]),  # elección vacía, búsqueda y lista
+        (f"/jugadores/{scorer['player_id']}-x?season={season}&vs=x,0,-3&alcance=siempre&lista=zz", ["Con quién juega", "Frente a sus parecidos"]),  # parámetros inválidos caen al valor por defecto
+        (f"/partidos/{first_match['match_id']}", ["Tiros y xG", "Formación declarada", "Jugadores"]),
+        (f"/partidos/{first_match['match_id']}", ["Minutos en cancha", "Mismo eje de minutos que el impulso", "Entró/Salió", "cambio"]),  # minutos de entrada y salida de cada jugador, junto al impulso
+        (f"/partidos/{first_match['match_id']}", ["En la transmisión", "Quién llevó el partido", "Posiciones promedio", "Todas las estadísticas", "Precisión de pases", "Arqueros", "En esta página", "media móvil"]),
+        (f"/simulador?season={season}&torneo=Clausura", ["Simulador ·", "Campeón", "Partidos que falta", "Elo con altitud", "Borrar el escenario", "Sin resultados elegidos"]),
+        (f"/simulador?season={season}&torneo=Apertura&fecha=0&real=1", ["Antes del torneo", "ya terminó", "Final real", "Partir de los resultados reales", "Real"]),
+        (f"/simulador?season={season}&torneo=Apertura&fecha=0&m{open_fixture}=V", ["resultado elegido", "cambio frente a la base", "pp"]),
+        (f"/simulador?season=inventada&torneo=Verano&fecha=-4&m1=Z", ["Simulador ·", "Campeón"]),  # parámetros inválidos caen al valor por defecto
+        (f"/simulador?season={season}&torneo=Apertura&fecha=0&m999={open_fixture}", ["Campeón"]),  # una hipótesis sobre un partido que no es de la lista no rompe la página
+        ("/simulador?season=2022&torneo=Llaves", ["Llaves finales", "Campeón nacional", "Semifinal", "Final", "goles", "Real"]),
+        ("/simulador?season=2025&torneo=Llaves", ["Un solo equipo ganó los dos torneos", "Fase 2", "penales (4–5)", "Subcampeón"]),
+        ("/simulador?season=2026&torneo=Llaves", ["Semifinal", "Ver el partido"]),  # la ida jugada enlaza a su ficha
+        ("/partidos/17621354", ["Llaves finales 2026", "Ver las llaves finales", "Impulso", "Minutos en cancha", "En esta página"]),  # ficha de un partido de fase final: sin fecha ni importancia
+        (f"/simulador?season={season}&torneo=Llaves&k_final_1=Z&k_semi1_3=L", ["Llaves finales"]),  # hipótesis inválidas no rompen la página
+        (f"/liga/{season}/Clausura", ["Simular lo que queda del Clausura"]),
+        (f"/partidos/{first_match['match_id']}", ["Simular el torneo desde antes de este partido"]),
+        (f"/liga/{season}/Clausura?altura=altura&valores=total", ["data-best", "data-worst", "Mejor de la columna", "Peor de la columna"]),  # verde y rojo también en altura y en totales
+        (f"/liga/{season}/Clausura?cond=local&altura=llano", ["data-best", "data-worst"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&cond_a=local&cond_b=visita&altura_b=llano", ["Local contra visita", "Altura de la sede", "De local", "De visita · sedes de llano", "Cada club se mide en su propio contexto"]),
+        (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&cond=visita", ["De visita", "Local contra visita"]),  # el enlace antiguo con cond vale para los dos clubes
+        (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Por temporada · altitud de la sede", "Por temporada · nivel del rival", "Por temporada · importancia del partido", "Total"]),
+        ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
+    ]
+    comp_checks, comp_404 = competition_checks(api)
+    comp_paths = {path for path, _ in comp_checks}
+    checks += comp_checks
+    failures = 0
+    for path, needles in checks:
+        response = web.get(path)
+        missing = [needle for needle in needles if needle not in response.text]
+        if path in comp_paths:  # la web de competiciones no nombra ninguna fuente de datos
+            named = re.findall(r"dechalaca|sofascore", visible_text(response.text), re.I)
+            missing += [f"(nombra la fuente: {named[0]})"] if named else []
+        ok = response.status_code == 200 and not missing
+        failures += not ok
+        print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1") + comp_404
+    for path in not_found:
+        status = web.get(path).status_code
+        failures += status != 404
+        print(f"{'OK ' if status == 404 else 'FALLA'} {status} {path} (debe ser 404)")
+    print(f"\n{len(checks) + len(not_found) - failures} de {len(checks) + len(not_found)} comprobaciones correctas")
+    return 1 if failures else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

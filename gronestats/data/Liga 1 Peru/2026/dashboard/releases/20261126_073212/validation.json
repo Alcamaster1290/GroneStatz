@@ -1,0 +1,89 @@
+{
+  "status": "passed",
+  "validated_at": "2026-11-26T07:32:57.697263+00:00",
+  "blocking_errors": [],
+  "warnings": [
+    "dashboard: Missing current-season non-blocking sheet 'player_stats' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+    "dashboard: Missing current-season non-blocking sheet 'team_stats' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+    "dashboard: Missing current-season non-blocking sheet 'average_positions' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+    "dashboard: Missing warning-only sheet 'heatmaps' for 229 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+    "dashboard: Missing warning-only sheet 'shotmap' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+    "dashboard: Missing warning-only sheet 'momentum' for 130 matches (15362086, 15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009) | backfill: missing_from_source=1"
+  ],
+  "targets": {
+    "warehouse": {
+      "status": "passed",
+      "validated_at": "2026-11-26T07:32:56.816989+00:00",
+      "blocking_errors": [],
+      "warnings": [],
+      "stats": {
+        "row_counts": {
+          "matches_canonical": 306,
+          "teams_canonical": 21,
+          "players_canonical": 543,
+          "player_identity_canonical": 543,
+          "player_match_canonical": 7049,
+          "player_totals_season_canonical": 543,
+          "team_stats_canonical": 21594,
+          "average_positions_canonical": 5461,
+          "heatmap_points_canonical": 0,
+          "shot_events_canonical": 4906,
+          "match_momentum_canonical": 16192
+        }
+      }
+    },
+    "dashboard": {
+      "status": "passed",
+      "validated_at": "2026-11-26T07:32:57.697263+00:00",
+      "blocking_errors": [],
+      "warnings": [
+        "Missing current-season non-blocking sheet 'player_stats' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+        "Missing current-season non-blocking sheet 'team_stats' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+        "Missing current-season non-blocking sheet 'average_positions' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+        "Missing warning-only sheet 'heatmaps' for 229 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+        "Missing warning-only sheet 'shotmap' for 129 matches (15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009, 15881787)",
+        "Missing warning-only sheet 'momentum' for 130 matches (15362086, 15438836, 15438841, 15438843, 15714337, 15714348, 15714349, 15714351, 15716001, 15716009) | backfill: missing_from_source=1"
+      ],
+      "stats": {
+        "expected_finished_matches": 306,
+        "expected_curated_matches": 306,
+        "curated_matches": 306,
+        "curated_players": 543,
+        "curated_player_match_rows": 7049,
+        "timestamp_span_seconds": 0.07632255554199219
+      },
+      "diff": {
+        "matches": {
+          "rows_before": 72,
+          "rows_after": 306,
+          "delta_rows": 234,
+          "home_goals_delta": 413,
+          "away_goals_delta": 266
+        },
+        "players": {
+          "rows_before": 456,
+          "rows_after": 543,
+          "delta_rows": 87
+        },
+        "player_match": {
+          "rows_before": 2877,
+          "rows_after": 7049,
+          "delta_rows": 4172,
+          "goals_delta": 304.0,
+          "assists_delta": 207.0,
+          "minutesplayed_delta": 207842.0
+        },
+        "team_stats": {
+          "rows_before": 8620,
+          "rows_after": 21594,
+          "delta_rows": 12974
+        },
+        "average_positions": {
+          "rows_before": 2227,
+          "rows_after": 5461,
+          "delta_rows": 3234
+        }
+      }
+    }
+  }
+}

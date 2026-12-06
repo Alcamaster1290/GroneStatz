@@ -1,0 +1,1780 @@
+[
+ {
+  "match_id": 15362080,
+  "sofa": {
+   "home": [
+    {
+     "player_id": 1522872,
+     "shirt_number": 7,
+     "is_starter": false,
+     "minutesplayed": 21
+    },
+    {
+     "player_id": 47447,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 87
+    },
+    {
+     "player_id": 1107871,
+     "shirt_number": 8,
+     "is_starter": true,
+     "minutesplayed": 87
+    },
+    {
+     "player_id": 943177,
+     "shirt_number": 5,
+     "is_starter": true,
+     "minutesplayed": 66
+    },
+    {
+     "player_id": 876931,
+     "shirt_number": 18,
+     "is_starter": true,
+     "minutesplayed": 80
+    },
+    {
+     "player_id": 1049086,
+     "shirt_number": 11,
+     "is_starter": false,
+     "minutesplayed": 21
+    },
+    {
+     "player_id": 1119882,
+     "shirt_number": 24,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 973667,
+     "shirt_number": 28,
+     "is_starter": false,
+     "minutesplayed": 24
+    },
+    {
+     "player_id": 875661,
+     "shirt_number": 31,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 975246,
+     "shirt_number": 9,
+     "is_starter": false,
+     "minutesplayed": 10
+    },
+    {
+     "player_id": 339123,
+     "shirt_number": 50,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 789265,
+     "shirt_number": 23,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1177407,
+     "shirt_number": 39,
+     "is_starter": true,
+     "minutesplayed": 87
+    },
+    {
+     "player_id": 1938924,
+     "shirt_number": 15,
+     "is_starter": false,
+     "minutesplayed": 21
+    },
+    {
+     "player_id": 805270,
+     "shirt_number": 6,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1016985,
+     "shirt_number": 16,
+     "is_starter": true,
+     "minutesplayed": 90
+    }
+   ],
+   "away": [
+    {
+     "player_id": 932098,
+     "shirt_number": 14,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 832001,
+     "shirt_number": 93,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1633854,
+     "shirt_number": 44,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1464527,
+     "shirt_number": 26,
+     "is_starter": false,
+     "minutesplayed": 9
+    },
+    {
+     "player_id": 31175,
+     "shirt_number": 9,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 356340,
+     "shirt_number": 27,
+     "is_starter": true,
+     "minutesplayed": 89
+    },
+    {
+     "player_id": 339805,
+     "shirt_number": 3,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 883393,
+     "shirt_number": 67,
+     "is_starter": false,
+     "minutesplayed": 23
+    },
+    {
+     "player_id": 1526674,
+     "shirt_number": 22,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 340077,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 85
+    },
+    {
+     "player_id": 249305,
+     "shirt_number": 6,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 973682,
+     "shirt_number": 13,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 814017,
+     "shirt_number": 23,
+     "is_starter": true,
+     "minutesplayed": 90
+    }
+   ]
+  },
+  "incidents": [
+   {
+    "type": "goal",
+    "class": "penalty",
+    "minute": 90,
+    "added_time": 17,
+    "is_home": false,
+    "player_id": 31175,
+    "player_name": "H. Barcos",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 90,
+    "added_time": 13,
+    "is_home": true,
+    "player_id": 339123,
+    "player_name": "M. Alaníz",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "penalty",
+    "minute": 90,
+    "added_time": 12,
+    "is_home": true,
+    "player_id": 339123,
+    "player_name": "M. Alaníz",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 90,
+    "added_time": 9,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1464527,
+    "player_out_id": 356340,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 90,
+    "added_time": 6,
+    "is_home": true,
+    "player_id": 1522872,
+    "player_name": "A. Henricks",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 339123
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 90,
+    "added_time": 6,
+    "is_home": false,
+    "player_id": 832001,
+    "player_name": "A. Rodríguez",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellowRed",
+    "minute": 90,
+    "added_time": 2,
+    "is_home": false,
+    "player_id": 249305,
+    "player_name": "P. Míguez",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 87,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1938924,
+    "player_out_id": 1177407,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 87,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1522872,
+    "player_out_id": 1107871,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 87,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1049086,
+    "player_out_id": 47447,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 85,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 883393,
+    "player_out_id": 340077,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 80,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 975246,
+    "player_out_id": 876931,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 73,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 832001,
+    "player_name": "A. Rodríguez",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 814017
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 66,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 973667,
+    "player_out_id": 943177,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "penalty",
+    "minute": 53,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 47447,
+    "player_name": "C. Cueva",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 51,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 339805,
+    "player_name": "J. Medina",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 45,
+    "added_time": 2,
+    "is_home": true,
+    "player_id": 1177407,
+    "player_name": "M. Juambeltz",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 45,
+    "added_time": 2,
+    "is_home": false,
+    "player_id": 249305,
+    "player_name": "P. Míguez",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 38,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 31175,
+    "player_name": "H. Barcos",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 832001
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 32,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 47447,
+    "player_name": "C. Cueva",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 27,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 973682,
+    "player_name": "R. Lagos",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   }
+  ]
+ },
+ {
+  "match_id": 15445908,
+  "sofa": {
+   "home": [
+    {
+     "player_id": 923173,
+     "shirt_number": 15,
+     "is_starter": false,
+     "minutesplayed": 21
+    },
+    {
+     "player_id": 876924,
+     "shirt_number": 8,
+     "is_starter": false,
+     "minutesplayed": 31
+    },
+    {
+     "player_id": 1546919,
+     "shirt_number": 38,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 788039,
+     "shirt_number": 99,
+     "is_starter": false,
+     "minutesplayed": 21
+    },
+    {
+     "player_id": 925176,
+     "shirt_number": 2,
+     "is_starter": true,
+     "minutesplayed": 61
+    },
+    {
+     "player_id": 351398,
+     "shirt_number": 11,
+     "is_starter": true,
+     "minutesplayed": 59
+    },
+    {
+     "player_id": 925420,
+     "shirt_number": 16,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 901020,
+     "shirt_number": 20,
+     "is_starter": true,
+     "minutesplayed": 69
+    },
+    {
+     "player_id": 922007,
+     "shirt_number": 70,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 925232,
+     "shirt_number": 4,
+     "is_starter": false,
+     "minutesplayed": 11
+    },
+    {
+     "player_id": 989258,
+     "shirt_number": 26,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 557108,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 69
+    },
+    {
+     "player_id": 1411422,
+     "shirt_number": 23,
+     "is_starter": false,
+     "minutesplayed": 21
+    },
+    {
+     "player_id": 801453,
+     "shirt_number": 22,
+     "is_starter": true,
+     "minutesplayed": 79
+    },
+    {
+     "player_id": 787610,
+     "shirt_number": 17,
+     "is_starter": true,
+     "minutesplayed": 69
+    },
+    {
+     "player_id": 805333,
+     "shirt_number": 12,
+     "is_starter": true,
+     "minutesplayed": 90
+    }
+   ],
+   "away": [
+    {
+     "player_id": 932098,
+     "shirt_number": 14,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 832001,
+     "shirt_number": 93,
+     "is_starter": true,
+     "minutesplayed": 77
+    },
+    {
+     "player_id": 933730,
+     "shirt_number": 17,
+     "is_starter": false,
+     "minutesplayed": 13
+    },
+    {
+     "player_id": 1107870,
+     "shirt_number": 20,
+     "is_starter": false,
+     "minutesplayed": 31
+    },
+    {
+     "player_id": 894214,
+     "shirt_number": 1,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 31175,
+     "shirt_number": 9,
+     "is_starter": true,
+     "minutesplayed": 17
+    },
+    {
+     "player_id": 340201,
+     "shirt_number": 18,
+     "is_starter": true,
+     "minutesplayed": 59
+    },
+    {
+     "player_id": 356340,
+     "shirt_number": 27,
+     "is_starter": true,
+     "minutesplayed": 45
+    },
+    {
+     "player_id": 984175,
+     "shirt_number": 15,
+     "is_starter": false,
+     "minutesplayed": 45
+    },
+    {
+     "player_id": 1526674,
+     "shirt_number": 22,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1463863,
+     "shirt_number": 11,
+     "is_starter": false,
+     "minutesplayed": 13
+    },
+    {
+     "player_id": 340077,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 249305,
+     "shirt_number": 6,
+     "is_starter": true,
+     "minutesplayed": 77
+    },
+    {
+     "player_id": 973682,
+     "shirt_number": 13,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1049075,
+     "shirt_number": 7,
+     "is_starter": false,
+     "minutesplayed": 73
+    },
+    {
+     "player_id": 814017,
+     "shirt_number": 23,
+     "is_starter": true,
+     "minutesplayed": 90
+    }
+   ]
+  },
+  "incidents": [
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 84,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 788039,
+    "player_name": "F. Caballero",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 79,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 925232,
+    "player_out_id": 801453,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 77,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 933730,
+    "player_out_id": 832001,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 77,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1463863,
+    "player_out_id": 249305,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 69,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1411422,
+    "player_out_id": 557108,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 69,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 788039,
+    "player_out_id": 787610,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 69,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 923173,
+    "player_out_id": 901020,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "red",
+    "minute": 61,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 925176,
+    "player_name": "H. Ángeles",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 59,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 249305,
+    "player_name": "P. Míguez",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 59,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1107870,
+    "player_out_id": 340201,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 59,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 876924,
+    "player_out_id": 351398,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 57,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 932098,
+    "player_name": "A. Rodas",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 46,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 984175,
+    "player_out_id": 356340,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 39,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 925176,
+    "player_name": "H. Ángeles",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 557108
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 30,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 801453,
+    "player_name": "R. Salcedo",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 17,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1049075,
+    "player_out_id": 31175,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "ownGoal",
+    "minute": 8,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 894214,
+    "player_name": "C. Mosquera",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "red",
+    "minute": -5,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 875664,
+    "player_name": "D. Campos",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   }
+  ]
+ },
+ {
+  "match_id": 15590587,
+  "sofa": {
+   "home": [
+    {
+     "player_id": 1477144,
+     "shirt_number": 15,
+     "is_starter": false,
+     "minutesplayed": 9
+    },
+    {
+     "player_id": 345779,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 72
+    },
+    {
+     "player_id": 255997,
+     "shirt_number": 14,
+     "is_starter": false,
+     "minutesplayed": 18
+    },
+    {
+     "player_id": 886239,
+     "shirt_number": 90,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 978557,
+     "shirt_number": 1,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 243459,
+     "shirt_number": 27,
+     "is_starter": false,
+     "minutesplayed": 16
+    },
+    {
+     "player_id": 892073,
+     "shirt_number": 55,
+     "is_starter": true,
+     "minutesplayed": 86
+    },
+    {
+     "player_id": 1477138,
+     "shirt_number": 26,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 133862,
+     "shirt_number": 11,
+     "is_starter": true,
+     "minutesplayed": 81
+    },
+    {
+     "player_id": 892451,
+     "shirt_number": 18,
+     "is_starter": false,
+     "minutesplayed": 9
+    },
+    {
+     "player_id": 828836,
+     "shirt_number": 8,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1128897,
+     "shirt_number": 32,
+     "is_starter": true,
+     "minutesplayed": 81
+    },
+    {
+     "player_id": 901019,
+     "shirt_number": 16,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 874988,
+     "shirt_number": 25,
+     "is_starter": false,
+     "minutesplayed": 17
+    },
+    {
+     "player_id": 370226,
+     "shirt_number": 20,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 46988,
+     "shirt_number": 19,
+     "is_starter": true,
+     "minutesplayed": 73
+    }
+   ],
+   "away": [
+    {
+     "player_id": 760636,
+     "shirt_number": 24,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 939946,
+     "shirt_number": 23,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 1523086,
+     "shirt_number": 77,
+     "is_starter": true,
+     "minutesplayed": 45
+    },
+    {
+     "player_id": 220439,
+     "shirt_number": 17,
+     "is_starter": true,
+     "minutesplayed": 79
+    },
+    {
+     "player_id": 590180,
+     "shirt_number": 95,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 975241,
+     "shirt_number": 21,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 974679,
+     "shirt_number": 7,
+     "is_starter": false,
+     "minutesplayed": 45
+    },
+    {
+     "player_id": 1116337,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 58
+    },
+    {
+     "player_id": 1109858,
+     "shirt_number": 11,
+     "is_starter": false,
+     "minutesplayed": 45
+    },
+    {
+     "player_id": 1644875,
+     "shirt_number": 15,
+     "is_starter": false,
+     "minutesplayed": 23
+    },
+    {
+     "player_id": 1107889,
+     "shirt_number": 20,
+     "is_starter": false,
+     "minutesplayed": 11
+    },
+    {
+     "player_id": 879621,
+     "shirt_number": 6,
+     "is_starter": false,
+     "minutesplayed": 32
+    },
+    {
+     "player_id": 1018422,
+     "shirt_number": 4,
+     "is_starter": true,
+     "minutesplayed": 53
+    },
+    {
+     "player_id": 1197978,
+     "shirt_number": 2,
+     "is_starter": true,
+     "minutesplayed": 89
+    },
+    {
+     "player_id": 1170472,
+     "shirt_number": 16,
+     "is_starter": true,
+     "minutesplayed": 67
+    },
+    {
+     "player_id": 1800727,
+     "shirt_number": 9,
+     "is_starter": true,
+     "minutesplayed": 45
+    }
+   ]
+  },
+  "incidents": [
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 90,
+    "added_time": 9,
+    "is_home": true,
+    "player_id": 874988,
+    "player_name": "M. Távara",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 90,
+    "added_time": 6,
+    "is_home": true,
+    "player_id": 1477138,
+    "player_name": "I. Wisdom",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 90,
+    "added_time": 2,
+    "is_home": false,
+    "player_id": 939946,
+    "player_name": "A. Muñoz",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellowRed",
+    "minute": 89,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 1197978,
+    "player_name": "R. Suárez",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 86,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 243459,
+    "player_out_id": 892073,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 82,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 974679,
+    "player_name": "F. Coronel",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 939946
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 81,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1477144,
+    "player_out_id": 1128897,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 81,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 892451,
+    "player_out_id": 133862,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 79,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1107889,
+    "player_out_id": 220439,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 73,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 874988,
+    "player_out_id": 46988,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "injury",
+    "minute": 72,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 255997,
+    "player_out_id": 345779,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 67,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1644875,
+    "player_out_id": 1170472,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 58,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 879621,
+    "player_out_id": 1116337,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 57,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 1197978,
+    "player_name": "R. Suárez",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 57,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 46988,
+    "player_name": "Y. Yotún",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 55,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 1170472,
+    "player_name": "S. Fernández",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellowRed",
+    "minute": 53,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 1018422,
+    "player_name": "J. Villegas",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 46,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1109858,
+    "player_out_id": 1800727,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 46,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 974679,
+    "player_out_id": 1523086,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 37,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 133862,
+    "player_name": "I. Ávila",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 1477138
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 19,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 901019,
+    "player_name": "L. Iberico",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 828836
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 10,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 1018422,
+    "player_name": "J. Villegas",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "red",
+    "minute": -5,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   }
+  ]
+ },
+ {
+  "match_id": 15714346,
+  "sofa": {
+   "home": [
+    {
+     "player_id": 878754,
+     "shirt_number": 29,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 830663,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 89
+    },
+    {
+     "player_id": 1427104,
+     "shirt_number": 37,
+     "is_starter": false,
+     "minutesplayed": 1
+    },
+    {
+     "player_id": 906002,
+     "shirt_number": 21,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 923677,
+     "shirt_number": 13,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 924895,
+     "shirt_number": 7,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 883397,
+     "shirt_number": 88,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 2111308,
+     "shirt_number": 39,
+     "is_starter": false,
+     "minutesplayed": 28
+    },
+    {
+     "player_id": 931653,
+     "shirt_number": 3,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 927690,
+     "shirt_number": 19,
+     "is_starter": false,
+     "minutesplayed": 19
+    },
+    {
+     "player_id": 333585,
+     "shirt_number": 4,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 830746,
+     "shirt_number": 11,
+     "is_starter": true,
+     "minutesplayed": 71
+    },
+    {
+     "player_id": 1049077,
+     "shirt_number": 14,
+     "is_starter": true,
+     "minutesplayed": 62
+    },
+    {
+     "player_id": 883746,
+     "shirt_number": 31,
+     "is_starter": true,
+     "minutesplayed": 90
+    }
+   ],
+   "away": [
+    {
+     "player_id": 2445432,
+     "shirt_number": 18,
+     "is_starter": true,
+     "minutesplayed": 61
+    },
+    {
+     "player_id": 883396,
+     "shirt_number": 14,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 339533,
+     "shirt_number": 33,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 35621,
+     "shirt_number": 9,
+     "is_starter": false,
+     "minutesplayed": 13
+    },
+    {
+     "player_id": 1512395,
+     "shirt_number": 28,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 52068,
+     "shirt_number": 7,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 894452,
+     "shirt_number": 32,
+     "is_starter": true,
+     "minutesplayed": 71
+    },
+    {
+     "player_id": 879628,
+     "shirt_number": 8,
+     "is_starter": true,
+     "minutesplayed": 61
+    },
+    {
+     "player_id": 1845606,
+     "shirt_number": 15,
+     "is_starter": true,
+     "minutesplayed": 71
+    },
+    {
+     "player_id": 883329,
+     "shirt_number": 21,
+     "is_starter": false,
+     "minutesplayed": 29
+    },
+    {
+     "player_id": 1022095,
+     "shirt_number": 13,
+     "is_starter": false,
+     "minutesplayed": 19
+    },
+    {
+     "player_id": 1098312,
+     "shirt_number": 16,
+     "is_starter": true,
+     "minutesplayed": 90
+    },
+    {
+     "player_id": 339843,
+     "shirt_number": 22,
+     "is_starter": false,
+     "minutesplayed": 29
+    },
+    {
+     "player_id": 965873,
+     "shirt_number": 4,
+     "is_starter": false,
+     "minutesplayed": 19
+    },
+    {
+     "player_id": 590310,
+     "shirt_number": 10,
+     "is_starter": true,
+     "minutesplayed": 77
+    },
+    {
+     "player_id": 339841,
+     "shirt_number": 6,
+     "is_starter": true,
+     "minutesplayed": 90
+    }
+   ]
+  },
+  "incidents": [
+   {
+    "type": "card",
+    "class": "red",
+    "minute": 90,
+    "added_time": 7,
+    "is_home": false,
+    "player_id": 883396,
+    "player_name": "C. Cabello",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 90,
+    "added_time": 4,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1427104,
+    "player_out_id": 830663,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 77,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 35621,
+    "player_out_id": 590310,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 71,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 1022095,
+    "player_out_id": 894452,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 71,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 965873,
+    "player_out_id": 1845606,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 71,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 927690,
+    "player_out_id": 830746,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 62,
+    "added_time": null,
+    "is_home": true,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 2111308,
+    "player_out_id": 1049077,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 61,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 339843,
+    "player_out_id": 2445432,
+    "assist_id": null
+   },
+   {
+    "type": "substitution",
+    "class": "regular",
+    "minute": 61,
+    "added_time": null,
+    "is_home": false,
+    "player_id": null,
+    "player_name": null,
+    "player_in_id": 883329,
+    "player_out_id": 879628,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "penalty",
+    "minute": 53,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 830663,
+    "player_name": "A. Hohberg",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 45,
+    "added_time": 1,
+    "is_home": false,
+    "player_id": 1845606,
+    "player_name": "J. Alvino",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 45,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 1049077,
+    "player_name": "S. Cavero",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 41,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 883396,
+    "player_name": "C. Cabello",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 40,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 906002,
+    "player_name": "C. Garcés",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 39,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 52068,
+    "player_name": "J. Rojas",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "penalty",
+    "minute": 39,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 906002,
+    "player_name": "C. Garcés",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "yellow",
+    "minute": 35,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 590310,
+    "player_name": "V. Cedrón",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 18,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 879628,
+    "player_name": "J. Guivin",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 590310
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 7,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 2445432,
+    "player_name": "A. Mazzo",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": 883396
+   },
+   {
+    "type": "goal",
+    "class": "regular",
+    "minute": 5,
+    "added_time": null,
+    "is_home": true,
+    "player_id": 830663,
+    "player_name": "A. Hohberg",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   },
+   {
+    "type": "card",
+    "class": "red",
+    "minute": -5,
+    "added_time": null,
+    "is_home": false,
+    "player_id": 2445432,
+    "player_name": "A. Mazzo",
+    "player_in_id": null,
+    "player_out_id": null,
+    "assist_id": null
+   }
+  ]
+ }
+]
