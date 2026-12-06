@@ -1,19 +1,16 @@
 ﻿liga,temporada,club,variante_a,variante_b,parecido,dorsales_a,dorsales_b,partidos_a,partidos_b,razon,impacto
-Liga 1 Peru,2020 2024 2025 2026,Cusco,"Valenzuela, Josué","Valenzuela, Oswaldo",0.76,15,15 16,1,120,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: josue),121
 Liga 2 Peru,2021 2022 2023,Unión Huaral,"Marina, José","Mina, José",0.9,30,6,38,19,ronda 5 (2026-12-06): no coinciden en ninguna temporada,57
 Liga 2 Peru,2023 2024 2026,Ayacucho FC,"Aquino, Hans","Paiva, Hans",0.38,2,2,55,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: aquino),56
 Liga 2 Peru,2021 2022 2024,Deportivo Llacuabamba,"Sánchez, Kelvin","Sánchez, Kevin",0.96,5,9 90,18,35,ronda 5 (2026-12-06): no coinciden en ninguna temporada,53
 Liga 1 Peru,2020 2025 2026,Cienciano,"Aguirre, Gonzalo","Aguirre, Junior",0.62,8 39,7 8 34 39,43,10,ronda 5 (2026-12-06): dorsal no compartido en todas las temporadas comunes,53
 Liga 1 Peru,2020 2021,Ayacucho,"Sosa, Leandro","Sosa, Leonardo",0.8,11,11,49,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: leandro),51
 Liga 1 Peru,2020 2021,Cienciano,"Ferreyra, Daniel","Ferreyra, David",0.83,17 43,17,47,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: daniel),48
-Liga 1 Peru,2020 2021 2022,Huancayo,"Peña, Giancarlo","Peña, Víctor",0.32,88,23 29 88,19,26,"ronda 5 (2026-12-06): nombre distinto (palabra sin variante: giancarlo); fuente: livefutbol: Giancarlo Antonio Peña Herrera (Huancayo 2021-22) y Víctor Manuel Peña Espinoza (Huancayo hasta 2020) son dos personas; la única ficha de «Víctor» en 2021 lleva el 88 de Giancarlo, pero el alias vale para todo el club y fundiría al Víctor de 2020",45
 Liga 2 Peru,2023 2024,Deportivo Llacuabamba,"Acevedo, Eduardo","Acevedo, Gabriel",0.6,22,22,1,42,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: eduardo),43
 Liga 2 Peru,2023 2024 2025,Universidad San Martín,"Cavagna, Alessandro","Cavagna, Francesco",0.4,1,1,41,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alessandro),42
 Liga 3 Peru,2025 2026,Nacional FBC,"Gaínza, Jhoan","Gaínza, Sebastián",0.64,17 19,19,36,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: jhoan),38
 Liga 2 Peru,2021 2022,Deportivo Llacuabamba,"Ramos, Luis Alejandro","Peralta, Luis",0.44,9 19,9,31,7,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: peralta),38
 Liga 2 Peru,2024 2025,Deportivo Coopsol,"Chinga, Roger","Ramírez, Roger",0.56,8 19,19,35,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: chinga),36
 Liga 2 Peru,2024 2025,FC San Marcos,"Soto, José David","Soto, José Víctor",0.58,4 7,4 7,32,3,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: david),35
-Liga 1 Peru,2020 2021,Boys,"Ampuero, Alberto","Ampuero, Benjamín",0.45,5,5,3,30,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alberto),33
 Liga 2 Peru,2021 2022 2023,Pirata FC,"Colchado, Joel","Colchado, Luis",0.77,14,14 19 24,18,14,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: joel),32
 Liga 2 Peru,2020 2021 2022,Deportivo Coopsol,"Leguía, Fernando","Leguía, Walter",0.43,22 23,22 23,26,5,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: fernando),31
 Liga 3 Peru,2025 2026,Pacífico FC,"Palomino, Carlos","Palomino, Leonardo",0.75,13 19,13,28,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: carlos),30
@@ -21,13 +18,11 @@ Liga 3 Peru,2025 2026,Alianza Lima B,"García, Jonathan","García, Jussepi",0.55
 Liga 2 Peru,2025,Deportivo Moquegua,"Figueroa, Eduardo","Figueroa, Renzo",0.53,29,29,1,28,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: eduardo),29
 Liga 1 Peru,2020,Grau,"Sánchez, Álex","Sánchez, Áxel",0.83,6,6 28,1,27,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alex),28
 Liga 3 Peru,2025 2026,FBC Melgar B,"Núñez, Patricio Fernando","Núñez, Patricio Gabriel",0.71,17 18,17,25,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: fernando),27
-Liga 2 Peru,2025,Deportivo Moquegua,"Chávez, Derlis","Chávez, Nicolás",0.67,10,10,25,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: derlis),27
 Liga 3 Peru,2025 2026,FBC Melgar B,"Muñoz, Juan Carlos","Muñoz, Juan Luis",0.62,2,2 28,2,25,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: carlos),27
 Liga 2 Peru,2023,Ayacucho FC,"León, Brackson","León, Franco",0.75,27,27,25,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: brackson),26
 Liga 2 Peru,2025 2026,Academia Cantolao,"Gómez, Diego","Gómez, José",0.48,20,20,1,25,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: diego),26
 Liga 2 Peru,2021 2025,Unión Comercio,"Muñoz, Juan","Muñoz, Julián",0.91,22,8,5,20,ronda 5 (2026-12-06): no coinciden en ninguna temporada,25
 Liga 1 Peru,2020,Cienciano,"García, Julio","García, Luis",0.78,10,10,1,24,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: julio),25
-Liga 1 Peru,2020,Melgar,"Amoroso, Emanuel","Amoroso, Joel",0.74,7,7,5,20,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: emanuel),25
 Liga 3 Peru,2026,Alianza Lima B,"Icochea, Jorge","Icochea, Salvador",0.69,3,2 3,6,19,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: jorge),25
 Liga 3 Peru,2026,Ecosem Pasco,"Zúñiga, Adriano","Zúñiga, Diego",0.77,9,9,23,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: adriano),24
 Liga 3 Peru,2025 2026,Ecosem Pasco,"Aguirre, Aldair","Aguirre, Jeremy",0.64,30,30,23,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: aldair),24
@@ -35,9 +30,7 @@ Liga 2 Peru,2025 2026,Pirata FC,"Tapia, Diego","Tapia, Fabián",0.61,17 25,17,23
 Liga 1 Peru,2021,Alianza Atlético,"Perlaza, Diego","Perlaza, Víctor",0.52,9,9,1,23,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: diego),24
 Liga 3 Peru,2025 2026,Cienciano B,"Rojas, Fabianno","Rojas, Yván",0.42,11,11 12,1,23,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: fabianno),24
 Liga 3 Peru,2025,Sport Huancayo B,"Ramos, Fabricio","Ramos, Rodrigo",0.37,22 32,22,23,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: fabricio),24
-Liga 1 Peru,2021,Alianza Universidad,"Espinosa, Renato","Espinoza, Renato",0.93,9 22,23,22,1,ronda 5 (2026-12-06): dorsal no compartido en todas las temporadas comunes,23
 Liga 3 Peru,2026,Ecosem Pasco,"Collazos, Jean","Collazos, Luizhiño",0.67,11,11,16,7,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: jean),23
-Liga 1 Peru,2020,Alianza Universidad,"Ramos, Alejandro","Ramos, Elías",0.54,25 35,35,22,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alejandro),23
 Liga 1 Peru,2020,Alianza Universidad,"Gambetta, Gianfranco","Gambetta, Gianmarco",0.86,4,4,1,21,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: gianfranco),22
 Liga 3 Peru,2026,Sporting Cristal B,"Salcedo, Carlos","Salgado, Carlos",0.86,3,3,1,21,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: salcedo),22
 Liga 1 Peru,2020,Binacional,"Guachiré, Ronald","Guachiré, Roque",0.76,16,16 18,1,21,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: ronald),22
@@ -53,7 +46,6 @@ Liga 2 Peru,2024,Ayacucho FC,"Delgado, Juan David","Delgado, Juan Ignacio",0.63,
 Liga 3 Peru,2026,Valle Sagrado FC,"Hidalgo, Adonis","Hidalgo, Jair",0.54,6,6,14,7,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: adonis),21
 Liga 3 Peru,2025,Deportivo Lute,"Fiestas, Benjamín","Fiestas, José Carlos",0.51,27,27,1,20,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: benjamin),21
 Liga 3 Peru,2026,Valle Sagrado FC,"Hurtado, David","Hurtado, Jeferson",0.48,17,17 24,11,10,ronda 5 (2026-12-06): dorsal no compartido en todas las temporadas comunes,21
-Liga 2 Peru,2025 2026,ADA Jaén,"Matzuda, Marcelo","Matzuda, Mauricio",0.45,7,7 17 28,11,10,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: marcelo),21
 Liga 3 Peru,2025,Juventus Huamachuco,"Moreno, Luis Albert","Moreno, Luis Alberto",0.97,12,12,16,4,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: albert),20
 Liga 3 Peru,2025 2026,ADT B,"Álvarez, César","Álvarez, César Manuel",0.79,2 4,4 28,13,7,ronda 5 (2026-12-06): dorsal no compartido en todas las temporadas comunes,20
 Liga 3 Peru,2025,Unión Santo Domingo,"Noriega, Manolito","Noriega, Nerci",0.69,17,17,1,19,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: manolito),20
@@ -61,7 +53,6 @@ Liga 3 Peru,2026,Juventud Cautivo,"Jiménez, Émerson","Jiménez, Enrique",0.67,
 Liga 3 Peru,2025 2026,Alianza Lima B,"Matzuda, Marcelo","Matzuda, Mauricio",0.45,7 18 28,28,19,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: marcelo),20
 Liga 3 Peru,2025,Defensor Arguedas,"Madueño, Fabrizio","Madueño, Mauricio",0.44,33,33,19,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: fabrizio),20
 Liga 3 Peru,2026,Deportivo Ucrania,"Araujo, Alexander","Araujo, Luis",0.44,1,1,16,4,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alexander),20
-Liga 1 Peru,2020,Alianza Lima,"Arroé, Joazhiño","Arroé, Joaziñho",0.93,10,10,13,6,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: joazhino),19
 Liga 3 Peru,2026,Pacífico FC,"Acosta, Alonso","Acosta, Antonio",0.81,5 17,17,17,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alonso),19
 Liga 2 Peru,2026,Deportivo Binacional,"Marcelín, Juan David","Marcelín, Juan Gabriel",0.8,22,22,1,18,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: david),19
 Liga 3 Peru,2026,FBC Melgar B,"De la Cruz, Facundo","De la Cruz, Francisco",0.79,12,12,14,5,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: facundo),19
@@ -70,7 +61,6 @@ Liga 3 Peru,2025,Universitario B,"Guzmán, Piero","Guzmán, Rafael",0.64,5,5,1,1
 Liga 1 Peru,2020,Mannucci,"Ramírez, Mario","Ramírez, Sebastián",0.47,5,5,2,17,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: mario),19
 Liga 3 Peru,2026,ASA FC,"Oré, Daniel","Oré, Piero",0.32,7,7,16,3,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: daniel),19
 Liga 3 Peru,2026,Juventud Huracán,"Enriquez, Jeremy","Enríquez, Jimmy",0.83,3,3,1,17,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: jeremy),18
-Liga 1 Peru,2020,Cusco,"Toledo, Jair","Toledo, Jorge",0.78,2,2,17,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: jair),18
 Liga 2 Peru,2026,ADA Jaén,"Sánchez, Áxel","Sánchez, Jair",0.75,6,6,16,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: axel),18
 Liga 3 Peru,2026,Universitario B,"Rivera, Brayan","Rivera, Juan",0.75,30,30,17,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: brayan),18
 Liga 3 Peru,2025,Unión Huaral,"Núñez, Enzo","Núñez, Franco",0.73,2,2 25,1,17,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: enzo),18
@@ -90,7 +80,6 @@ Liga 3 Peru,2026,Sporting Cristal B,"Del Valle, Carlos","Del Valle, Yamir",0.58,
 Liga 3 Peru,2025,Centro Social Pariacoto,"Peña, José Alberto","Peña, José Roberto",0.53,21,21,1,16,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alberto),17
 Liga 2 Peru,2022,Alianza Universidad,"Araujo, Alexander","Araujo, Ignacio",0.4,12,12,10,7,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alexander),17
 Liga 3 Peru,2025,Universidad César Vallejo B,"Antinori, Diego","Antinori, Marco",0.71,9,9,13,3,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: diego),16
-Liga 2 Peru,2022 2023,Juan Aurich,"Chávez, Derlis","Chávez, Nicólas",0.67,6 7,6,15,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: derlis),16
 Liga 3 Peru,2026,Pacífico FC,"De la Cruz, Diego","De la Cruz, Willy",0.62,2,2,14,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: diego),16
 Liga 3 Peru,2026,Unión Huaral,"Carroll, Brandon","Carroll, Tylor",0.5,1,1 12 30,11,5,ronda 5 (2026-12-06): dorsal no compartido en todas las temporadas comunes,16
 Liga 3 Peru,2026,Ucayali FC,"Alejo, Adriano","Alejo, Luis",0.43,8,7 8,1,15,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: adriano),16
@@ -119,7 +108,6 @@ Liga 3 Peru,2026,Sporting Cristal B,"Lora, Fabian","Lora, Fabrizio",0.75,5,5 25,
 Liga 3 Peru,2026,Centro Social Pariacoto,"Coronado, Miroel","Coronado, Santiago",0.69,14,14,3,9,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: miroel),12
 Liga 2 Peru,2025 2026,FC San Marcos,"Moyano, Áxel","Moyano, Dorian",0.67,22,8 22,2,10,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: axel),12
 Liga 2 Peru,2023,Unión Huaral,"González, Matías","González, Robert",0.67,22,22,2,10,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: matias),12
-Liga 2 Peru,2021,Carlos Stein,"Cieza, Alexander","Cieza, César",0.62,12,12,2,10,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: alexander),12
 Liga 3 Peru,2026,Cultural Volante,"Rojas, Carlos","Rojas, Fabián",0.58,3 10,3,5,7,ronda 5 (2026-12-06): dorsal no compartido en todas las temporadas comunes,12
 Liga 3 Peru,2026,Juventud Huracán,"Fano, Luis Ángel","Fano, Fabio",0.48,6,6,1,11,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: fabio),12
 Liga 3 Peru,2025,Municipal de Pangoa,"Rojas, Enzo","Rojas, Sandro",0.45,1,1,11,1,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: enzo),12
@@ -146,7 +134,6 @@ Liga 3 Peru,2026,Universidad César Vallejo B,"Ramos, Alexander","Ramos, Pablo",
 Liga 3 Peru,2026,Universidad César Vallejo B,"Deza, Joaquín","Deza, Matías",0.61,9,9,6,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: joaquin),8
 Liga 3 Peru,2025,Patriotas FC,"Ríos, Ángelo","Ríos, Pierr",0.57,5,5,1,7,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: angelo),8
 Liga 3 Peru,2026,Juventus Huamachuco,"Huamán, Carlos","Huamán, Ronald",0.46,20,15 20 30,1,7,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: carlos),8
-Liga 2 Peru,2020,Deportivo Coopsol,"Ugaz, Manuel","Ugaz, Tenchy",0.55,17,17,3,4,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: manuel),7
 Liga 3 Peru,2026,Universidad César Vallejo B,"Pascual, Lothar","Pascual, Yosep",0.52,90,90,5,2,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: lothar),7
 Liga 3 Peru,2026,FBC Melgar B,"De la Cruz, Fernando","De la Cruz, Francisco",0.82,12,12,1,5,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: fernando),6
 Liga 2 Peru,2024,Carlos Stein,"Cruz, José Pablo","Cruz, Juan Pablo",0.8,1,1,1,5,ronda 5 (2026-12-06): nombre distinto (palabra sin variante: jose),6
