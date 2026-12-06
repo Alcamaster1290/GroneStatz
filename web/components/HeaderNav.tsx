@@ -27,6 +27,7 @@ export default function HeaderNav({ seasons, competitions }: { seasons: NavSeaso
   }
   const items = navItems(pathname, query, seasons);
   const onStatus = sectionOf(pathname) === "estado";
+  const onLines = pathname === "/lineas" || pathname.startsWith("/lineas/");
   return (
     <nav aria-label="Principal" className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-muted">
       {items.map((item) => (
@@ -34,6 +35,10 @@ export default function HeaderNav({ seasons, competitions }: { seasons: NavSeaso
           {item.label}
         </Link>
       ))}
+      {/* Las líneas abren en la carrera 2022-2026 (único alcance que llega a los mínimos), no en la temporada que se mira. */}
+      <Link href="/lineas" aria-current={onLines ? "page" : undefined} className={onLines ? ACTIVE : BASE}>
+        Líneas
+      </Link>
       <ShortlistLink season={contextSeason(pathname, query, seasons)} />
       <Link href="/estado" aria-current={onStatus ? "page" : undefined} className={onStatus ? ACTIVE : BASE}>
         Estado de los datos
