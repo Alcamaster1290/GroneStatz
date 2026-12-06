@@ -13,28 +13,35 @@ export const METRIC_LABEL: Record<LineKey, string> = { centrales: "goles recibid
 /** Por debajo de estos partidos sin la dupla, el contraste con el equipo se marca como corto. */
 export const FEW_WITHOUT = 10;
 
+/** Mínimos de partidos juntos que la página ofrece además del de la tabla (8): sirven para subir el umbral y ver solo muestras más largas. */
+export const MIN_CHOICES = [15, 20, 30] as const;
+
 export interface LinesView {
   line: LineKey;
   /** 0 = toda la carrera 2022-2026. */
   season: number;
+  /** Mínimo de partidos juntos elegido en la URL; `null` = el de la tabla (8). */
+  min: number | null;
 }
 
 function first(value: string | string[] | undefined): string {
   return (Array.isArray(value) ? value[0] : value) ?? "";
 }
 
-/** Filtros de la URL (`?linea=&season=`). Lo que no es una línea publicada o una temporada que existe cae al valor por omisión: centrales y la carrera. */
+/** Filtros de la URL (`?linea=&season=&min=`). Lo que no es una línea publicada, una temporada que existe o un mínimo que se ofrece cae al valor por omisión: centrales, la carrera y el mínimo de la tabla. */
 export function parseLinesView(search: RawSearch, seasons: number[]): LinesView {
   const asked = first(search.linea).toLowerCase();
   const line = (LINE_KEYS as string[]).includes(asked) ? (asked as LineKey) : "centrales";
   const raw = first(search.season).trim();
   const value = /^\d+$/.test(raw) ? Number(raw) : 0;
-  return { line, season: seasons.includes(value) ? value : 0 };
+  const minRaw = first(search.min).trim();
+  const minValue = /^\d+$/.test(minRaw) ? Number(minRaw) : 0;
+  return { line, season: seasons.includes(value) ? value : 0, min: (MIN_CHOICES as readonly number[]).includes(minValue) ? minValue : null };
 }
 
 /** Parámetros de la URL sin los valores por omisión (la dirección corta es la de centrales en la carrera). */
-export function linesParams(view: LinesView): { linea: string | undefined; season: number | undefined } {
-  return { linea: view.line === "centrales" ? undefined : view.line, season: view.season === 0 ? undefined : view.season };
+export function linesParams(view: LinesView): { linea: string | undefined; season: number | undefined; min: number | undefined } {
+  return { linea: view.line === "centrales" ? undefined : view.line, season: view.season === 0 ? undefined : view.season, min: view.min ?? undefined };
 }
 
 /** «Carrera 2022-2026» o la temporada. */
@@ -133,19 +140,19 @@ export function contrastText(item: LineRow): string {
 }
 
 export interface RowTag {
-  key: "distingue" | "no-distingue" | "sin-contraste" | "justa" | "pocos-sin";
+  key: "distingue" | "no-distingue" | "sin-contraste" | "corta" | "pocos-sin";
   text: string;
   tone: "win" | "neutral" | "warn";
 }
 
-/** Etiquetas de texto de la fila (no dependen del color): si se distingue de su equipo sin ellos, si la muestra es justa y si el «sin ellos» es corto. */
+/** Etiquetas de texto de la fila (no dependen del color): si se distingue de su equipo sin ellos, si la muestra es corta y si el «sin ellos» es corto. */
 export function rowTags(item: LineRow): RowTag[] {
   const tags: RowTag[] = [];
   const comparable = item.without_value !== null && item.without_value !== undefined;
   if (!comparable) tags.push({ key: "sin-contraste", text: "sin partidos sin ellos para comparar", tone: "neutral" });
   else if (item.distinguishable) tags.push({ key: "distingue", text: "se distingue de su equipo sin ellos", tone: "win" });
   else tags.push({ key: "no-distingue", text: "no se distingue de su equipo sin ellos", tone: "neutral" });
-  if (item.sample === "justa") tags.push({ key: "justa", text: "muestra justa", tone: "warn" });
+  if (item.sample === "corta") tags.push({ key: "corta", text: "muestra corta", tone: "warn" });
   if (comparable && item.n_without < FEW_WITHOUT) tags.push({ key: "pocos-sin", text: `solo ${item.n_without} ${item.n_without === 1 ? "partido" : "partidos"} sin ellos`, tone: "warn" });
   return tags;
 }

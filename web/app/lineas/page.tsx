@@ -4,7 +4,7 @@ import LinesRanking from "@/components/LinesRanking";
 import MethodNote from "@/components/MethodNote";
 import Pills from "@/components/Pills";
 import { getJson } from "@/lib/api";
-import { coverageSummary, distinguishSummary, emptyText, LINE_KEYS, LINE_LABEL, linesParams, METRIC_LABEL, pairRows, parseLinesView, type RawSearch, scopeLabel } from "@/lib/lines";
+import { coverageSummary, distinguishSummary, emptyText, LINE_KEYS, LINE_LABEL, linesParams, METRIC_LABEL, MIN_CHOICES, pairRows, parseLinesView, type RawSearch, scopeLabel } from "@/lib/lines";
 import type { LinesData } from "@/lib/linesTypes";
 import { href } from "@/lib/query";
 import type { SeasonInfo } from "@/lib/types";
@@ -20,11 +20,11 @@ export default async function LineasPage({ searchParams }: { searchParams: RawSe
   const { seasons: seasonInfo } = await getJson<{ seasons: SeasonInfo[] }>("/v1/seasons");
   const seasons = seasonInfo.map((item) => item.season);
   const view = parseLinesView(searchParams, seasons);
-  const data = await getJson<LinesData>(`/v1/lines?line=${view.line}&season=${view.season}&limit=${LIMIT}`);
+  const data = await getJson<LinesData>(`/v1/lines?line=${view.line}&season=${view.season}&limit=${LIMIT}${view.min ? `&min_matches=${view.min}` : ""}`);
 
   const rows = pairRows(data.rows);
   const scope = scopeLabel(view.season, seasons);
-  const minimum = data.minimums[view.line];
+  const minimum = Math.max(data.minimums[view.line], view.min ?? 0);
   const coverage = coverageSummary(data.coverage);
   const distinct = distinguishSummary(rows);
   const order = data.lower_is_better ? "menos es mejor" : "más es mejor";
@@ -54,6 +54,15 @@ export default async function LineasPage({ searchParams }: { searchParams: RawSe
             />
           </div>
         </div>
+        <div>
+          <p className="mb-1 text-xs uppercase tracking-wide text-muted">Mínimo de partidos juntos</p>
+          <div className={TALL_PILLS}>
+            <Pills
+              label="Mínimo de partidos juntos"
+              items={[null, ...MIN_CHOICES].map((min) => ({ label: min === null ? `${data.minimums[view.line]} o más` : `${min} o más`, href: href(BASE, linesParams({ ...view, min })), active: min === view.min }))}
+            />
+          </div>
+        </div>
       </div>
 
       <section aria-label="Cómo leer esta lista" className="mb-5 space-y-2 rounded-lg border border-line-strong bg-surface p-4 text-sm">
@@ -61,7 +70,7 @@ export default async function LineasPage({ searchParams }: { searchParams: RawSe
           <strong className="font-semibold">{data.note}</strong>
         </p>
         <p className="text-muted">
-          Mínimos: {data.minimums.centrales} partidos juntos como titulares para centrales y {data.minimums.delanteros} para delanteros.
+          Mínimo: {minimum} partidos juntos como titulares. Con pocos partidos la tendencia se nota, pero su intervalo es ancho: por eso hay una etiqueta «muestra corta» bajo los 15 partidos.
           {coverage ? ` ${coverage}` : ""}
         </p>
         {distinct ? <p className="font-medium">{distinct}</p> : null}
@@ -86,7 +95,7 @@ export default async function LineasPage({ searchParams }: { searchParams: RawSe
         <p>Una dupla suma un partido cuando los dos empezaron de titulares y jugaron al menos la primera parte; la cifra es la del equipo en ese partido (fase regular, sin resultados administrativos). En la carrera, un jugador que cambió de club no une sus partidos.</p>
         <p>Centrales: solo partidos con 4 atrás; de los defensas titulares se toman los 2 del medio por su posición media en el ancho del campo. Delanteros: solo partidos con exactamente 2 delanteros titulares.</p>
         <p>El intervalo (IC 95 %) sale de remuestrear los partidos. El puesto se asigna por el valor encogido hacia la media de la liga (n / (n + 6)), así que una dupla con menos partidos puede quedar detrás de otra con una cifra cruda peor.</p>
-        <p>«Sin ellos» es la misma cifra del equipo en los partidos del alcance en que la dupla no empezó junta. Se distingue cuando el intervalo de la diferencia no cruza el cero. «Muestra justa» marca menos de 1,5 veces el mínimo de partidos.</p>
+        <p>«Sin ellos» es la misma cifra del equipo en los partidos del alcance en que la dupla no empezó junta. Se distingue cuando el intervalo de la diferencia no cruza el cero. «Muestra corta» marca menos de 15 partidos juntos (medio campeonato); no es un motivo para ignorar la dupla, sino para leer su intervalo.</p>
         <p>Los tríos de mediocampistas no se publican: el trío exacto casi no existe en los datos, porque la fuente marca como mediocampistas a extremos y mediapuntas.</p>
       </MethodNote>
     </div>

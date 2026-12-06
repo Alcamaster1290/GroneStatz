@@ -20,7 +20,7 @@ def _row(season: int, line: str, team: int, ids: str, matches: int, rank: int, v
         "season": season, "line": line, "team_id": team, "player_ids": ids, "matches": matches, "seasons": "2025,2026", "metric": "ga_pg" if line == "centrales" else "gf_pg", "value": value,
         "ga_pg": value, "gf_pg": 1.1, "gd_pg": 0.3, "points_pg": 1.7, "win_share": 0.5, "clean_sheet_share": 0.4, "xg_pg": 1.2, "xga_pg": 0.9, "xg_matches": matches,
         "n_without": 40, "without_value": 1.1, "without_ga_pg": 1.1, "without_gf_pg": 1.0, "without_points_pg": 1.4, "diff": -0.3, "diff_low": -0.6, "diff_high": -0.01,
-        "ci_low": value - 0.3, "ci_high": value + 0.3, "league_mean": 1.1, "shrunk": value + 0.05, "rank": rank, "sample": "justa", "distinguishable": True,
+        "ci_low": value - 0.3, "ci_high": value + 0.3, "league_mean": 1.1, "shrunk": value + 0.05, "rank": rank, "sample": "corta", "distinguishable": True,
     }
     return {**base, **over}
 
@@ -34,8 +34,8 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     rows = [
         _row(0, "centrales", 1, "11,21", 25, 1, 0.80),
         _row(0, "centrales", 2, "31,41", 22, 2, 0.95, distinguishable=False, diff=-0.1, diff_low=-0.5, diff_high=0.3),
-        _row(2026, "centrales", 1, "11,21", 21, 1, 0.70, sample="justa"),
-        _row(0, "delanteros", 3, "11,31", 16, 1, 2.0, sample="justa"),
+        _row(2026, "centrales", 1, "11,21", 21, 1, 0.70, sample="corta"),
+        _row(0, "delanteros", 3, "11,31", 16, 1, 2.0, sample="corta"),
     ]
     frame = pd.DataFrame(rows)[list(TABLES["line_combos"].columns)]
     frame.to_parquet(release / "line_combos.parquet", index=False)
@@ -72,7 +72,7 @@ def test_season_filter_minimum_and_limit(client: TestClient) -> None:
 
 def test_the_response_carries_the_minimums_and_what_was_left_out(client: TestClient) -> None:
     body = client.get("/v1/lines", params={"line": "centrales"}).json()
-    assert body["minimums"] == {"centrales": 20, "delanteros": 15}
+    assert body["minimums"] == {"centrales": 8, "delanteros": 8}
     assert {item["reason"]: item["team_matches"] for item in body["coverage"]} == {"entra": 2299, "formacion_3_atras": 450}
     assert "asociación" in body["note"].lower()
 

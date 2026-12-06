@@ -651,7 +651,7 @@ def team_compare_seasons(release: Release, team_id: int, target: list[int], refe
 LINES_METRIC = {"centrales": ("ga_pg", True), "delanteros": ("gf_pg", False)}  # (columna que ordena, menos es mejor)
 LINES_NOTE = (
     "Asociación, no causa: la cifra es la del equipo cuando esa combinación empezó el partido, no el aporte de los jugadores. Se compara con el mismo equipo en los partidos sin ella; "
-    "si el intervalo de esa diferencia cruza el cero, la combinación no se distingue de su equipo sin ella. «Justa» marca una muestra de menos de 1,5 veces el mínimo."
+    "si el intervalo de esa diferencia cruza el cero, la combinación no se distingue de su equipo sin ella. «Corta» marca menos de 15 partidos juntos: con pocos partidos la tendencia se nota pero su intervalo es ancho."
 )
 
 

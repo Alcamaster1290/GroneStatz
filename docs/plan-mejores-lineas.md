@@ -74,3 +74,8 @@ Orden y reparto: L1 solo (es la regla de negocio), L2 y L3 en un agente, L4 en o
 Estado: **sin construir** (L1 a L5 siguen pendientes). Lo que ya existe y se reutiliza: `team_match` para el resultado del equipo, `player_stints` para los titulares, `analysis/stretches.on_off` para el contraste con y sin, y `average_positions` para reconocer a los centrales (regla A del §3).
 
 Nota de la fase 5 (2026-12-05): el con y sin jugador resultó poco más que azar (41 de 624 jugadores con dirección frente a ~30 esperables sin efecto). Por eso este ranking de líneas debe llevar siempre el contraste con el equipo sin la combinación, el intervalo y la nota de muestra, y no presentarse como «los mejores» sin esa advertencia.
+
+### Ajuste del 2026-12-05 (después de ver los datos)
+Alvaro pidió que desde 5 u 8 partidos ya se note una tendencia y que 20 o más partidos no sea «muestra justa». Se cambió así: el **mínimo publicado es 8** en las dos líneas (antes 20 y 15) y la etiqueta **«corta»** (antes «justa») solo aparece con **menos de 15 partidos juntos**, sin depender del mínimo. La página ofrece subir el mínimo (15, 20 o 30).
+
+Lo que dicen los datos con ese mínimo, para no engañarse: hay 79 duplas de centrales y 46 de delanteros en la carrera, pero solo **4 de 79 y 4 de 46 se distinguen de su equipo sin ellas** (≈5-9 %, cerca de lo que saldría por azar). Con mínimo 20, 15 duplas y 1 se distingue. Bajar el mínimo agranda la lista, no la señal. Por eso el aviso «asociación, no causa» y el conteo de cuántas se distinguen siguen siempre visibles.

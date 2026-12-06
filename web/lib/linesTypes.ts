@@ -48,7 +48,7 @@ export interface LineRow {
   ci_high: number | null;
   league_mean: number | null;
   shrunk: number | null;
-  sample: "justa" | "suficiente";
+  sample: "corta" | "suficiente";
   distinguishable: boolean;
   team: LineTeam;
   players: LinePlayer[];

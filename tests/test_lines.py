@@ -160,12 +160,12 @@ def test_partido_administrativo_no_entra():
 
 
 def test_minimos_por_linea():
-    assert lines.MIN_MATCHES == {"centrales": 20, "medios": 20, "delanteros": 15}  # centrales bajó de 30 a 20 (decisión de Alvaro, 2026-12-05): con 30 solo quedaban 2 duplas
-    frames = _frames(_series(10, 2024, 1, [1] * 19) + _series(20, 2024, 100, [1] * 20, centrals=(31, 32), offset=1))
+    assert lines.MIN_MATCHES == {"centrales": 8, "medios": 8, "delanteros": 8}  # Alvaro (2026-12-05): desde 8 partidos ya se nota una tendencia; la fiabilidad la dicen el IC y la etiqueta «corta», no el mínimo
+    frames = _frames(_series(10, 2024, 1, [1] * 7) + _series(20, 2024, 100, [1] * 8, centrals=(31, 32), offset=1))
     table = lines.rank_lines(**frames, line="centrales", season=None, n_boot=50)
     assert table["player_ids"].tolist() == ["31,32"]
-    assert table["matches"].tolist() == [20]
-    assert lines.rank_lines(**frames, line="centrales", season=None, min_matches=19, n_boot=50)["matches"].sort_values().tolist() == [19, 20]
+    assert table["matches"].tolist() == [8]
+    assert lines.rank_lines(**frames, line="centrales", season=None, min_matches=7, n_boot=50)["matches"].sort_values().tolist() == [7, 8]
 
 
 def test_centrales_ordenan_por_menos_goles_recibidos_y_empates_comparten_puesto():
@@ -253,11 +253,19 @@ def test_intervalo_reproducible_por_semilla():
     assert first.iloc[0]["ci_low"] <= first.iloc[0]["ga_pg"] <= first.iloc[0]["ci_high"]
 
 
-def test_muestra_justa_o_suficiente():
-    frames = _frames(_series(10, 2024, 1, [1] * 29) + _series(20, 2024, 100, [1] * 30, centrals=(31, 32), offset=1))
+def test_muestra_corta_o_suficiente():
+    assert lines.SHORT_SAMPLE == 15
+    frames = _frames(_series(10, 2024, 1, [1] * 14) + _series(20, 2024, 100, [1] * 15, centrals=(31, 32), offset=1))
     by = lines.rank_lines(**frames, line="centrales", season=2024, n_boot=50).set_index("player_ids")
-    assert by.loc["1,2", "sample"] == "justa"  # 29 < 1,5 × 20
+    assert by.loc["1,2", "sample"] == "corta"  # menos de 15 partidos
     assert by.loc["31,32", "sample"] == "suficiente"
+
+
+def test_la_etiqueta_de_muestra_no_depende_del_minimo():
+    """Con un mínimo de 8, una dupla de 20 partidos NO es «corta» (antes lo era por ser menos de 1,5 veces un mínimo de 20)."""
+    frames = _frames(_series(10, 2024, 1, [1] * 20))
+    assert lines.rank_lines(**frames, line="centrales", season=2024, min_matches=8, n_boot=50)["sample"].tolist() == ["suficiente"]
+    assert lines.rank_lines(**frames, line="centrales", season=2024, min_matches=30, n_boot=50).empty
 
 
 def test_carrera_suma_temporadas_del_mismo_equipo():

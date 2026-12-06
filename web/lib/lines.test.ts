@@ -51,7 +51,7 @@ function row(over: Partial<LineRow> = {}): LineRow {
     ci_high: 1.0,
     league_mean: 1.33,
     shrunk: 0.79,
-    sample: "justa",
+    sample: "corta",
     distinguishable: false,
     team: { team_id: 2308, name: "Melgar", color: "#cc0000", crest: "/assets/teams/2308.png" },
     players: [
@@ -64,15 +64,15 @@ function row(over: Partial<LineRow> = {}): LineRow {
 
 describe("parseLinesView", () => {
   it("por omisión, centrales y la carrera", () => {
-    expect(parseLinesView({}, SEASONS)).toEqual({ line: "centrales", season: 0 });
+    expect(parseLinesView({}, SEASONS)).toEqual({ line: "centrales", season: 0, min: null });
   });
   it("lee la línea y una temporada que existe", () => {
-    expect(parseLinesView({ linea: "delanteros", season: "2024" }, SEASONS)).toEqual({ line: "delanteros", season: 2024 });
+    expect(parseLinesView({ linea: "delanteros", season: "2024" }, SEASONS)).toEqual({ line: "delanteros", season: 2024, min: null });
     expect(parseLinesView({ linea: "DELANTEROS" }, SEASONS).line).toBe("delanteros");
   });
   it("la basura cae al valor por omisión, sin lanzar", () => {
-    expect(parseLinesView({ linea: "medios", season: "abc" }, SEASONS)).toEqual({ line: "centrales", season: 0 });
-    expect(parseLinesView({ linea: ["delanteros", "x"], season: "1999" }, SEASONS)).toEqual({ line: "delanteros", season: 0 });
+    expect(parseLinesView({ linea: "medios", season: "abc" }, SEASONS)).toEqual({ line: "centrales", season: 0, min: null });
+    expect(parseLinesView({ linea: ["delanteros", "x"], season: "1999" }, SEASONS)).toEqual({ line: "delanteros", season: 0, min: null });
     expect(parseLinesView({ season: "2024.5" }, SEASONS).season).toBe(0);
     expect(parseLinesView({ season: "-1" }, SEASONS).season).toBe(0);
     expect(parseLinesView({ season: "" }, SEASONS).season).toBe(0);
@@ -82,8 +82,22 @@ describe("parseLinesView", () => {
 
 describe("linesParams", () => {
   it("omite los valores por omisión", () => {
-    expect(linesParams({ line: "centrales", season: 0 })).toEqual({ linea: undefined, season: undefined });
-    expect(linesParams({ line: "delanteros", season: 2025 })).toEqual({ linea: "delanteros", season: 2025 });
+    expect(linesParams({ line: "centrales", season: 0, min: null })).toEqual({ linea: undefined, season: undefined, min: undefined });
+    expect(linesParams({ line: "delanteros", season: 2025, min: null })).toEqual({ linea: "delanteros", season: 2025, min: undefined });
+  });
+  it("conserva el mínimo elegido", () => {
+    expect(linesParams({ line: "centrales", season: 0, min: 20 })).toEqual({ linea: undefined, season: undefined, min: 20 });
+  });
+});
+
+describe("mínimo de partidos de la URL", () => {
+  it("solo acepta los valores que la página ofrece y si no, el de por omisión (null)", () => {
+    expect(parseLinesView({ min: "15" }, SEASONS).min).toBe(15);
+    expect(parseLinesView({ min: "20" }, SEASONS).min).toBe(20);
+    expect(parseLinesView({ min: "30" }, SEASONS).min).toBe(30);
+    expect(parseLinesView({ min: "8" }, SEASONS).min).toBeNull(); // 8 es el mínimo de la tabla: no es un filtro
+    for (const raw of ["abc", "", "-5", "1000", "12.5", "0", "7"]) expect(parseLinesView({ min: raw }, SEASONS).min).toBeNull();
+    expect(parseLinesView({ min: ["20", "30"] }, SEASONS).min).toBe(20);
   });
 });
 
@@ -179,8 +193,8 @@ describe("contrastText", () => {
 });
 
 describe("rowTags", () => {
-  it("no se distingue y muestra justa", () => {
-    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["no se distingue de su equipo sin ellos", "muestra justa"]);
+  it("no se distingue y muestra corta", () => {
+    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["no se distingue de su equipo sin ellos", "muestra corta"]);
   });
   it("se distingue y muestra suficiente", () => {
     expect(rowTags(row({ distinguishable: true, sample: "suficiente" }))).toEqual([{ key: "distingue", text: "se distingue de su equipo sin ellos", tone: "win" }]);

@@ -16,7 +16,7 @@ Reglas (decisiones confirmadas el 2026-12-05):
   entre los titulares); los partidos en que empezaron juntos pero quedaron fuera por la regla de la línea (3 atrás, menos de 45 minutos…) no están en
   ningún grupo. En la carrera, el «sin» son los partidos del equipo en las temporadas en que la combinación sumó algún partido. (2) Intervalo del 95 %
   por bootstrap por partido (semilla fija por combinación, reproducible) y valor encogido hacia la media de la liga con ``n / (n + SHRINK)`` como en
-  ``teammates``; el puesto se asigna por el valor encogido. (3) ``sample`` «justa» por debajo de ``FAIR_FACTOR`` veces el mínimo y ``distinguishable``
+  ``teammates``; el puesto se asigna por el valor encogido. (3) ``sample`` «corta» con menos de ``SHORT_SAMPLE`` partidos juntos (y «suficiente» desde ahí) y ``distinguishable``
   cuando el IC95 de la diferencia con y sin no cruza el cero (hacen falta 2 partidos sin la combinación).
 
 Una asociación no es una causa: el ranking de una dupla mide al equipo con esa dupla, no a la dupla.
@@ -32,10 +32,10 @@ import pandas as pd
 from gronestats.analysis.teammates import CAREER, SHRINK
 
 LINES = ("centrales", "medios", "delanteros")
-MIN_MATCHES = {"centrales": 20, "medios": 20, "delanteros": 15}  # partidos juntos como titulares; centrales bajó de 30 a 20 (con 30 solo quedaban 2 duplas)
+MIN_MATCHES = {"centrales": 8, "medios": 8, "delanteros": 8}  # partidos juntos como titulares: desde 8 ya se nota una tendencia (Alvaro, 2026-12-05); lo fiable lo dicen el IC95 y ``sample``
 PUBLISHED_LINES = ("centrales", "delanteros")  # medios no se publica: el trío exacto casi no existe (SofaScore marca M a extremos y mediapunta); el cálculo sigue disponible con ``lines=LINES``
 MIN_MINUTES = 45  # minutos de un titular para que el partido cuente «juntos»
-FAIR_FACTOR = 1.5  # por debajo de este múltiplo del mínimo la muestra es «justa»
+SHORT_SAMPLE = 15  # partidos juntos por debajo de los cuales la muestra es «corta» (medio campeonato); no depende del mínimo publicado
 CI_LEVEL = 0.95
 # métrica que ordena, columna de ``team_match`` de la que sale y si menos es mejor
 METRIC = {"centrales": ("ga_pg", "ga", True), "medios": ("points_pg", "points", False), "delanteros": ("gf_pg", "gf", False)}
@@ -208,7 +208,7 @@ def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, 
             "diff": diff, "diff_low": float(diff_low), "diff_high": float(diff_high),
             "ci_low": float(ci_low), "ci_high": float(ci_high), "league_mean": league,
             "shrunk": league + n / (n + SHRINK) * (value - league),
-            "sample": "justa" if n < FAIR_FACTOR * minimum else "suficiente",
+            "sample": "corta" if n < SHORT_SAMPLE else "suficiente",
             "distinguishable": bool(not np.isnan(diff_low) and (diff_low > 0 or diff_high < 0)),
         })
     if not rows:
