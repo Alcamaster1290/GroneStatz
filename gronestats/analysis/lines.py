@@ -1,6 +1,6 @@
-"""Mejores líneas: duplas de centrales, tríos de mediocampistas y duplas de delanteros de un mismo equipo (``docs/plan-mejores-lineas.md``).
+"""Mejores líneas: duplas de centrales, conexiones del mediocampo (duplas, tríos y cuartetos) y duplas de delanteros de un mismo equipo (``docs/plan-mejores-lineas.md``).
 
-Reglas (decisiones confirmadas el 2026-12-05):
+Reglas (decisiones confirmadas el 2026-12-05; el mediocampo se reabrió el mismo día con la definición de bloque de 3 o 4):
 
 - **Partidos.** Solo los de ``team_match`` (fase regular), sin los administrativos. Una combinación cuenta un partido cuando **todos** sus integrantes
   fueron titulares y jugaron al menos ``MIN_MINUTES`` (la primera parte). El partido cuenta una vez por combinación y siempre dentro de un mismo equipo:
@@ -10,8 +10,16 @@ Reglas (decisiones confirmadas el 2026-12-05):
   centro en 50): con exactamente 4 defensas, los dos del medio ordenados de banda a banda; con otro número, los 2 más cerca de 50. Medido en 2022-2026:
   en 65 de 1643 partidos con 4 defensas la línea entera estaba corrida a un costado y «los más cerca de 50» elegía un lateral. Si a algún defensa
   titular le falta ``average_y`` el partido queda fuera: no se adivina quién es lateral.
-- **Medios.** El trío solo cuando el equipo-partido tiene exactamente 3 titulares ``M``. **Delanteros.** La dupla solo con exactamente 2 titulares ``F``.
-- **Métrica que ordena.** Centrales: goles recibidos por partido (menos es mejor). Medios: puntos por partido. Delanteros: goles a favor por partido.
+- **Mediocampo.** El bloque son los titulares ``position == 'M'``; el equipo-partido solo entra con exactamente 3 o 4 (con menos o con 5 o más queda fuera y se
+  cuenta). Dentro del bloque, ``medios`` son todas las **duplas** (3 en un bloque de 3, 6 en uno de 4, ids «a,b»), ``trios`` todos los **tríos** (el bloque de 3 o los 4
+  tríos de un bloque de 4, «a,b,c») y ``cuartetos`` el bloque completo **solo** con exactamente 4 ``M`` («a,b,c,d»). Un equipo-partido aporta varias unidades. Cada unidad
+  exige sus propios 45 minutos: si un medio sale antes, caen las unidades que lo incluyen y las demás del bloque siguen contando (el equipo-partido se cuenta como «entra»
+  en la cobertura si aporta al menos una unidad). **Delanteros.** La dupla solo con exactamente 2 titulares ``F``.
+- **Métrica que ordena.** Centrales: goles recibidos por partido (menos es mejor). Medios, tríos y cuartetos: puntos por partido. Delanteros: goles a favor por partido.
+- **Evidencia graduada.** ``p_better``: probabilidad bootstrap (misma semilla por combinación que el intervalo) de que la combinación sea **mejor** que su equipo sin ella en
+  la métrica que ordena: en centrales ``diff < 0`` (menos goles recibidos), en las demás ``diff > 0``; las réplicas empatadas cuentan medio. Nula con menos de 2 partidos sin.
+  ``z``: z de Welch de ``diff`` (con − sin, el signo crudo: en centrales negativo es bueno), con varianzas muestrales; nula con menos de 2 partidos en algún lado.
+- **Por minutos** (``line_minutes.py``, solo si se pasan ``incidents``): los sucesos del intervalo en que la combinación estuvo junta en cancha frente al resto del equipo.
 - **Salvaguardas.** (1) Con y sin: la misma métrica del equipo en los partidos del alcance en que la combinación **no** empezó junta (falta al menos uno
   entre los titulares); los partidos en que empezaron juntos pero quedaron fuera por la regla de la línea (3 atrás, menos de 45 minutos…) no están en
   ningún grupo. En la carrera, el «sin» son los partidos del equipo en las temporadas en que la combinación sumó algún partido. (2) Intervalo del 95 %
@@ -25,27 +33,44 @@ Una asociación no es una causa: el ranking de una dupla mide al equipo con esa 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from itertools import combinations
 
 import numpy as np
 import pandas as pd
+from scipy import stats
 
+from gronestats.analysis import line_minutes
 from gronestats.analysis.teammates import CAREER, SHRINK
 
-LINES = ("centrales", "medios", "delanteros")
-MIN_MATCHES = {"centrales": 8, "medios": 8, "delanteros": 8}  # partidos juntos como titulares: desde 8 ya se nota una tendencia (Alvaro, 2026-12-05); lo fiable lo dicen el IC95 y ``sample``
-PUBLISHED_LINES = ("centrales", "delanteros")  # medios no se publica: el trío exacto casi no existe (SofaScore marca M a extremos y mediapunta); el cálculo sigue disponible con ``lines=LINES``
+LINES = ("centrales", "medios", "trios", "cuartetos", "delanteros")
+# partidos juntos como titulares: desde 8 ya se nota una tendencia (Alvaro, 2026-12-05); lo fiable lo dicen el IC95, ``p_better`` y ``sample``
+MIN_MATCHES = {"centrales": 8, "medios": 8, "trios": 8, "cuartetos": 5, "delanteros": 8}  # cuartetos 5: con 8 solo hay 6 en la carrera (con 5, 32); siempre salen «cortos»
+PUBLISHED_LINES = LINES
 MIN_MINUTES = 45  # minutos de un titular para que el partido cuente «juntos»
 SHORT_SAMPLE = 15  # partidos juntos por debajo de los cuales la muestra es «corta» (medio campeonato); no depende del mínimo publicado
 CI_LEVEL = 0.95
 # métrica que ordena, columna de ``team_match`` de la que sale y si menos es mejor
-METRIC = {"centrales": ("ga_pg", "ga", True), "medios": ("points_pg", "points", False), "delanteros": ("gf_pg", "gf", False)}
+METRIC = {"centrales": ("ga_pg", "ga", True), "medios": ("points_pg", "points", False), "trios": ("points_pg", "points", False),
+          "cuartetos": ("points_pg", "points", False), "delanteros": ("gf_pg", "gf", False)}
+# índice fijo de cada línea en la semilla: agregar líneas no cambia los intervalos ya publicados de centrales (0) y delanteros (2)
+LINE_SEED = {"centrales": 0, "medios": 1, "delanteros": 2, "trios": 3, "cuartetos": 4}
+MIDFIELD = {"medios": 2, "trios": 3, "cuartetos": 4}  # tamaño de la unidad dentro del bloque de medios
+TREND = 0.80  # ``p_better`` desde el que una combinación «tiende» a mejorar a su equipo (y hasta 1 − TREND, a empeorarlo)
 ENTERS = "entra"
+MIN_MINUTES_TOGETHER = line_minutes.MIN_MINUTES_TOGETHER
 
 COLUMNS = [
     "season", "line", "team_id", "player_ids", "matches", "seasons", "metric", "value",
     "ga_pg", "gf_pg", "gd_pg", "points_pg", "win_share", "clean_sheet_share", "xg_pg", "xga_pg", "xg_matches",
     "n_without", "without_value", "without_ga_pg", "without_gf_pg", "without_points_pg",
     "diff", "diff_low", "diff_high", "ci_low", "ci_high", "league_mean", "shrunk", "rank", "sample", "distinguishable",
+    "z", "p_better", *line_minutes.COLUMNS,
+]
+SUMMARY_COLUMNS = [
+    "season", "line", "metric", "lower_is_better", "n_combos", "n_compared", "n_favorable", "share_favorable", "mean_diff", "mean_z",
+    "n_trend_favorable", "n_trend_unfavorable", "share_trend_favorable", "expected_trend_by_chance", "p_value_favorable", "n_distinguishable",
+    "n_combos_min", "n_favorable_min", "share_favorable_min", "mean_diff_xgd90", "mean_diff_gd90", "mean_z_min",
+    "n_trend_favorable_min", "n_trend_unfavorable_min", "share_trend_favorable_min", "p_value_favorable_min", "n_distinguishable_min",
 ]
 
 
@@ -54,6 +79,7 @@ class _Context:
     results: pd.DataFrame  # una fila por equipo-partido de ``team_match`` (incluye los administrativos)
     starters: dict[tuple[int, int], pd.DataFrame]  # titulares de cada (match_id, team_id)
     starter_sets: dict[tuple[int, int], frozenset[int]]
+    minutes: line_minutes.MinuteContext | None = None  # intervalos y sucesos para el contraste por minutos (None si no se pasaron ``incidents``)
 
 
 def _ids(frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
@@ -63,7 +89,8 @@ def _ids(frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
     return frame
 
 
-def _context(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame, lineups: pd.DataFrame, team_match: pd.DataFrame) -> _Context:
+def _context(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame, lineups: pd.DataFrame, team_match: pd.DataFrame,
+             incidents: pd.DataFrame | None = None, shots: pd.DataFrame | None = None) -> _Context:
     results = _ids(team_match, ["season", "match_id", "team_id"])
     results["administrative"] = results.get("administrative", pd.Series(False, index=results.index)).fillna(False).astype(bool)
     for column in ("gf", "ga", "points"):
@@ -86,11 +113,31 @@ def _context(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions
                     .merge(formations, on=["match_id", "team_id"], how="left"))
     groups = {(int(match), int(team)): group for (match, team), group in starters.groupby(["match_id", "team_id"])}
     sets = {key: frozenset(int(value) for value in group["player_id"]) for key, group in groups.items()}
-    return _Context(results, groups, sets)
+    minutes = None if incidents is None or stints.empty else line_minutes.minute_context(stints, incidents, shots)
+    return _Context(results, groups, sets, minutes)
 
 
-def _members(line: str, group: pd.DataFrame) -> tuple[str, list[int] | None]:
-    """Motivo e integrantes de la línea en un equipo-partido (``group``: sus titulares)."""
+def _midfield(line: str, group: pd.DataFrame) -> tuple[str, list[list[int]] | None]:
+    """Las unidades del bloque de medios: todas las combinaciones de ``MIDFIELD[line]`` titulares ``M`` cuyos integrantes jugaron al menos ``MIN_MINUTES``."""
+    block = group[group["position"] == "M"]
+    size = MIDFIELD[line]
+    low, high = (4, 4) if line == "cuartetos" else (3, 4)
+    if len(block) < low:
+        return f"menos de {low} mediocampistas titulares", None
+    if len(block) > high:
+        return "5 o más mediocampistas titulares", None
+    long_enough = {int(row.player_id) for row in block.itertuples() if not pd.isna(row.minutes) and row.minutes >= MIN_MINUTES}
+    ids = sorted(int(value) for value in block["player_id"])
+    units = [list(unit) for unit in combinations(ids, size) if set(unit) <= long_enough]
+    if not units:
+        return f"integrante con menos de {MIN_MINUTES} min", None
+    return ENTERS, units
+
+
+def _members(line: str, group: pd.DataFrame) -> tuple[str, list[list[int]] | None]:
+    """Motivo y unidades de la línea en un equipo-partido (``group``: sus titulares); cada unidad es la lista ordenada de sus integrantes."""
+    if line in MIDFIELD:
+        return _midfield(line, group)
     if line == "centrales":
         formation = group["formation"].dropna()
         if formation.empty:
@@ -108,13 +155,12 @@ def _members(line: str, group: pd.DataFrame) -> tuple[str, list[int] | None]:
         else:  # 2, 3, 5 o más defensas: los dos más cerca del centro
             chosen = defenders.assign(gap=(defenders["average_y"] - 50).abs()).sort_values(["gap", "player_id"]).head(2)
     else:
-        code, size, reason = ("M", 3, "no exactamente 3 medios") if line == "medios" else ("F", 2, "no exactamente 2 delanteros")
-        chosen = group[group["position"] == code]
-        if len(chosen) != size:
-            return reason, None
+        chosen = group[group["position"] == "F"]
+        if len(chosen) != 2:
+            return "no exactamente 2 delanteros", None
     if (chosen["minutes"].fillna(0) < MIN_MINUTES).any():
         return f"integrante con menos de {MIN_MINUTES} min", None
-    return ENTERS, sorted(int(value) for value in chosen["player_id"])
+    return ENTERS, [sorted(int(value) for value in chosen["player_id"])]
 
 
 def _units(context: _Context, line: str) -> tuple[pd.DataFrame, pd.DataFrame]:
@@ -130,8 +176,8 @@ def _units(context: _Context, line: str) -> tuple[pd.DataFrame, pd.DataFrame]:
         else:
             reason, members = _members(line, context.starters[key])
         reasons.append((int(row.season), reason))
-        if members is not None:
-            units.append({"season": int(row.season), "match_id": key[0], "team_id": key[1], "player_ids": ",".join(str(value) for value in members)})
+        for unit in members or []:  # una fila por unidad: en el mediocampo un equipo-partido aporta varias
+            units.append({"season": int(row.season), "match_id": key[0], "team_id": key[1], "player_ids": ",".join(str(value) for value in unit)})
     units_frame = pd.DataFrame(units, columns=["season", "match_id", "team_id", "player_ids"])
     counts = pd.DataFrame(reasons, columns=["season", "reason"]).value_counts().rename("team_matches").reset_index()
     career = counts.groupby("reason", as_index=False)["team_matches"].sum().assign(season=CAREER)
@@ -141,8 +187,9 @@ def _units(context: _Context, line: str) -> tuple[pd.DataFrame, pd.DataFrame]:
 
 
 def line_units(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame, lineups: pd.DataFrame, team_match: pd.DataFrame, *, line: str) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Los integrantes de ``line`` en cada equipo-partido que entra (``season, match_id, team_id, player_ids`` con los ids ordenados «a,b») y la
-    cobertura: cuántos equipos-partido entran y cuántos quedan fuera por cada motivo (``season, line, reason, team_matches``; ``season`` 0 suma todas)."""
+    """Las unidades de ``line`` en cada equipo-partido que entra (``season, match_id, team_id, player_ids`` con los ids ordenados como números, «a,b»; en el
+    mediocampo varias filas por equipo-partido) y la cobertura: cuántos equipos-partido entran y cuántos quedan fuera por cada motivo
+    (``season, line, reason, team_matches``; ``season`` 0 suma todas)."""
     return _units(_context(stints, player_match, average_positions, lineups, team_match), line)
 
 
@@ -153,10 +200,19 @@ def _mean(values: np.ndarray) -> float:
 
 def _rng(seed: int, line: str, season: int, team_id: int, members: list[int]) -> np.random.Generator:
     """Generador propio de cada combinación: el intervalo no depende de qué otras filas se calculen ni de su orden."""
-    return np.random.default_rng([int(seed), LINES.index(line), int(season), int(team_id), *members])
+    return np.random.default_rng([int(seed), LINE_SEED[line], int(season), int(team_id), *members])
 
 
-def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, minimum: int, n_boot: int, seed: int) -> pd.DataFrame:
+def _welch_z(together: np.ndarray, apart: np.ndarray) -> float:
+    """z de Welch de la diferencia de medias (con − sin) con varianzas muestrales; nula con menos de 2 partidos en algún lado o sin varianza."""
+    if len(together) < 2 or len(apart) < 2:
+        return np.nan
+    se = np.sqrt(together.var(ddof=1) / len(together) + apart.var(ddof=1) / len(apart))
+    return float((together.mean() - apart.mean()) / se) if se > 0 else np.nan
+
+
+def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, minimum: int, n_boot: int, seed: int,
+                min_minutes: float = MIN_MINUTES_TOGETHER) -> pd.DataFrame:
     metric, source, lower_better = METRIC[line]
     played = context.results[~context.results["administrative"]]
     if season != CAREER:
@@ -187,12 +243,20 @@ def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, 
         boot = values[rng.integers(0, n, size=(n_boot, n))].mean(axis=1)
         ci_low, ci_high = np.percentile(boot, [alpha, 100 - alpha])
         value = float(values.mean())
-        diff = diff_low = diff_high = np.nan
+        diff = diff_low = diff_high = p_better = np.nan
         if len(apart):
             diff = value - float(apart.mean())
         if len(apart) >= 2:
             apart_boot = apart[rng.integers(0, len(apart), size=(n_boot, len(apart)))].mean(axis=1)
-            diff_low, diff_high = np.percentile(boot - apart_boot, [alpha, 100 - alpha])
+            gap = boot - apart_boot
+            diff_low, diff_high = np.percentile(gap, [alpha, 100 - alpha])
+            better = gap < 0 if lower_better else gap > 0
+            p_better = float(better.mean() + 0.5 * (gap == 0).mean())  # réplicas empatadas: medio
+        minute_columns = {column: np.nan for column in line_minutes.COLUMNS}
+        if context.minutes is not None:
+            minute_rng = np.random.default_rng([int(seed), LINE_SEED[line], int(season), team, *members, 7919])  # generador aparte: no mueve el intervalo por partido
+            minute_columns = line_minutes.contrast(context.minutes, team, members, [int(m) for m in group["match_id"]], [int(m) for m in without["match_id"]],
+                                                   minute_rng, n_boot, min_minutes)
         xg = together["xg"].to_numpy(dtype=float)
         rows.append({
             "season": season, "line": line, "team_id": team, "player_ids": ids, "matches": n,
@@ -210,6 +274,7 @@ def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, 
             "shrunk": league + n / (n + SHRINK) * (value - league),
             "sample": "corta" if n < SHORT_SAMPLE else "suficiente",
             "distinguishable": bool(not np.isnan(diff_low) and (diff_low > 0 or diff_high < 0)),
+            "z": _welch_z(values, apart), "p_better": p_better, **minute_columns,
         })
     if not rows:
         return pd.DataFrame(columns=COLUMNS)
@@ -224,28 +289,96 @@ def _season(season: int | None) -> int:
 
 
 def rank_lines(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame, lineups: pd.DataFrame, team_match: pd.DataFrame, *,
-               line: str, season: int | None = None, min_matches: int | None = None, n_boot: int = 2000, seed: int = 1) -> pd.DataFrame:
-    """Ranking de ``line`` («centrales», «medios» o «delanteros») en una temporada o en la carrera (``season`` ``None`` o 0: 2022-2026 por equipo).
-    Solo las combinaciones con ``min_matches`` partidos juntos o más (por omisión ``MIN_MATCHES[line]``); columnas ``COLUMNS``, ordenadas por puesto."""
-    context = _context(stints, player_match, average_positions, lineups, team_match)
+               line: str, season: int | None = None, min_matches: int | None = None, n_boot: int = 2000, seed: int = 1,
+               incidents: pd.DataFrame | None = None, shots: pd.DataFrame | None = None, min_minutes: float = MIN_MINUTES_TOGETHER) -> pd.DataFrame:
+    """Ranking de ``line`` (una de ``LINES``) en una temporada o en la carrera (``season`` ``None`` o 0: 2022-2026 por equipo).
+    Solo las combinaciones con ``min_matches`` partidos juntos o más (por omisión ``MIN_MATCHES[line]``); columnas ``COLUMNS``, ordenadas por puesto.
+    Con ``incidents`` (``match_incidents``) y ``shots`` (``shot_events``) también el contraste por minutos (``line_minutes.COLUMNS``); sin ellos, esas columnas quedan nulas."""
+    context = _context(stints, player_match, average_positions, lineups, team_match, incidents, shots)
     units, _ = _units(context, line)
     minimum = MIN_MATCHES[line] if min_matches is None else int(min_matches)
-    return _rank_scope(context, units, line, _season(season), minimum, n_boot, seed)
+    return _rank_scope(context, units, line, _season(season), minimum, n_boot, seed, min_minutes)
 
 
 def build_lines(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame, lineups: pd.DataFrame, team_match: pd.DataFrame, *,
-                min_matches: dict[str, int] | None = None, n_boot: int = 2000, seed: int = 1, lines: tuple[str, ...] = PUBLISHED_LINES) -> tuple[pd.DataFrame, pd.DataFrame]:
+                min_matches: dict[str, int] | None = None, n_boot: int = 2000, seed: int = 1, lines: tuple[str, ...] = PUBLISHED_LINES,
+                incidents: pd.DataFrame | None = None, shots: pd.DataFrame | None = None, min_minutes: float = MIN_MINUTES_TOGETHER) -> tuple[pd.DataFrame, pd.DataFrame]:
     """La tabla completa (las líneas de ``lines``, por omisión las publicadas, cada temporada y la carrera con ``season`` 0; columnas ``COLUMNS``) y la cobertura de todas las líneas
-    (``season, line, reason, team_matches``). ``min_matches`` cambia el mínimo de alguna línea; el puesto se asigna dentro de cada temporada y línea."""
+    (``season, line, reason, team_matches``). ``min_matches`` cambia el mínimo de alguna línea; el puesto se asigna dentro de cada temporada y línea. El resumen agregado sale
+    aparte con ``line_summary(table)``. ``incidents`` y ``shots`` activan el contraste por minutos (ver ``rank_lines``)."""
     minimums = {**MIN_MATCHES, **(min_matches or {})}
-    context = _context(stints, player_match, average_positions, lineups, team_match)
+    context = _context(stints, player_match, average_positions, lineups, team_match, incidents, shots)
     seasons = sorted({int(value) for value in context.results["season"]}) + [CAREER]
     tables, coverages = [], []
     for line in lines:
         units, coverage = _units(context, line)
         coverages.append(coverage)
         for season in seasons:
-            tables.append(_rank_scope(context, units, line, season, minimums[line], n_boot, seed))
+            tables.append(_rank_scope(context, units, line, season, minimums[line], n_boot, seed, min_minutes))
     filled = [table for table in tables if not table.empty]
     table = pd.concat(filled, ignore_index=True) if filled else pd.DataFrame(columns=COLUMNS)
     return table[COLUMNS], pd.concat(coverages, ignore_index=True)
+
+
+def _binomial_greater(successes: int, trials: int) -> float:
+    return float(stats.binomtest(successes, trials, 0.5, alternative="greater").pvalue) if trials else np.nan
+
+
+def _column(frame: pd.DataFrame, name: str) -> pd.Series:
+    return pd.to_numeric(frame[name], errors="coerce") if name in frame else pd.Series(np.nan, index=frame.index, dtype=float)
+
+
+def line_summary(table: pd.DataFrame, min_matches: int | None = None) -> pd.DataFrame:
+    """Una fila por (``season``, ``line``) de ``table`` (la de ``build_lines``): ¿las combinaciones, en conjunto, mejoran a su equipo? Columnas ``SUMMARY_COLUMNS``.
+
+    Por partido completo, sobre las combinaciones con contraste (``n_compared``: ``diff`` no nula, de ``n_combos``):
+
+    - ``n_favorable`` / ``share_favorable``: ``diff`` en el sentido bueno (centrales < 0, las demás > 0); los empates exactos no cuentan como favorables.
+    - ``mean_diff`` y ``mean_z``: medias simples de ``diff`` y de ``z`` con su **signo crudo** (con − sin; en centrales, negativo es bueno; ``lower_is_better`` lo dice).
+    - ``n_trend_favorable`` (``p_better >= 0,80``), ``n_trend_unfavorable`` (``p_better <= 0,20``) y ``share_trend_favorable`` (sobre ``n_compared``).
+    - ``expected_trend_by_chance`` = 0,20: si ninguna combinación cambiara a su equipo, ``1 − p_better`` se comporta como un p-valor de una cola (casi uniforme entre 0 y 1),
+      así que ``p_better >= 0,80`` le toca al 20 % por azar (y otro 20 % queda en ``<= 0,20``). Más del 20 % en el sentido bueno y menos en el malo es señal agregada.
+    - ``p_value_favorable``: prueba binomial de una cola de que la proporción favorable supera 0,5.
+    - ``n_distinguishable``: IC95 que no cruza el cero.
+
+    Por minutos (si la tabla trae ``line_minutes.COLUMNS``), sobre las que tienen ``minutes_ok`` y ``diff_xgd90`` (``n_combos_min``): favorable es ``diff_xgd90 > 0`` en todas
+    las líneas; ``mean_diff_xgd90``, ``mean_diff_gd90``, ``mean_z_min``, tendencias con ``p_better_min`` y el mismo binomial.
+
+    LIMITACIÓN. Las combinaciones no son independientes: comparten jugadores (las 3 duplas de un bloque de 3, la dupla y su trío, el mismo central en varias duplas) y
+    partidos, así que el p-valor binomial y la media de z sobrestiman la evidencia (el tamaño efectivo es menor que ``n_compared``). Además las combinaciones con muchos partidos
+    son las habituales, las que el técnico elige cuando el equipo está bien (efecto de selección), y el «sin» mezcla lesiones, rotaciones y suspensiones. Es una asociación, no
+    una causa. ``min_matches`` filtra antes de resumir (p. ej. 15)."""
+    if min_matches is not None and len(table):
+        table = table[pd.to_numeric(table["matches"]) >= int(min_matches)]
+    rows = []
+    for (season, line), group in table.groupby(["season", "line"], sort=True):
+        metric, _, lower_better = METRIC[line]
+        diff, z, p_better = _column(group, "diff"), _column(group, "z"), _column(group, "p_better")
+        compared = diff.notna()
+        favorable = int(((diff < 0) if lower_better else (diff > 0))[compared].sum())
+        n_compared = int(compared.sum())
+        trend_up = int((p_better[compared] >= TREND).sum())
+        trend_down = int((p_better[compared] <= 1 - TREND).sum())
+        ok = _column(group, "minutes_ok").fillna(0).astype(bool) & _column(group, "diff_xgd90").notna()
+        diff_min, p_min = _column(group, "diff_xgd90")[ok], _column(group, "p_better_min")[ok]
+        n_min = int(ok.sum())
+        favorable_min = int((diff_min > 0).sum())
+        share = (lambda count, total: count / total if total else np.nan)
+        rows.append({
+            "season": int(season), "line": line, "metric": metric, "lower_is_better": bool(lower_better),
+            "n_combos": int(len(group)), "n_compared": n_compared, "n_favorable": favorable, "share_favorable": share(favorable, n_compared),
+            "mean_diff": float(diff[compared].mean()) if n_compared else np.nan, "mean_z": float(z[compared].mean()) if z[compared].notna().any() else np.nan,
+            "n_trend_favorable": trend_up, "n_trend_unfavorable": trend_down, "share_trend_favorable": share(trend_up, n_compared),
+            "expected_trend_by_chance": 1 - TREND, "p_value_favorable": _binomial_greater(favorable, n_compared),
+            "n_distinguishable": int(_column(group, "distinguishable").fillna(0).astype(bool)[compared].sum()),
+            "n_combos_min": n_min, "n_favorable_min": favorable_min, "share_favorable_min": share(favorable_min, n_min),
+            "mean_diff_xgd90": float(diff_min.mean()) if n_min else np.nan,
+            "mean_diff_gd90": float(_column(group, "diff_gd90")[ok].mean()) if n_min else np.nan,
+            "mean_z_min": float(_column(group, "z_min")[ok].mean()) if n_min and _column(group, "z_min")[ok].notna().any() else np.nan,
+            "n_trend_favorable_min": int((p_min >= TREND).sum()), "n_trend_unfavorable_min": int((p_min <= 1 - TREND).sum()),
+            "share_trend_favorable_min": share(int((p_min >= TREND).sum()), n_min), "p_value_favorable_min": _binomial_greater(favorable_min, n_min),
+            "n_distinguishable_min": int(_column(group, "distinguishable_min").fillna(0).astype(bool)[ok].sum()),
+        })
+    if not rows:
+        return pd.DataFrame(columns=SUMMARY_COLUMNS)
+    return pd.DataFrame(rows)[SUMMARY_COLUMNS]

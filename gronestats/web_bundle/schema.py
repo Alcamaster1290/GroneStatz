@@ -13,6 +13,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from gronestats.analysis.lines import COLUMNS as LINE_COLUMNS, SUMMARY_COLUMNS as LINE_SUMMARY_COLUMNS
+
 # 1.1.0: data_coverage clasifica cada hueco con el registro de scrapeo y se añade team_cards.
 # 1.2.0: se añade team_match_stats (estadísticas de equipo por partido para las tablas de liga). Cambios compatibles: solo añaden.
 # 1.3.0: se añaden player_season (totales por jugador y temporada), player_percentiles y player_similarity (scouting). Cambios compatibles: solo añaden.
@@ -31,7 +33,8 @@ from dataclasses import dataclass
 # 1.16.0: player_percentiles gana ``rank`` (puesto del jugador en su grupo, 1 = el mejor) y ``mean`` (media de la métrica en ese grupo). Cambios compatibles: solo añaden.
 # 1.17.0: se añade match_stretches (tramos entre cambios y rojas de cada equipo en cada partido, con su impulso relativo y si cumplen las reglas de validez). Cambios compatibles: solo añaden.
 # 1.18.0: se añaden line_combos (las mejores duplas de centrales y duplas de delanteros: partidos juntos como titulares, la métrica que ordena con su intervalo, el contraste con el equipo sin ellos y el puesto encogido) y line_coverage (qué partidos entran y cuáles quedan fuera por línea). ``season`` 0 es la carrera. Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.18.0"
+# 1.19.0: line_combos gana la evidencia graduada (z, p_better) y el contraste por minutos en cancha (on_*/off_*, diferencias por 90 con su intervalo), las líneas medios (duplas), trios y cuartetos, y se añade line_summary (el resultado agregado de cada línea y alcance). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.19.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -182,8 +185,11 @@ TABLES: dict[str, TableSpec] = {
     # ordenados y separados por coma; ``matches`` los partidos en que todos empezaron (45 minutos o más) en la fase regular. ``metric`` es la columna que ordena (``ga_pg``: menos es mejor; ``gf_pg``: más es mejor) y ``without_*`` las cifras
     # del mismo equipo en los partidos sin la combinación; ``diff`` (con menos sin) trae su IC95 y ``distinguishable`` dice si ese intervalo no cruza el cero (si cruza, la combinación no se distingue de su equipo sin ella). ``shrunk`` acerca ``value`` a la media de la liga
     # con ``n/(n+6)`` y ``rank`` se asigna por él dentro de cada temporada y línea (1 = el mejor). ``sample`` es «corta» con menos de 15 partidos juntos. El mínimo publicado es 8 en las dos líneas.
-    "line_combos": TableSpec(("season", "line", "team_id", "player_ids", "matches", "seasons", "metric", "value", "ga_pg", "gf_pg", "gd_pg", "points_pg", "win_share", "clean_sheet_share", "xg_pg", "xga_pg", "xg_matches", "n_without", "without_value", "without_ga_pg", "without_gf_pg", "without_points_pg", "diff", "diff_low", "diff_high", "ci_low", "ci_high", "league_mean", "shrunk", "rank", "sample", "distinguishable"), ("season", "line", "team_id", "player_ids")),
+    "line_combos": TableSpec(tuple(LINE_COLUMNS), ("season", "line", "team_id", "player_ids")),  # las columnas viven en analysis/lines.py (una sola fuente de verdad; ver el docstring)
     # Cuántos equipo-partido de cada línea entran y por qué quedan fuera los demás (formación de 3 o 5 atrás, sin posición media, número de titulares distinto, menos de 45 minutos...).
+    # Resultado agregado de cada línea y alcance (``analysis.lines.line_summary``): cuántas combinaciones concedieron menos o rindieron más que su equipo sin ellas, la media de la diferencia y del z, cuántas muestran tendencia
+    # favorable (probabilidad ≥ 0,80 de ser mejores que su equipo sin ellas; sin efecto real se esperaría un 20 %) y la prueba binomial de que más de la mitad son favorables; con la versión por minutos en cancha. Combinaciones que comparten jugadores no son independientes.
+    "line_summary": TableSpec(tuple(LINE_SUMMARY_COLUMNS), ("season", "line")),
     "line_coverage": TableSpec(("season", "line", "reason", "team_matches")),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),

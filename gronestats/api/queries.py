@@ -648,10 +648,12 @@ def team_compare_seasons(release: Release, team_id: int, target: list[int], refe
     return {"release_id": release.release_id, "team": team, **_plain(body), "markdown": render_markdown(result)}
 
 
-LINES_METRIC = {"centrales": ("ga_pg", True), "delanteros": ("gf_pg", False)}  # (columna que ordena, menos es mejor)
+LINES_METRIC = {"centrales": ("ga_pg", True), "medios": ("points_pg", False), "trios": ("points_pg", False), "cuartetos": ("points_pg", False), "delanteros": ("gf_pg", False)}  # (columna que ordena, menos es mejor)
 LINES_NOTE = (
     "Asociación, no causa: la cifra es la del equipo cuando esa combinación empezó el partido, no el aporte de los jugadores. Se compara con el mismo equipo en los partidos sin ella; "
-    "si el intervalo de esa diferencia cruza el cero, la combinación no se distingue de su equipo sin ella. «Corta» marca menos de 15 partidos juntos: con pocos partidos la tendencia se nota pero su intervalo es ancho."
+    "si el intervalo de esa diferencia cruza el cero, la combinación no se distingue de su equipo sin ella. «Corta» marca menos de 15 partidos juntos: con pocos partidos la tendencia se nota pero su intervalo es ancho. "
+    "Cada combinación aislada tiene poca potencia para distinguirse; la evidencia más fuerte es la agregada (cuántas mejoran a su equipo en conjunto). El contraste por minutos usa solo los minutos en que estuvieron juntas en cancha; "
+    "como la combinación empieza el partido, parte de la señal por minutos es el tramo del partido y no la combinación."
 )
 
 
@@ -675,9 +677,10 @@ def lines_ranking(release: Release, line: str, season: int, min_matches: int | N
         del item["player_ids"], item["team_id"]
         rows.append(item)
     coverage = records(release.q("SELECT reason, team_matches FROM line_coverage WHERE line = ? AND season = ? ORDER BY team_matches DESC", [line, season]))
+    summary = records(release.q("SELECT * FROM line_summary WHERE line = ? AND season = ?", [line, season]))
     return {
         "release_id": release.release_id, "line": line, "season": season, "metric": metric, "lower_is_better": lower, "minimums": {name: MIN_MATCHES[name] for name in PUBLISHED_LINES},
-        "coverage": coverage, "rows": rows, "note": LINES_NOTE,
+        "coverage": coverage, "summary": summary[0] if summary else None, "rows": rows, "note": LINES_NOTE,
     }
 
 
