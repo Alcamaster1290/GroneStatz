@@ -1,4 +1,4 @@
-"""Mejores líneas: duplas de centrales, conexiones del mediocampo (duplas, tríos y cuartetos) y duplas de delanteros de un mismo equipo (``docs/plan-mejores-lineas.md``).
+"""Mejores líneas: duplas de centrales, conexiones del mediocampo (duplas y tríos) y duplas de delanteros de un mismo equipo (``docs/plan-mejores-lineas.md``).
 
 Reglas (decisiones confirmadas el 2026-12-05; el mediocampo se reabrió el mismo día con la definición de bloque de 3 o 4):
 
@@ -12,10 +12,11 @@ Reglas (decisiones confirmadas el 2026-12-05; el mediocampo se reabrió el mismo
   titular le falta ``average_y`` el partido queda fuera: no se adivina quién es lateral.
 - **Mediocampo.** El bloque son los titulares ``position == 'M'``; el equipo-partido solo entra con exactamente 3 o 4 (con menos o con 5 o más queda fuera y se
   cuenta). Dentro del bloque, ``medios`` son todas las **duplas** (3 en un bloque de 3, 6 en uno de 4, ids «a,b»), ``trios`` todos los **tríos** (el bloque de 3 o los 4
-  tríos de un bloque de 4, «a,b,c») y ``cuartetos`` el bloque completo **solo** con exactamente 4 ``M`` («a,b,c,d»). Un equipo-partido aporta varias unidades. Cada unidad
+  tríos de un bloque de 4, «a,b,c»). Un equipo-partido aporta varias unidades. Cada unidad
   exige sus propios 45 minutos: si un medio sale antes, caen las unidades que lo incluyen y las demás del bloque siguen contando (el equipo-partido se cuenta como «entra»
-  en la cobertura si aporta al menos una unidad). **Delanteros.** La dupla solo con exactamente 2 titulares ``F``.
-- **Métrica que ordena.** Centrales: goles recibidos por partido (menos es mejor). Medios, tríos y cuartetos: puntos por partido. Delanteros: goles a favor por partido.
+  en la cobertura si aporta al menos una unidad). Los ``trios`` solo en formaciones 4-2-3-1 y 4-3-3 (``LINE_FORMATIONS``); fuera de
+  ellas el equipo-partido se cuenta como «formación fuera de…». **Delanteros.** La dupla solo con exactamente 2 titulares ``F``.
+- **Métrica que ordena.** Centrales: goles recibidos por partido (menos es mejor). Medios y tríos: puntos por partido. Delanteros: goles a favor por partido.
 - **Evidencia graduada.** ``p_better``: probabilidad bootstrap (misma semilla por combinación que el intervalo) de que la combinación sea **mejor** que su equipo sin ella en
   la métrica que ordena: en centrales ``diff < 0`` (menos goles recibidos), en las demás ``diff > 0``; las réplicas empatadas cuentan medio. Nula con menos de 2 partidos sin.
   ``z``: z de Welch de ``diff`` (con − sin, el signo crudo: en centrales negativo es bueno), con varianzas muestrales; nula con menos de 2 partidos en algún lado.
@@ -44,19 +45,21 @@ from scipy import sparse, stats
 from gronestats.analysis import line_minutes
 from gronestats.analysis.teammates import CAREER, SHRINK
 
-LINES = ("centrales", "medios", "trios", "cuartetos", "delanteros")
+LINES = ("centrales", "medios", "trios", "delanteros")
 # partidos juntos como titulares: desde 8 ya se nota una tendencia (Alvaro, 2026-12-05); lo fiable lo dicen el IC95, ``p_better`` y ``sample``
-MIN_MATCHES = {"centrales": 8, "medios": 8, "trios": 8, "cuartetos": 5, "delanteros": 8}  # cuartetos 5: con 8 solo hay 6 en la carrera (con 5, 32); siempre salen «cortos»
+MIN_MATCHES = {"centrales": 8, "medios": 8, "trios": 8, "delanteros": 8}
 PUBLISHED_LINES = LINES
 MIN_MINUTES = 45  # minutos de un titular para que el partido cuente «juntos»
 SHORT_SAMPLE = 15  # partidos juntos por debajo de los cuales la muestra es «corta» (medio campeonato); no depende del mínimo publicado
 CI_LEVEL = 0.95
 # métrica que ordena, columna de ``team_match`` de la que sale y si menos es mejor
 METRIC = {"centrales": ("ga_pg", "ga", True), "medios": ("points_pg", "points", False), "trios": ("points_pg", "points", False),
-          "cuartetos": ("points_pg", "points", False), "delanteros": ("gf_pg", "gf", False)}
+          "delanteros": ("gf_pg", "gf", False)}
 # índice fijo de cada línea en la semilla: agregar líneas no cambia los intervalos ya publicados de centrales (0) y delanteros (2)
-LINE_SEED = {"centrales": 0, "medios": 1, "delanteros": 2, "trios": 3, "cuartetos": 4}
-MIDFIELD = {"medios": 2, "trios": 3, "cuartetos": 4}  # tamaño de la unidad dentro del bloque de medios
+LINE_SEED = {"centrales": 0, "medios": 1, "delanteros": 2, "trios": 3}
+MIDFIELD = {"medios": 2, "trios": 3}  # tamaño de la unidad dentro del bloque de medios
+# formaciones en que se publica cada línea del mediocampo (Alvaro, 2026-12-06): los tríos con dos pivotes o tres medios; las duplas, sin límite
+LINE_FORMATIONS = {"trios": ("4-2-3-1", "4-3-3")}
 TREND = 0.80  # ``p_better`` desde el que una combinación «tiende» a mejorar a su equipo (y hasta 1 − TREND, a empeorarlo)
 ENTERS = "entra"
 N_PERM = 500  # permutaciones del p-valor de ``permutation_pvalues`` (error de Monte Carlo ±0,01 con p ≈ 0,05)
@@ -123,9 +126,14 @@ def _context(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions
 
 def _midfield(line: str, group: pd.DataFrame) -> tuple[str, list[list[int]] | None]:
     """Las unidades del bloque de medios: todas las combinaciones de ``MIDFIELD[line]`` titulares ``M`` cuyos integrantes jugaron al menos ``MIN_MINUTES``."""
+    allowed = LINE_FORMATIONS.get(line)
+    if allowed:
+        formation = group["formation"].dropna()
+        if formation.empty or str(formation.iloc[0]).strip() not in allowed:
+            return "formación fuera de " + " y ".join(allowed), None
     block = group[group["position"] == "M"]
     size = MIDFIELD[line]
-    low, high = (4, 4) if line == "cuartetos" else (3, 4)
+    low, high = 3, 4
     if len(block) < low:
         return f"menos de {low} mediocampistas titulares", None
     if len(block) > high:

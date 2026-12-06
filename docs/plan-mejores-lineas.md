@@ -75,6 +75,9 @@ Estado (2026-12-06): **L1 a L4 construidos** (L5, la infografía exportable, sig
 
 Nota de la fase 5 (2026-12-05): el con y sin jugador resultó poco más que azar (41 de 624 jugadores con dirección frente a ~30 esperables sin efecto). Por eso este ranking de líneas debe llevar siempre el contraste con el equipo sin la combinación, el intervalo y la nota de muestra, y no presentarse como «los mejores» sin esa advertencia.
 
+### Ajuste del 2026-12-06 (formaciones)
+Alvaro pidió mostrar los **tríos solo en 4-2-3-1 y 4-3-3** (`LINE_FORMATIONS` en `analysis/lines.py`) y limitar los cuartetos a 4-4-2 y 4-1-4-1; con esa restricción solo quedó 1 cuarteto con 5 partidos juntos y Alvaro pidió **borrar la línea de cuartetos** (API, web, tabla y pruebas; la API responde 422 a `line=cuartetos`). Los equipos-partido con otra formación quedan fuera y se cuentan en la cobertura como «formación fuera de…». Las duplas de medios, centrales y delanteros no cambian.
+
 ### Ajuste del 2026-12-05 (después de ver los datos)
 Alvaro pidió que desde 5 u 8 partidos ya se note una tendencia y que 20 o más partidos no sea «muestra justa». Se cambió así: el **mínimo publicado es 8** en las dos líneas (antes 20 y 15) y la etiqueta **«corta»** (antes «justa») solo aparece con **menos de 15 partidos juntos**, sin depender del mínimo. La página ofrece subir el mínimo (15, 20 o 30).
 

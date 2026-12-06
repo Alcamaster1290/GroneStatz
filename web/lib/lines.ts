@@ -6,13 +6,12 @@ const MINUS = "−";
 
 export type RawSearch = Record<string, string | string[] | undefined>;
 
-export const LINE_KEYS: LineKey[] = ["centrales", "medios", "trios", "cuartetos", "delanteros"];
+export const LINE_KEYS: LineKey[] = ["centrales", "medios", "trios", "delanteros"];
 /** Rótulo de la pastilla de cada línea. */
 export const LINE_LABEL: Record<LineKey, string> = {
   centrales: "Centrales",
   medios: "Medios (duplas)",
   trios: "Tríos de medios",
-  cuartetos: "Cuartetos de medios",
   delanteros: "Delanteros",
 };
 /** Título de la página por línea. */
@@ -20,7 +19,6 @@ export const LINE_TITLE: Record<LineKey, string> = {
   centrales: "Mejores duplas de centrales",
   medios: "Mejores duplas de mediocampistas",
   trios: "Mejores tríos de mediocampistas",
-  cuartetos: "Mejores cuartetos de mediocampistas",
   delanteros: "Mejores duplas de delanteros",
 };
 /** Métrica que ordena cada línea, en palabras. */
@@ -28,7 +26,6 @@ export const METRIC_LABEL: Record<LineKey, string> = {
   centrales: "goles recibidos por partido",
   medios: "puntos por partido",
   trios: "puntos por partido",
-  cuartetos: "puntos por partido",
   delanteros: "goles a favor por partido",
 };
 /** Rótulo corto de la casilla de la métrica en cada fila. */
@@ -36,18 +33,17 @@ export const BOX_LABEL: Record<LineKey, string> = {
   centrales: "goles recibidos por partido",
   medios: "pts por partido",
   trios: "pts por partido",
-  cuartetos: "pts por partido",
   delanteros: "goles a favor por partido",
 };
 /** Jugadores de cada combinación. */
-export const LINE_SIZE: Record<LineKey, number> = { centrales: 2, medios: 2, trios: 3, cuartetos: 4, delanteros: 2 };
+export const LINE_SIZE: Record<LineKey, number> = { centrales: 2, medios: 2, trios: 3, delanteros: 2 };
 /** Mínimo de partidos juntos de cada línea si la API no lo trae. */
-export const DEFAULT_MINIMUM: Record<LineKey, number> = { centrales: 8, medios: 8, trios: 8, cuartetos: 5, delanteros: 8 };
+export const DEFAULT_MINIMUM: Record<LineKey, number> = { centrales: 8, medios: 8, trios: 8, delanteros: 8 };
 
 interface Noun {
   one: string;
   many: string;
-  /** Femenino («dupla») o masculino («trío», «cuarteto»). */
+  /** Femenino («dupla») o masculino («trío»). */
   fem: boolean;
 }
 const DUPLA: Noun = { one: "dupla", many: "duplas", fem: true };
@@ -55,7 +51,6 @@ export const LINE_NOUN: Record<LineKey, Noun> = {
   centrales: DUPLA,
   medios: DUPLA,
   trios: { one: "trío", many: "tríos", fem: false },
-  cuartetos: { one: "cuarteto", many: "cuartetos", fem: false },
   delanteros: DUPLA,
 };
 /** Qué hizo una combinación favorable frente a su equipo sin ella. */
@@ -63,7 +58,6 @@ const FAVORABLE_VERB: Record<LineKey, string> = {
   centrales: "concedieron menos goles",
   medios: "sumaron más puntos",
   trios: "sumaron más puntos",
-  cuartetos: "sumaron más puntos",
   delanteros: "marcaron más goles",
 };
 
@@ -155,14 +149,14 @@ function joinList(parts: string[]): string {
   return `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`;
 }
 
-/** «Galeano & Deneumostier» para una dupla; «A, B y C» para un trío y «A, B, C y D» para un cuarteto. Con otro número de jugadores, `null`. */
+/** «Galeano & Deneumostier» para una dupla; «A, B y C» para un trío. Con otro número de jugadores, `null`. */
 export function comboName(players: Pick<LinePlayer, "name" | "short_name">[]): string | null {
   if (players.length === 2) return `${surname(players[0])} & ${surname(players[1])}`;
-  if (players.length === 3 || players.length === 4) return joinList(players.map(surname));
+  if (players.length === 3) return joinList(players.map(surname));
   return null;
 }
 
-/** Solo las filas con el número de jugadores de la línea (2, 3 o 4). */
+/** Solo las filas con el número de jugadores de la línea (2 o 3). */
 export function comboRows(rows: LineRow[], line: LineKey): LineRow[] {
   return rows.filter((item) => item.players.length === LINE_SIZE[line]);
 }

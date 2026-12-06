@@ -79,14 +79,15 @@ def test_season_filter_minimum_and_limit(client: TestClient) -> None:
 
 def test_the_response_carries_the_minimums_and_what_was_left_out(client: TestClient) -> None:
     body = client.get("/v1/lines", params={"line": "centrales"}).json()
-    assert body["minimums"] == {"centrales": 8, "medios": 8, "trios": 8, "cuartetos": 5, "delanteros": 8}
+    assert body["minimums"] == {"centrales": 8, "medios": 8, "trios": 8, "delanteros": 8}
     assert {item["reason"]: item["team_matches"] for item in body["coverage"]} == {"entra": 2299, "formacion_3_atras": 450}
     assert "asociación" in body["note"].lower()
 
 
 def test_invalid_input_and_empty_results(client: TestClient) -> None:
-    assert client.get("/v1/lines", params={"line": "medios"}).status_code == 200  # medios (duplas), trios y cuartetos se publican desde el 2026-12-05
-    assert client.get("/v1/lines", params={"line": "trios"}).status_code == 200 and client.get("/v1/lines", params={"line": "cuartetos"}).status_code == 200
+    assert client.get("/v1/lines", params={"line": "medios"}).status_code == 200  # medios (duplas) y trios se publican desde el 2026-12-05
+    assert client.get("/v1/lines", params={"line": "trios"}).status_code == 200
+    assert client.get("/v1/lines", params={"line": "cuartetos"}).status_code == 422  # se retiró el 2026-12-06: con 4-4-2 y 4-1-4-1 solo quedaba 1 combinación
     assert client.get("/v1/lines", params={"line": "porteros"}).status_code == 422
     assert client.get("/v1/lines").status_code == 422
     assert client.get("/v1/lines", params={"line": "centrales", "season": 1999}).status_code == 404

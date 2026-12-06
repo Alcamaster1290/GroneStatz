@@ -39,7 +39,6 @@ class PublishedLine(str, Enum):
     centrales = "centrales"  # dupla de centrales con 4 atrás
     medios = "medios"  # dupla de mediocampistas dentro de un mediocampo de 3 o 4 titulares M
     trios = "trios"  # trío de mediocampistas dentro de ese bloque
-    cuartetos = "cuartetos"  # los 4 mediocampistas de un bloque de 4
     delanteros = "delanteros"  # dupla con exactamente 2 delanteros titulares
 
 

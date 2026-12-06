@@ -162,19 +162,15 @@ def test_medio_con_menos_de_45_minutos_solo_saca_sus_unidades():
     assert _coverage(coverage, "trios", "integrante con menos de 45 min", season=2024) == 1
 
 
-def test_cuarteto_solo_con_exactamente_cuatro_medios():
-    frames = _frames([
-        {"season": 2024, "match_id": 1, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(mids=(11, 5, 6, 7))},
-        {"season": 2024, "match_id": 2, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(mids=(5, 6, 7))},
-        {"season": 2024, "match_id": 3, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(mids=(5, 6, 7, 11, 12))},
-        {"season": 2024, "match_id": 4, "team_id": 10, "gf": 1, "ga": 0, "starters": _lineup(mids=(5, 6, 7, 11), minutes={11: 40})},
-    ])
-    units, coverage = lines.line_units(**frames, line="cuartetos")
-    assert units["player_ids"].tolist() == ["5,6,7,11"]
-    assert units["match_id"].tolist() == [1]
-    assert _coverage(coverage, "cuartetos", "menos de 4 mediocampistas titulares", season=2024) == 1
-    assert _coverage(coverage, "cuartetos", "5 o más mediocampistas titulares", season=2024) == 1
-    assert _coverage(coverage, "cuartetos", "integrante con menos de 45 min", season=2024) == 1
+def test_trios_solo_en_4_2_3_1_y_4_3_3():
+    mids = _lineup(mids=(5, 6, 7))
+    frames = _frames([{"season": 2024, "match_id": i + 1, "team_id": 10, "formation": formation, "gf": 1, "ga": 0, "starters": mids}
+                      for i, formation in enumerate(["4-2-3-1", "4-3-3", "4-4-2", "3-5-2", "4-1-4-1"])])
+    trios, coverage = lines.line_units(**frames, line="trios")
+    assert sorted(trios["match_id"]) == [1, 2]
+    assert _coverage(coverage, "trios", "formación fuera de 4-2-3-1 y 4-3-3", season=2024) == 3
+    pairs, _ = lines.line_units(**frames, line="medios")  # las duplas de medios no se limitan por formación
+    assert set(pairs["match_id"]) == {1, 2, 3, 4, 5}
 
 
 def test_contraste_de_una_dupla_de_medios():
@@ -222,7 +218,7 @@ def test_partido_administrativo_no_entra():
 
 
 def test_minimos_por_linea():
-    assert lines.MIN_MATCHES == {"centrales": 8, "medios": 8, "trios": 8, "cuartetos": 5, "delanteros": 8}  # Alvaro (2026-12-05): desde 8 partidos ya se nota una tendencia; la fiabilidad la dicen el IC y la etiqueta «corta», no el mínimo
+    assert lines.MIN_MATCHES == {"centrales": 8, "medios": 8, "trios": 8, "delanteros": 8}  # Alvaro (2026-12-05): desde 8 partidos ya se nota una tendencia; la fiabilidad la dicen el IC y la etiqueta «corta», no el mínimo
     frames = _frames(_series(10, 2024, 1, [1] * 7) + _series(20, 2024, 100, [1] * 8, centrals=(31, 32), offset=1))
     table = lines.rank_lines(**frames, line="centrales", season=None, n_boot=50)
     assert table["player_ids"].tolist() == ["31,32"]
@@ -355,7 +351,7 @@ def test_build_lines_columnas_estables_y_cobertura():
     frames = _frames(_series(10, 2023, 1, [1] * 20) + _series(10, 2024, 100, [0, 1] * 8))
     table, coverage = lines.build_lines(**frames, min_matches={line: 10 for line in lines.LINES}, n_boot=50, lines=lines.LINES)
     assert list(table.columns) == lines.COLUMNS
-    assert set(table["line"]) == {"centrales", "medios", "trios", "delanteros"}  # sin cuartetos: la alineación tiene 3 medios
+    assert set(table["line"]) == {"centrales", "medios", "trios", "delanteros"}  
     assert set(table["season"]) == {2023, 2024, lines.CAREER}
     career = table[(table["season"] == lines.CAREER) & (table["line"] == "centrales")]
     assert career["matches"].tolist() == [36]
@@ -367,10 +363,10 @@ def test_build_lines_columnas_estables_y_cobertura():
 
 
 def test_lineas_publicadas_incluyen_el_mediocampo():
-    assert lines.LINES == ("centrales", "medios", "trios", "cuartetos", "delanteros")
+    assert lines.LINES == ("centrales", "medios", "trios", "delanteros")
     assert lines.PUBLISHED_LINES == lines.LINES
     assert {line: lines.METRIC[line][0] for line in lines.LINES} == {
-        "centrales": "ga_pg", "medios": "points_pg", "trios": "points_pg", "cuartetos": "points_pg", "delanteros": "gf_pg"}
+        "centrales": "ga_pg", "medios": "points_pg", "trios": "points_pg", "delanteros": "gf_pg"}
     frames = _frames(_series(10, 2024, 1, [1] * 20, centrals=(1, 2)))
     table, coverage = lines.build_lines(**frames, n_boot=50)
     assert set(coverage["line"]) == set(lines.LINES)
@@ -378,7 +374,7 @@ def test_lineas_publicadas_incluyen_el_mediocampo():
 
 
 def test_el_intervalo_de_centrales_y_delanteros_no_cambia_al_agregar_lineas():
-    # la semilla de cada combinación usa un índice fijo por línea, no la posición en ``LINES``: agregar medios, tríos y cuartetos no mueve los IC publicados
+    # la semilla de cada combinación usa un índice fijo por línea, no la posición en ``LINES``: agregar medios y tríos no mueve los IC publicados
     assert lines.LINE_SEED["centrales"] == 0 and lines.LINE_SEED["delanteros"] == 2
 
 

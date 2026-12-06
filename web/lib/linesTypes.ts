@@ -1,10 +1,10 @@
 /** Tipos de `GET /v1/lines`: ranking de combinaciones de un mismo equipo (L3 de `docs/plan-mejores-lineas.md`).
  * centrales = dupla de centrales con 4 atrás; medios = dupla dentro de un mediocampo de 3 o 4 titulares; trios = trío dentro de ese bloque;
- * cuartetos = los 4 mediocampistas de un bloque de 4; delanteros = dupla con exactamente 2 delanteros. */
+ * delanteros = dupla con exactamente 2 delanteros. */
 
-export type LineKey = "centrales" | "medios" | "trios" | "cuartetos" | "delanteros";
+export type LineKey = "centrales" | "medios" | "trios" | "delanteros";
 
-/** Métrica que ordena: goles recibidos (centrales), puntos (medios, tríos, cuartetos) o goles a favor (delanteros), por partido. */
+/** Métrica que ordena: goles recibidos (centrales), puntos (medios, tríos) o goles a favor (delanteros), por partido. */
 export type LineMetric = "ga_pg" | "gf_pg" | "points_pg";
 
 export interface LinePlayer {

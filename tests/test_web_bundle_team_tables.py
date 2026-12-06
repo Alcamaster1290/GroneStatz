@@ -85,7 +85,7 @@ def test_the_release_has_the_line_tables_with_the_contract_columns_and_only_publ
     combos, coverage = pd.read_parquet(release / "line_combos.parquet"), pd.read_parquet(release / "line_coverage.parquet")
     assert list(combos.columns) == list(TABLES["line_combos"].columns) and list(coverage.columns) == list(TABLES["line_coverage"].columns)
     assert not combos.duplicated(["season", "line", "team_id", "player_ids"]).any()
-    published = {"centrales", "medios", "trios", "cuartetos", "delanteros"}
+    published = {"centrales", "medios", "trios", "delanteros"}
     assert set(combos["line"]) <= published and set(coverage["line"]) <= published
     summary = pd.read_parquet(release / "line_summary.parquet")
     assert list(summary.columns) == list(TABLES["line_summary"].columns) and not summary.duplicated(["season", "line"]).any()

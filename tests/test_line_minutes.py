@@ -167,10 +167,10 @@ def test_el_off_es_el_complemento_exacto_y_los_partidos_sin_entran_enteros():
     assert row["off_gf"] == 3 + 2 and row["off_ga"] == 2
 
 
-def test_cuarteto_por_minutos():
-    mids = (5, 6, 7, 11)
-    frames = _frames([_match(i, mids=mids, out={11: 70}, goals=[(75, None, RIVAL)]) for i in range(1, 4)])
-    row = _row(frames, line="cuartetos", ids="5,6,7,11")
+def test_trio_por_minutos():
+    mids = (5, 6, 7)
+    frames = _frames([_match(i, mids=mids, out={7: 70}, goals=[(75, None, RIVAL)]) for i in range(1, 4)])
+    row = _row(frames, line="trios", ids="5,6,7")
     assert row["matches"] == 3 and row["minutes_together"] == pytest.approx(210.0)
     assert row["on_ga"] == 0 and row["off_ga"] == 3
 

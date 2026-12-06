@@ -33,7 +33,7 @@ from gronestats.analysis.lines import COLUMNS as LINE_COLUMNS, SUMMARY_COLUMNS a
 # 1.16.0: player_percentiles gana ``rank`` (puesto del jugador en su grupo, 1 = el mejor) y ``mean`` (media de la métrica en ese grupo). Cambios compatibles: solo añaden.
 # 1.17.0: se añade match_stretches (tramos entre cambios y rojas de cada equipo en cada partido, con su impulso relativo y si cumplen las reglas de validez). Cambios compatibles: solo añaden.
 # 1.18.0: se añaden line_combos (las mejores duplas de centrales y duplas de delanteros: partidos juntos como titulares, la métrica que ordena con su intervalo, el contraste con el equipo sin ellos y el puesto encogido) y line_coverage (qué partidos entran y cuáles quedan fuera por línea). ``season`` 0 es la carrera. Cambios compatibles: solo añaden.
-# 1.19.0: line_combos gana la evidencia graduada (z, p_better) y el contraste por minutos en cancha (on_*/off_*, diferencias por 90 con su intervalo), las líneas medios (duplas), trios y cuartetos, y se añade line_summary (el resultado agregado de cada línea y alcance). Cambios compatibles: solo añaden.
+# 1.19.0: line_combos gana la evidencia graduada (z, p_better) y el contraste por minutos en cancha (on_*/off_*, diferencias por 90 con su intervalo), las líneas medios (duplas) y trios, y se añade line_summary (el resultado agregado de cada línea y alcance). Cambios compatibles: solo añaden.
 SCHEMA_VERSION = "1.19.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 

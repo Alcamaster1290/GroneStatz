@@ -648,7 +648,7 @@ def team_compare_seasons(release: Release, team_id: int, target: list[int], refe
     return {"release_id": release.release_id, "team": team, **_plain(body), "markdown": render_markdown(result)}
 
 
-LINES_METRIC = {"centrales": ("ga_pg", True), "medios": ("points_pg", False), "trios": ("points_pg", False), "cuartetos": ("points_pg", False), "delanteros": ("gf_pg", False)}  # (columna que ordena, menos es mejor)
+LINES_METRIC = {"centrales": ("ga_pg", True), "medios": ("points_pg", False), "trios": ("points_pg", False), "delanteros": ("gf_pg", False)}  # (columna que ordena, menos es mejor)
 LINES_NOTE = (
     "Asociación, no causa: la cifra es la del equipo cuando esa combinación empezó el partido, no el aporte de los jugadores. Se compara con el mismo equipo en los partidos sin ella; "
     "si el intervalo de esa diferencia cruza el cero, la combinación no se distingue de su equipo sin ella. «Corta» marca menos de 15 partidos juntos: con pocos partidos la tendencia se nota pero su intervalo es ancho. "
@@ -658,7 +658,7 @@ LINES_NOTE = (
 
 
 def lines_ranking(release: Release, line: str, season: int, min_matches: int | None, limit: int) -> dict[str, Any]:
-    """Las mejores combinaciones de una línea (duplas de centrales, duplas y tríos de medios, cuartetos de medios o duplas de delanteros) por la métrica que ordena, con su intervalo y el contraste con el equipo sin ellas (``line_combos``).
+    """Las mejores combinaciones de una línea (duplas de centrales, duplas y tríos de medios o duplas de delanteros) por la métrica que ordena, con su intervalo y el contraste con el equipo sin ellas (``line_combos``).
 
     ``season`` 0 es toda la carrera 2022-2026. ``min_matches`` solo puede subir el mínimo: el release ya solo publica las que lo cumplen."""
     from gronestats.analysis.lines import MIN_MATCHES, PUBLISHED_LINES
