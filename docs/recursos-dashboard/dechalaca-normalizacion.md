@@ -78,3 +78,9 @@ Aviso: 10 titulares; cambios cuyas entradas y salidas no cuadran; dorsal repetid
 - **Pendientes:** los pares en duda se guardan en `dechalaca_alias_jugadores_pendientes.csv`, ordenados por impacto; no se pierden entre rondas.
 - **Un alias vale para todas las grafías del club en cada liga** (en Liga 3 «Melgar» es alias de «FBC Melgar B»): por eso una fila de Melgar también actúa en su reserva. `tests/test_dechalaca_alias_chains.py` busca cadenas después de aplicar los alias de club de cada liga.
 
+
+## Ronda 6 (2026-12-06): dudas de identidad resueltas con SofaScore y borrado por minutos
+
+- **Con SofaScore (solo Liga 1, 2022-2026, partidos cruzados por fecha y alineación):** el dorsal de cada variante en cada partido apunta a un id de SofaScore. Si las dos variantes apuntan al mismo id (≥ 90 % de los cruces, ≥ 3 cruces en total y apellido igual o casi igual) se agrega el alias; 8 filas nuevas en `dechalaca_alias_jugadores.csv` (Castillo, Toledo, Salinas, Da Silva, De la Cruz, Rasmussen, Sosa, Villalta) y 6 alias antiguos reapuntados para no formar cadenas. Guzmán Piero y Guzmán Williams quedan como **distintos** (cada uno apunta a un id propio). Liga 2, Liga 3 y 2020-2021 de Liga 1 no tienen SofaScore local: no se pudo comparar.
+- **Borrado:** `dechalaca_jugadores_excluidos.csv` (`liga,club,jugador,minutos,motivo`) lista a los jugadores en duda sin resolver con menos de 90 minutos en total en la liga; `build_parquets` los quita de las alineaciones antes de unir variantes (`drop_excluded_players`). Se exceptúan los que tienen goles o tarjetas (borrarlos dejaría un gol o tarjeta sin jugador). Para deshacer un borrado: quitar la fila y repetir `reparse`.
+- Lo que sigue en duda está en `dechalaca_alias_jugadores_pendientes.csv`: pares con las dos variantes sobre 90 minutos o con una protegida por goles o tarjetas.
