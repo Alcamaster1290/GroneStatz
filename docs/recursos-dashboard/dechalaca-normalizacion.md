@@ -71,3 +71,10 @@ Aviso: 10 titulares; cambios cuyas entradas y salidas no cuadran; dorsal repetid
 - Los índices paginan de a 50 partidos y solo se leía la primera página (ver `dechalaca-catalogo.md`).
 - 16 pares de grafías del mismo jugador; 5 se resolvieron con alias y queda 1 por revisar (Mesías, dorsales 12 y 1).
 - El dorsal no es único dentro de un equipo (un 18 repetido en la fuente): solo avisa.
+
+## Alias de jugador: candidatos y reglas (2026-12-06)
+- **Generador de candidatos:** `gronestats/scrapers/dechalaca/alias_candidates.py` lista los pares que quedan sin resolver (el generador anterior, `alias_proposals`, solo lee `players_review.csv` y pide un parecido de 0,88). Un par es candidato si es del mismo club y liga, comparten al menos una palabra o un parecido de 0,88, tienen el mismo dorsal en alguna temporada común y nunca juegan el mismo partido del club.
+- **Clasificación:** A (mismo jugador) exige dorsal compatible en cada temporada común, una variante ortográfica del nombre (letras contiguas cambiadas, letra repetida, grafía fonética, letra interna de más o de menos, hipocorístico de una tabla corta, dos palabras escritas juntas) o un subconjunto exacto del nombre largo, y el veto de SofaScore en Liga 1 (ids distintos u homónimos). B (distinto jugador) es coincidir en un partido o tener dorsales distintos y estables. C (duda) es todo lo demás: **no se aplica**.
+- **Pendientes:** los pares en duda se guardan en `dechalaca_alias_jugadores_pendientes.csv`, ordenados por impacto; no se pierden entre rondas.
+- **Un alias vale para todas las grafías del club en cada liga** (en Liga 3 «Melgar» es alias de «FBC Melgar B»): por eso una fila de Melgar también actúa en su reserva. `tests/test_dechalaca_alias_chains.py` busca cadenas después de aplicar los alias de club de cada liga.
+
