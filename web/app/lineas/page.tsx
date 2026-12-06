@@ -129,8 +129,9 @@ export default async function LineasPage({ searchParams }: { searchParams: RawSe
           mejor). Mínimo: {mins("centrales")} partidos juntos.
         </p>
         <p>
-          Medios, tríos y cuartetos: solo partidos en que el equipo empezó con un bloque de 3 o 4 mediocampistas titulares; con 5 o más, o con menos de 3, el partido queda fuera, porque ahí la
-          fuente mezcla en el mediocampo a extremos y mediapuntas. Las duplas y los tríos se forman dentro de ese bloque (un bloque de 4 da 6 duplas y 4 tríos; uno de 3, 3 duplas y 1 trío). Los
+          Medios, tríos y cuartetos: solo partidos en que el equipo empezó con 3 o 4 titulares que la fuente etiqueta como mediocampistas («M»); con 5 o más, o con menos de 3, el partido queda fuera.
+          Ojo: esa etiqueta incluye mediapuntas y carrileros, no solo volantes centrales. Medido en 2022-2026, casi la mitad de los cuartetos son 4-2-3-1 (dos pivotes y mediapuntas) y solo alrededor
+          de uno de cada seis es 4-4-2: un «cuarteto» es «los 4 M titulares», no una línea de cuatro volantes. Las duplas y los tríos se forman dentro de ese bloque (un bloque de 4 da 6 duplas y 4 tríos; uno de 3, 3 duplas y 1 trío). Los
           cuartetos son el bloque completo de 4, así que solo cuentan los partidos con exactamente 4 mediocampistas; como el mismo cuarteto se repite poco, su mínimo es más bajo ({mins("cuartetos")}{" "}
           partidos, frente a {mins("medios")} de las duplas y {mins("trios")} de los tríos). Se ordenan por puntos por partido (más es mejor), que junta ataque y defensa.
         </p>
@@ -139,7 +140,9 @@ export default async function LineasPage({ searchParams }: { searchParams: RawSe
         </p>
         <p>
           El intervalo (IC 95 %) sale de remuestrear los partidos. El puesto se asigna por el valor encogido hacia la media de la liga, así que una combinación con menos partidos puede quedar
-          detrás de otra con una cifra cruda peor.
+          detrás de otra con una cifra cruda peor. Aun así el puesto es inestable: al remuestrear los partidos, el n.º 1 sigue siéndolo solo entre una cuarta parte y la mitad de las veces; lee el intervalo
+          y la tendencia, no solo el puesto. La «tendencia» es la fracción de remuestreos en que la combinación sale mejor que su equipo sin ella, no una probabilidad: por puro azar, 1 de cada 5
+          llega al 80 %, así que una fila con tendencia favorable puede ser casualidad; lo que sí dice algo es el resultado «En conjunto».
         </p>
         <p>
           «Sin ellos» es la misma cifra del equipo en los partidos del alcance en que la combinación no empezó junta. Se distingue cuando el intervalo de la diferencia no cruza el cero. La

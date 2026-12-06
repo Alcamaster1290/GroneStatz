@@ -71,7 +71,7 @@ Orden y reparto: L1 solo (es la regla de negocio), L2 y L3 en un agente, L4 en o
 3. **Delanteros:** dupla con mínimo 15 y **sin tríos** (ninguno llega a 15 partidos); se reabre si hay más temporadas.
 4. **Alcance temporal:** ambos, por temporada y por toda la carrera 2022-2026, con la carrera por defecto porque es la única que alcanza los mínimos.
 
-Estado: **sin construir** (L1 a L5 siguen pendientes). Lo que ya existe y se reutiliza: `team_match` para el resultado del equipo, `player_stints` para los titulares, `analysis/stretches.on_off` para el contraste con y sin, y `average_positions` para reconocer a los centrales (regla A del §3).
+Estado (2026-12-06): **L1 a L4 construidos** (L5, la infografía exportable, sigue pendiente). Lo que ya existe y se reutiliza: `team_match` para el resultado del equipo, `player_stints` para los titulares, `analysis/stretches.on_off` para el contraste con y sin, y `average_positions` para reconocer a los centrales (regla A del §3).
 
 Nota de la fase 5 (2026-12-05): el con y sin jugador resultó poco más que azar (41 de 624 jugadores con dirección frente a ~30 esperables sin efecto). Por eso este ranking de líneas debe llevar siempre el contraste con el equipo sin la combinación, el intervalo y la nota de muestra, y no presentarse como «los mejores» sin esa advertencia.
 

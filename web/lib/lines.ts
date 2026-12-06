@@ -69,7 +69,7 @@ const FAVORABLE_VERB: Record<LineKey, string> = {
 
 /** Por debajo de estos partidos sin la combinación, el contraste con el equipo se marca como corto. */
 export const FEW_WITHOUT = 10;
-/** Umbrales de la evidencia graduada de cada fila (probabilidad de ser mejor que su equipo sin ellos). */
+/** Umbrales de la evidencia graduada de cada fila (fracción de remuestreos en que sale mejor que su equipo sin ellos). */
 export const TREND_HIGH = 0.8;
 export const TREND_LOW = 0.2;
 /** Con menos combinaciones comparadas, el resultado agregado no permite concluir. */
@@ -96,7 +96,7 @@ function isNum(value: number | null | undefined): value is number {
 
 /** Filtros de la URL (`?linea=&season=&min=`). Lo que no es una línea publicada, una temporada que existe o un mínimo que se ofrece cae al valor por omisión: centrales, la carrera y el mínimo de la línea. */
 export function parseLinesView(search: RawSearch, seasons: number[]): LinesView {
-  const asked = first(search.linea).toLowerCase();
+  const asked = (first(search.linea) || first(search.line)).toLowerCase(); // `linea` manda; `line` es un alias por si se escribe en inglés
   const line = (LINE_KEYS as string[]).includes(asked) ? (asked as LineKey) : "centrales";
   const raw = first(search.season).trim();
   const value = /^\d+$/.test(raw) ? Number(raw) : 0;
@@ -229,14 +229,22 @@ function probabilityText(p: number): string {
   return pct(p, 0);
 }
 
+/** «el 91 % de los remuestreos», «más del 99 % de los remuestreos»: la fracción de remuestreos (bootstrap) en que la combinación sale mejor; NO es la probabilidad de que lo sea. */
+function resamplesText(p: number): string {
+  if (p >= 0.995) return "más del 99 % de los remuestreos";
+  if (p < 0.005) return "menos del 1 % de los remuestreos";
+  return `el ${pct(p, 0)} de los remuestreos`;
+}
+
 /** Evidencia graduada de la fila desde `p_better` (el sentido ya viene resuelto por línea): tendencia favorable desde 0,80, desfavorable hasta 0,20 y sin tendencia clara entre medias. Sin probabilidad, `null`. */
 export function evidenceTag(item: LineRow): RowTag | null {
   const p = item.p_better;
   if (!isNum(p)) return null;
-  const detail = `(${probabilityText(p)} de probabilidad de ser mejor que su equipo sin ellos)`;
-  if (p >= TREND_HIGH) return { key: "tendencia-favorable", text: `tendencia favorable ${detail}`, tone: "win" };
-  if (p <= TREND_LOW) return { key: "tendencia-desfavorable", text: `tendencia desfavorable ${detail}`, tone: "loss" };
-  return { key: "sin-tendencia", text: `sin tendencia clara ${detail}`, tone: "neutral" };
+  const detail = `sale mejor que su equipo sin ellos en ${resamplesText(p)}`;
+  // el bootstrap está calibrado como un p-valor de una cola: sin ningún efecto real, 1 de cada 5 combinaciones llega al 80 %, así que no es «la probabilidad de ser mejor»
+  if (p >= TREND_HIGH) return { key: "tendencia-favorable", text: `tendencia favorable (${detail}; por azar, 1 de cada 5 llega al 80 %)`, tone: "win" };
+  if (p <= TREND_LOW) return { key: "tendencia-desfavorable", text: `tendencia desfavorable (${detail})`, tone: "loss" };
+  return { key: "sin-tendencia", text: `sin tendencia clara (${detail})`, tone: "neutral" };
 }
 
 /** Etiquetas de texto de la fila (no dependen del color): si se distingue de su equipo sin ellos (IC95), su tendencia, si la muestra es corta y si el «sin ellos» es corto. */
@@ -273,7 +281,7 @@ export function minutesText(item: LineRow): string | null {
   const cards: string[] = [];
   if (isNum(item.on_yellows_own)) cards.push(count(Math.round(item.on_yellows_own), "amarilla", "amarillas"));
   if (isNum(item.on_reds_own)) cards.push(count(Math.round(item.on_reds_own), "roja", "rojas"));
-  if (cards.length) parts.push(`tarjetas: ${joinList(cards)} propias`);
+  if (cards.length) parts.push(`tarjetas del equipo: ${joinList(cards)}`);
   return parts.join(" · ");
 }
 
@@ -334,11 +342,11 @@ export function summaryTexts(summary: LineSummary | null | undefined, line: Line
     const threshold = share(TREND_HIGH);
     const head =
       k === 1
-        ? `1 ${noun.one} (${share(summary.share_trend_favorable)}) tiene una probabilidad de ser mejor que su equipo sin ${it}`
+        ? `1 ${noun.one} (${share(summary.share_trend_favorable)}) sale mejor que su equipo sin ${it}`
         : k === 0
-          ? `${noun.fem ? "Ninguna" : "Ningún"} ${noun.one} tiene una probabilidad de ser mejor que su equipo sin ${it}`
-          : `${k} ${noun.many} (${share(summary.share_trend_favorable)}) tienen una probabilidad de ser mejores que su equipo sin ${them}`;
-    trend = `${head} de al menos ${threshold}; por puro azar se esperaría alrededor del ${chance}.`;
+          ? `${noun.fem ? "Ninguna" : "Ningún"} ${noun.one} sale mejor que su equipo sin ${it}`
+          : `${k} ${noun.many} (${share(summary.share_trend_favorable)}) salen mejores que su equipo sin ${them}`;
+    trend = `${head} en al menos el ${threshold} de los remuestreos; por puro azar se esperaría alrededor del ${chance}.`;
     const against = summary.n_trend_unfavorable;
     if (isNum(against)) trend += ` En sentido contrario (${share(TREND_LOW)} o menos) ${against === 0 ? `no hay ${noun.fem ? "ninguna" : "ninguno"}` : `hay ${against}`}.`;
   }

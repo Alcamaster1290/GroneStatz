@@ -124,6 +124,14 @@ describe("parseLinesView", () => {
   });
 });
 
+describe("alias ?line=", () => {
+  it("acepta `line` además de `linea` (y `linea` manda)", () => {
+    expect(parseLinesView({ line: "medios" }, SEASONS).line).toBe("medios");
+    expect(parseLinesView({ line: "medios", linea: "trios" }, SEASONS).line).toBe("trios");
+    expect(parseLinesView({ line: "basura" }, SEASONS).line).toBe("centrales");
+  });
+});
+
 describe("linesParams", () => {
   it("omite los valores por omisión", () => {
     expect(linesParams({ line: "centrales", season: 0, min: null })).toEqual({ linea: undefined, season: undefined, min: undefined });
@@ -259,21 +267,21 @@ describe("contrastText", () => {
 
 describe("evidenceTag", () => {
   it("tendencia favorable desde 0,80", () => {
-    expect(evidenceTag(row({ p_better: 0.909 }))).toEqual({ key: "tendencia-favorable", text: "tendencia favorable (91 % de probabilidad de ser mejor que su equipo sin ellos)", tone: "win" });
+    expect(evidenceTag(row({ p_better: 0.909 }))).toEqual({ key: "tendencia-favorable", text: "tendencia favorable (sale mejor que su equipo sin ellos en el 91 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)", tone: "win" });
     expect(evidenceTag(row({ p_better: 0.8 }))?.key).toBe("tendencia-favorable");
   });
   it("tendencia desfavorable hasta 0,20", () => {
-    expect(evidenceTag(row({ p_better: 0.2 }))).toEqual({ key: "tendencia-desfavorable", text: "tendencia desfavorable (20 % de probabilidad de ser mejor que su equipo sin ellos)", tone: "loss" });
+    expect(evidenceTag(row({ p_better: 0.2 }))).toEqual({ key: "tendencia-desfavorable", text: "tendencia desfavorable (sale mejor que su equipo sin ellos en el 20 % de los remuestreos)", tone: "loss" });
     expect(evidenceTag(row({ p_better: 0.05 }))?.key).toBe("tendencia-desfavorable");
   });
   it("entre medias, sin tendencia clara", () => {
-    expect(evidenceTag(row({ p_better: 0.799 }))).toEqual({ key: "sin-tendencia", text: "sin tendencia clara (80 % de probabilidad de ser mejor que su equipo sin ellos)", tone: "neutral" });
+    expect(evidenceTag(row({ p_better: 0.799 }))).toEqual({ key: "sin-tendencia", text: "sin tendencia clara (sale mejor que su equipo sin ellos en el 80 % de los remuestreos)", tone: "neutral" });
     expect(evidenceTag(row({ p_better: 0.21 }))?.key).toBe("sin-tendencia");
   });
   it("los extremos no se redondean a 100 % ni a 0 %", () => {
-    expect(evidenceTag(row({ p_better: 0.999 }))?.text).toBe("tendencia favorable (más de 99 % de probabilidad de ser mejor que su equipo sin ellos)");
-    expect(evidenceTag(row({ p_better: 1 }))?.text).toBe("tendencia favorable (más de 99 % de probabilidad de ser mejor que su equipo sin ellos)");
-    expect(evidenceTag(row({ p_better: 0.001 }))?.text).toBe("tendencia desfavorable (menos de 1 % de probabilidad de ser mejor que su equipo sin ellos)");
+    expect(evidenceTag(row({ p_better: 0.999 }))?.text).toBe("tendencia favorable (sale mejor que su equipo sin ellos en más del 99 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)");
+    expect(evidenceTag(row({ p_better: 1 }))?.text).toBe("tendencia favorable (sale mejor que su equipo sin ellos en más del 99 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)");
+    expect(evidenceTag(row({ p_better: 0.001 }))?.text).toBe("tendencia desfavorable (sale mejor que su equipo sin ellos en menos del 1 % de los remuestreos)");
   });
   it("sin probabilidad, sin etiqueta", () => {
     expect(evidenceTag(row({ p_better: null }))).toBeNull();
@@ -284,7 +292,7 @@ describe("evidenceTag", () => {
 
 describe("rowTags", () => {
   it("tendencia y muestra corta; ya no dice «no se distingue»", () => {
-    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["tendencia favorable (91 % de probabilidad de ser mejor que su equipo sin ellos)", "muestra corta"]);
+    expect(rowTags(row()).map((tag) => tag.text)).toEqual(["tendencia favorable (sale mejor que su equipo sin ellos en el 91 % de los remuestreos; por azar, 1 de cada 5 llega al 80 %)", "muestra corta"]);
   });
   it("se distingue, con su tendencia, y muestra suficiente", () => {
     expect(rowTags(row({ distinguishable: true, sample: "suficiente", p_better: 0.99 })).map((tag) => tag.key)).toEqual(["distingue", "tendencia-favorable"]);
@@ -294,7 +302,7 @@ describe("rowTags", () => {
     expect(rowTags(row({ without_value: null, n_without: 0, sample: "suficiente", p_better: 0.9 })).map((tag) => tag.key)).toEqual(["sin-contraste"]);
   });
   it("pocos partidos sin ellos se marca", () => {
-    expect(rowTags(row({ n_without: 6, sample: "suficiente", p_better: 0.5 })).map((tag) => tag.text)).toEqual(["sin tendencia clara (50 % de probabilidad de ser mejor que su equipo sin ellos)", "solo 6 partidos sin ellos"]);
+    expect(rowTags(row({ n_without: 6, sample: "suficiente", p_better: 0.5 })).map((tag) => tag.text)).toEqual(["sin tendencia clara (sale mejor que su equipo sin ellos en el 50 % de los remuestreos)", "solo 6 partidos sin ellos"]);
     expect(rowTags(row({ n_without: 1, sample: "suficiente" })).map((tag) => tag.text)).toContain("solo 1 partido sin ellos");
   });
   it("sin probabilidad, solo lo demás", () => {
@@ -305,13 +313,13 @@ describe("rowTags", () => {
 describe("minutesText", () => {
   it("minutos juntos, xGD por 90 con y sin ellos, diferencia con IC, goles y tarjetas", () => {
     expect(minutesText(row())).toBe(
-      "Juntos 1.130 min · xGD/90 +0,92 con ellos, +0,57 sin ellos (diferencia +0,35, IC −0,37 a +1,19) · goles a favor 24 y en contra 4 en esos minutos · tarjetas: 24 amarillas y 2 rojas propias",
+      "Juntos 1.130 min · xGD/90 +0,92 con ellos, +0,57 sin ellos (diferencia +0,35, IC −0,37 a +1,19) · goles a favor 24 y en contra 4 en esos minutos · tarjetas del equipo: 24 amarillas y 2 rojas",
     );
   });
   it("redondea los minutos, miles con punto, signos y singulares", () => {
     expect(
       minutesText(row({ minutes_together: 3663.5, on_xgd90: 0.12, off_xgd90: -0.05, diff_xgd90: 0.17, diff_xgd90_low: -0.03, diff_xgd90_high: 0.38, on_gf: 48, on_ga: 47, on_yellows_own: 1, on_reds_own: 1 })),
-    ).toBe("Juntos 3.664 min · xGD/90 +0,12 con ellos, −0,05 sin ellos (diferencia +0,17, IC −0,03 a +0,38) · goles a favor 48 y en contra 47 en esos minutos · tarjetas: 1 amarilla y 1 roja propias");
+    ).toBe("Juntos 3.664 min · xGD/90 +0,12 con ellos, −0,05 sin ellos (diferencia +0,17, IC −0,03 a +0,38) · goles a favor 48 y en contra 47 en esos minutos · tarjetas del equipo: 1 amarilla y 1 roja");
   });
   it("sin IC, solo la diferencia; sin goles o tarjetas, se omiten", () => {
     expect(minutesText(row({ diff_xgd90_low: null, diff_xgd90_high: null, on_gf: null, on_ga: null, on_yellows_own: null, on_reds_own: null }))).toBe(
@@ -319,7 +327,7 @@ describe("minutesText", () => {
     );
   });
   it("cero tarjetas es un dato y se dice", () => {
-    expect(minutesText(row({ on_yellows_own: 3, on_reds_own: 0 }))).toContain("tarjetas: 3 amarillas y 0 rojas propias");
+    expect(minutesText(row({ on_yellows_own: 3, on_reds_own: 0 }))).toContain("tarjetas del equipo: 3 amarillas y 0 rojas");
   });
   it("sin minutes_ok, sin minutos o sin xGD, nada (nunca un 0)", () => {
     expect(minutesText(row({ minutes_ok: false }))).toBeNull();
@@ -454,7 +462,7 @@ describe("summaryTexts", () => {
       favorable:
         "De 79 duplas con al menos 8 partidos juntos, el 67 % concedieron menos goles que su equipo sin ellas; sin ningún efecto serían alrededor del 50 % (prueba binomial: p = 0,002).",
       trend:
-        "24 duplas (30 %) tienen una probabilidad de ser mejores que su equipo sin ellas de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 9.",
+        "24 duplas (30 %) salen mejores que su equipo sin ellas en al menos el 80 % de los remuestreos; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 9.",
       minutes: "Mirando solo los minutos en que estuvieron juntos en cancha (79 duplas): 62 % favorables, xGD por 90 mejor en +0,13 (prueba binomial: p = 0,02).",
     });
   });
@@ -468,7 +476,7 @@ describe("summaryTexts", () => {
       "De 89 tríos con al menos 8 partidos juntos, el 73 % sumaron más puntos que su equipo sin ellos; sin ningún efecto serían alrededor del 50 % (prueba binomial: p < 0,001).",
     );
     expect(texts?.trend).toBe(
-      "28 tríos (31 %) tienen una probabilidad de ser mejores que su equipo sin ellos de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 3.",
+      "28 tríos (31 %) salen mejores que su equipo sin ellos en al menos el 80 % de los remuestreos; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 3.",
     );
     expect(summaryTexts(SUMMARY, "cuartetos", 5)?.favorable).toContain("De 79 cuartetos con al menos 5 partidos juntos");
   });
@@ -478,10 +486,10 @@ describe("summaryTexts", () => {
   });
   it("singulares en la tendencia", () => {
     expect(summaryTexts({ ...SUMMARY, n_trend_favorable: 1, share_trend_favorable: 0.03, n_trend_unfavorable: 1 }, "trios", 8)?.trend).toBe(
-      "1 trío (3 %) tiene una probabilidad de ser mejor que su equipo sin él de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 1.",
+      "1 trío (3 %) sale mejor que su equipo sin él en al menos el 80 % de los remuestreos; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) hay 1.",
     );
     expect(summaryTexts({ ...SUMMARY, n_trend_favorable: 1, share_trend_favorable: 0.03, n_trend_unfavorable: 0 }, "centrales", 8)?.trend).toBe(
-      "1 dupla (3 %) tiene una probabilidad de ser mejor que su equipo sin ella de al menos 80 %; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) no hay ninguna.",
+      "1 dupla (3 %) sale mejor que su equipo sin ella en al menos el 80 % de los remuestreos; por puro azar se esperaría alrededor del 20 %. En sentido contrario (20 % o menos) no hay ninguna.",
     );
   });
   it("minutos: peor con el menos tipográfico; sin datos por minutos, null", () => {

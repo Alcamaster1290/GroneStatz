@@ -658,7 +658,7 @@ LINES_NOTE = (
 
 
 def lines_ranking(release: Release, line: str, season: int, min_matches: int | None, limit: int) -> dict[str, Any]:
-    """Las mejores combinaciones de una línea (duplas de centrales o de delanteros) por la métrica que ordena, con su intervalo y el contraste con el equipo sin ellas (``line_combos``).
+    """Las mejores combinaciones de una línea (duplas de centrales, duplas y tríos de medios, cuartetos de medios o duplas de delanteros) por la métrica que ordena, con su intervalo y el contraste con el equipo sin ellas (``line_combos``).
 
     ``season`` 0 es toda la carrera 2022-2026. ``min_matches`` solo puede subir el mínimo: el release ya solo publica las que lo cumplen."""
     from gronestats.analysis.lines import MIN_MATCHES, PUBLISHED_LINES
