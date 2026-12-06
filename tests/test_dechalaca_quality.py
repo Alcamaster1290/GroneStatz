@@ -288,3 +288,17 @@ def test_un_titular_equivocado_se_senala_cuando_el_articulo_cuenta_lo_mismo_que_
     assert pistas == {"fase-regional-a": True, "fase-regional-b": False, "fase-regional-c": False}
     assert "el artículo cuenta 1-2, igual que la hoja" in " ".join(errores[errores["match_uid"] == "fase-regional-a"]["detail"])
     assert "marcador_vs_articulo" not in set(report["check"])   # solo ayuda a interpretar un error que ya existe: no crea avisos nuevos
+
+
+def test_un_jugador_excluido_desaparece_de_las_alineaciones_y_de_la_tabla_de_jugadores_sin_tocar_a_los_demas(tmp_path: Path) -> None:
+    a = _record("a", "Domingo 03/08/2025", "Club L", "Club V", 0, 0)
+    b = _record("b", "Domingo 10/08/2025", "Club L", "Club W", 0, 0)
+    a["lineups"][0].update(jugador="Deza, Patrick", dorsal=22)
+    b["lineups"][0].update(jugador="Deza, Patrick", dorsal=22)
+    before = len(a["lineups"]) + len(b["lineups"])
+
+    _, curated = _build_two_matches(tmp_path, a, b, excluded_players={("club l", "deza patrick")})
+
+    lineups = pd.read_parquet(curated / "lineups.parquet")
+    assert "Deza, Patrick" not in set(lineups["jugador"]) and len(lineups) == before - 2
+    assert "Deza, Patrick" not in " ".join(pd.read_parquet(curated / "players.parquet")["variantes"])

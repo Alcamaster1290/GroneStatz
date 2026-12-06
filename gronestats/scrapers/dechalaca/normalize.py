@@ -19,6 +19,7 @@ from collections import Counter, defaultdict
 from datetime import date
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 
 FUZZY_MIN_RATIO = 0.88
@@ -198,6 +199,25 @@ def load_unassigned_dorsals(path: Path | None, club_aliases: dict[str, str] | No
     clubs = club_aliases or {}
     with Path(path).open(encoding="utf-8-sig", newline="") as fh:
         return {(fold(canonical_club(r["club"], clubs)), person_key(r["jugador"]), int(r["dorsal"])) for r in csv.DictReader(fh) if r.get("dorsal")}
+
+
+def load_excluded_players(path: Path | None, league: str, club_aliases: dict[str, str] | None = None) -> set[tuple[str, str]]:
+    """Jugadores que se borran de las alineaciones a mano (`liga,club,jugador,minutos,motivo`) de una liga: {(club, clave del jugador)}.
+
+    Son los que quedaron en duda de identidad (`dechalaca_alias_jugadores_pendientes.csv`) y suman menos de 90 minutos. El club se normaliza como en `load_player_aliases`."""
+    if path is None or not Path(path).exists():
+        return set()
+    clubs = club_aliases or {}
+    with Path(path).open(encoding="utf-8-sig", newline="") as fh:
+        return {(fold(canonical_club(r["club"], clubs)), person_key(r["jugador"])) for r in csv.DictReader(fh) if r.get("jugador") and r["liga"] == league}
+
+
+def drop_excluded_players(lineups: pd.DataFrame, excluded: set[tuple[str, str]]) -> pd.DataFrame:
+    """Quita de las alineaciones todas las filas de los jugadores excluidos (se aplica antes de unir las variantes de nombre)."""
+    if not excluded or lineups.empty:
+        return lineups
+    rows = [(fold(club), person_key(name)) in excluded for club, name in zip(lineups["equipo"], lineups["jugador"])]
+    return lineups[~np.array(rows, dtype=bool)].reset_index(drop=True)
 
 
 def unassign_dorsals(lineups: pd.DataFrame, unassigned: set[tuple[str, str, int]]) -> pd.DataFrame:

@@ -276,3 +276,14 @@ def test_un_ano_mal_escrito_se_repara_solo_si_el_dia_de_la_semana_lo_confirma() 
     assert parse_fecha_iso("Lunes 28/02/22020")[0] is None                       # el día de la semana no cuadra con ningún año cercano: no se adivina
     assert parse_fecha_iso("28/02/22020")[0] is None                              # sin día de la semana no hay con qué confirmar
     assert parse_fecha_iso("Domingo 03/08/2025") == (date(2025, 8, 3), True)      # un año normal no se toca
+
+
+def test_los_jugadores_excluidos_se_leen_por_liga_con_el_club_normalizado_y_sin_archivo_no_hay_ninguno(tmp_path: Path) -> None:
+    from gronestats.scrapers.dechalaca.normalize import load_excluded_players
+
+    csv = tmp_path / "excluidos.csv"
+    csv.write_text('liga,club,jugador,minutos,motivo\nLiga 2 Peru,Aurich,"Antón, Alberto",31,x\nLiga 3 Peru,Aurich,"Pérez, Juan",0,x\n', encoding="utf-8")
+
+    assert load_excluded_players(csv, "Liga 2 Peru", {"aurich": "Juan Aurich"}) == {("juan aurich", "alberto anton")}
+    assert load_excluded_players(csv, "Liga 1 Peru") == set()
+    assert load_excluded_players(None, "Liga 2 Peru") == set() and load_excluded_players(tmp_path / "no.csv", "Liga 2 Peru") == set()

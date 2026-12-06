@@ -7,6 +7,7 @@ import pandas as pd
 
 from .normalize import (
     attach_player_keys,
+    drop_excluded_players,
     canonical_club,
     fold,
     load_player_aliases,
@@ -96,7 +97,7 @@ def _coaches(matches: pd.DataFrame) -> pd.DataFrame:
 
 
 def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path: Path | None = None, unassigned_dorsals_path: Path | None = None,
-                  season: int | None = None, club_aliases: dict[str, str] | None = None,
+                  excluded_players: set[tuple[str, str]] | None = None, season: int | None = None, club_aliases: dict[str, str] | None = None,
                   coach_aliases: dict[tuple[str, str], tuple[str, str]] | None = None) -> dict:
     """Staging JSON -> parquets curados con claves normalizadas, tablas de jugadores y técnicos y reporte de calidad.
 
@@ -141,6 +142,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
         for col in columns:
             frame[col] = pd.to_numeric(frame[col], errors="coerce")
     df_lineups = unassign_dorsals(df_lineups, load_unassigned_dorsals(unassigned_dorsals_path, club_aliases))
+    df_lineups = drop_excluded_players(df_lineups, excluded_players or set())
 
     if df_lineups.empty:
         for frame in (df_lineups, df_goals, df_cards):
