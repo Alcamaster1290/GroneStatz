@@ -15,6 +15,7 @@ import pandas as pd
 
 from fastapi import APIRouter, HTTPException, Query
 
+from gronestats.analysis.club_movements import normalize_calendar_status
 from gronestats.analysis.managers import stints, without_manager
 from gronestats.api.competitions_store import CompetitionRelease, CompetitionStore
 from gronestats.api.queries import Invalid, NotFound
@@ -53,7 +54,7 @@ def _match_row(release: CompetitionRelease, row: Any) -> dict[str, Any]:
     """Un partido como lo lista la API (sin detalle de ficha)."""
     return {
         "slug": row.slug, "date": _py(row.date), "phase": row.phase, "group": row.group_key, "home": release.club(row.home_key), "away": release.club(row.away_key),
-        "home_score": _py(row.home_score), "away_score": _py(row.away_score), "walkover": bool(row.walkover), "has_sheet": bool(row.has_sheet),
+        "home_score": _py(row.home_score), "away_score": _py(row.away_score), "walkover": bool(row.walkover), "calendar_status": normalize_calendar_status(None, row.home_score, row.away_score, bool(row.walkover)), "has_sheet": bool(row.has_sheet),
     }
 
 
@@ -266,7 +267,7 @@ def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str,
     detail: dict[str, Any] = {
         "slug": m.slug, "liga": liga, "season": season, "phase": {"phase": phase["phase"], "name": phase["name"]},
         "group": None if group.empty else {"group": m.group_key, "name": group.iloc[0]["name"], "kind": group.iloc[0]["kind"]},
-        "date": _py(m.date), "date_ok": _py(m.date_ok), "venue": _py(m.venue), "referee": _py(m.referee), "walkover": bool(m.walkover), "has_sheet": bool(m.has_sheet),
+        "date": _py(m.date), "date_ok": _py(m.date_ok), "venue": _py(m.venue), "referee": _py(m.referee), "walkover": bool(m.walkover), "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet),
         "source_url": _py(m.source_url), "home": side(m.home_key, m.home_score), "away": side(m.away_key, m.away_score),
         "goals": [
             {"seq": _py(g.seq), "club": release.club(g.club_key), "scorer_club": release.club(g.scorer_club_key), "player_key": _py(g.player_key), "player": _py(g.player),
@@ -394,7 +395,7 @@ def club_view(release: CompetitionRelease, liga: str, season: int, club: str) ->
             games.append({"match": int(m.match_id), "team": club, "date": _py(m.date), "gf": int(gf), "gc": int(gc)})
         rows.append({
             "slug": m.slug, "date": _py(m.date), "phase": m.phase, "group": m.group_key, "condition": "local" if home else "visita",
-            "rival": release.club(m.away_key if home else m.home_key), "gf": _py(gf), "gc": _py(gc), "result": result, "walkover": bool(m.walkover), "has_sheet": bool(m.has_sheet),
+            "rival": release.club(m.away_key if home else m.home_key), "gf": _py(gf), "gc": _py(gc), "result": result, "walkover": bool(m.walkover), "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet),
         })
     squad = _squad(release, liga, season, club)
     coaches, unknown = _coaches(release, club, pd.DataFrame(games, columns=["match", "team", "date", "gf", "gc"]), [int(x) for x in mine["match_id"]])

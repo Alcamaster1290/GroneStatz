@@ -20,6 +20,7 @@ import pandas as pd
 from gronestats.analysis import altitude as elevation
 from gronestats.analysis.clean_sheets import CLEAN_SHEET_MIN_MINUTES, clean_sheets, involvement, summarize, team_games
 from gronestats.analysis.contexts import BANDS, LEVELS, played_games, record, split
+from gronestats.analysis.club_movements import LIGAS, MOVEMENT_GROUPS, movement_group, normalize_calendar_status
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
 from gronestats.api.upcoming import schedule_legs
@@ -306,7 +307,7 @@ def matches_catalog(
         both = lambda name: {"home": row[f"home_{name}"], "away": row[f"away_{name}"]}  # noqa: E731
         rows.append(
             {
-                "match_id": row["match_id"], "season": row["season"], "tournament": row["tournament"], "round_number": row["round_number"], "date": row["date"], "status": row["status"],
+                "match_id": row["match_id"], "season": row["season"], "tournament": row["tournament"], "round_number": row["round_number"], "date": row["date"], "status": row["status"], "calendar_status": normalize_calendar_status(row["status"], row["home_score"], row["away_score"]),
                 "home": ref(row["home_id"]), "away": ref(row["away_id"]), "home_score": row["home_score"], "away_score": row["away_score"],
                 "estadio": row["estadio"], "ciudad": row["ciudad"], "altitude_m": row["altitude_m"], "arbitro": row["arbitro"], "xg": both("xg"), "possession": both("possession"), "shots": both("shots"), "shots_on_target": both("sot"),
                 "result": row.get("result"),
@@ -2151,3 +2152,35 @@ def title_odds_series(release: Release, season: int) -> dict[str, Any]:
         teams.sort(key=lambda row: (-row["p"][-1], -row["points"][-1], row["team"]["name"] or ""))
         tournaments.append({"tournament": name, "rounds": rounds, "last_round": totals.get(name), "complete": finished.get(name, False), "split": totals.get("Apertura") if name == "Acumulada" else None, "teams": teams})
     return {"release_id": release.release_id, "season": season, "tournaments": tournaments, "schedule": _title_schedule(release, season)}
+
+
+def movements(release: Release, liga: str, season: int) -> dict[str, Any]:
+    """Los movimientos que tocan una liga y temporada, en los grupos de ``MOVEMENT_GROUPS`` (salen al terminar esa temporada, llegan para ella o se van con el torneo en marcha).
+    ``fecha`` y ``partidos_afectados`` van como ``null`` cuando el CSV los dejó vacíos."""
+    if liga not in LIGAS:
+        raise Invalid(f"liga desconocida: {liga}; disponibles: {', '.join(LIGAS)}")
+    frame = release.q(
+        "SELECT mv.club_id, mv.liga, mv.season, mv.tipo, mv.momento, NULLIF(mv.fecha, '') AS fecha, mv.desde_liga, mv.hacia_liga, mv.motivo, NULLIF(mv.partidos_afectados, '') AS partidos_afectados, mv.confianza, "
+        "n.name, n.club_key, n.team_id FROM club_movements mv "
+        "LEFT JOIN (SELECT club_id, arg_max(name, season) AS name, any_value(club_key) AS club_key, any_value(team_id) AS team_id FROM club_seasons GROUP BY club_id) n ON n.club_id = mv.club_id "
+        "WHERE (mv.liga = ? AND mv.season = ?) OR (mv.hacia_liga = ? AND mv.season IN (?, ?)) ORDER BY NULLIF(mv.fecha, '') NULLS LAST, n.name",
+        [liga, season, liga, season - 1, season],
+    )
+    groups: dict[str, list[dict[str, Any]]] = {key: [] for key in MOVEMENT_GROUPS}
+    for row in records(frame):
+        key = movement_group(row["tipo"], row["liga"], row["season"], row["hacia_liga"], liga, season)
+        if key is not None:
+            groups[key].append(row)
+    return {"release_id": release.release_id, "liga": liga, "season": season, "count": sum(len(items) for items in groups.values()), "groups": groups}
+
+
+def club_trajectory(release: Release, club_id: str) -> dict[str, Any]:
+    """Los años de un club en cada liga y los movimientos entre ellos."""
+    seasons = release.q("SELECT liga, season, club_id, club_key, team_id, name, n_matches, first_date, last_date FROM club_seasons WHERE club_id = ? ORDER BY season, liga", [club_id])
+    if seasons.empty:
+        raise NotFound(f"no existe el club {club_id}")
+    moves = release.q(
+        "SELECT liga, season, tipo, momento, NULLIF(fecha, '') AS fecha, desde_liga, hacia_liga, motivo, NULLIF(partidos_afectados, '') AS partidos_afectados FROM club_movements WHERE club_id = ? "
+        "ORDER BY season, NULLIF(fecha, '') NULLS LAST", [club_id],
+    )
+    return {"release_id": release.release_id, "club_id": club_id, "name": str(seasons.iloc[-1]["name"]), "seasons": records(seasons), "movements": records(moves)}

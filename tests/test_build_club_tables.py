@@ -7,6 +7,7 @@ import pytest
 
 from gronestats.analysis.club_movements import CSV_COLUMNS
 from gronestats.web_bundle.build import build_club_tables
+from tests.fixtures.competitions_bundle import write_competitions_bundle
 
 MATCH_COLUMNS = ["season", "match_id", "home_id", "away_id", "date"]
 
@@ -54,3 +55,45 @@ def test_a_rule_failure_stops_the_release(tmp_path) -> None:
 
     with pytest.raises(ValueError, match="no cumple las reglas"):
         build_club_tables(matches, finals, teams, None, path)
+
+
+def _competitions(tmp_path):
+    write_competitions_bundle(tmp_path / "comp")
+    folder = tmp_path / "comp" / "current"
+    return folder, pd.read_parquet(folder / "matches.parquet")["slug"].iloc[0]
+
+
+def _withdrawal(slug: str) -> dict:
+    return _row(club_id="delta-fc", liga="liga-2", temporada=2025, tipo="retiro", momento="antes_del_torneo", desde_liga="liga-2", hacia_liga="fuera", motivo="Se retiró antes de empezar", partidos_afectados=slug)
+
+
+def test_the_competitions_release_adds_the_squads_of_liga_2_and_3_and_its_slugs_are_valid_references(tmp_path) -> None:
+    matches, finals, teams = _liga1()
+    folder, slug = _competitions(tmp_path)
+    path = tmp_path / "movimientos_clubes.csv"
+    _csv(path, _withdrawal(slug))
+
+    seasons, movements, _ = build_club_tables(matches, finals, teams, folder, path)
+
+    assert set(seasons["liga"]) == {"liga-1", "liga-2", "liga-3"}
+    assert "delta-fc" in set(seasons["club_id"]) and "1" in set(seasons[seasons["liga"] == "liga-2"]["club_id"])  # sin team_id manda el club_key; con team_id, el mismo club de Liga 1
+    assert list(movements["club_id"]) == ["delta-fc"] and movements.loc[0, "partidos_afectados"] == slug
+
+
+def test_a_slug_that_does_not_exist_in_the_competitions_release_stops_the_build(tmp_path) -> None:
+    matches, finals, teams = _liga1()
+    folder, _ = _competitions(tmp_path)
+    path = tmp_path / "movimientos_clubes.csv"
+    _csv(path, _withdrawal("2025-01-01-no-existe"))
+
+    with pytest.raises(ValueError, match="no existe"):
+        build_club_tables(matches, finals, teams, folder, path)
+
+
+def test_a_folder_without_group_teams_is_ignored(tmp_path) -> None:
+    matches, finals, teams = _liga1()
+    (tmp_path / "vacia").mkdir()
+
+    seasons, movements, _ = build_club_tables(matches, finals, teams, tmp_path / "vacia", tmp_path / "no-existe.csv")
+
+    assert set(seasons["liga"]) == {"liga-1"} and movements.empty

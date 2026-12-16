@@ -218,6 +218,14 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     ) -> dict[str, Any]:
         return run(queries.league_table, season, tournament.value if tournament else None, round, condition.value, values.value, sort.value, order.value, altitude.value)
 
+    @app.get("/v1/movimientos")
+    def movements(liga: str = Query(max_length=10), season: int = Query(ge=1900, le=2100)) -> dict[str, Any]:
+        return run(queries.movements, liga, season)
+
+    @app.get("/v1/clubs/{club_id}/trayectoria")
+    def club_trajectory(club_id: str) -> dict[str, Any]:
+        return run(queries.club_trajectory, club_id)
+
     @app.get("/v1/seasons/{season}/altitude")
     def altitude_report(season: int, tournament: Tournament = Tournament.acumulada) -> dict[str, Any]:
         return run(queries.altitude_report, season, tournament.value)
