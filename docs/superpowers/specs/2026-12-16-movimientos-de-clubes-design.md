@@ -27,7 +27,7 @@ Fuera de esta entrega: los próximos partidos (`fixtures`), una página propia d
 ## 4. Datos
 
 ### 4.1 `club_seasons` (derivada, en el bundle)
-Una fila por club, liga y temporada: `liga`, `season`, `club_id` (el `team_id` de SofaScore, o el `club_key` si falta), `name`, `n_matches`, `first_date`, `last_date`. Sale de los partidos de Liga 1 y de las plantillas por grupo de Liga 2 y 3. Un mapa manual resuelve los 4 clubes sin `team_id`.
+Una fila por club, liga y temporada: `liga`, `season`, `club_id` (el `team_id` de SofaScore, o el `club_key` si falta), `name`, `n_matches`, `first_date`, `last_date`. Sale de los partidos de Liga 1 y de las plantillas por grupo de Liga 2 y 3. Un mapa manual (`datos-de-apoyo/club_identidad.csv`: `club_key`, `club_id`, `nota`) resuelve los clubes sin `team_id` y los que cambiaron de nombre y de identificador entre años (por ejemplo UCV Moquegua → Deportivo Moquegua), para que el club se siga entre temporadas.
 
 ### 4.2 `movimientos_clubes.csv` (a mano, con fuente, en `docs/recursos-dashboard/datos-de-apoyo/`)
 Una fila por movimiento:
@@ -36,7 +36,7 @@ Una fila por movimiento:
 |---|---|
 | `club_id` | como en 4.1 |
 | `liga` | liga en la que ocurre el hecho (`liga-1`, `liga-2`, `liga-3`) |
-| `temporada` | temporada en la que se decide o produce |
+| `temporada` | edición del movimiento: la que el club deja (`fin_de_temporada`, `a_mitad_de_torneo`), la que **no juega** (`antes_del_torneo`) o su primera en la liga de destino (`reposicion`, `ingreso`, que además explican su salida de la liga de origen) |
 | `tipo` | `ascenso`, `descenso`, `descenso_administrativo`, `reposicion`, `retiro`, `expulsion`, `descalificacion`, `licencia_revocada`, `ingreso` (entra desde fuera de las tres ligas) |
 | `momento` | `antes_del_torneo`, `a_mitad_de_torneo`, `fin_de_temporada` |
 | `fecha` | la del hecho, o vacía si no consta |
@@ -53,12 +53,12 @@ Cruza 4.1 con 4.2 y escribe sus resultados en el bundle:
 
 - **V1**: todo club que está en una liga un año y no al siguiente (o al revés) debe tener un movimiento; si no, aparece como **«sin explicar»** en `known_gaps` y nunca se calla.
 - **V2**: un `ascenso` o `descenso` debe verse en la liga destino al año siguiente.
-- **V3**: un `retiro`, `expulsion` o `descalificacion` debe dejar al club con menos partidos jugados que esperados, y su `fecha` debe caer entre su primer y su último partido registrados.
-- **V4**: toda fila tiene fuente y confianza. La web muestra `alta` y `media`; `baja` se queda fuera y entra en `known_gaps`.
+- **V3**: un `retiro`, `expulsion`, `descalificacion` o `licencia_revocada` no ocurre al fin de la temporada, cita los partidos afectados si es a mitad de torneo, y su `fecha` cae dentro de la temporada de la liga (entre su primer y su último partido registrados).
+- **V4**: toda fila tiene motivo, fuente y confianza (si falta una, es error) y el motivo no nombra la fuente de los datos de la web. La web muestra `alta` y `media`; `baja` se queda fuera y entra en `known_gaps`.
 - **V5**: cada `club_id` existe; no hay filas duplicadas.
 - **V6**: los partidos citados como anulados o adjudicados existen en `resultados_oficiales.csv` o `competiciones_partidos.csv`.
 
-Un fallo de V2, V3, V5 o V6 impide publicar el release; V1 y V4 avisan.
+Un fallo de V2 a V6 impide publicar el release; V1 solo avisa. El validador solo corre cuando existe `movimientos_clubes.csv`.
 
 ## 5. API
 
@@ -72,7 +72,7 @@ Los textos de la API no nombran la fuente de datos (decisión ya tomada para la 
 
 Estado único para todas las ligas y temporadas: `played`, `awarded` (W.O. o 3-0 de oficio), `annulled` y `postponed`.
 
-- **Liga 1:** se completa `status` en 2024 y 2025 (los partidos con marcador y detalle quedan `played`) y se mantiene lo ya marcado como `annulled`/`awarded`.
+- **Liga 1:** `calendar_status` se deriva en la API del estado y del marcador (2024 y 2025 no traen `status`: con marcador, `played`); el `status` crudo no se reescribe.
 - **Liga 2 y 3:** `walkover` pasa a `awarded`. Los partidos que un club retirado o descalificado no jugó **ya existen como filas** (`add_walkovers` en `competitions_build.py`: victoria 3-0 del rival, sin ficha y sin fecha), así que no se crean filas nuevas. Lo que se añade es el motivo: la web une cada W.O. con el movimiento del club. Los cruces sin W.O. que nadie suma (por ejemplo Binacional–Municipal 2024) siguen como huecos explicados en `competiciones_huecos.csv`.
 - **No cambia** la forma de calcular las tablas de posiciones (ya incluyen anulados, adjudicados y sanciones); solo se explican en pantalla.
 
