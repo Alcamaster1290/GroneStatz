@@ -69,12 +69,12 @@ Cómo se decidió cada cosa, con un ejemplo:
 - **Validación antes de borrar.** Release inexistente, tabla o columna que falta, clave repetida, release de competiciones en borrador, `fixtures.parquet` ilegible: error con el motivo y la salida anterior queda intacta. Reutiliza `validate_bundle`, `check_release` y `Upcoming`, no reimplementa nada.
 - **No borra lo que no es suyo.** Si `--out` apunta a una carpeta con cosas que no son una salida anterior (no tiene el archivo `.gronestats-vercel-api`), se niega; tampoco acepta el repo ni carpetas del proyecto.
 
-### Medido con los datos reales (este PC, 2026-12-15)
+### Medido con los datos reales (este PC, 2026-12-16)
 
 | Parte | Tamaño |
 |---|---|
-| Código (`gronestats/`, 35 módulos) | 0.5 MB |
-| Release de Liga 1 | 15.9 MB |
+| Código (`gronestats/`, 36 módulos) | 0.6 MB |
+| Release de Liga 1 | 16.0 MB |
 | Release de competiciones | 0.8 MB |
 | Partidos programados | < 0.1 MB |
 | Imágenes (73 escudos, 1117 fotos) | 25.1 MB |
@@ -98,11 +98,11 @@ Vercel ofrece Python **3.12 (por omisión), 3.13, 3.14 y 3.15**; **no ofrece 3.1
 
 1. Lanza un Python nuevo con `cwd` en la salida, sin `PYTHONPATH`, sin variables `GRONESTATS_*` de tu shell, sin la raíz del repo en `sys.path` y sin instalaciones editables. **Bloquea pyarrow**: un buscador de módulos lanza `ModuleNotFoundError` para `pyarrow` y `pyarrow.*`.
 2. Carga `app.py` por su ruta (como haría Vercel) y comprueba que `app.py` fijó las cuatro variables dentro de la salida y que **todos** los módulos `gronestats.*` cargados salen de la salida.
-3. Con `TestClient`: `/v1/status` (200); la tabla de liga de la temporada más reciente; posiciones; el detalle de un partido jugado y sus tramos; jugadores con foto; **una imagen** (escudo y foto, 200 y `image/*`); `compare-seasons` (carga un módulo importado dentro de una función); Liga 2/3 (`/v1/competiciones`, la temporada y sus partidos); para Liga 1 y para competiciones, un segundo GET con `If-None-Match` del ETag que devuelve **304**; `POST /internal/reload`, que debe dar **404 o 405** (§10); y al final, que pyarrow no se llegó a cargar.
+3. Con `TestClient`: `/v1/status` (200); la tabla de liga de la temporada más reciente; posiciones; el detalle de un partido jugado y sus tramos; jugadores con foto; **una imagen** (escudo y foto, 200 y `image/*`); `compare-seasons` (carga un módulo importado dentro de una función); Liga 2/3 (`/v1/competiciones`, la temporada y sus partidos); `/v1/movimientos` de la temporada más reciente de Liga 1 (200 y sus seis grupos); para Liga 1 y para competiciones, un segundo GET con `If-None-Match` del ETag que devuelve **304**; `POST /internal/reload`, que debe dar **404 o 405** (§10); y al final, que pyarrow no se llegó a cargar.
 
 Prueba de que no es decorativa: los tests parten de una copia de la salida y la rompen de seis maneras: borran `team_tables.py` (se importa al arrancar), borran `season_compare.py` (solo dentro de una función), repiten el primer caso con `PYTHONPATH` apuntando al repo (donde el módulo sí existe), quitan de `app.py` la línea que elimina `/internal/reload`, añaden un `import pyarrow` a un módulo que se carga al arrancar y otro a uno que solo se carga al atender `compare-seasons`. Las seis veces la prueba de humo falla, y falla nombrando el módulo o la comprobación.
 
-Resultado con los datos reales (Liga 1 `20261215_225052`, competiciones `20261206_173910`): 15 comprobaciones OK. Importar `app.py` y crear la aplicación tardó entre 3.5 y 5.0 s en este PC (varias ejecuciones, disco caliente; una medición anterior, con el disco en frío, dio ~10 s solo en los imports más 1.3 s en crear la aplicación).
+Resultado con los datos reales (Liga 1 `20261216_160522`, competiciones `20261206_173910`): 16 comprobaciones OK (2026-12-16). Importar `app.py` y crear la aplicación tardó entre 3.5 y 5.0 s en este PC (varias ejecuciones, disco caliente; una medición anterior, con el disco en frío, dio ~10 s solo en los imports más 1.3 s en crear la aplicación).
 
 ## 5. Presupuesto de tamaño
 
@@ -287,7 +287,7 @@ py -3.11 scripts/build_vercel_api.py --out .vercel-api --liga1-release 20261206_
 vercel deploy --cwd .vercel-api --prod
 ```
 
-El límite: **solo sirven los releases que validan con el esquema de hoy**. Medido el 2026-12-15 con `validate_bundle` (Liga 1) y `check_release` (competiciones), medido antes y después de quitar pyarrow con el mismo resultado, de **52 releases de Liga 1 solo 9 validan** (el más antiguo, `20261206_002756`; dos de ellos son del 2026-12-15) y de 36 de competiciones validan 17 (el más antiguo, `20261204_124511`). Los otros 43 de Liga 1 fallan porque les faltan tablas o columnas que el esquema de hoy exige (sumando todos sus errores: 488 tablas ausentes, 80 casos de columnas ausentes, por ejemplo las `goal_mouth_*` de `shot_events`, y 1 de claves repetidas). Con uno que no valida, el ensamblador se niega y dice qué tabla falla; no hay forma de volver más atrás con datos sin reconstruir ese release. Cada cambio de esquema recorta esa lista.
+El límite: **solo sirven los releases que validan con el esquema de hoy**. El esquema subió a **1.20.0** el 2026-12-16 (tablas `club_seasons` y `club_movements`, los movimientos de clubes): medido ese día con `validate_bundle` (Liga 1) y `check_release` (competiciones), de **55 releases de Liga 1 solo 2 validan** (el más antiguo, `20261216_101316`, y el actual) y de 36 de competiciones validan 17 (el más antiguo, `20261204_124511`). Antes de ese cambio (esquema 1.19, 2026-12-15) eran 9 de 52. Los demás fallan porque les faltan tablas o columnas que el esquema de hoy exige. Con uno que no valida, el ensamblador se niega y dice qué tabla falla; no hay forma de volver más atrás con datos sin reconstruir ese release. **Cada cambio de esquema recorta esa lista**: si necesitas poder volver a un release, conserva el `.vercel-api/` de la jornada o rehaz el release con `py -3.11 -m gronestats.web_bundle.build`.
 
 Un rollback de Vercel vuelve también al **código** de aquel despliegue; rearmar con otro `--liga1-release` cambia solo los datos.
 
