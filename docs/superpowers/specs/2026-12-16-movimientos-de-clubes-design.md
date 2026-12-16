@@ -64,16 +64,16 @@ Un fallo de V2, V3, V5 o V6 impide publicar el release; V1 y V4 avisan.
 
 - `GET /v1/movimientos?liga=&season=`: los movimientos de esa liga y temporada, agrupados en subieron, bajaron, salieron durante el torneo y repuestos; cada uno con club, motivo, fecha y los cruces afectados.
 - `GET /v1/clubs/{club_id}/trayectoria`: sus años en cada liga, en orden, con los movimientos entre ellos.
-- Cada partido de las listas existentes gana `calendar_status` (ver 6) y `calendar_note`.
+- Cada partido de las listas existentes gana `calendar_status` (ver 6). El motivo lo une la web con los movimientos (por `partidos_afectados`, o por club y temporada); la API no cruza los dos bundles.
 
 Los textos de la API no nombran la fuente de datos (decisión ya tomada para la web pública).
 
 ## 6. Calendario de partidos
 
-Estado único para todas las ligas y temporadas: `played`, `awarded` (W.O. o 3-0 de oficio), `annulled`, `postponed` y `not_played_club_left` (no se jugó porque el club salió).
+Estado único para todas las ligas y temporadas: `played`, `awarded` (W.O. o 3-0 de oficio), `annulled` y `postponed`.
 
 - **Liga 1:** se completa `status` en 2024 y 2025 (los partidos con marcador y detalle quedan `played`) y se mantiene lo ya marcado como `annulled`/`awarded`.
-- **Liga 2 y 3:** `walkover` pasa a `awarded`. Los cruces que faltan se crean como filas `not_played_club_left` **solo si** hay un movimiento de tipo `retiro`, `expulsion`, `descalificacion` o `licencia_revocada` que los explique, calculados a partir de la estructura del grupo (todos contra todos). Los demás huecos siguen contándose como están y no se inventan filas.
+- **Liga 2 y 3:** `walkover` pasa a `awarded`. Los partidos que un club retirado o descalificado no jugó **ya existen como filas** (`add_walkovers` en `competitions_build.py`: victoria 3-0 del rival, sin ficha y sin fecha), así que no se crean filas nuevas. Lo que se añade es el motivo: la web une cada W.O. con el movimiento del club. Los cruces sin W.O. que nadie suma (por ejemplo Binacional–Municipal 2024) siguen como huecos explicados en `competiciones_huecos.csv`.
 - **No cambia** la forma de calcular las tablas de posiciones (ya incluyen anulados, adjudicados y sanciones); solo se explican en pantalla.
 
 ## 7. Web
@@ -81,7 +81,7 @@ Estado único para todas las ligas y temporadas: `played`, `awarded` (W.O. o 3-0
 - **Bloque «Movimientos» por liga y temporada**: subieron, bajaron, salieron durante el torneo y repuestos; cada club con su motivo y su fecha.
 - **Insignias en las tablas y en las fichas de club**: ▲ subió, ▼ bajó, ✖ salió durante el torneo, ↺ repuesto, con texto accesible y sin depender solo del color.
 - **Ficha del club**: su trayectoria por años y ligas, con los movimientos entre ellos.
-- **Listas de partidos**: los cruces `awarded`, `annulled` y `not_played_club_left` se ven con su estado y su motivo («no se jugó: el club se retiró el 14-07»).
+- **Listas de partidos**: los cruces `awarded` y `annulled` se ven con su estado y, si un movimiento los explica, su motivo («3-0 de oficio: el club se retiró el 14-07»).
 - Nada de lo público nombra la fuente de los datos. Las fuentes de cada movimiento viven en el CSV y en los documentos.
 
 ## 8. Verificación de los hechos
@@ -110,5 +110,5 @@ Las fases 2 y 3 dependen de la 1 solo para los datos reales; se desarrollan con 
 - La fuente principal es Wikipedia; las líneas «[resumen]» del documento de estructura hay que comprobarlas. Algunos hechos solo tendrán confianza `media`.
 - Las entradas inexplicadas de Liga 1 (por ejemplo Deportivo Garcilaso en 2023) pueden ser un cambio de id entre temporadas y no un movimiento real: se comprueba antes de publicar.
 - Los 4 clubes de Liga 2 y 3 sin `team_id` hay que mapearlos a mano.
-- Crear filas `not_played_club_left` depende de que la estructura del grupo (todos contra todos) sea la correcta; donde no lo sea, no se crean.
+- Unir cada W.O. o partido anulado con su movimiento depende de que `partidos_afectados` cite bien el cruce (`slug` en Liga 2 y 3, `match_id` en Liga 1).
 - No se mide aún cómo se ven hoy estos casos en la web; es lo primero que se hace en la fase 3, antes de cambiar nada.
