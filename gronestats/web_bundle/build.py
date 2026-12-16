@@ -23,6 +23,7 @@ from typing import Iterable
 
 import pandas as pd
 
+from gronestats.analysis.club_movements import build_club_seasons, empty_movements_table, load_movements, public_movements, validate_movements
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity, load_player_rows
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
@@ -48,7 +49,7 @@ STINT_ALIASES_FILE = "dechalaca_alias_equipos.csv"  # cómo escribe DeChalaca a 
 STINTS_REPORT_FILE = "stints_pendientes.csv"  # lo que no cruzó al emparejar las fichas con el bundle: junto al release, nunca se adivina
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
-INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "opp_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together"}
+INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "opp_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together", "n_matches"}
 DECIMAL_COLUMNS = {("match_momentum", "minute")}  # el minuto del impulso es decimal (45,5 y 90,5 son los descuentos), no un entero como en los tiros
 
 
@@ -729,7 +730,30 @@ def _publish_current(release: Path, out_dir: Path) -> None:
     temporary.rename(current)
 
 
-def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, out_dir: Path, *, seasons: Iterable[int] = DEFAULT_SEASONS, images_dir: Path | None = None, release_id: str | None = None) -> Path:
+def build_club_tables(
+    matches: pd.DataFrame, final_matches: pd.DataFrame, teams: pd.DataFrame, competitions_dir: Path | None, movements_path: Path,
+) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
+    """``club_seasons``, ``club_movements`` (solo confianza alta o media) y los huecos que deja el validador. Sin ``movimientos_clubes.csv`` las tablas de movimientos van vacías y nada se valida;
+    con él, una regla rota (errores) detiene el release."""
+    columns = ["season", "match_id", "home_id", "away_id", "date"]
+    liga1 = pd.concat([matches[columns], final_matches[columns]], ignore_index=True).drop_duplicates("match_id")
+    comp: dict[str, pd.DataFrame] = {}
+    if competitions_dir is not None and (Path(competitions_dir) / "group_teams.parquet").exists():
+        comp = {name: pd.read_parquet(Path(competitions_dir) / f"{name}.parquet") for name in ("matches", "teams", "group_teams")}
+    seasons = build_club_seasons(liga1, teams, comp.get("matches"), comp.get("teams"), comp.get("group_teams"))
+    no_gaps = pd.DataFrame(columns=list(TABLES["known_gaps"].columns))
+    if not Path(movements_path).exists():
+        return seasons, empty_movements_table(), no_gaps
+    movements = load_movements(Path(movements_path))
+    refs = {str(value) for value in liga1["match_id"]} | ({str(value) for value in comp["matches"]["slug"]} if "matches" in comp else set())
+    findings = validate_movements(seasons, movements, refs)
+    if findings.errors:
+        raise ValueError("movimientos_clubes.csv no cumple las reglas:\n" + "\n".join(findings.errors))
+    return seasons, public_movements(movements), pd.DataFrame(findings.gaps, columns=list(TABLES["known_gaps"].columns))
+
+
+def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, out_dir: Path, *, seasons: Iterable[int] = DEFAULT_SEASONS, images_dir: Path | None = None, release_id: str | None = None,
+                     competitions_dir: Path | None = None) -> Path:
     """Escribe ``out_dir/releases/<id>/``, lo valida y lo copia a ``out_dir/current``. Devuelve la carpeta del release."""
     data_dir, analytics_dir, reference_dir, out_dir = Path(data_dir), Path(analytics_dir), Path(reference_dir), Path(out_dir)
     seasons = tuple(seasons)
@@ -781,6 +805,9 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
     tables["final_matches"] = final_matches
+    club_seasons, club_movements, movement_gaps = build_club_tables(matches, final_matches, tables["teams"], competitions_dir, analytics_dir / "movimientos_clubes.csv")
+    tables["club_seasons"], tables["club_movements"] = _typed(club_seasons, "club_seasons"), _typed(club_movements, "club_movements")
+    tables["known_gaps"] = _typed(pd.concat([tables["known_gaps"], movement_gaps], ignore_index=True), "known_gaps")
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, detailed), "match_momentum")
     tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, detailed), "average_positions")
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
@@ -839,10 +866,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--images-dir", type=Path, default=root / "images" / "players")
     parser.add_argument("--out", type=Path, default=None, help="Por defecto <data-dir>/web.")
     parser.add_argument("--seasons", default=",".join(str(season) for season in DEFAULT_SEASONS))
+    parser.add_argument("--competitions-dir", type=Path, default=root / "data" / "competiciones" / "web" / "current", help="Release de competiciones (plantillas de Liga 2 y 3).")
     args = parser.parse_args(argv)
     data_dir = args.data_dir or root / "data" / args.league
     out = args.out or data_dir / "web"
-    release = build_web_bundle(data_dir, args.analytics_dir, args.analytics_dir, out, seasons=[int(token) for token in args.seasons.split(",")], images_dir=args.images_dir)
+    release = build_web_bundle(data_dir, args.analytics_dir, args.analytics_dir, out, seasons=[int(token) for token in args.seasons.split(",")], images_dir=args.images_dir, competitions_dir=args.competitions_dir)
     manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
     print(f"release {manifest['release_id']} (datos hasta {manifest['data_as_of']}) en {release}")
     for name, rows in manifest["tables"].items():
