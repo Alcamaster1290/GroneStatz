@@ -14,10 +14,10 @@ from typing import Any
 
 import duckdb
 import pandas as pd
-import pyarrow.parquet as pq
 
 from gronestats.api.store import ReleaseError, records
 from gronestats.web_bundle.competitions_schema import COMPETITION_TABLES, COMPETITIONS_SCHEMA_VERSION
+from gronestats.web_bundle.parquet_io import count_duplicated_keys, parquet_columns
 from gronestats.web_bundle.schema import major
 
 log = logging.getLogger("gronestats.competitions")
@@ -37,11 +37,11 @@ def check_release(path: Path) -> list[str]:
         if not file.exists():
             errors.append(f"{name}: falta la tabla")
             continue
-        missing = [column for column in spec.columns if column not in set(pq.read_schema(file).names)]
+        missing = [column for column in spec.columns if column not in set(parquet_columns(file))]
         if missing:
             errors.append(f"{name}: faltan columnas {missing}")
             continue
-        if spec.key and int(pd.read_parquet(file, columns=list(spec.key)).duplicated().sum()):
+        if spec.key and count_duplicated_keys(file, spec.key):
             errors.append(f"{name}: hay filas que repiten la clave {list(spec.key)}")
     return errors
 

@@ -5,9 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pandas as pd
-import pyarrow.parquet as pq
-
+from gronestats.web_bundle.parquet_io import count_duplicated_keys, parquet_columns
 from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES, major
 
 
@@ -27,14 +25,13 @@ def validate_bundle(path: Path) -> list[str]:
         if not file.exists():
             errors.append(f"{name}: falta la tabla")
             continue
-        present = set(pq.read_schema(file).names)
+        present = set(parquet_columns(file))
         missing = [column for column in spec.columns if column not in present]
         if missing:
             errors.append(f"{name}: faltan columnas {missing}")
             continue
         if spec.key:
-            keys = pd.read_parquet(file, columns=list(spec.key))
-            duplicated = int(keys.duplicated().sum())
+            duplicated = count_duplicated_keys(file, spec.key)
             if duplicated:
                 errors.append(f"{name}: {duplicated} filas repiten la clave {list(spec.key)}")
     return errors

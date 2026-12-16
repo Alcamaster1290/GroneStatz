@@ -21,6 +21,8 @@ from typing import Any
 
 import pandas as pd
 
+from gronestats.web_bundle.parquet_io import read_parquet_frame
+
 log = logging.getLogger(__name__)
 
 LIMA = timezone(timedelta(hours=-5))
@@ -62,7 +64,7 @@ class Upcoming:
         if path is None or not path.exists():
             return pd.DataFrame(columns=list(COLUMNS) + ["time_valid", "source"]), []
         try:
-            frame = pd.read_parquet(path)
+            frame = read_parquet_frame(path)
             missing = [column for column in COLUMNS if column not in frame.columns]
             if missing:
                 raise ValueError(f"faltan columnas {missing}")
