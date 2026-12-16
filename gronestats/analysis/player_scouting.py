@@ -33,7 +33,6 @@ from gronestats.analysis.player_metrics import (
     TIMED_COLUMNS,
     Metric,
 )
-from gronestats.web_bundle.parquet_io import parquet_columns
 
 ROW_COLUMNS = ("id", "teamId", "match_id", "position", "substitute", "minutesPlayed", "rating", "dateOfBirthTimestamp", "height", "touches")
 NOT_A_SHOT = ("autogol", "tanda")  # prefijos de ``xg_source`` de filas que no son un tiro del jugador
@@ -51,7 +50,9 @@ def load_player_rows(data_dir: Path, season: int) -> pd.DataFrame:
     if not path.exists():
         return pd.DataFrame()
     wanted = {*ROW_COLUMNS, *SOURCE.values()}
-    rows = pd.read_parquet(path, columns=[name for name in parquet_columns(path) if name in wanted])
+    import pyarrow.parquet as pq  # solo al construir el bundle (la API desplegada no instala pyarrow); acepta columnas que difieren solo en mayúsculas (`shortName` y `shortname`), DuckDB no
+
+    rows = pd.read_parquet(path, columns=[name for name in pq.read_schema(path).names if name in wanted])
     curated = Path(data_dir) / str(season) / "dashboard" / "current" / "player_match.parquet"
     if curated.exists():
         minutes = pd.read_parquet(curated, columns=["match_id", "player_id", "minutesplayed"]).rename(columns={"player_id": "id", "minutesplayed": "curated_minutes"})

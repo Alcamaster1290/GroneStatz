@@ -46,6 +46,21 @@ def test_empty_keys_are_equal_to_each_other_like_in_pandas(tmp_path: Path) -> No
     assert count_duplicated_keys(target, ("k", "n")) == int(frame.duplicated().sum()) == 1
 
 
+def test_player_rows_load_from_a_staging_file_with_columns_that_differ_only_in_case(tmp_path: Path) -> None:
+    # El staging real trae `shortName` y `shortname` en el mismo archivo: DuckDB las toma por duplicadas y pyarrow no. `load_player_rows` solo corre al construir el bundle y debe leerlo igual.
+    from gronestats.analysis.player_scouting import ROW_COLUMNS, load_player_rows
+
+    staging = tmp_path / "2026" / "staging"
+    staging.mkdir(parents=True)
+    frame = pd.DataFrame({name: [1] for name in ROW_COLUMNS})
+    frame["shortName"], frame["shortname"] = ["a"], ["b"]
+    frame.to_parquet(staging / "player_stats_raw.parquet", index=False)
+
+    rows = load_player_rows(tmp_path, 2026)
+
+    assert set(ROW_COLUMNS) <= set(rows.columns) and len(rows) == 1
+
+
 def test_the_frame_has_the_same_values_as_pandas_and_respects_the_requested_columns(path: Path) -> None:
     expected = pd.read_parquet(path)
 
