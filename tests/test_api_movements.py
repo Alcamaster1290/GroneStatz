@@ -257,3 +257,14 @@ def test_the_trajectory_lists_its_movements_by_season_then_date() -> None:
     trajectory = queries.club_trajectory(_release(moves=moves), "10")
 
     assert [(move["season"], move["fecha"]) for move in trajectory["movements"]] == [(2025, None), (2026, "2026-03-01"), (2026, "2026-09-01")]
+
+
+def test_the_trajectory_lists_the_moves_of_one_season_in_the_order_they_happen() -> None:
+    # Binacional 2025: vuelve por reposición antes del torneo (sin fecha), lo expulsan a mitad (con fecha) y, de seguir, descendería al final.
+    moves = [("10", "liga-1", 2026, "expulsion", "a_mitad_de_torneo", "2026-08-19", "liga-1", "liga-2", "Excluido", "", "alta"),
+             ("10", "liga-1", 2026, "descenso", "fin_de_temporada", "2026-11-20", "liga-1", "liga-2", "Descendió", "", "alta"),
+             ("10", "liga-1", 2026, "reposicion", "antes_del_torneo", "", "liga-2", "liga-1", "Repuesto", "", "alta")]
+
+    trajectory = queries.club_trajectory(_release(moves=moves), "10")
+
+    assert [move["tipo"] for move in trajectory["movements"]] == ["reposicion", "expulsion", "descenso"]

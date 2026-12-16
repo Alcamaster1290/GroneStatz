@@ -2199,7 +2199,7 @@ def club_trajectory(release: Release, club_id: str) -> dict[str, Any]:
         raise NotFound(f"no existe el club {club_id}")
     moves = release.q(
         "SELECT liga, season, tipo, momento, NULLIF(fecha, '') AS fecha, desde_liga, hacia_liga, motivo, NULLIF(partidos_afectados, '') AS partidos_afectados FROM club_movements WHERE club_id = ? "
-        "ORDER BY season, NULLIF(fecha, '') NULLS LAST, tipo", [club_id],
+        "ORDER BY season, CASE momento WHEN 'antes_del_torneo' THEN 0 WHEN 'a_mitad_de_torneo' THEN 1 ELSE 2 END, NULLIF(fecha, '') NULLS LAST, tipo", [club_id],
     )
     named = seasons[seasons["name"].notna() & (seasons["name"] != "")]
     latest = named[named["season"] == named["season"].max()].sort_values(["liga", "name"]) if len(named) else named  # misma regla que ``CLUB_LATEST_SQL``
