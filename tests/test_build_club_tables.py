@@ -90,6 +90,49 @@ def test_a_slug_that_does_not_exist_in_the_competitions_release_stops_the_build(
         build_club_tables(matches, finals, teams, folder, path)
 
 
+def _renamed_squads(folder):
+    """Liga 2 sin el fixture grande: UCV Moquegua (2025) pasa a ser Deportivo Moquegua (2026, team_id 5000); `gama-fc` es el club 3 de Liga 1 que baja."""
+    folder.mkdir(parents=True)
+    members = [("liga-2", 2025, "ucv-moquegua"), ("liga-2", 2025, "estable-fc"), ("liga-2", 2026, "deportivo-moquegua"), ("liga-2", 2026, "estable-fc"), ("liga-2", 2026, "gama-fc")]
+    pd.DataFrame({"liga": [m[0] for m in members], "season": [m[1] for m in members], "phase": "fase-regional", "group_key": "g", "club_key": [m[2] for m in members]}).to_parquet(folder / "group_teams.parquet", index=False)
+    keys = ["ucv-moquegua", "estable-fc", "deportivo-moquegua", "gama-fc"]
+    pd.DataFrame({"club_key": keys, "name": ["UCV Moquegua", "Estable FC", "Deportivo Moquegua", "Gama FC"], "team_id": pd.array([None, None, 5000, 3], dtype="Int64")}).to_parquet(folder / "teams.parquet", index=False)
+    pd.DataFrame({"liga": ["liga-2"], "season": [2025], "home_key": ["ucv-moquegua"], "away_key": ["estable-fc"], "date": ["2025-03-01"], "slug": ["2025-03-01-ucv-moquegua-estable-fc"]}).to_parquet(folder / "matches.parquet", index=False)
+    return folder
+
+
+def _identity_csv(path, *pairs: tuple[str, str]) -> None:
+    pd.DataFrame({"club_key": [key for key, _ in pairs], "club_id": [club for _, club in pairs], "nota": "se llamaba distinto"}).to_csv(path, index=False, encoding="utf-8-sig")
+
+
+def test_the_identity_csv_unifies_a_renamed_club_and_removes_its_exit_and_entry_gaps(tmp_path) -> None:
+    matches, finals, teams = _liga1()
+    folder = _renamed_squads(tmp_path / "comp")
+    path = tmp_path / "movimientos_clubes.csv"
+    _csv(path, _row())  # el club 3 de Liga 1 baja a Liga 2
+    identity = tmp_path / "club_identidad.csv"
+    _identity_csv(identity, ("ucv-moquegua", "5000"))
+
+    _, _, without = build_club_tables(matches, finals, teams, folder, path)
+    _, _, missing = build_club_tables(matches, finals, teams, folder, path, identity_path=tmp_path / "no-existe.csv")
+    seasons, _, with_map = build_club_tables(matches, finals, teams, folder, path, identity_path=identity)
+
+    assert sorted(gap["scope"] for gap in without.to_dict("records")) == ["liga-1:4", "liga-2:5000", "liga-2:ucv-moquegua"]  # sin mapa: una salida y una entrada sin explicar
+    assert sorted(gap["scope"] for gap in missing.to_dict("records")) == ["liga-1:4", "liga-2:5000", "liga-2:ucv-moquegua"]  # un mapa que no existe es como no tenerlo
+    assert [gap["scope"] for gap in with_map.to_dict("records")] == ["liga-1:4"]
+    moquegua = seasons[seasons["club_id"] == "5000"].sort_values("season")
+    assert list(zip(moquegua["season"], moquegua["club_key"], moquegua["name"])) == [(2025, "ucv-moquegua", "UCV Moquegua"), (2026, "deportivo-moquegua", "Deportivo Moquegua")]
+
+
+def test_an_identity_csv_without_its_columns_stops_the_build(tmp_path) -> None:
+    matches, finals, teams = _liga1()
+    identity = tmp_path / "club_identidad.csv"
+    pd.DataFrame({"clave": ["a"]}).to_csv(identity, index=False)
+
+    with pytest.raises(ValueError, match="faltan columnas"):
+        build_club_tables(matches, finals, teams, None, tmp_path / "no-existe.csv", identity_path=identity)
+
+
 def test_a_folder_without_group_teams_is_ignored(tmp_path) -> None:
     matches, finals, teams = _liga1()
     (tmp_path / "vacia").mkdir()

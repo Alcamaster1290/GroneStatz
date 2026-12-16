@@ -132,3 +132,29 @@ def test_the_matches_of_liga_2_carry_a_calendar_status_and_a_walkover_is_awarded
     assert {row["calendar_status"] for row in rows if row["walkover"]} == {"awarded"} and {row["calendar_status"] for row in rows if not row["walkover"]} == {"played"}
     assert sheet["walkover"] is True and sheet["calendar_status"] == "awarded"
     assert {(row["walkover"], row["calendar_status"]) for row in club} == {(True, "awarded"), (False, "played")}
+
+
+@pytest.fixture(scope="module")
+def identity_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
+    """Como `competitions_client`, pero `club_identidad.csv` renombra a `delta-fc` como `delta-historico`: el CSV de movimientos y la API hablan del club con ese id."""
+    root = tmp_path_factory.mktemp("api_movements_identity")
+    inputs = make_web_inputs(root / "inputs")
+    competitions = root / "competiciones"
+    write_competitions_bundle(competitions)
+    slug = pd.read_parquet(competitions / "current" / "matches.parquet")["slug"].iloc[0]
+    row = {"club_id": "delta-historico", "liga": "liga-2", "temporada": 2025, "tipo": "retiro", "momento": "antes_del_torneo", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "fuera",
+           "motivo": "Se retiró antes de empezar", "partidos_afectados": slug, "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"}
+    pd.DataFrame([row], columns=list(CSV_COLUMNS)).to_csv(inputs.analytics_dir / "movimientos_clubes.csv", index=False, encoding="utf-8-sig")
+    pd.DataFrame({"club_key": ["delta-fc"], "club_id": ["delta-historico"], "nota": ["id estable del club"]}).to_csv(inputs.analytics_dir / "club_identidad.csv", index=False, encoding="utf-8-sig")
+    bundle = root / "web"
+    build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, bundle, seasons=SEASONS, images_dir=inputs.images_dir, competitions_dir=competitions / "current")
+    return TestClient(create_app(bundle_dir=bundle, images_dir=root / "images", competitions_dir=competitions))
+
+
+def test_the_bundle_reads_club_identidad_csv_from_the_analytics_folder(identity_client: TestClient) -> None:
+    page = identity_client.get("/v1/movimientos", params={"liga": "liga-2", "season": 2025}).json()
+    trajectory = identity_client.get("/v1/clubs/delta-historico/trayectoria").json()
+
+    assert [item["club_id"] for item in page["groups"]["salieron_en_torneo"]] == ["delta-historico"]
+    assert [(row["liga"], row["season"], row["club_key"], row["name"]) for row in trajectory["seasons"]] == [("liga-2", 2025, "delta-fc", "Delta FC")]
+    assert identity_client.get("/v1/clubs/delta-fc/trayectoria").status_code == 404  # el id viejo ya no existe

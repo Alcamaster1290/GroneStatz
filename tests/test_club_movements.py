@@ -191,3 +191,275 @@ def test_movement_group_ignores_rows_that_do_not_touch_the_page(tipo, row_liga, 
 )
 def test_movement_group_is_relative_to_the_league_and_season_of_the_page(tipo, row_liga, row_season, hacia, liga, season, expected) -> None:
     assert movement_group(tipo, row_liga, row_season, hacia, liga, season) == expected
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Ronda 2: convención de `temporada` y `momento`, identidad de clubes, validaciones de fila y casos directos de cada tipo
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+from gronestats.analysis.club_movements import MOVEMENT_TABLE_COLUMNS
+
+
+def _world(editions: dict[tuple[str, int], str]) -> pd.DataFrame:
+    """Plantillas a mano: (liga, edición) -> ids de clubes separados por espacios."""
+    rows: list[dict] = []
+    for (liga, season), clubs in editions.items():
+        rows += [_season_row(liga, season, club, f"{season}-02-01", f"{season}-11-30") for club in clubs.split()]
+    return pd.DataFrame(rows)
+
+
+def _scopes(findings) -> list[str]:
+    return sorted(gap["scope"] for gap in findings.gaps if gap["kind"] == "movimiento_sin_explicar")
+
+
+# --- A: una reposición explica también su salida de la liga de origen ------------------------------------------------------------------------
+
+def test_a_reposicion_from_liga_2_explains_the_exit_from_liga_2_and_the_entry_into_liga_1() -> None:
+    seasons = _world({("liga-1", 2025): "1 2 3", ("liga-1", 2026): "1 2 4", ("liga-2", 2025): "4 5", ("liga-2", 2026): "3 5"})
+    reposicion = _movement(club_id="4", liga="liga-1", temporada=2026, tipo="reposicion", momento="antes_del_torneo", desde_liga="liga-2", hacia_liga="liga-1", motivo="Repuesto por la baja de otro club")
+
+    without = validate_movements(seasons, _movements(_movement()))
+    with_it = validate_movements(seasons, _movements(_movement(), reposicion))
+
+    assert _scopes(without) == ["liga-1:4", "liga-2:4"]  # sin la fila, el club «salió de liga-2» y «entró a liga-1»
+    assert with_it.errors == [] and with_it.gaps == []  # con ella, las dos cosas quedan explicadas
+
+
+# --- A: antes_del_torneo = la edición que el club no juega -------------------------------------------------------------------------------------
+
+def _juan_aurich(**changes) -> pd.DataFrame:
+    return _movements(_movement(club_id="7", liga="liga-2", temporada=2024, tipo="descenso_administrativo", momento="antes_del_torneo", desde_liga="liga-2", hacia_liga="liga-3",
+                                motivo="Descenso administrativo", **changes))
+
+
+def test_a_before_the_tournament_move_explains_the_exit_between_the_previous_edition_and_its_own() -> None:
+    seasons = _world({("liga-2", 2023): "7 8", ("liga-2", 2024): "8", ("liga-3", 2024): "7 10"})
+
+    findings = validate_movements(seasons, _juan_aurich())
+
+    assert findings.errors == [] and findings.gaps == []
+
+
+def test_a_before_the_tournament_move_must_show_up_in_the_destination_in_its_own_edition_not_the_next_one() -> None:
+    seasons = _world({("liga-2", 2023): "7 8", ("liga-2", 2024): "8", ("liga-3", 2024): "10"})
+
+    errors = validate_movements(seasons, _juan_aurich()).errors
+
+    assert any("no aparece en liga-3 2024" in error for error in errors)
+    assert not any("2025" in error for error in errors)
+
+
+def test_a_before_the_tournament_move_also_explains_the_entry_into_the_destination_in_its_own_edition() -> None:
+    seasons = _world({("liga-2", 2024): "7 8", ("liga-2", 2025): "8", ("liga-3", 2024): "10", ("liga-3", 2025): "10 7"})
+    row = _movements(_movement(club_id="7", liga="liga-2", temporada=2025, tipo="descenso_administrativo", momento="antes_del_torneo", desde_liga="liga-2", hacia_liga="liga-3", motivo="Descenso administrativo"))
+
+    findings = validate_movements(seasons, row)
+
+    assert findings.errors == [] and findings.gaps == []
+
+
+def test_an_end_of_season_move_keeps_the_old_convention_the_edition_it_leaves() -> None:
+    seasons = _world({("liga-2", 2023): "7 8", ("liga-2", 2024): "8", ("liga-3", 2024): "7 10"})
+    row = _movements(_movement(club_id="7", liga="liga-2", temporada=2023, tipo="descenso", desde_liga="liga-2", hacia_liga="liga-3"))
+
+    findings = validate_movements(seasons, row)
+
+    assert findings.errors == [] and findings.gaps == []
+
+
+@pytest.mark.parametrize(
+    "tipo, row_liga, row_season, hacia, liga, season, momento, expected",
+    [
+        ("descenso_administrativo", "liga-2", 2024, "liga-3", "liga-2", 2024, "antes_del_torneo", "descendieron"),  # la edición que el club no juega
+        ("descenso_administrativo", "liga-2", 2024, "liga-3", "liga-3", 2024, "antes_del_torneo", "llegaron_por_descenso"),  # llega a la liga de destino en esa misma edición
+        ("descenso_administrativo", "liga-2", 2024, "liga-3", "liga-3", 2025, "antes_del_torneo", None),  # no se cuenta dos veces
+        ("descenso_administrativo", "liga-2", 2024, "liga-3", "liga-3", 2025, "fin_de_temporada", "llegaron_por_descenso"),  # el caso de siempre: llega al año siguiente
+        ("descenso_administrativo", "liga-2", 2024, "liga-3", "liga-3", 2024, "fin_de_temporada", None),
+        ("ascenso", "liga-2", 2025, "liga-1", "liga-1", 2025, "antes_del_torneo", "llegaron_por_ascenso"),
+        ("ascenso", "liga-2", 2025, "liga-1", "liga-2", 2025, "antes_del_torneo", "ascendieron"),
+        ("retiro", "liga-2", 2025, "fuera", "liga-2", 2025, "antes_del_torneo", "salieron_en_torneo"),
+        ("reposicion", "liga-1", 2026, "liga-1", "liga-1", 2026, "antes_del_torneo", "repuestos"),
+        ("ingreso", "liga-3", 2026, "liga-3", "liga-3", 2026, "antes_del_torneo", "repuestos"),
+    ],
+)
+def test_movement_group_reads_the_moment_of_the_row(tipo, row_liga, row_season, hacia, liga, season, momento, expected) -> None:
+    assert movement_group(tipo, row_liga, row_season, hacia, liga, season, momento=momento) == expected
+
+
+# --- C: mapa de identidad de clubes ----------------------------------------------------------------------------------------------------------
+
+def _renamed_club_squads(identity: pd.DataFrame | None) -> pd.DataFrame:
+    """UCV Moquegua (sin team_id) juega Liga 2 2024; en 2025 es Deportivo Moquegua (team_id 5000). `Estable FC` tiene team_id 700 y no cambia."""
+    group_teams = pd.DataFrame({"liga": ["liga-2"] * 4, "season": [2024, 2024, 2025, 2025], "phase": ["fase-regional"] * 4, "group_key": ["g"] * 4,
+                                "club_key": ["ucv-moquegua", "estable-fc", "deportivo-moquegua", "estable-fc"]})
+    teams = pd.DataFrame({"club_key": ["ucv-moquegua", "estable-fc", "deportivo-moquegua"], "name": ["UCV Moquegua", "Estable FC", "Deportivo Moquegua"], "team_id": [pd.NA, 700, 5000]})
+    empty = pd.DataFrame(columns=["season", "home_id", "away_id", "date"])
+    return build_club_seasons(empty, pd.DataFrame(columns=["team_id", "name"]), None, teams, group_teams, identity)
+
+
+def _moquegua_identity() -> pd.DataFrame:
+    return pd.DataFrame({"club_key": ["ucv-moquegua", "deportivo-moquegua"], "club_id": ["5000", "5000"], "nota": ["se llamaba UCV", "nombre actual"]})
+
+
+def test_the_identity_map_gives_one_club_id_to_a_club_that_changed_name_and_keeps_each_seasons_key_and_name() -> None:
+    frame = _renamed_club_squads(_moquegua_identity())
+
+    moquegua = frame[frame["club_id"] == "5000"].sort_values("season")
+    assert list(zip(moquegua["season"], moquegua["club_key"], moquegua["name"])) == [(2024, "ucv-moquegua", "UCV Moquegua"), (2025, "deportivo-moquegua", "Deportivo Moquegua")]
+
+
+def test_the_identity_map_wins_over_the_team_id_the_club_already_had() -> None:
+    identity = pd.DataFrame({"club_key": ["estable-fc"], "club_id": ["123"]})
+
+    frame = _renamed_club_squads(identity)
+
+    assert set(frame[frame["club_key"] == "estable-fc"]["club_id"]) == {"123"}
+    assert set(frame[frame["club_key"] == "estable-fc"]["team_id"]) == {700}  # el team_id no se toca: solo cambia el club_id
+
+
+def test_without_the_identity_map_the_renamed_club_is_an_unexplained_exit_and_an_unexplained_entry() -> None:
+    frame = _renamed_club_squads(None)
+
+    assert _scopes(validate_movements(frame, _movements())) == ["liga-2:5000", "liga-2:ucv-moquegua"]
+
+
+def test_with_the_identity_map_the_renamed_club_is_no_longer_an_exit_plus_an_entry() -> None:
+    frame = _renamed_club_squads(_moquegua_identity())
+
+    assert validate_movements(frame, _movements()).gaps == []
+
+
+def test_the_identity_csv_loads_as_text_with_a_bom_and_needs_its_two_columns(tmp_path) -> None:
+    from gronestats.analysis.club_movements import load_identity
+
+    path = tmp_path / "club_identidad.csv"
+    pd.DataFrame({"club_key": ["ucv-moquegua"], "club_id": ["5000"], "nota": ["x"]}).to_csv(path, index=False, encoding="utf-8-sig")
+
+    assert load_identity(path).to_dict("records") == [{"club_key": "ucv-moquegua", "club_id": "5000", "nota": "x"}]
+    pd.DataFrame({"club_key": ["a"]}).to_csv(path, index=False)
+    with pytest.raises(ValueError, match="faltan columnas"):
+        load_identity(path)
+
+
+# --- D: validaciones de fila ----------------------------------------------------------------------------------------------------------------
+
+def _errors(*rows: dict, seasons: pd.DataFrame | None = None, refs: set[str] | None = None) -> list[str]:
+    return validate_movements(_seasons() if seasons is None else seasons, _movements(*rows), refs).errors
+
+
+def test_a_level_move_starts_in_its_own_league_and_changes_league() -> None:
+    assert any("liga «liga-2»" in error and "desde_liga «liga-1»" in error for error in _errors(_movement(liga="liga-2")))
+    assert any("hacia_liga debe ser distinta de desde_liga" in error for error in _errors(_movement(hacia_liga="liga-1")))
+
+
+def test_an_ascenso_goes_to_a_lower_numbered_league_and_a_descenso_to_a_higher_one_or_out() -> None:
+    assert any("un ascenso va a una liga de número menor" in error for error in _errors(_movement(club_id="4", liga="liga-2", tipo="ascenso", desde_liga="liga-2", hacia_liga="liga-3")))
+    assert any("un ascenso va a una liga de número menor" in error for error in _errors(_movement(club_id="4", liga="liga-2", tipo="ascenso", desde_liga="liga-2", hacia_liga="fuera")))
+    for tipo in ("descenso", "descenso_administrativo"):
+        assert any("un descenso va a una liga de número mayor o a «fuera»" in error for error in _errors(_movement(club_id="4", liga="liga-2", tipo=tipo, desde_liga="liga-2", hacia_liga="liga-1")))
+    assert _errors(_movement(hacia_liga="fuera")) == []  # un descenso a «fuera» es válido
+
+
+def test_a_level_move_needs_the_club_in_the_league_it_leaves_when_that_edition_has_data() -> None:
+    assert any("no estaba en liga-1 2025" in error for error in _errors(_movement(club_id="5")))  # el club 5 solo jugó Liga 2
+    assert _errors(_movement(liga="liga-3", desde_liga="liga-3", hacia_liga="fuera")) == []  # no hay datos de Liga 3 2025: no se puede contrastar
+    assert _errors(_movement(temporada=2026, momento="antes_del_torneo")) == []  # antes del torneo mira la edición anterior (2025), donde el club 3 sí estaba
+
+
+@pytest.mark.parametrize("fecha", ["2025-13-01", "2025-02-30", "14/07/2025", "2025-7-4", "ayer", " ", "20250714"])
+def test_every_row_needs_an_empty_or_valid_date(fecha) -> None:
+    assert any("fecha" in error and fecha in error for error in _errors(_movement(fecha=fecha)))
+
+
+def test_an_empty_or_iso_date_is_accepted_in_any_row() -> None:
+    assert _errors(_movement(fecha="")) == [] and _errors(_movement(fecha="2025-11-30")) == []
+
+
+@pytest.mark.parametrize("season", ["abc", "", "2025.5", "1899", "-2025"])
+def test_a_bad_season_in_the_csv_names_the_row(tmp_path, season) -> None:
+    path = tmp_path / "movimientos_clubes.csv"
+    pd.DataFrame([_movement(club_id="3"), _movement(club_id="4", temporada=season)]).to_csv(path, index=False, encoding="utf-8-sig")
+
+    with pytest.raises(ValueError) as caught:
+        load_movements(path)
+    message = str(caught.value)
+    assert f"línea 3: temporada «{season}»" in message and "club 4 · liga-1 · descenso" in message  # nombra la fila (línea del archivo, club, liga y tipo)
+    assert "línea 2" not in message  # la fila buena no se acusa
+
+
+def test_a_season_before_1900_is_a_validation_error_not_a_crash() -> None:
+    errors = _errors(_movement(temporada=1800))
+
+    assert any("temporada" in error and "1800" in error for error in errors)
+
+
+def test_the_cited_matches_are_split_trimmed_and_joined_and_a_lone_separator_cites_nothing(tmp_path) -> None:
+    path = tmp_path / "movimientos_clubes.csv"
+    rows = [_movement(club_id="2", partidos_afectados="10 ;; 11 ;"), _movement(club_id="1", partidos_afectados=";"), _movement(club_id="3", partidos_afectados="  ")]
+    pd.DataFrame(rows).to_csv(path, index=False, encoding="utf-8-sig")
+
+    frame = load_movements(path)
+
+    assert list(frame["partidos_afectados"]) == ["10; 11", "", ""]
+    bare = _errors(_movement(club_id="2", tipo="retiro", momento="a_mitad_de_torneo", hacia_liga="fuera", partidos_afectados=";"))
+    assert any("debe citar los partidos afectados" in error for error in bare)  # aunque el marcador llegue sin normalizar
+
+
+@pytest.mark.parametrize("motivo", ["Dato de SofaScore", "según DeChalaca", "SOFASCORE y otros", "fuente: dechalaca.com"])
+def test_the_reason_cannot_name_the_data_source_because_the_web_publishes_it(motivo) -> None:
+    assert any("nombra la fuente de los datos" in error for error in _errors(_movement(motivo=motivo)))
+
+
+def test_a_neutral_reason_passes() -> None:
+    assert _errors(_movement(motivo="Terminó en los últimos puestos de la tabla acumulada")) == []
+
+
+# --- F: casos directos que faltaban ---------------------------------------------------------------------------------------------------------
+
+def test_an_ingreso_from_outside_explains_the_entry_into_liga_3() -> None:
+    seasons = _world({("liga-3", 2025): "20 21", ("liga-3", 2026): "20 21 22"})
+    row = _movements(_movement(club_id="22", liga="liga-3", temporada=2026, tipo="ingreso", momento="antes_del_torneo", desde_liga="fuera", hacia_liga="liga-3", motivo="Llegó desde la Copa Perú"))
+
+    assert _scopes(validate_movements(seasons, _movements())) == ["liga-3:22"]
+    findings = validate_movements(seasons, row)
+    assert findings.errors == [] and findings.gaps == []
+    assert list(public_movements(row)[["club_id", "season", "tipo"]].iloc[0]) == ["22", 2026, "ingreso"]
+
+
+@pytest.mark.parametrize("tipo", ["retiro", "expulsion", "descalificacion", "licencia_revocada"])
+def test_every_mid_tournament_exit_type_is_explained_cited_and_dated_inside_the_season(tipo) -> None:
+    seasons = _world({("liga-2", 2025): "4 5 6", ("liga-2", 2026): "5 6"})
+    base = dict(club_id="4", liga="liga-2", tipo=tipo, momento="a_mitad_de_torneo", desde_liga="liga-2", hacia_liga="fuera", fecha="2025-06-01", partidos_afectados="10; 11")
+
+    ok = validate_movements(seasons, _movements(_movement(**base)), {"10", "11"})
+    assert ok.errors == [] and ok.gaps == []
+    assert any("no ocurre al fin de la temporada" in e for e in validate_movements(seasons, _movements(_movement(**base | {"momento": "fin_de_temporada"})), {"10", "11"}).errors)
+    assert any("debe citar los partidos afectados" in e for e in validate_movements(seasons, _movements(_movement(**base | {"partidos_afectados": ""})), {"10", "11"}).errors)
+    assert any("fuera de la temporada" in e for e in validate_movements(seasons, _movements(_movement(**base | {"fecha": "2027-01-01"})), {"10", "11"}).errors)
+
+
+def test_a_medium_confidence_row_is_published_and_is_not_a_gap() -> None:
+    rows = _movements(_movement(confianza="media"))
+
+    assert list(public_movements(rows)["confianza"]) == ["media"]
+    assert "movimiento_baja_confianza" not in {gap["kind"] for gap in validate_movements(_seasons(), rows).gaps}
+
+
+@pytest.mark.parametrize("column, value", [("momento", "durante"), ("liga", "liga-9"), ("liga", "fuera"), ("desde_liga", "liga-9"), ("hacia_liga", "liga-9"), ("confianza", "segura"), ("confianza", "")])
+def test_an_invalid_value_in_a_closed_column_is_an_error_that_names_it(column, value) -> None:
+    errors = _errors(_movement(**{column: value}))
+
+    assert any(f"{column} «{value}» no es válido" in error for error in errors)
+
+
+def test_a_gap_names_the_club_and_its_id() -> None:
+    findings = validate_movements(_seasons(), _movements(_movement(club_id="4", liga="liga-2", tipo="ascenso", desde_liga="liga-2", hacia_liga="liga-1")))
+
+    reasons = {gap["scope"]: gap["reason"] for gap in findings.gaps}
+    assert "C3" in reasons["liga-1:3"] and "(3)" in reasons["liga-1:3"]  # nombre (id)
+    low = validate_movements(_seasons(), _movements(_movement(confianza="baja")))
+    assert any("C3" in gap["reason"] for gap in low.gaps if gap["kind"] == "movimiento_baja_confianza")
+
+
+def test_the_public_table_keeps_the_column_order_of_the_bundle() -> None:
+    assert list(public_movements(_movements(_movement())).columns) == list(MOVEMENT_TABLE_COLUMNS)

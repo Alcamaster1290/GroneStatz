@@ -23,7 +23,7 @@ from typing import Iterable
 
 import pandas as pd
 
-from gronestats.analysis.club_movements import build_club_seasons, empty_movements_table, load_movements, public_movements, validate_movements
+from gronestats.analysis.club_movements import build_club_seasons, empty_movements_table, load_identity, load_movements, public_movements, validate_movements
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
@@ -732,16 +732,18 @@ def _publish_current(release: Path, out_dir: Path) -> None:
 
 
 def build_club_tables(
-    matches: pd.DataFrame, final_matches: pd.DataFrame, teams: pd.DataFrame, competitions_dir: Path | None, movements_path: Path,
+    matches: pd.DataFrame, final_matches: pd.DataFrame, teams: pd.DataFrame, competitions_dir: Path | None, movements_path: Path, identity_path: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
     """``club_seasons``, ``club_movements`` (solo confianza alta o media) y los huecos que deja el validador. Sin ``movimientos_clubes.csv`` las tablas de movimientos van vacías y nada se valida;
-    con él, una regla rota (errores) detiene el release."""
+    con él, una regla rota (errores) detiene el release. ``identity_path`` (``club_identidad.csv``: ``club_key``, ``club_id``, ``nota``), si existe, une bajo un mismo ``club_id`` a los clubes de Liga 2 y 3
+    que cambiaron de nombre y de identificador entre años."""
     columns = ["season", "match_id", "home_id", "away_id", "date"]
     liga1 = pd.concat([matches[columns], final_matches[columns]], ignore_index=True).drop_duplicates("match_id")
     comp: dict[str, pd.DataFrame] = {}
     if competitions_dir is not None and (Path(competitions_dir) / "group_teams.parquet").exists():
         comp = {name: pd.read_parquet(Path(competitions_dir) / f"{name}.parquet") for name in ("matches", "teams", "group_teams")}
-    seasons = build_club_seasons(liga1, teams, comp.get("matches"), comp.get("teams"), comp.get("group_teams"))
+    identity = load_identity(Path(identity_path)) if identity_path is not None and Path(identity_path).exists() else None
+    seasons = build_club_seasons(liga1, teams, comp.get("matches"), comp.get("teams"), comp.get("group_teams"), identity)
     no_gaps = pd.DataFrame(columns=list(TABLES["known_gaps"].columns))
     if not Path(movements_path).exists():
         return seasons, empty_movements_table(), no_gaps
@@ -806,7 +808,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
     tables["final_matches"] = final_matches
-    club_seasons, club_movements, movement_gaps = build_club_tables(matches, final_matches, tables["teams"], competitions_dir, analytics_dir / "movimientos_clubes.csv")
+    club_seasons, club_movements, movement_gaps = build_club_tables(matches, final_matches, tables["teams"], competitions_dir, analytics_dir / "movimientos_clubes.csv", analytics_dir / "club_identidad.csv")
     tables["club_seasons"], tables["club_movements"] = _typed(club_seasons, "club_seasons"), _typed(club_movements, "club_movements")
     tables["known_gaps"] = _typed(pd.concat([tables["known_gaps"], movement_gaps], ignore_index=True), "known_gaps")
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, detailed), "match_momentum")
