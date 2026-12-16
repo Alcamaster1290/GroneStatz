@@ -103,3 +103,155 @@ def build_club_seasons(
     result["season"] = result["season"].astype(int)
     result["team_id"] = result["team_id"].astype("Int64")
     return result.sort_values(["liga", "season", "club_id"]).reset_index(drop=True)
+
+
+MOVEMENT_GROUPS = ("ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos")
+
+
+@dataclass(frozen=True)
+class Findings:
+    errors: list[str]  # bloquean la publicación del release
+    gaps: list[dict[str, object]]  # filas de ``known_gaps``: avisan, no bloquean
+
+
+def load_movements(path: Path) -> pd.DataFrame:
+    """El CSV a mano, todo como texto salvo la temporada."""
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    missing = [column for column in CSV_COLUMNS if column not in frame.columns]
+    if missing:
+        raise ValueError(f"{Path(path).name}: faltan columnas {missing}")
+    frame = frame[list(CSV_COLUMNS)].copy()
+    frame["temporada"] = pd.to_numeric(frame["temporada"], errors="raise").astype(int)
+    return frame
+
+
+def empty_movements_table() -> pd.DataFrame:
+    return pd.DataFrame(columns=MOVEMENT_TABLE_COLUMNS)
+
+
+def public_movements(movements: pd.DataFrame) -> pd.DataFrame:
+    """Lo que publica el bundle: solo confianza alta o media, con ``season`` y sin las fuentes (viven en el CSV)."""
+    shown = movements[movements["confianza"].isin(PUBLIC_CONFIDENCE)].rename(columns={"temporada": "season"})
+    return shown[list(MOVEMENT_TABLE_COLUMNS)].reset_index(drop=True)
+
+
+def movement_group(tipo: str, row_liga: str, row_season: int, hacia_liga: str, liga: str, season: int) -> str | None:
+    """En qué grupo de la página de ``liga`` y ``season`` cae un movimiento (``None`` si no la toca)."""
+    if row_liga == liga and row_season == season:
+        if tipo == "ascenso":
+            return "ascendieron"
+        if tipo in ("descenso", "descenso_administrativo"):
+            return "descendieron"
+        if tipo in MID_TOURNAMENT:
+            return "salieron_en_torneo"
+    if hacia_liga == liga:
+        if tipo in ENTRY_TYPES and row_season == season:
+            return "repuestos"
+        if tipo == "ascenso" and row_season == season - 1:
+            return "llegaron_por_ascenso"
+        if tipo in ("descenso", "descenso_administrativo") and row_season == season - 1:
+            return "llegaron_por_descenso"
+    return None
+
+
+def _where(row: pd.Series) -> str:
+    return f"{row['club_id']} · {row['liga']} {row['temporada']} · {row['tipo']}"
+
+
+def _presence(seasons: pd.DataFrame) -> dict[tuple[str, int], set[str]]:
+    return {(liga, int(season)): set(group["club_id"]) for (liga, season), group in seasons.groupby(["liga", "season"])}
+
+
+def _row_errors(movements: pd.DataFrame, club_ids: set[str]) -> list[str]:
+    errors: list[str] = []
+    allowed = {"tipo": MOVEMENT_TYPES, "liga": LIGAS, "momento": MOMENTS, "desde_liga": DESTINOS, "hacia_liga": DESTINOS, "confianza": CONFIDENCE}
+    for _, row in movements.iterrows():
+        for column, values in allowed.items():
+            if row[column] not in values:
+                errors.append(f"{_where(row)}: {column} «{row[column]}» no es válido ({', '.join(values)})")
+        for column in ("motivo", "fuentes"):
+            if not str(row[column]).strip():
+                errors.append(f"{_where(row)}: falta {column}")
+        if row["club_id"] not in club_ids:
+            errors.append(f"{_where(row)}: el club no existe en club_seasons")
+    for _, row in movements[movements.duplicated(["club_id", "liga", "temporada", "tipo"], keep="first")].iterrows():
+        errors.append(f"{_where(row)}: fila repetida")
+    return errors
+
+
+def _destination_errors(movements: pd.DataFrame, present: dict[tuple[str, int], set[str]]) -> list[str]:
+    errors: list[str] = []
+    for _, row in movements[movements["tipo"].isin(LEVEL_TYPES) & movements["hacia_liga"].isin(LIGAS)].iterrows():
+        target = present.get((row["hacia_liga"], int(row["temporada"]) + 1))
+        if target is not None and row["club_id"] not in target:
+            errors.append(f"{_where(row)}: no aparece en {row['hacia_liga']} {int(row['temporada']) + 1}")
+    return errors
+
+
+def _mid_tournament_errors(movements: pd.DataFrame, seasons: pd.DataFrame) -> list[str]:
+    bounds: dict[tuple[str, int], tuple[str | None, str | None]] = {}
+    for (liga, season), group in seasons.groupby(["liga", "season"]):
+        firsts = [value for value in group["first_date"] if isinstance(value, str)]
+        lasts = [value for value in group["last_date"] if isinstance(value, str)]
+        bounds[(liga, int(season))] = (min(firsts) if firsts else None, max(lasts) if lasts else None)
+    errors: list[str] = []
+    for _, row in movements[movements["tipo"].isin(MID_TOURNAMENT)].iterrows():
+        if row["momento"] == "fin_de_temporada":
+            errors.append(f"{_where(row)}: un {row['tipo']} no ocurre al fin de la temporada")
+        if row["momento"] == "a_mitad_de_torneo" and not str(row["partidos_afectados"]).strip():
+            errors.append(f"{_where(row)}: a mitad de torneo debe citar los partidos afectados")
+        first, last = bounds.get((row["liga"], int(row["temporada"])), (None, None))
+        if row["fecha"] and ((first and row["fecha"] < first) or (last and row["fecha"] > last)):
+            errors.append(f"{_where(row)}: la fecha {row['fecha']} cae fuera de la temporada ({first} a {last})")
+    return errors
+
+
+def _reference_errors(movements: pd.DataFrame, known_refs: set[str]) -> list[str]:
+    errors: list[str] = []
+    for _, row in movements.iterrows():
+        for ref in (part.strip() for part in str(row["partidos_afectados"]).split(";") if part.strip()):
+            if ref not in known_refs:
+                errors.append(f"{_where(row)}: el partido «{ref}» no existe")
+    return errors
+
+
+def _gap(season: int, kind: str, scope: str, reason: str) -> dict[str, object]:
+    return {"season": season, "kind": kind, "scope": scope, "reason": reason, "source": ""}
+
+
+def _unexplained(present: dict[tuple[str, int], set[str]], movements: pd.DataFrame) -> list[dict[str, object]]:
+    def exit_explained(club: str, liga: str, season: int) -> bool:
+        mask = (movements["club_id"] == club) & (movements["desde_liga"] == liga) & (movements["temporada"] == season) & movements["tipo"].isin(EXIT_TYPES)
+        return bool(mask.any())
+
+    def entry_explained(club: str, liga: str, season: int) -> bool:
+        by_level = movements["tipo"].isin(LEVEL_TYPES) & (movements["temporada"] == season - 1)
+        by_entry = movements["tipo"].isin(ENTRY_TYPES) & (movements["temporada"] == season)
+        return bool(((movements["club_id"] == club) & (movements["hacia_liga"] == liga) & (by_level | by_entry)).any())
+
+    gaps: list[dict[str, object]] = []
+    for liga in LIGAS:
+        years = sorted(season for (name, season) in present if name == liga)
+        for before, after in zip(years, years[1:]):
+            if after != before + 1:
+                continue
+            for club in sorted(present[(liga, before)] - present[(liga, after)]):
+                if not exit_explained(club, liga, before):
+                    gaps.append(_gap(after, "movimiento_sin_explicar", f"{liga}:{club}", f"salió de {liga} tras {before} y ningún movimiento lo explica"))
+            for club in sorted(present[(liga, after)] - present[(liga, before)]):
+                if not entry_explained(club, liga, after):
+                    gaps.append(_gap(after, "movimiento_sin_explicar", f"{liga}:{club}", f"entró a {liga} en {after} y ningún movimiento lo explica"))
+    return gaps
+
+
+def validate_movements(seasons: pd.DataFrame, movements: pd.DataFrame, known_refs: set[str] | None = None) -> Findings:
+    """Cruza los movimientos con las plantillas. Errores (bloquean): valores inválidos, destino que no se cumple, retiros sin partidos o fuera de fecha, partidos que no existen.
+    Huecos (avisan): entradas y salidas sin movimiento, y movimientos de confianza baja."""
+    present = _presence(seasons)
+    errors = _row_errors(movements, set(seasons["club_id"])) + _destination_errors(movements, present) + _mid_tournament_errors(movements, seasons)
+    if known_refs is not None:
+        errors += _reference_errors(movements, known_refs)
+    gaps = _unexplained(present, movements)
+    for _, row in movements[movements["confianza"] == "baja"].iterrows():
+        gaps.append(_gap(int(row["temporada"]), "movimiento_baja_confianza", f"{row['liga']}:{row['club_id']}", f"{row['tipo']} sin confirmar: {row['motivo']}"))
+    return Findings(errors, gaps)
