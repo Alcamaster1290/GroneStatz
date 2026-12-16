@@ -1,0 +1,57 @@
+import { badgeFor, badgesByClub, clubHref, flattenMovements, noteForMatch, type MovementItem, type MovementsData } from "./movements";
+
+const item = (changes: Partial<MovementItem>): MovementItem => ({
+  club_id: "3", name: "Gama", club_key: null, team_id: 3, liga: "liga-1", season: 2025, tipo: "descenso", momento: "fin_de_temporada", fecha: null,
+  desde_liga: "liga-1", hacia_liga: "liga-2", motivo: "Último de la tabla acumulada", partidos_afectados: null, ...changes,
+});
+const data = (items: MovementItem[]): MovementsData => ({
+  liga: "liga-1", season: 2025, count: items.length,
+  groups: { ascendieron: [], descendieron: items, llegaron_por_ascenso: [], llegaron_por_descenso: [], salieron_en_torneo: [], repuestos: [] },
+});
+
+describe("movements", () => {
+  it("cada tipo tiene un símbolo y un texto accesible", () => {
+    expect(badgeFor("descenso")).toEqual({ symbol: "▼", label: "Descendió" });
+    expect(badgeFor("retiro").symbol).toBe("✖");
+    expect(badgeFor("reposicion").label).toBe("Repuesto");
+  });
+
+  it("si un club tiene varios movimientos, la insignia es el más grave", () => {
+    const badges = badgesByClub(data([item({ tipo: "ascenso" }), item({ tipo: "retiro" })]));
+    expect(badges["3"]).toBe("retiro");
+    expect(badgesByClub(null)).toEqual({});
+  });
+
+  it("une un partido con su movimiento solo por la lista de partidos afectados", () => {
+    const moves = data([item({ tipo: "retiro", fecha: "2025-07-14", motivo: "Se retiró del torneo", partidos_afectados: "a; b" })]);
+    expect(noteForMatch(moves, "b")).toBe("Retiro: Gama (2025-07-14). Se retiró del torneo");
+    expect(noteForMatch(moves, "z")).toBeNull();
+    expect(noteForMatch(null, "a")).toBeNull();
+  });
+
+  it("sin datos o sin movimientos no hay nada que listar ni que señalar", () => {
+    expect(flattenMovements(null)).toEqual([]);
+    expect(flattenMovements(data([]))).toEqual([]);
+    expect(badgesByClub(data([]))).toEqual({});
+    expect(noteForMatch(data([]), "a")).toBeNull();
+  });
+
+  it("recorre los grupos en el orden en que se muestran", () => {
+    const all = data([]);
+    all.groups.ascendieron = [item({ club_id: "1", tipo: "ascenso" })];
+    all.groups.repuestos = [item({ club_id: "2", tipo: "reposicion" })];
+    all.groups.descendieron = [item({ club_id: "3" })];
+    expect(flattenMovements(all).map((entry) => entry.club_id)).toEqual(["1", "3", "2"]);
+  });
+
+  it("la nota de un partido no inventa el nombre ni la fecha que faltan", () => {
+    const moves = data([item({ tipo: "descalificacion", name: null, fecha: null, motivo: "Alineación indebida", partidos_afectados: "x" })]);
+    expect(noteForMatch(moves, "x")).toBe("Descalificación. Alineación indebida");
+  });
+
+  it("enlaza a la ficha de Liga 1 o de la competición según la página", () => {
+    expect(clubHref(item({}), "liga-1", 2025)).toBe("/equipos/3-gama?season=2025");
+    expect(clubHref(item({ club_key: "gama", team_id: null }), "liga-2", 2025)).toBe("/competicion/liga-2/2025/clubes/gama");
+    expect(clubHref(item({ team_id: null, club_key: null }), "liga-1", 2025)).toBeNull();
+  });
+});
