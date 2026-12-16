@@ -96,7 +96,7 @@ describe("movements", () => {
 
   it("enlaza a la ficha de Liga 1 o de la competición según la página", () => {
     expect(clubHref(item({}), "liga-1", 2025)).toBe("/equipos/3-gama?season=2025");
-    expect(clubHref(item({ club_key: "gama", team_id: null }), "liga-2", 2025)).toBe("/competicion/liga-2/2025/clubes/gama");
+    expect(clubHref(item({ club_key: "gama", team_id: null }), "liga-2", 2025)).toBe("/liga-2/2025/clubes/gama"); // la URL pública: /competicion/... es interna y la barra de navegación no la reconoce
     expect(clubHref(item({ team_id: null, club_key: null }), "liga-1", 2025)).toBeNull();
   });
 
@@ -104,5 +104,9 @@ describe("movements", () => {
     expect(isLongGroup(8)).toBe(false);
     expect(isLongGroup(9)).toBe(true);
     expect(isLongGroup(33)).toBe(true);
+  });
+
+  it("la clave del club se codifica en el enlace como en el resto de la web", () => {
+    expect(clubHref(item({ club_key: "ñandú fc", team_id: null }), "liga-3", 2026)).toBe("/liga-3/2026/clubes/%C3%B1and%C3%BA%20fc");
   });
 });

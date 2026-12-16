@@ -70,7 +70,7 @@ export function noteForMatch(data: MovementsData | null, ref: string): string | 
 /** Ficha del club desde la página de una liga: la de Liga 1 si hay `team_id`, la de la competición si hay `club_key`. */
 export function clubHref(entry: MovementItem, pageLiga: string, season: number): string | null {
   if (pageLiga === "liga-1") return entry.team_id === null ? null : `/equipos/${slug(entry.team_id, entry.name ?? "")}?season=${season}`;
-  return entry.club_key === null ? null : `/competicion/${pageLiga}/${season}/clubes/${entry.club_key}`;
+  return entry.club_key === null ? null : `/${pageLiga}/${season}/clubes/${encodeURIComponent(entry.club_key)}`;
 }
 
 /** Los años de un club por liga y sus movimientos, de `GET /v1/clubs/{club_id}/trayectoria`. */
