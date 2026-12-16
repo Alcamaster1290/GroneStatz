@@ -774,6 +774,12 @@ try:
         ctx["competitions_url"] = base
         return base
 
+    def movements():
+        body = expect(client.get("/v1/movimientos", params={"liga": "liga-1", "season": ctx["season"]})).json()
+        expected = {"ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos"}
+        assert set(body["groups"]) == expected, "grupos de movimientos inesperados: " + ", ".join(sorted(body["groups"]))
+        return str(body["count"]) + " movimientos en liga-1 " + str(ctx["season"])
+
     def etag(key):
         def run():
             url = ctx[key]
@@ -795,6 +801,7 @@ try:
     check("una imagen servida (escudo o foto)", images)
     check("import dentro de funcion (compare-seasons)", lazy_import)
     check("competiciones (Liga 2 o 3)", competitions)
+    check("movimientos de clubes (/v1/movimientos)", movements)
     check("ETag + If-None-Match -> 304 (Liga 1)", etag("table_url"))
     check("ETag + If-None-Match -> 304 (competiciones)", etag("competitions_url"))
 

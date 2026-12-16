@@ -444,6 +444,7 @@ def test_smoke_passes_on_the_assembled_directory(assembled) -> None:
     names = [item["name"] for item in result.checks]
     assert any("status" in name for name in names) and any("tabla de liga" in name for name in names) and any("detalle de un partido" in name for name in names)
     assert any("imagen" in name for name in names) and any("competiciones" in name for name in names) and sum("304" in name for name in names) == 2
+    assert any("movimientos de clubes" in name for name in names)   # club_movements.py y las tablas club_seasons / club_movements viajan en el despliegue
     reload_check = next(item for item in result.checks if "internal/reload" in item["name"])
     assert reload_check["ok"] and reload_check["detail"] in ("POST /internal/reload -> 404", "POST /internal/reload -> 405")
     blocked_check = next(item for item in result.checks if "bloqueados" in item["name"])
