@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import datetime
 from pathlib import Path
 
@@ -370,6 +371,26 @@ def test_build_team_options_falls_back_to_match_labels_when_team_table_is_empty(
 
     assert team_options["team_id"].astype(int).tolist() == [10, 20]
     assert team_options["team_name"].tolist() == ["Alianza", "Melgar"]
+
+
+def test_build_team_options_leaves_out_clubs_that_did_not_play_the_season() -> None:
+    # El bundle de 2026 trae en `teams` clubes de otras temporadas (Cantolao, Binacional...): sin partidos no tienen perfil que abrir.
+    bundle = _make_bundle()
+    bundle = replace(bundle, teams=pd.DataFrame({"team_id": [10, 20, 30], "team_name": ["Alianza", "Melgar", "AD Cantolao"]}))
+
+    team_options = build_team_options(bundle)
+
+    assert team_options["team_id"].astype(int).tolist() == [10, 20]
+    assert team_options["team_name"].tolist() == ["Alianza", "Melgar"]
+
+
+def test_build_team_options_takes_the_club_name_from_the_team_table_when_it_played() -> None:
+    bundle = _make_bundle()
+    bundle = replace(bundle, teams=pd.DataFrame({"team_id": [10, 20, 30], "team_name": ["Alianza Lima", "Melgar", "AD Cantolao"]}))
+
+    team_options = build_team_options(bundle)
+
+    assert team_options["team_name"].tolist() == ["Alianza Lima", "Melgar"]
 
 
 def test_render_players_page_smoke_clamps_focus_before_profile(monkeypatch) -> None:
