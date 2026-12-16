@@ -199,6 +199,36 @@ def competition_routes(api: httpx.Client) -> list[tuple[str, str]]:
     return pages
 
 
+def movement_routes(api: httpx.Client) -> list[tuple[str, str]]:
+    """Páginas con movimientos de clubes reales (nombres `movimientos-*`): la temporada de Liga 1 con un club que salió a mitad de torneo, con su partido anulado y su ficha, y las de Liga 2 y 3 con retiros o expulsiones."""
+    seasons = api.get("/v1/release").json()["seasons"]
+    if api.get("/v1/movimientos", params={"liga": "liga-1", "season": seasons[0]}).status_code != 200:
+        return []   # una API sin movimientos: no hay nada que auditar
+    pages: list[tuple[str, str]] = []
+    for season in seasons:
+        left = api.get("/v1/movimientos", params={"liga": "liga-1", "season": season}).json()["groups"]["salieron_en_torneo"]
+        if left and left[0]["partidos_afectados"] and left[0]["team_id"] is not None:
+            match_id = left[0]["partidos_afectados"].split(";")[0].strip()
+            pages += [("movimientos-liga", f"/liga/{season}/Clausura"), ("movimientos-partidos", f"/partidos?season={season}&equipo={left[0]['team_id']}"), ("movimientos-partido-anulado", f"/partidos/{match_id}"),
+                      ("movimientos-equipo", f"/equipos/{left[0]['team_id']}-x?season={season}")]
+            break
+    index = api.get("/v1/competiciones")
+    if index.status_code != 200:
+        return pages
+    for liga, season in (("liga-2", 2026), ("liga-3", 2026), ("liga-3", 2025)):
+        left = api.get("/v1/movimientos", params={"liga": liga, "season": season}).json()["groups"]["salieron_en_torneo"]
+        if not left:
+            continue
+        pages += [(f"movimientos-{liga}-{season}", f"/{liga}/{season}"), (f"movimientos-{liga}-{season}-partidos", f"/{liga}/{season}/partidos")]
+        entry = left[0]
+        if entry["club_key"]:
+            pages.append((f"movimientos-{liga}-{season}-club", f"/{liga}/{season}/clubes/{entry['club_key']}"))
+        slug = (entry["partidos_afectados"] or "").split(";")[0].strip()
+        if slug:
+            pages.append((f"movimientos-{liga}-{season}-partido", f"/{liga}/{season}/partidos/{slug}"))
+    return pages
+
+
 def routes() -> list[tuple[str, str]]:
     """Páginas representativas con ids reales de la API: (nombre corto, ruta)."""
     api = httpx.Client(base_url=API, timeout=30)
@@ -245,7 +275,7 @@ def routes() -> list[tuple[str, str]]:
         ("altura", f"/altura?season={season}"),
         ("estado", "/estado"),
         ("no-encontrada", "/equipos/abc"),
-    ] + competition_routes(api)
+    ] + competition_routes(api) + movement_routes(api)
 
 
 def main() -> int:
