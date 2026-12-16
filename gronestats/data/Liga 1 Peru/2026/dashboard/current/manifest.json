@@ -1,12 +1,12 @@
 {
-  "run_id": "20261203_014019",
-  "release_id": "20261203_014019",
+  "run_id": "20261216_034303",
+  "release_id": "20261216_034303",
   "league": "Liga 1 Peru",
   "season": 2026,
   "mode": "full",
   "publish_target": "all",
   "dry_run": false,
-  "no_scrape": false,
+  "no_scrape": true,
   "from_phase": "extract-master",
   "to_phase": "publish",
   "selected_phases": [
@@ -18,7 +18,7 @@
     "validate",
     "publish"
   ],
-  "started_at": "2026-12-03T01:40:19.617027+00:00",
+  "started_at": "2026-12-16T03:43:03.239560+00:00",
   "status": "completed",
   "paths": {
     "season_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026",
@@ -28,26 +28,26 @@
     "warehouse_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse",
     "warehouse_db_path": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse\\gronestats.duckdb",
     "dashboard_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard",
-    "dashboard_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\releases\\20261203_014019",
+    "dashboard_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\releases\\20261216_034303",
     "dashboard_current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\current",
     "fantasy_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy",
-    "fantasy_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\releases\\20261203_014019",
+    "fantasy_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\releases\\20261216_034303",
     "fantasy_current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\current"
   },
   "phases": [
     {
       "phase": "extract-master",
-      "started_at": "2026-12-03T01:40:19.617027+00:00",
-      "ended_at": "2026-12-03T01:40:20.191285+00:00",
+      "started_at": "2026-12-16T03:43:03.239560+00:00",
+      "ended_at": "2026-12-16T03:43:03.730282+00:00",
       "status": "completed",
       "details": {
         "raw_source": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\Partidos_Liga 1 Peru_2026.xlsx",
         "clean_source": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\Partidos_Liga 1 Peru_2026_limpio.xlsx",
         "raw_target": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\raw\\master\\raw\\Partidos_Liga 1 Peru_2026.xlsx",
         "clean_target": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\raw\\master\\clean\\Partidos_Liga 1 Peru_2026_limpio.xlsx",
-        "copied_raw": true,
-        "copied_clean": true,
-        "matches": 307,
+        "copied_raw": false,
+        "copied_clean": false,
+        "matches": 310,
         "official_results_applied": [],
         "source_mode": "sofascore",
         "fantasy_bridge": {}
@@ -55,12 +55,12 @@
     },
     {
       "phase": "bootstrap-raw",
-      "started_at": "2026-12-03T01:40:20.191285+00:00",
-      "ended_at": "2026-12-03T01:42:24.810551+00:00",
+      "started_at": "2026-12-16T03:43:03.730282+00:00",
+      "ended_at": "2026-12-16T03:43:26.462401+00:00",
       "status": "completed",
       "details": {
-        "expected_match_ids": 307,
-        "workbooks_in_raw_details": 307,
+        "expected_match_ids": 310,
+        "workbooks_in_raw_details": 310,
         "copied_workbooks": 0,
         "legacy_split_source_files": 0,
         "legacy_split_match_ids": 0,
@@ -371,18 +371,19 @@
           17488786,
           17488787,
           17522423,
-          17621354
+          17621354,
+          17624829,
+          17701829,
+          17701830
         ],
-        "missing_required_sheet_match_ids_before_scrape": [
-          17621354
-        ],
-        "scrape_skipped": false
+        "missing_required_sheet_match_ids_before_scrape": [],
+        "scrape_skipped": true
       }
     },
     {
       "phase": "build-staging",
-      "started_at": "2026-12-03T01:42:24.810551+00:00",
-      "ended_at": "2026-12-03T01:43:10.732289+00:00",
+      "started_at": "2026-12-16T03:43:26.464100+00:00",
+      "ended_at": "2026-12-16T03:43:59.147740+00:00",
       "status": "completed",
       "details": {
         "source_mode": "sofascore",
@@ -694,64 +695,67 @@
           17488786,
           17488787,
           17522423,
-          17621354
+          17621354,
+          17624829,
+          17701829,
+          17701830
         ],
-        "processed_matches": 307,
-        "total_matches_after_merge": 307,
-        "coverage_rows": 307
+        "processed_matches": 310,
+        "total_matches_after_merge": 310,
+        "coverage_rows": 310
       }
     },
     {
       "phase": "build-curated",
-      "started_at": "2026-12-03T01:43:10.732289+00:00",
-      "ended_at": "2026-12-03T01:44:09.481474+00:00",
+      "started_at": "2026-12-16T03:43:59.151216+00:00",
+      "ended_at": "2026-12-16T03:44:55.980636+00:00",
       "status": "completed",
       "details": {
         "curated_rows": {
-          "matches": 307,
-          "teams": 21,
+          "matches": 310,
+          "teams": 28,
           "players": 559,
-          "player_match": 12223,
+          "player_match": 12343,
           "player_totals_full_season": 559,
-          "team_stats": 37522,
-          "average_positions": 9488,
-          "heatmap_points": 400226,
-          "shot_events": 8514,
-          "match_momentum": 28150,
+          "team_stats": 37890,
+          "average_positions": 9581,
+          "heatmap_points": 404216,
+          "shot_events": 8596,
+          "match_momentum": 28426,
           "player_identity": 559
         }
       }
     },
     {
       "phase": "build-warehouse",
-      "started_at": "2026-12-03T01:44:09.483131+00:00",
-      "ended_at": "2026-12-03T01:44:13.307613+00:00",
+      "started_at": "2026-12-16T03:44:55.980636+00:00",
+      "ended_at": "2026-12-16T03:44:59.116109+00:00",
       "status": "completed",
       "details": {
         "warehouse_path": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse\\gronestats.duckdb",
         "canonical_rows": {
-          "matches_canonical": 307,
-          "teams_canonical": 21,
+          "matches_canonical": 310,
+          "teams_canonical": 28,
           "players_canonical": 559,
           "player_identity_canonical": 559,
-          "player_match_canonical": 12223,
+          "player_match_canonical": 12343,
           "player_totals_season_canonical": 559,
-          "team_stats_canonical": 37522,
-          "average_positions_canonical": 9488,
-          "heatmap_points_canonical": 400226,
-          "shot_events_canonical": 8514,
-          "match_momentum_canonical": 28150
+          "team_stats_canonical": 37890,
+          "average_positions_canonical": 9581,
+          "heatmap_points_canonical": 404216,
+          "shot_events_canonical": 8596,
+          "match_momentum_canonical": 28426
         }
       }
     },
     {
       "phase": "validate",
-      "started_at": "2026-12-03T01:44:13.310813+00:00",
-      "ended_at": "2026-12-03T01:44:18.530601+00:00",
+      "started_at": "2026-12-16T03:44:59.116109+00:00",
+      "ended_at": "2026-12-16T03:45:04.041551+00:00",
       "status": "completed",
       "details": {
         "status": "passed",
-        "validated_at": "2026-12-03T01:44:18.482308+00:00",
+        "validated_at": "2026-12-16T03:45:04.005479+00:00",
         "blocking_errors": [],
         "warnings": [
           "dashboard: Missing warning-only sheet 'momentum' for 1 matches (15362086) | backfill: missing_from_source=1"
@@ -759,91 +763,91 @@
         "targets": {
           "warehouse": {
             "status": "passed",
-            "validated_at": "2026-12-03T01:44:13.473884+00:00",
+            "validated_at": "2026-12-16T03:44:59.290522+00:00",
             "blocking_errors": [],
             "warnings": [],
             "stats": {
               "row_counts": {
-                "matches_canonical": 307,
-                "teams_canonical": 21,
+                "matches_canonical": 310,
+                "teams_canonical": 28,
                 "players_canonical": 559,
                 "player_identity_canonical": 559,
-                "player_match_canonical": 12223,
+                "player_match_canonical": 12343,
                 "player_totals_season_canonical": 559,
-                "team_stats_canonical": 37522,
-                "average_positions_canonical": 9488,
-                "heatmap_points_canonical": 400226,
-                "shot_events_canonical": 8514,
-                "match_momentum_canonical": 28150
+                "team_stats_canonical": 37890,
+                "average_positions_canonical": 9581,
+                "heatmap_points_canonical": 404216,
+                "shot_events_canonical": 8596,
+                "match_momentum_canonical": 28426
               }
             }
           },
           "dashboard": {
             "status": "passed",
-            "validated_at": "2026-12-03T01:44:16.749202+00:00",
+            "validated_at": "2026-12-16T03:45:02.361354+00:00",
             "blocking_errors": [],
             "warnings": [
               "Missing warning-only sheet 'momentum' for 1 matches (15362086) | backfill: missing_from_source=1"
             ],
             "stats": {
-              "expected_finished_matches": 307,
-              "expected_curated_matches": 307,
-              "curated_matches": 307,
+              "expected_finished_matches": 310,
+              "expected_curated_matches": 310,
+              "curated_matches": 310,
               "curated_players": 559,
-              "curated_player_match_rows": 12223,
-              "timestamp_span_seconds": 0.30456972122192383
+              "curated_player_match_rows": 12343,
+              "timestamp_span_seconds": 0.29703330993652344
             },
             "diff": {
               "matches": {
-                "rows_before": 306,
-                "rows_after": 307,
-                "delta_rows": 1,
-                "home_goals_delta": 0,
-                "away_goals_delta": 0
+                "rows_before": 308,
+                "rows_after": 310,
+                "delta_rows": 2,
+                "home_goals_delta": 6,
+                "away_goals_delta": 7
               },
               "player_match": {
-                "rows_before": 12183,
-                "rows_after": 12223,
-                "delta_rows": 40,
-                "goals_delta": 0.0,
-                "assists_delta": 0.0,
-                "minutesplayed_delta": 1829.0
+                "rows_before": 12263,
+                "rows_after": 12343,
+                "delta_rows": 80,
+                "goals_delta": 2.0,
+                "assists_delta": 1.0,
+                "minutesplayed_delta": 3931.0
               },
               "team_stats": {
-                "rows_before": 37414,
-                "rows_after": 37522,
-                "delta_rows": 108
+                "rows_before": 37642,
+                "rows_after": 37890,
+                "delta_rows": 248
               },
               "average_positions": {
-                "rows_before": 9456,
-                "rows_after": 9488,
-                "delta_rows": 32
+                "rows_before": 9519,
+                "rows_after": 9581,
+                "delta_rows": 62
               },
               "heatmap_points": {
-                "rows_before": 398936,
-                "rows_after": 400226,
-                "delta_rows": 1290
+                "rows_before": 401542,
+                "rows_after": 404216,
+                "delta_rows": 2674
               }
             }
           },
           "fantasy": {
             "status": "passed",
-            "validated_at": "2026-12-03T01:44:18.478308+00:00",
+            "validated_at": "2026-12-16T03:45:04.005479+00:00",
             "blocking_errors": [],
             "warnings": [],
             "stats": {
               "row_counts": {
-                "matches": 307,
-                "teams": 21,
+                "matches": 310,
+                "teams": 28,
                 "players": 559,
                 "players_fantasy": 559,
-                "player_match": 12223,
+                "player_match": 12343,
                 "player_totals": 559,
-                "player_team": 620,
+                "player_team": 621,
                 "player_transfer": 74,
-                "team_stats": 37522
+                "team_stats": 37890
               },
-              "timestamp_span_seconds": 0.11332416534423828
+              "timestamp_span_seconds": 0.10316586494445801
             }
           }
         }
@@ -851,13 +855,13 @@
     },
     {
       "phase": "publish",
-      "started_at": "2026-12-03T01:44:18.544402+00:00",
-      "ended_at": "2026-12-03T01:44:22.840796+00:00",
+      "started_at": "2026-12-16T03:45:04.053211+00:00",
+      "ended_at": "2026-12-16T03:45:08.190119+00:00",
       "status": "completed",
       "details": {
         "targets": {
           "dashboard": {
-            "release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\releases\\20261203_014019",
+            "release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\releases\\20261216_034303",
             "current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\dashboard\\current",
             "published_tables": [
               "matches",
@@ -874,7 +878,7 @@
             ]
           },
           "fantasy": {
-            "release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\releases\\20261203_014019",
+            "release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\releases\\20261216_034303",
             "current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2026\\fantasy\\current",
             "published_tables": [
               "matches",
@@ -893,5 +897,5 @@
     }
   ],
   "artifacts": {},
-  "ended_at": "2026-12-03T01:44:22.857200+00:00"
+  "ended_at": "2026-12-16T03:45:08.192125+00:00"
 }
