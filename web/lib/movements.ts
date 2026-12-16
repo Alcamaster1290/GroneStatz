@@ -74,8 +74,34 @@ export type ClubTrajectory = {
   movements: { liga: string; season: number; tipo: MovementType; fecha: string | null; desde_liga: string; hacia_liga: string; motivo: string }[];
 };
 
-/** Aviso de la hoja de un partido anulado o aplazado, con el motivo del movimiento que lo explica si lo hay. Lo jugado y lo de oficio (que tiene su propio texto) no llevan aviso. */
-export function calendarNotice(status: CalendarStatusValue | undefined, note: string | null): string | null {
-  const head = status === "annulled" ? "Partido anulado" : status === "postponed" ? "Partido aplazado" : null;
-  return head === null ? null : note ? `${head}. ${note}` : `${head}.`;
+/**
+ * Aviso de la hoja de un partido anulado o aplazado, con el motivo del movimiento que lo explica si lo hay. Lo jugado no lleva aviso.
+ * Lo de oficio solo lo lleva si la página pasa su propio texto en `awardedText` (la hoja de competición ya tiene el suyo y no lo pasa).
+ */
+export function calendarNotice(status: CalendarStatusValue | undefined, note: string | null, awardedText?: string): string | null {
+  const head = status === "annulled" ? "Partido anulado." : status === "postponed" ? "Partido aplazado." : status === "awarded" ? awardedText : undefined;
+  return head ? (note ? `${head} ${note}` : head) : null;
+}
+
+/** `true` si el partido no se jugó con normalidad: de oficio, anulado o aplazado. */
+export function isUnusual(status: CalendarStatusValue | undefined): boolean {
+  return status !== undefined && status !== "played";
+}
+
+/**
+ * Etiqueta breve (en minúscula) del estado de un partido en una lista de pendientes, como el simulador o el calendario de la carrera por el título.
+ * `calendar_status` llama «aplazado» a todo partido sin marcador, también al que todavía no se juega: por eso «aplazado» solo sale si la fuente de la fila lo dijo (`rawStatus`).
+ */
+export function pendingStatusLabel(status: CalendarStatusValue | undefined, rawStatus: string | null | undefined): string | null {
+  if (status === "awarded") return "de oficio";
+  if (status === "annulled") return "anulado";
+  return rawStatus === "postponed" ? "aplazado" : null;
+}
+
+/**
+ * En la fila de un partido de un equipo, ¿se muestra el estado junto al resultado? Sí si tiene marcador (un resultado de oficio) o está anulado, o si un movimiento explica el motivo.
+ * Un aplazado sin marcador ni motivo no: la celda ya dice «Aplazado», «Cancelado» o «Sin marcador».
+ */
+export function showsStatusBesideResult(status: CalendarStatusValue | undefined, hasResult: boolean, hasNote: boolean): boolean {
+  return isUnusual(status) && (hasResult || status === "annulled" || hasNote);
 }

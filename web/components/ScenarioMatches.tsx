@@ -1,6 +1,7 @@
 import Crest from "@/components/Crest";
 import ScoreInputs from "@/components/ScoreInputs";
 import { pct, shortDate } from "@/lib/format";
+import { pendingStatusLabel } from "@/lib/movements";
 import { goalsOf, groupByRound, pickOf, PICKS, PICK_LABEL, realText, type Outcome } from "@/lib/simulator";
 import type { SimFixture } from "@/lib/types";
 
@@ -28,6 +29,7 @@ function Fixture({ fixture, real }: { fixture: SimFixture; real: boolean }) {
   const hasReal = fixture.real !== null;
   const baseLabel = real && hasReal ? "Real" : "Elo";
   const baseTitle = real && hasReal ? `Resultado real (${realText(fixture)})` : "Simular con el Elo";
+  const status = pendingStatusLabel(fixture.calendar_status, fixture.status); // de oficio, anulado o aplazado
   return (
     <li className={`rounded-lg border px-3 py-2 ${pick || goalsOf(fixture) ? "border-accent bg-accent/5" : "border-line bg-surface"}`}>
       <fieldset>
@@ -56,7 +58,7 @@ function Fixture({ fixture, real }: { fixture: SimFixture; real: boolean }) {
         <p className="num mt-1 text-center text-xs text-muted">
           Elo: 1 {pct(fixture.p_home, 0)} · X {pct(fixture.p_draw, 0)} · 2 {pct(fixture.p_away, 0)}
           {fixture.date ? ` · ${shortDate(fixture.date)}` : ""}
-          {fixture.status === "postponed" ? " · aplazado" : ""}
+          {status ? ` · ${status}` : ""}
           {hasReal ? ` · real ${realText(fixture)}` : ""}
         </p>
       </fieldset>

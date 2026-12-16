@@ -115,6 +115,7 @@ export interface StripMatch {
   round_number: number | null;
   date: string | null;
   status: string | null;
+  calendar_status?: CalendarStatusValue;
   is_home: boolean;
   rival: Team | null;
   estadio: string | null;
@@ -488,6 +489,7 @@ export interface OddsFixture {
   goals_for: number | null;
   goals_against: number | null;
   status: string | null;
+  calendar_status?: CalendarStatusValue;
 }
 
 export interface TitleOddsData {
@@ -521,6 +523,8 @@ export interface SimFixture {
   round: number | null;
   date: string | null;
   status: string | null;
+  /** Del partido de verdad, no de la simulación; ojo: marca «aplazado» a todo partido sin marcador, también al que aún no se juega (ver `pendingStatusLabel`). */
+  calendar_status?: CalendarStatusValue;
   home: Team | null;
   away: Team | null;
   p_home: number;
@@ -555,6 +559,7 @@ export interface MatchDetail {
     round_number: number | null;
     date: string | null;
     status: string | null;
+    calendar_status?: CalendarStatusValue;
     estadio: string | null;
     ciudad: string | null;
     arbitro: string | null;

@@ -1,8 +1,10 @@
 import Link from "next/link";
+import CalendarStatus from "@/components/CalendarStatus";
 import Crest from "@/components/Crest";
 import { formatDate, meters, number, pct, shortDate, signedMeters, slug } from "@/lib/format";
 import { matchHref } from "@/lib/matches";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, HIGH_ALTITUDE_DIFF, MID_ALTITUDE_DIFF, RESULT_LABEL } from "@/lib/labels";
+import { noteForMatch, showsStatusBesideResult, type MovementsData } from "@/lib/movements";
 import type { Importance, StripMatch } from "@/lib/types";
 
 const BAND_TEXT = ["#ffffff", "#06280f", "#2b2400", "#2b1700", "#ffffff", "#ffffff"];
@@ -85,8 +87,9 @@ function Probability({ match }: { match: StripMatch }) {
   );
 }
 
-/** Partido a partido de un equipo en un torneo: resultado, rival y su nivel, sede y altitud, xG, formación declarada, importancia y probabilidad. */
-export default function MatchStrip({ matches, tournament, season }: { matches: StripMatch[]; tournament: string; season: number }) {
+/** Partido a partido de un equipo en un torneo: resultado, rival y su nivel, sede y altitud, xG, formación declarada, importancia y probabilidad.
+ * Un partido de oficio o anulado lo dice junto al resultado, con el motivo cuando un movimiento de clubes lo explica. */
+export default function MatchStrip({ matches, tournament, season, movements }: { matches: StripMatch[]; tournament: string; season: number; movements?: MovementsData | null }) {
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
       <table className="w-full min-w-[940px] border-collapse text-sm">
@@ -129,7 +132,10 @@ export default function MatchStrip({ matches, tournament, season }: { matches: S
           </tr>
         </thead>
         <tbody>
-          {matches.map((match) => (
+          {matches.map((match) => {
+            const note = noteForMatch(movements ?? null, String(match.match_id));
+            const showStatus = showsStatusBesideResult(match.calendar_status, match.result !== null, note !== null); // de oficio, anulado o con el motivo de un movimiento
+            return (
             <tr key={match.match_id} className="border-b border-line last:border-0 hover:bg-bg">
               <td className="num whitespace-nowrap px-3 py-2 text-right" title={formatDate(match.date)}>
                 <span className="mr-1.5 text-xs text-muted">F{match.round_number ?? "—"}</span>
@@ -157,12 +163,12 @@ export default function MatchStrip({ matches, tournament, season }: { matches: S
                   <Link href={matchHref(match.match_id, season)} className={`num whitespace-nowrap font-semibold hover:underline ${RESULT_CLASS[match.result]}`} title={RESULT_LABEL[match.result]}>
                     {match.result} {match.goals_for}–{match.goals_against}
                   </Link>
-                ) : (
+                ) : showStatus ? null : (
                   <span className="whitespace-nowrap text-muted" title="Sin marcador en el bundle">
                     {match.status === "postponed" ? "Aplazado" : match.status === "canceled" ? "Cancelado" : "Sin marcador"}
                   </span>
                 )}
-                {match.status === "annulled" ? <span className="ml-1 text-xs text-muted">(anulado)</span> : null}
+                {showStatus ? <CalendarStatus status={match.calendar_status} note={note} className="mt-0.5 block" /> : null}
               </td>
               <td className="num px-2 py-2 text-muted whitespace-nowrap">
                 {match.xg_for === null ? "—" : `${number(match.xg_for, 2)} – ${number(match.xg_against, 2)}`}
@@ -180,7 +186,8 @@ export default function MatchStrip({ matches, tournament, season }: { matches: S
                 <Probability match={match} />
               </td>
             </tr>
-          ))}
+            );
+          })}
         </tbody>
       </table>
     </div>

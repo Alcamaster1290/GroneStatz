@@ -1,3 +1,4 @@
+import { pendingStatusLabel } from "@/lib/movements";
 import { gameResult } from "@/lib/positions";
 import type { OddsFixture, OddsTeam, OddsTournament, TitleOddsData } from "@/lib/types";
 
@@ -140,11 +141,10 @@ export function nextFixture(schedule: TitleOddsData["schedule"], tournament: Odd
   return null;
 }
 
-/** Cómo va ese partido: el resultado si ya se jugó (visto desde el equipo), «aplazado» o «anulado», o «por jugar». */
+/** Cómo va ese partido: el resultado si ya se jugó (visto desde el equipo, con «de oficio» si se adjudicó), «aplazado» o «anulado», o «por jugar». */
 export function fixtureOutcome(fixture: OddsFixture): { text: string; result: "G" | "E" | "P" | null } {
   const result = gameResult(fixture);
-  if (result) return { text: `${result} ${fixture.goals_for}–${fixture.goals_against}`, result };
-  if (fixture.status === "postponed") return { text: "aplazado", result: null };
-  if (fixture.status === "annulled") return { text: "anulado", result: null };
-  return { text: "por jugar", result: null };
+  const label = pendingStatusLabel(fixture.calendar_status, fixture.status);
+  if (result) return { text: `${result} ${fixture.goals_for}–${fixture.goals_against}${label === "de oficio" ? " · de oficio" : ""}`, result };
+  return { text: label ?? "por jugar", result: null };
 }

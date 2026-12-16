@@ -22,7 +22,7 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { canonicalName, idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
-import type { ClubTrajectory as ClubTrajectoryData } from "@/lib/movements";
+import { getClubTrajectory, getMovements } from "@/lib/movementsApi";
 import { href } from "@/lib/query";
 import { compareSelection } from "@/lib/seasonCompare";
 import { simHref } from "@/lib/simulator";
@@ -51,7 +51,11 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const season = searchParams.season ? Number(searchParams.season) : seasons[0].season;
   if (!Number.isInteger(season)) notFound();
 
-  const [strip, squad] = await Promise.all([getJson<TeamMatches>(`/v1/teams/${id}/seasons/${season}/matches`), getJson<TeamPlayers>(`/v1/teams/${id}/seasons/${season}/players`)]);
+  const [strip, squad, movements] = await Promise.all([
+    getJson<TeamMatches>(`/v1/teams/${id}/seasons/${season}/matches`),
+    getJson<TeamPlayers>(`/v1/teams/${id}/seasons/${season}/players`),
+    getMovements("liga-1", season), // sin movimientos o con la API caída, la ficha sigue igual
+  ]);
   const team = strip.team;
   const shortTournaments = Object.keys(strip.tournaments);
   const tournaments = shortTournaments.length > 1 ? [...shortTournaments, "Acumulada"] : shortTournaments; // la acumulada junta los partidos de los dos torneos de la temporada
@@ -75,7 +79,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const [coaches, keepers, trajectory, compare] = await Promise.all([
     getJsonSafe<TeamCoachesData>(`/v1/teams/${id}/seasons/${season}/coaches`),
     getJsonSafe<TeamKeepersData>(`/v1/teams/${id}/seasons/${season}/goalkeepers`),
-    getJsonSafe<ClubTrajectoryData>(`/v1/clubs/${team.team_id}/trayectoria`), // si falla o el club no está, la ficha sigue sin la trayectoria
+    getClubTrajectory(team.team_id), // si falla o el club no está, la ficha sigue sin la trayectoria
     compareReference.length > 0 ? getJsonSafe<SeasonCompareData>(`/v1/teams/${id}/compare-seasons?target=${target}&reference=${compareReference.join(",")}&n_boot=6000`) : null,
   ]);
   const historySeasons = history?.ok && history.data.seasons.length > 1 ? history.data.seasons : [];
@@ -129,7 +133,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
         </div>
       </header>
 
-      <ClubTrajectory data={trajectory.ok ? trajectory.data : null} />
+      <ClubTrajectory data={trajectory} />
 
       <div className="mb-6 space-y-3">
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: `/equipos/${params.slug}?season=${item.season}`, active: item.season === season }))} />
@@ -249,7 +253,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
                 </li>
               ))}
             </ul>
-            <MatchStrip matches={matches} tournament={tournament} season={season} />
+            <MatchStrip matches={matches} tournament={tournament} season={season} movements={movements} />
           </section>
 
           <section className="mt-10" aria-labelledby="comparar-temporadas">

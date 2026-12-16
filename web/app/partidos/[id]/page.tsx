@@ -19,6 +19,8 @@ import type { MatchStretches as MatchStretchesData } from "@/lib/matchStretchesT
 import { formatDate, meters, number, pct, slug } from "@/lib/format";
 import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref, matchHref } from "@/lib/matches";
+import { calendarNotice, noteForMatch } from "@/lib/movements";
+import { getMovements } from "@/lib/movementsApi";
 import { assignColors } from "@/lib/duelColors";
 import { colorOutline, type DuelColors, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, tvMetrics } from "@/lib/matchView";
 import { simHref } from "@/lib/simulator";
@@ -26,6 +28,8 @@ import { markersFrom, stintText, stintTitle } from "@/lib/stints";
 import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData, MatchStintsData, StintPlayer } from "@/lib/types";
 
 type Props = { params: { id: string } };
+
+const AWARDED_TEXT = "Resultado de oficio, fijado por la federación.";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = Number(params.id);
@@ -105,7 +109,7 @@ export default async function MatchPage({ params }: Props) {
   const tournamentParam = knockout ? "" : `&torneo=${match.tournament}`; // la fase final no es un torneo de la tabla: sin filtro
   const teamLink = (team: MatchSide["team"]) => (team ? `/equipos/${slug(team.team_id, team.name)}?season=${match.season}${tournamentParam}` : "#");
   // los demás partidos de la misma fecha, para pasar de uno a otro sin volver al catálogo
-  const [round, statsResult, momentumResult, positionsResult, stintsResult, stretchesResult] = await Promise.all([
+  const [round, statsResult, momentumResult, positionsResult, stintsResult, stretchesResult, movements] = await Promise.all([
     match.round_number !== null && !knockout
       ? getJson<MatchCatalog>(`/v1/seasons/${match.season}/matches?tournament=${match.tournament}&round=${match.round_number}&sort=date&order=asc&limit=30`)
       : Promise.resolve(null),
@@ -114,7 +118,9 @@ export default async function MatchPage({ params }: Props) {
     getJsonSafe<MatchPositionsData>(`/v1/matches/${id}/positions`),
     getJsonSafe<MatchStintsData>(`/v1/matches/${id}/stints`), // si falla o el partido no trae minutos, la ficha sigue sin esa parte
     getJsonSafe<MatchStretchesData>(`/v1/matches/${id}/stretches`), // idem para la banda de tramos
+    getMovements("liga-1", match.season), // sin movimientos o con la API caída, la ficha sigue igual
   ]);
+  const notice = calendarNotice(match.calendar_status, noteForMatch(movements, String(match.match_id)), AWARDED_TEXT); // anulado, aplazado o de oficio, con el motivo si un movimiento lo cita
   const stats = statsResult.ok && statsResult.data.available ? statsResult.data : null;
   const momentum = momentumResult.ok && momentumResult.data.available ? momentumResult.data : null;
   const positions = positionsResult.ok && positionsResult.data.available ? positionsResult.data : null;
@@ -172,9 +178,13 @@ export default async function MatchPage({ params }: Props) {
       <p className="text-sm text-muted">
         {match.estadio ?? "Estadio sin dato"}
         {match.ciudad ? `, ${match.ciudad}` : ""} · {match.altitude_m !== null ? `a ${meters(match.altitude_m)}` : "altitud sin dato"} · árbitro: {match.arbitro ?? "sin dato"}
-        {match.status === "annulled" ? " · partido anulado: no cuenta en ninguna tabla" : ""}
-        {match.status === "awarded" ? " · resultado fijado por la federación" : ""}
       </p>
+      {notice ? (
+        <p role="note" className="mt-2 rounded bg-wash px-3 py-2 text-sm">
+          {notice}
+          {match.calendar_status === "annulled" ? <span className="block text-muted">No cuenta en ninguna tabla.</span> : null}
+        </p>
+      ) : null}
 
       {homeId !== undefined && awayId !== undefined ? (
         <nav aria-label="Más partidos de estos equipos" className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">

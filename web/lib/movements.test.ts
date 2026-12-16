@@ -1,4 +1,4 @@
-import { badgeFor, badgesByClub, calendarNotice, clubHref, flattenMovements, noteForMatch, type MovementItem, type MovementsData } from "./movements";
+import { badgeFor, badgesByClub, calendarNotice, clubHref, isUnusual, pendingStatusLabel, showsStatusBesideResult, flattenMovements, noteForMatch, type CalendarStatusValue, type MovementItem, type MovementsData } from "./movements";
 
 const item = (changes: Partial<MovementItem>): MovementItem => ({
   club_id: "3", name: "Gama", club_key: null, team_id: 3, liga: "liga-1", season: 2025, tipo: "descenso", momento: "fin_de_temporada", fecha: null,
@@ -59,6 +59,39 @@ describe("movements", () => {
     expect(calendarNotice("played", "x")).toBeNull();
     expect(calendarNotice("awarded", "x")).toBeNull();
     expect(calendarNotice(undefined, "x")).toBeNull();
+  });
+
+  it("quien tiene su propio texto de oficio lo pasa y el aviso lo junta con el motivo; sin él, lo de oficio no lleva aviso", () => {
+    const text = "Resultado de oficio, fijado por la federación.";
+    expect(calendarNotice("awarded", null, text)).toBe(text);
+    expect(calendarNotice("awarded", "Retiro: Gama. Se retiró", text)).toBe(`${text} Retiro: Gama. Se retiró`);
+    expect(calendarNotice("played", "x", text)).toBeNull();
+    expect(calendarNotice("annulled", null, text)).toBe("Partido anulado.");
+  });
+
+  it("solo lo de oficio, anulado o aplazado es fuera de lo normal", () => {
+    expect(isUnusual(undefined)).toBe(false);
+    expect(isUnusual("played")).toBe(false);
+    expect(["awarded", "annulled", "postponed"].map((status) => isUnusual(status as CalendarStatusValue))).toEqual([true, true, true]);
+  });
+
+  it("en una lista de pendientes «aplazado» solo sale si la fuente lo dice, porque calendar_status llama aplazado a todo partido sin marcador", () => {
+    expect(pendingStatusLabel("postponed", null)).toBeNull(); // un partido que aún no se juega
+    expect(pendingStatusLabel("postponed", "postponed")).toBe("aplazado");
+    expect(pendingStatusLabel("awarded", null)).toBe("de oficio");
+    expect(pendingStatusLabel("annulled", "annulled")).toBe("anulado");
+    expect(pendingStatusLabel("played", null)).toBeNull();
+    expect(pendingStatusLabel(undefined, "postponed")).toBe("aplazado"); // sin calendar_status vale lo que ya decía la fuente
+    expect(pendingStatusLabel(undefined, null)).toBeNull();
+  });
+
+  it("junto al resultado de un equipo el estado sale si hay marcador, si está anulado o si un movimiento lo explica", () => {
+    expect(showsStatusBesideResult("awarded", true, false)).toBe(true);
+    expect(showsStatusBesideResult("annulled", false, false)).toBe(true);
+    expect(showsStatusBesideResult("postponed", false, true)).toBe(true);
+    expect(showsStatusBesideResult("postponed", false, false)).toBe(false); // sin marcador, la celda ya dice «Aplazado» o «Cancelado»
+    expect(showsStatusBesideResult("played", true, true)).toBe(false);
+    expect(showsStatusBesideResult(undefined, true, true)).toBe(false);
   });
 
   it("enlaza a la ficha de Liga 1 o de la competición según la página", () => {
