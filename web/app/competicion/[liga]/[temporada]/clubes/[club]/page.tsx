@@ -13,6 +13,7 @@ import { getJson } from "@/lib/api";
 import type { CompClubView, CompSeasonView } from "@/lib/competitionTypes";
 import { competitionHref, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
 import { signedNumber } from "@/lib/format";
+import { getMovements } from "@/lib/movementsApi";
 
 type Props = { params: { liga: string; temporada: string; club: string } };
 
@@ -25,9 +26,10 @@ export default async function CompetitionClubPage({ params }: Props) {
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
   const key = decodeURIComponent(params.club);
-  const [view, seasonView] = await Promise.all([
+  const [view, seasonView, movements] = await Promise.all([
     getJson<CompClubView>(`/v1/competiciones/${liga}/${season}/clubes/${encodeURIComponent(key)}`),
     getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
+    getMovements(liga, season), // sin movimientos o con la API caída, la ficha sigue igual
   ]);
   const phaseNames = Object.fromEntries(seasonView.phases.map((phase) => [phase.phase, phase.name]));
   const label = LIGA_LABEL[liga];
@@ -85,7 +87,7 @@ export default async function CompetitionClubPage({ params }: Props) {
 
       <section aria-label="Partido a partido" className="mb-8">
         <h2 className="mb-2 text-lg font-semibold">Partido a partido</h2>
-        <ClubMatches liga={liga} season={season} matches={view.matches} phaseNames={phaseNames} />
+        <ClubMatches liga={liga} season={season} matches={view.matches} phaseNames={phaseNames} movements={movements} />
       </section>
 
       <FeaturedPlayers featured={view.featured ?? []} />

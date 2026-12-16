@@ -6,10 +6,10 @@ import MatchFilters from "@/components/MatchFilters";
 import MatchesTable from "@/components/MatchesTable";
 import Pills from "@/components/Pills";
 import StatCard from "@/components/StatCard";
-import { getJson, getJsonSafe } from "@/lib/api";
+import { getJson } from "@/lib/api";
 import { number, pct, slug } from "@/lib/format";
 import { MATCH_PAGE_SIZE, matchParams, parseMatchView } from "@/lib/matches";
-import type { MovementsData } from "@/lib/movements";
+import { getMovements } from "@/lib/movementsApi";
 import type { RawSearch } from "@/lib/players";
 import { href } from "@/lib/query";
 import type { MatchCatalog, MatchSummary, SeasonInfo, Team } from "@/lib/types";
@@ -63,12 +63,11 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
   if (view.from) query.set("date_from", view.from);
   if (view.to) query.set("date_to", view.to);
 
-  const [catalog, { teams }, movementsResult] = await Promise.all([
+  const [catalog, { teams }, movements] = await Promise.all([
     getJson<MatchCatalog>(`/v1/seasons/${view.season}/matches?${query}`),
     getJson<{ teams: Team[] }>(`/v1/teams?season=${view.season}`),
-    getJsonSafe<MovementsData>(`/v1/movimientos?liga=liga-1&season=${view.season}`), // con la API sin movimientos, la lista sigue igual
+    getMovements("liga-1", view.season), // sin movimientos o con la API caída, la lista sigue igual
   ]);
-  const movements = movementsResult.ok ? movementsResult.data : null;
   const rounds = Math.max(0, ...Object.values(info.rounds));
   const pages = Math.max(1, Math.ceil(catalog.total / MATCH_PAGE_SIZE));
   const from = catalog.total === 0 ? 0 : catalog.offset + 1;

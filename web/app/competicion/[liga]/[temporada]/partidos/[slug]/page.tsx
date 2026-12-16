@@ -17,6 +17,8 @@ import { competitionHref, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib
 import { assignColors } from "@/lib/duelColors";
 import { formatDate } from "@/lib/format";
 import type { DuelColors } from "@/lib/matchView";
+import { calendarNotice, noteForMatch } from "@/lib/movements";
+import { getMovements } from "@/lib/movementsApi";
 
 type Props = { params: { liga: string; temporada: string; slug: string } };
 
@@ -29,7 +31,12 @@ export default async function CompetitionMatchPage({ params }: Props) {
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
   const slug = decodeURIComponent(params.slug);
-  const match = await getJson<CompMatchDetail>(`/v1/competiciones/${liga}/${season}/partidos/${encodeURIComponent(slug)}`);
+  const [match, movements] = await Promise.all([
+    getJson<CompMatchDetail>(`/v1/competiciones/${liga}/${season}/partidos/${encodeURIComponent(slug)}`),
+    getMovements(liga, season), // sin movimientos o con la API caída, la hoja sigue igual
+  ]);
+  const note = noteForMatch(movements, match.slug); // el motivo, solo si algún movimiento cita este partido
+  const notice = calendarNotice(match.calendar_status, note); // aplazado o anulado; el de oficio ya tiene su texto
   const label = LIGA_LABEL[liga];
   const home = match.home.club;
   const away = match.away.club;
@@ -90,16 +97,18 @@ export default async function CompetitionMatchPage({ params }: Props) {
         {match.walkover ? (
           <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">
             {match.has_sheet ? "Partido adjudicado de oficio (3-0): el resultado se dio por decisión del torneo; se muestran las alineaciones de la hoja que existe." : "Partido adjudicado de oficio (3-0): no tiene hoja, goles ni alineaciones."}
+            {note ? ` ${note}` : ""}
           </p>
         ) : null}
-        {!match.has_sheet && !match.walkover ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{NO_DATA}: este partido no tiene hoja, así que faltan goles, alineaciones y tarjetas.</p> : null}
+        {notice ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{notice}</p> : null}
+        {!match.has_sheet && !match.walkover && notice === null ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{NO_DATA}: este partido no tiene hoja, así que faltan goles, alineaciones y tarjetas.</p> : null}
       </section>
 
       {series ? (
         <section aria-label="Serie" className="mb-6">
           <h2 className="mb-2 text-lg font-semibold">Serie · {match.group?.name}</h2>
           <div className="overflow-hidden rounded-lg border border-line bg-surface">
-            <SeriesCard liga={liga} season={season} group={series} />
+            <SeriesCard liga={liga} season={season} group={series} movements={movements} />
           </div>
         </section>
       ) : null}

@@ -8,11 +8,11 @@ import Pills from "@/components/Pills";
 import StatCard from "@/components/StatCard";
 import GroupTable from "@/components/competitions/GroupTable";
 import SeriesCard from "@/components/competitions/SeriesCard";
-import { getJson, getJsonSafe } from "@/lib/api";
+import { getJson } from "@/lib/api";
 import type { CompetitionsIndex, CompMatchList, CompSeasonView } from "@/lib/competitionTypes";
 import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matchesHref, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
-import type { MovementsData } from "@/lib/movements";
+import { getMovements } from "@/lib/movementsApi";
 import { first, type RawSearch } from "@/lib/players";
 
 type Props = { params: { liga: string; temporada: string }; searchParams: RawSearch };
@@ -25,13 +25,12 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
   const season = Number(params.temporada);
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
-  const [view, index, latest, movementsResult] = await Promise.all([
+  const [view, index, latest, movements] = await Promise.all([
     getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
     getJson<CompetitionsIndex>("/v1/competiciones"),
     getOptional<CompMatchList>(`/v1/competiciones/${liga}/${season}/partidos?limit=1`),
-    getJsonSafe<MovementsData>(`/v1/movimientos?liga=${liga}&season=${season}`), // sin movimientos o con la API caída, la página sigue igual
+    getMovements(liga, season), // sin movimientos o con la API caída, la página sigue igual
   ]);
-  const movements = movementsResult.ok ? movementsResult.data : null;
   const last = latest?.rows[0];
   const seasons = index.ligas.find((item) => item.liga === liga)?.temporadas ?? [];
   const info = seasons.find((item) => item.season === season);
@@ -102,7 +101,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
                     ) : null}
                   </p>
                 </header>
-                {group.kind === "tabla" ? <GroupTable liga={liga} season={season} group={group} /> : <SeriesCard liga={liga} season={season} group={group} />}
+                {group.kind === "tabla" ? <GroupTable liga={liga} season={season} group={group} /> : <SeriesCard liga={liga} season={season} group={group} movements={movements} />}
               </article>
             ))}
           </div>

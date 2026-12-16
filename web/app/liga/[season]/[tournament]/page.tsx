@@ -11,7 +11,8 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { canonicalName } from "@/lib/format";
 import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
-import { badgesByClub, type MovementsData } from "@/lib/movements";
+import { badgesByClub } from "@/lib/movements";
+import { getMovements } from "@/lib/movementsApi";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
 import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
@@ -46,7 +47,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
   };
 
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
-  const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movementsResult] = await Promise.all([
+  const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movements] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
     // con totales, el verde y el rojo se deciden con el promedio por partido de la misma vista
@@ -54,9 +55,8 @@ export default async function LigaPage({ params, searchParams }: Props) {
     getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"),
     getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
     getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
-    getJsonSafe<MovementsData>(`/v1/movimientos?liga=liga-1&season=${season}`),
+    getMovements("liga-1", season), // sin movimientos o con la API caída, la página sigue igual
   ]);
-  const movements = movementsResult.ok ? movementsResult.data : null; // sin movimientos o con la API caída, la página sigue igual
   const info = seasons.find((item) => item.season === season);
   const leader = standings.rows[0];
   const defaultTournament = (item: SeasonInfo) => (item.tournaments.includes(tournament) ? tournament : item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0]);

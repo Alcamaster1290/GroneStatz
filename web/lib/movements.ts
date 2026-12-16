@@ -73,3 +73,9 @@ export type ClubTrajectory = {
   seasons: { liga: string; season: number; name: string | null; n_matches: number }[];
   movements: { liga: string; season: number; tipo: MovementType; fecha: string | null; desde_liga: string; hacia_liga: string; motivo: string }[];
 };
+
+/** Aviso de la hoja de un partido anulado o aplazado, con el motivo del movimiento que lo explica si lo hay. Lo jugado y lo de oficio (que tiene su propio texto) no llevan aviso. */
+export function calendarNotice(status: CalendarStatusValue | undefined, note: string | null): string | null {
+  const head = status === "annulled" ? "Partido anulado" : status === "postponed" ? "Partido aplazado" : null;
+  return head === null ? null : note ? `${head}. ${note}` : `${head}.`;
+}

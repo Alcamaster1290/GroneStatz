@@ -196,6 +196,7 @@ export interface CompMatchDetail {
   venue: string | null;
   referee: string | null;
   walkover: boolean;
+  calendar_status?: CalendarStatusValue;
   has_sheet: boolean;
   source_url: string | null;
   home: { club: CompClub | null; score: number | null; coach: CompCoachRef | null };
@@ -238,6 +239,7 @@ export interface CompClubMatch {
   gc: number | null;
   result: "G" | "E" | "P" | null;
   walkover: boolean;
+  calendar_status?: CalendarStatusValue;
   has_sheet: boolean;
 }
 

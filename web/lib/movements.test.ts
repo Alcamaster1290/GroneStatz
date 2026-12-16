@@ -1,4 +1,4 @@
-import { badgeFor, badgesByClub, clubHref, flattenMovements, noteForMatch, type MovementItem, type MovementsData } from "./movements";
+import { badgeFor, badgesByClub, calendarNotice, clubHref, flattenMovements, noteForMatch, type MovementItem, type MovementsData } from "./movements";
 
 const item = (changes: Partial<MovementItem>): MovementItem => ({
   club_id: "3", name: "Gama", club_key: null, team_id: 3, liga: "liga-1", season: 2025, tipo: "descenso", momento: "fin_de_temporada", fecha: null,
@@ -47,6 +47,18 @@ describe("movements", () => {
   it("la nota de un partido no inventa el nombre ni la fecha que faltan", () => {
     const moves = data([item({ tipo: "descalificacion", name: null, fecha: null, motivo: "Alineación indebida", partidos_afectados: "x" })]);
     expect(noteForMatch(moves, "x")).toBe("Descalificación. Alineación indebida");
+  });
+
+  it("un partido anulado o aplazado lo dice con el motivo del movimiento, si lo hay", () => {
+    expect(calendarNotice("annulled", "Retiro: Gama. Se retiró del torneo")).toBe("Partido anulado. Retiro: Gama. Se retiró del torneo");
+    expect(calendarNotice("postponed", null)).toBe("Partido aplazado.");
+    expect(calendarNotice("annulled", null)).toBe("Partido anulado.");
+  });
+
+  it("lo jugado y lo de oficio no llevan aviso propio (lo de oficio ya tiene su texto)", () => {
+    expect(calendarNotice("played", "x")).toBeNull();
+    expect(calendarNotice("awarded", "x")).toBeNull();
+    expect(calendarNotice(undefined, "x")).toBeNull();
   });
 
   it("enlaza a la ficha de Liga 1 o de la competición según la página", () => {

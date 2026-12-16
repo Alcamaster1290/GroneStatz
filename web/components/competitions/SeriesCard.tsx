@@ -1,11 +1,14 @@
 import Link from "next/link";
+import CalendarStatus from "@/components/CalendarStatus";
 import ClubLink from "@/components/competitions/ClubLink";
 import type { Liga, SeriesGroup } from "@/lib/competitionTypes";
 import { aggregateLabel, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate, formatKickoff } from "@/lib/format";
+import { noteForMatch, type MovementsData } from "@/lib/movements";
 
-/** Serie de eliminación: sus partidos con marcador y, debajo, el global. Si el global empata no se inventa un ganador. */
-export default function SeriesCard({ liga, season, group }: { liga: Liga; season: number; group: SeriesGroup }) {
+/** Serie de eliminación: sus partidos con marcador y, debajo, el global. Si el global empata no se inventa un ganador.
+ * Cada partido aplazado, anulado o de oficio lo dice, con el motivo cuando un movimiento de clubes lo explica. */
+export default function SeriesCard({ liga, season, group, movements }: { liga: Liga; season: number; group: SeriesGroup; movements?: MovementsData | null }) {
   return (
     <div className="px-3 py-2">
       <ul className="divide-y divide-line">
@@ -17,7 +20,7 @@ export default function SeriesCard({ liga, season, group }: { liga: Liga; season
               {match.home_score === null || match.away_score === null ? NO_DATA : `${match.home_score} – ${match.away_score}`}
             </Link>
             <ClubLink liga={liga} season={season} club={match.away} className="flex-1 basis-32" />
-            {match.walkover ? <span className="text-xs text-muted">de oficio</span> : null}
+            <CalendarStatus status={match.calendar_status} note={noteForMatch(movements ?? null, match.slug)} />
           </li>
         ))}
       </ul>
