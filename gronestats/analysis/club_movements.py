@@ -218,7 +218,12 @@ def _where(row: pd.Series) -> str:
 
 
 def _presence(seasons: pd.DataFrame) -> dict[tuple[str, int], set[str]]:
-    return {(liga, int(season)): set(group["club_id"]) for (liga, season), group in seasons.groupby(["liga", "season"])}
+    """Quién está en cada liga y edición. Si la edición ya tiene partidos, los clubes con al menos uno (un club que figura en un grupo con 0 partidos no jugó ese torneo); si aún no tiene ninguno, los inscritos."""
+    present: dict[tuple[str, int], set[str]] = {}
+    for (liga, season), group in seasons.groupby(["liga", "season"]):
+        played = group[group["n_matches"].fillna(0) > 0]
+        present[(liga, int(season))] = set((played if len(played) else group)["club_id"])
+    return present
 
 
 def _valid_date(text: object) -> bool:
@@ -305,7 +310,7 @@ def _mid_tournament_errors(movements: pd.DataFrame, seasons: pd.DataFrame) -> li
         if row["momento"] == "a_mitad_de_torneo" and not _cited(row):
             errors.append(f"{_where(row)}: a mitad de torneo debe citar los partidos afectados")
         first, last = bounds.get((row["liga"], int(row["temporada"])), (None, None))
-        if _valid_date(row["fecha"]) and ((first and row["fecha"] < first) or (last and row["fecha"] > last)):
+        if row["momento"] == "a_mitad_de_torneo" and _valid_date(row["fecha"]) and ((first and row["fecha"] < first) or (last and row["fecha"] > last)):  # antes del torneo la fecha cae antes del primer partido
             errors.append(f"{_where(row)}: la fecha {row['fecha']} cae fuera de la temporada ({first} a {last})")
     return errors
 
