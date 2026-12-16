@@ -531,6 +531,7 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
                 "round_number": _int(row.round_number),
                 "date": _iso(row.date),
                 "status": _py(row.status),
+                "calendar_status": normalize_calendar_status(row.status, row.home_score, row.away_score),
                 "is_home": is_home,
                 "rival": {**rival, "level": season_levels.get(rival_id)} if (rival := release.team(rival_id)) else None,
                 "estadio": _py(row.estadio),
@@ -868,6 +869,7 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
     players = release.q("SELECT pm.player_id, p.name, p.photo, pm.team_id, pm.position, pm.minutesplayed, pm.goals, pm.assists, pm.saves, pm.rating FROM player_match pm JOIN players p ON p.player_id = pm.player_id WHERE pm.match_id = ? ORDER BY pm.team_id, pm.minutesplayed DESC", [match_id])
     match = {
         "match_id": match_id, "season": season, "tournament": tournament, "round_number": _int(row["round_number"]), "date": _iso(row["date"]), "status": _py(row["status"]),
+        "calendar_status": normalize_calendar_status(row["status"], row["home_score"], row["away_score"]),
         "estadio": _py(row["estadio"]), "ciudad": _py(row["ciudad"]), "arbitro": _py(row["arbitro"]), "altitude_m": _py(row["altitude_m"]), "home": side("home"), "away": side("away"),
     }
     if pd.notna(row["pens_home"]) and pd.notna(row["pens_away"]):  # solo la fase final se define por penales
@@ -1946,12 +1948,14 @@ def simulator(release: Release, season: int, tournament: str, round_number: int 
     teams.sort(key=lambda row: (-row["p_title"], -row["points_expected"], row["team"]["name"] if row["team"] else ""))
     dates = {int(item.match_id): item.date for item in mine.itertuples()}
     status = {int(item.match_id): item.status for item in mine.itertuples()}
+    calendar = {int(item.match_id): normalize_calendar_status(item.status, item.home_score, item.away_score) for item in mine.itertuples()}  # el del partido de verdad, no el de la simulación
     remaining = []
     for fixture, (win, draw, lose) in zip(state.fixtures, result.fixture_probabilities):
         score = fixed.get(fixture.match_id)
         remaining.append(
             {
                 "match_id": fixture.match_id, "round": fixture.round_number, "date": _iso(dates.get(fixture.match_id)), "status": _py(status.get(fixture.match_id)),
+                "calendar_status": calendar.get(fixture.match_id, "postponed"),
                 "home": _ref(release, fixture.home_id), "away": _ref(release, fixture.away_id), "p_home": round(win, 4), "p_draw": round(draw, 4), "p_away": round(lose, 4),
                 "real": {"home": fixture.real[0], "away": fixture.real[1]} if fixture.real else None,
                 "fixed": {"home": score[0], "away": score[1], "source": "hipotesis" if fixture.match_id in applied else "real"} if score else None,
@@ -2120,6 +2124,7 @@ def _title_schedule(release: Release, season: int) -> dict[str, dict[str, list[d
             schedule.setdefault(str(row["tournament"]), {}).setdefault(str(team_id), []).append({
                 "match_id": int(row["match_id"]), "round": _int(row["round_number"]), "date": _iso(row["date"]), "rival": name(int(row[other])), "home": home,
                 "goals_for": int(row[scored]) if counted else None, "goals_against": int(row[conceded]) if counted else None, "status": row.get("status"),
+                "calendar_status": normalize_calendar_status(row.get("status"), row["home_score"], row["away_score"]),
             })
     return schedule
 
