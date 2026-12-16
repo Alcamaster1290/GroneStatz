@@ -1,4 +1,4 @@
-import { slug } from "./format"; // relativo: los tests de lib/ no dependen del alias `@/`
+import { formatDate, slug } from "./format"; // relativo: los tests de lib/ no dependen del alias `@/`
 
 export type MovementType = "ascenso" | "descenso" | "descenso_administrativo" | "reposicion" | "retiro" | "expulsion" | "descalificacion" | "licencia_revocada" | "ingreso";
 export type CalendarStatusValue = "played" | "awarded" | "annulled" | "postponed";
@@ -51,11 +51,17 @@ export function badgesByClub(data: MovementsData | null): Record<string, Movemen
   return best;
 }
 
+/** Un grupo con más clubes que esto se muestra plegado: Liga 3 2025 admitió a 33 y la tabla quedaría pantallas más abajo. */
+export const LONG_GROUP_FROM = 9;
+export function isLongGroup(count: number): boolean {
+  return count >= LONG_GROUP_FROM;
+}
+
 /** El motivo de un partido anulado o de oficio, solo si algún movimiento lo cita en `partidos_afectados` (id del partido en Liga 1, `slug` en Liga 2 y 3). */
 export function noteForMatch(data: MovementsData | null, ref: string): string | null {
   for (const entry of flattenMovements(data)) {
     if ((entry.partidos_afectados ?? "").split(";").map((part) => part.trim()).includes(ref)) {
-      return `${TYPE_LABELS[entry.tipo]}${entry.name ? `: ${entry.name}` : ""}${entry.fecha ? ` (${entry.fecha})` : ""}. ${entry.motivo}`;
+      return `${TYPE_LABELS[entry.tipo]}${entry.name ? `: ${entry.name}` : ""}${entry.fecha ? ` (${formatDate(entry.fecha)})` : ""}. ${entry.motivo}`;
     }
   }
   return null;

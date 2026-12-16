@@ -9,7 +9,12 @@ export default function CalendarStatus({ status, note, className = "" }: { statu
   return (
     <span className={`text-xs text-muted ${className}`.trim()} title={note ?? undefined}>
       {LABELS[status]}
-      {note ? <span className="block max-w-prose">{note}</span> : null}
+      {note ? (
+        <>
+          {" "}
+          <span className="block max-w-prose">{note}</span>
+        </>
+      ) : null}
     </span>
   );
 }

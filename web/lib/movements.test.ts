@@ -1,4 +1,4 @@
-import { badgeFor, badgesByClub, calendarNotice, clubHref, isUnusual, pendingStatusLabel, showsStatusBesideResult, flattenMovements, noteForMatch, type CalendarStatusValue, type MovementItem, type MovementsData } from "./movements";
+import { badgeFor, badgesByClub, calendarNotice, clubHref, isLongGroup, isUnusual, pendingStatusLabel, showsStatusBesideResult, flattenMovements, noteForMatch, type CalendarStatusValue, type MovementItem, type MovementsData } from "./movements";
 
 const item = (changes: Partial<MovementItem>): MovementItem => ({
   club_id: "3", name: "Gama", club_key: null, team_id: 3, liga: "liga-1", season: 2025, tipo: "descenso", momento: "fin_de_temporada", fecha: null,
@@ -24,7 +24,7 @@ describe("movements", () => {
 
   it("une un partido con su movimiento solo por la lista de partidos afectados", () => {
     const moves = data([item({ tipo: "retiro", fecha: "2025-07-14", motivo: "Se retiró del torneo", partidos_afectados: "a; b" })]);
-    expect(noteForMatch(moves, "b")).toBe("Retiro: Gama (2025-07-14). Se retiró del torneo");
+    expect(noteForMatch(moves, "b")).toBe("Retiro: Gama (14 jul 2025). Se retiró del torneo"); // la fecha con el formato del resto de la web
     expect(noteForMatch(moves, "z")).toBeNull();
     expect(noteForMatch(null, "a")).toBeNull();
   });
@@ -98,5 +98,11 @@ describe("movements", () => {
     expect(clubHref(item({}), "liga-1", 2025)).toBe("/equipos/3-gama?season=2025");
     expect(clubHref(item({ club_key: "gama", team_id: null }), "liga-2", 2025)).toBe("/competicion/liga-2/2025/clubes/gama");
     expect(clubHref(item({ team_id: null, club_key: null }), "liga-1", 2025)).toBeNull();
+  });
+
+  it("un grupo largo se pliega: pasa de 8 clubes (Liga 3 2025 admitió a 33)", () => {
+    expect(isLongGroup(8)).toBe(false);
+    expect(isLongGroup(9)).toBe(true);
+    expect(isLongGroup(33)).toBe(true);
   });
 });
