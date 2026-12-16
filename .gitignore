@@ -253,3 +253,7 @@ FantasyL1-2026/.env.test
 
 # árboles de trabajo temporales de los agentes
 .claude/worktrees/
+
+# Directorio de despliegue de la API en Vercel (se genera con scripts/build_vercel_api.py) y el enlace local de la CLI de Vercel
+.vercel-api/
+.vercel/

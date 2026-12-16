@@ -1,0 +1,14 @@
+# Dependencias de la API en Vercel. Mismas versiones que requirements-ci.txt (con las que el proyecto pasa su suite).
+# Vercel instala esto con Python 3.12 (ver .python-version): duckdb 0.10.2 tiene rueda cp312 para Linux x86_64, y no tiene cp313.
+# scipy hace falta aunque requirements-web.txt no lo liste: gronestats.web_bundle.schema -> analysis.lines lo importa al arrancar.
+# pyarrow NO va: la API lee esquemas y claves de los parquet con DuckDB (gronestats/web_bundle/parquet_io.py). Solo lo importa el constructor
+# de competiciones (competitions_validate), que corre en tu PC. La prueba de humo bloquea pyarrow para que una dependencia que se cuele falle.
+# No van uvicorn (Vercel pone su propio servidor ASGI) ni httpx (solo lo usan las pruebas con TestClient).
+duckdb==0.10.2
+pandas==2.3.1
+numpy==2.3.2
+scipy==1.16.1
+fastapi==0.165.0
+# Versiones de fastapi y sus dependencias con las que se probó en local (el resto lo resuelve pip/uv):
+starlette==1.10.0
+pydantic==2.14.4
