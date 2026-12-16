@@ -13,7 +13,6 @@ Parte de «Player Stats» (staging, 64 estadísticas por jugador y partido) y de
 from __future__ import annotations
 
 from datetime import datetime
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -39,28 +38,6 @@ NOT_A_SHOT = ("autogol", "tanda")  # prefijos de ``xg_source`` de filas que no s
 PENALTY = "penal"
 PERCENTILE_COLUMNS = ["season", "player_id", "role", "metric", "value", "percentile", "pool", "rank", "mean"]
 SIMILARITY_COLUMNS = ["season", "player_id", "neighbor_id", "rank", "similarity"]
-
-
-def load_player_rows(data_dir: Path, season: int) -> pd.DataFrame:
-    """``Player Stats`` de la temporada (staging) con solo las columnas que usa el cálculo y que existen en ese año.
-
-    Los minutos salen de ``player_match`` (curated), el mismo dato que usa el resto de la web: en 2025 SofaScore no trae los minutos de
-    1 106 filas con estadísticas completas y la capa curated los completa."""
-    path = Path(data_dir) / str(season) / "staging" / "player_stats_raw.parquet"
-    if not path.exists():
-        return pd.DataFrame()
-    wanted = {*ROW_COLUMNS, *SOURCE.values()}
-    import pyarrow.parquet as pq  # solo al construir el bundle (la API desplegada no instala pyarrow); acepta columnas que difieren solo en mayúsculas (`shortName` y `shortname`), DuckDB no
-
-    rows = pd.read_parquet(path, columns=[name for name in pq.read_schema(path).names if name in wanted])
-    curated = Path(data_dir) / str(season) / "dashboard" / "current" / "player_match.parquet"
-    if curated.exists():
-        minutes = pd.read_parquet(curated, columns=["match_id", "player_id", "minutesplayed"]).rename(columns={"player_id": "id", "minutesplayed": "curated_minutes"})
-        rows = rows.merge(minutes.drop_duplicates(["match_id", "id"]), on=["match_id", "id"], how="left")
-        curated_minutes = pd.to_numeric(rows["curated_minutes"], errors="coerce")
-        rows["minutesPlayed"] = curated_minutes.where(curated_minutes.notna(), pd.to_numeric(rows["minutesPlayed"], errors="coerce"))
-        rows = rows.drop(columns="curated_minutes")
-    return rows
 
 
 def shooter_totals(shots: pd.DataFrame) -> pd.DataFrame:

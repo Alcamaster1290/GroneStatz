@@ -25,7 +25,7 @@ import pandas as pd
 
 from gronestats.analysis.club_movements import build_club_seasons, empty_movements_table, load_movements, public_movements, validate_movements
 from gronestats.analysis.match_status import is_annulled, is_official_award
-from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity, load_player_rows
+from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
 from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
@@ -40,6 +40,7 @@ from gronestats.analysis.team_tables import team_match_table, team_season_table
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
 from gronestats.analysis.teammates import heat_grids, pair_pieces, pair_table, team_results, xg_difference
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
+from gronestats.web_bundle.player_rows import load_player_rows
 from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES, TOURNAMENTS
 from gronestats.web_bundle.validate import validate_bundle
 from gronestats.web_bundle.venue_fixes import apply_corrections, load_corrections

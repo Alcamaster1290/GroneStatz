@@ -48,7 +48,8 @@ def test_empty_keys_are_equal_to_each_other_like_in_pandas(tmp_path: Path) -> No
 
 def test_player_rows_load_from_a_staging_file_with_columns_that_differ_only_in_case(tmp_path: Path) -> None:
     # El staging real trae `shortName` y `shortname` en el mismo archivo: DuckDB las toma por duplicadas y pyarrow no. `load_player_rows` solo corre al construir el bundle y debe leerlo igual.
-    from gronestats.analysis.player_scouting import ROW_COLUMNS, load_player_rows
+    from gronestats.analysis.player_scouting import ROW_COLUMNS
+    from gronestats.web_bundle.player_rows import load_player_rows
 
     staging = tmp_path / "2026" / "staging"
     staging.mkdir(parents=True)
