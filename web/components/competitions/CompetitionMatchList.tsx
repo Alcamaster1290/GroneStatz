@@ -1,15 +1,19 @@
 import Link from "next/link";
+import CalendarStatus from "@/components/CalendarStatus";
 import ClubLink from "@/components/competitions/ClubLink";
 import type { CompMatchRow, Liga } from "@/lib/competitionTypes";
 import { matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
+import { noteForMatch, type MovementsData } from "@/lib/movements";
 
-/** Lista de partidos apta para móvil: fecha y fase arriba (en estrecho), local, marcador (enlace a la ficha) y visita. Solo fecha, sin hora. */
-export default function CompetitionMatchList({ liga, season, rows, phaseNames, groupNames }: { liga: Liga; season: number; rows: CompMatchRow[]; phaseNames: Record<string, string>; groupNames: Record<string, string> }) {
+/** Lista de partidos apta para móvil: fecha y fase arriba (en estrecho), local, marcador (enlace a la ficha) y visita. Solo fecha, sin hora.
+ * Al final de la fila, el estado de un partido aplazado, anulado o de oficio y, si un movimiento de clubes lo explica, su motivo. */
+export default function CompetitionMatchList({ liga, season, rows, phaseNames, groupNames, movements }: { liga: Liga; season: number; rows: CompMatchRow[]; phaseNames: Record<string, string>; groupNames: Record<string, string>; movements?: MovementsData | null }) {
   return (
     <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
       {rows.map((row) => {
         const score = row.home_score === null || row.away_score === null ? NO_DATA : `${row.home_score} – ${row.away_score}`;
+        const unusual = row.calendar_status !== undefined && row.calendar_status !== "played"; // ya lo dice CalendarStatus: un aplazado o un anulado sin hoja no necesita además «sin hoja»
         return (
           <li key={row.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
             <div className="w-full shrink-0 text-xs text-muted sm:w-52">
@@ -28,7 +32,8 @@ export default function CompetitionMatchList({ liga, season, rows, phaseNames, g
               {score}
             </Link>
             <ClubLink liga={liga} season={season} club={row.away} className="flex-1 basis-36" />
-            {row.walkover || !row.has_sheet ? <span className="text-xs text-muted">{row.walkover ? "de oficio" : "sin hoja"}</span> : null}
+            <CalendarStatus status={row.calendar_status} note={noteForMatch(movements ?? null, row.slug)} />
+            {!row.walkover && !unusual && !row.has_sheet ? <span className="text-xs text-muted">sin hoja</span> : null}
           </li>
         );
       })}

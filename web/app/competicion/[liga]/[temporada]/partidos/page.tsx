@@ -9,6 +9,7 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import type { CompClub, CompMatchList, CompSeasonView, CompetitionsIndex } from "@/lib/competitionTypes";
 import { compMatchesParams, competitionHref, isLiga, LIGA_LABEL, matchesHref, parseCompMatchesView } from "@/lib/competitions";
 import { number } from "@/lib/format";
+import type { MovementsData } from "@/lib/movements";
 import { first, type RawSearch } from "@/lib/players";
 
 type Props = { params: { liga: string; temporada: string }; searchParams: RawSearch };
@@ -22,7 +23,12 @@ export default async function CompetitionMatchesPage({ params, searchParams }: P
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
   const view = parseCompMatchesView(searchParams);
-  const [seasonView, index] = await Promise.all([getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`), getJson<CompetitionsIndex>("/v1/competiciones")]);
+  const [seasonView, index, movementsResult] = await Promise.all([
+    getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
+    getJson<CompetitionsIndex>("/v1/competiciones"),
+    getJsonSafe<MovementsData>(`/v1/movimientos?liga=${liga}&season=${season}`), // sin movimientos o con la API caída, la lista sigue igual
+  ]);
+  const movements = movementsResult.ok ? movementsResult.data : null;
   const seasons = index.ligas.find((item) => item.liga === liga)?.temporadas ?? [];
 
   const query = new URLSearchParams(Object.entries({ fase: view.fase, grupo: view.grupo, club: view.club, desde: view.desde, hasta: view.hasta, pag: String(view.pag) }).filter(([, value]) => value));
@@ -74,7 +80,7 @@ export default async function CompetitionMatchesPage({ params, searchParams }: P
               : `${number((result.data.pag - 1) * result.data.limit + 1)}–${number((result.data.pag - 1) * result.data.limit + result.data.rows.length)} de ${number(result.data.total)} partidos`}
           </p>
           {result.data.rows.length > 0 ? (
-            <CompetitionMatchList liga={liga} season={season} rows={result.data.rows} phaseNames={phaseNames} groupNames={groupNames} />
+            <CompetitionMatchList liga={liga} season={season} rows={result.data.rows} phaseNames={phaseNames} groupNames={groupNames} movements={movements} />
           ) : (
             <p className="rounded-lg border border-dashed border-line p-6 text-muted">
               No hay partidos con esos filtros. Quita alguno o{" "}

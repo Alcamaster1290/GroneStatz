@@ -1,4 +1,5 @@
 /** Forma de las respuestas de la API (`gronestats/api/queries.py`). Un dato ausente llega como `null`, nunca como cero. */
+import type { CalendarStatusValue } from "@/lib/movements";
 
 export interface Team {
   team_id: number;
@@ -961,6 +962,8 @@ export interface MatchCatalogRow {
   round_number: number | null;
   date: string | null;
   status: string | null;
+  /** Estado normalizado del calendario (jugado, de oficio, anulado o aplazado); la API lo entrega junto a `status`. */
+  calendar_status?: CalendarStatusValue;
   home: PlayerTeamRef;
   away: PlayerTeamRef;
   home_score: number | null;

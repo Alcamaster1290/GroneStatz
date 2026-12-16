@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
+import MovementsBlock from "@/components/MovementsBlock";
 import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
 import TitleOdds from "@/components/TitleOdds";
@@ -10,6 +11,7 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { canonicalName } from "@/lib/format";
 import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
+import { badgesByClub, type MovementsData } from "@/lib/movements";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
 import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
@@ -44,7 +46,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
   };
 
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
-  const [standings, table, perMatchTable, { seasons }, pointsRace, odds] = await Promise.all([
+  const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movementsResult] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
     // con totales, el verde y el rojo se deciden con el promedio por partido de la misma vista
@@ -52,7 +54,9 @@ export default async function LigaPage({ params, searchParams }: Props) {
     getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"),
     getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
     getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
+    getJsonSafe<MovementsData>(`/v1/movimientos?liga=liga-1&season=${season}`),
   ]);
+  const movements = movementsResult.ok ? movementsResult.data : null; // sin movimientos o con la API caída, la página sigue igual
   const info = seasons.find((item) => item.season === season);
   const leader = standings.rows[0];
   const defaultTournament = (item: SeasonInfo) => (item.tournaments.includes(tournament) ? tournament : item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0]);
@@ -88,6 +92,8 @@ export default async function LigaPage({ params, searchParams }: Props) {
           </Link>
         </nav>
       </header>
+
+      <MovementsBlock data={movements} season={season} />
 
       <div className="mb-6 flex flex-wrap gap-x-8 gap-y-4" aria-label="Filtros de la tabla">
           <div>
@@ -134,7 +140,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
           </div>
       </div>
 
-      <LeagueTable table={table} baseHref={base} view={view} perMatch={perMatchTable?.rows} />
+      <LeagueTable table={table} baseHref={base} view={view} perMatch={perMatchTable?.rows} badges={badgesByClub(movements)} />
       {new Set(table.rows.map((row) => row.pj)).size > 1 ? <p className="mt-2 text-xs text-muted">Los colores comparan por partido jugado.</p> : null}
       {table.note ? <p className="mt-1 text-xs text-muted">{table.note}</p> : null}
       <MethodNote>

@@ -1,7 +1,9 @@
 import Link from "next/link";
+import CalendarStatus from "@/components/CalendarStatus";
 import Crest from "@/components/Crest";
 import { formatDate, meters, number, slug } from "@/lib/format";
-import { matchHref, matchParams, nextMatchDirection, resultLabel, statusLabel, type MatchView } from "@/lib/matches";
+import { matchHref, matchParams, nextMatchDirection, resultLabel, type MatchView } from "@/lib/matches";
+import { noteForMatch, type MovementsData } from "@/lib/movements";
 import { href } from "@/lib/query";
 import type { MatchCatalogRow, Pair } from "@/lib/types";
 
@@ -19,8 +21,9 @@ function TeamCell({ team, season, tournament, align }: { team: MatchCatalogRow["
   );
 }
 
-/** Lista de partidos con su marcador (que lleva al detalle) y lo que se ve en televisión: xG, posesión y tiros. */
-export default function MatchesTable({ rows, view, baseHref, offset }: { rows: MatchCatalogRow[]; view: MatchView; baseHref: string; offset: number }) {
+/** Lista de partidos con su marcador (que lleva al detalle) y lo que se ve en televisión: xG, posesión y tiros.
+ * Bajo el marcador, el estado de un partido aplazado, anulado o de oficio y, si un movimiento de clubes lo explica, su motivo. */
+export default function MatchesTable({ rows, view, baseHref, offset, movements }: { rows: MatchCatalogRow[]; view: MatchView; baseHref: string; offset: number; movements?: MovementsData | null }) {
   const sortHref = (key: string) => href(baseHref, matchParams({ ...view, sort: key, dir: nextMatchDirection(view.sort, key, view.dir), page: 1 }));
   const header = (key: string, label: string, title: string, align: "left" | "right" | "center" = "right") => {
     const sorted = view.sort === key;
@@ -71,7 +74,6 @@ export default function MatchesTable({ rows, view, baseHref, offset }: { rows: M
         <tbody>
           {rows.map((row, index) => {
             const played = row.home_score !== null && row.away_score !== null;
-            const label = statusLabel(row.status);
             return (
               <tr key={row.match_id} className={`border-b border-line last:border-0 hover:bg-bg ${row.status === "annulled" ? "opacity-60" : ""}`}>
                 <td className="num px-3 py-2 text-right text-muted">{offset + index + 1}</td>
@@ -89,7 +91,7 @@ export default function MatchesTable({ rows, view, baseHref, offset }: { rows: M
                   <Link href={matchHref(row.match_id, row.season)} className="num inline-block min-w-[4.5rem] rounded-md border border-line px-2 py-1 font-semibold hover:border-accent hover:text-accent" aria-label={`Ver el partido ${row.home.name} contra ${row.away.name}`}>
                     {played ? `${row.home_score} – ${row.away_score}` : "vs"}
                   </Link>
-                  {label ? <span className="mt-1 block text-xs text-muted">{label}</span> : null}
+                  <CalendarStatus status={row.calendar_status} note={noteForMatch(movements ?? null, String(row.match_id))} className="mx-auto mt-1 block max-w-[14rem]" />
                 </td>
                 <td className="max-w-[12rem] px-2 py-2">
                   <TeamCell team={row.away} season={row.season} tournament={row.tournament} align="left" />

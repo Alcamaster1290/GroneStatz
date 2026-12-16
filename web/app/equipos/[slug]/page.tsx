@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import Breadcrumb from "@/components/Breadcrumb";
+import ClubTrajectory from "@/components/ClubTrajectory";
 import Crest from "@/components/Crest";
 import MatchStrip from "@/components/MatchStrip";
 import Pills from "@/components/Pills";
@@ -21,6 +22,7 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { canonicalName, idFromSlug, meters, number, pct, slug } from "@/lib/format";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, POSITION_LABEL } from "@/lib/labels";
 import { catalogHref } from "@/lib/matches";
+import type { ClubTrajectory as ClubTrajectoryData } from "@/lib/movements";
 import { href } from "@/lib/query";
 import { compareSelection } from "@/lib/seasonCompare";
 import { simHref } from "@/lib/simulator";
@@ -70,9 +72,10 @@ export default async function TeamPage({ params, searchParams }: Props) {
     referencia: searchParams.referencia,
   });
   const { options: allSeasons, target, reference: compareReference } = pick;
-  const [coaches, keepers, compare] = await Promise.all([
+  const [coaches, keepers, trajectory, compare] = await Promise.all([
     getJsonSafe<TeamCoachesData>(`/v1/teams/${id}/seasons/${season}/coaches`),
     getJsonSafe<TeamKeepersData>(`/v1/teams/${id}/seasons/${season}/goalkeepers`),
+    getJsonSafe<ClubTrajectoryData>(`/v1/clubs/${team.team_id}/trayectoria`), // si falla o el club no está, la ficha sigue sin la trayectoria
     compareReference.length > 0 ? getJsonSafe<SeasonCompareData>(`/v1/teams/${id}/compare-seasons?target=${target}&reference=${compareReference.join(",")}&n_boot=6000`) : null,
   ]);
   const historySeasons = history?.ok && history.data.seasons.length > 1 ? history.data.seasons : [];
@@ -125,6 +128,8 @@ export default async function TeamPage({ params, searchParams }: Props) {
           </nav>
         </div>
       </header>
+
+      <ClubTrajectory data={trajectory.ok ? trajectory.data : null} />
 
       <div className="mb-6 space-y-3">
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: `/equipos/${params.slug}?season=${item.season}`, active: item.season === season }))} />

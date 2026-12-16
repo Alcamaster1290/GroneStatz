@@ -3,14 +3,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
 import MethodNote from "@/components/MethodNote";
+import MovementsBlock from "@/components/MovementsBlock";
 import Pills from "@/components/Pills";
 import StatCard from "@/components/StatCard";
 import GroupTable from "@/components/competitions/GroupTable";
 import SeriesCard from "@/components/competitions/SeriesCard";
-import { getJson } from "@/lib/api";
+import { getJson, getJsonSafe } from "@/lib/api";
 import type { CompetitionsIndex, CompMatchList, CompSeasonView } from "@/lib/competitionTypes";
 import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matchesHref, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
+import type { MovementsData } from "@/lib/movements";
 import { first, type RawSearch } from "@/lib/players";
 
 type Props = { params: { liga: string; temporada: string }; searchParams: RawSearch };
@@ -23,11 +25,13 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
   const season = Number(params.temporada);
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
-  const [view, index, latest] = await Promise.all([
+  const [view, index, latest, movementsResult] = await Promise.all([
     getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
     getJson<CompetitionsIndex>("/v1/competiciones"),
     getOptional<CompMatchList>(`/v1/competiciones/${liga}/${season}/partidos?limit=1`),
+    getJsonSafe<MovementsData>(`/v1/movimientos?liga=${liga}&season=${season}`), // sin movimientos o con la API caída, la página sigue igual
   ]);
+  const movements = movementsResult.ok ? movementsResult.data : null;
   const last = latest?.rows[0];
   const seasons = index.ligas.find((item) => item.liga === liga)?.temporadas ?? [];
   const info = seasons.find((item) => item.season === season);
@@ -60,6 +64,8 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
           ) : null}
         </nav>
       </header>
+
+      <MovementsBlock data={movements} season={season} />
 
       <div className="mb-5 space-y-3">
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: competitionHref(liga, item.season), active: item.season === season }))} />

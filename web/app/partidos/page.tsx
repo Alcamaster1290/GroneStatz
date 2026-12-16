@@ -6,9 +6,10 @@ import MatchFilters from "@/components/MatchFilters";
 import MatchesTable from "@/components/MatchesTable";
 import Pills from "@/components/Pills";
 import StatCard from "@/components/StatCard";
-import { getJson } from "@/lib/api";
+import { getJson, getJsonSafe } from "@/lib/api";
 import { number, pct, slug } from "@/lib/format";
 import { MATCH_PAGE_SIZE, matchParams, parseMatchView } from "@/lib/matches";
+import type { MovementsData } from "@/lib/movements";
 import type { RawSearch } from "@/lib/players";
 import { href } from "@/lib/query";
 import type { MatchCatalog, MatchSummary, SeasonInfo, Team } from "@/lib/types";
@@ -62,7 +63,12 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
   if (view.from) query.set("date_from", view.from);
   if (view.to) query.set("date_to", view.to);
 
-  const [catalog, { teams }] = await Promise.all([getJson<MatchCatalog>(`/v1/seasons/${view.season}/matches?${query}`), getJson<{ teams: Team[] }>(`/v1/teams?season=${view.season}`)]);
+  const [catalog, { teams }, movementsResult] = await Promise.all([
+    getJson<MatchCatalog>(`/v1/seasons/${view.season}/matches?${query}`),
+    getJson<{ teams: Team[] }>(`/v1/teams?season=${view.season}`),
+    getJsonSafe<MovementsData>(`/v1/movimientos?liga=liga-1&season=${view.season}`), // con la API sin movimientos, la lista sigue igual
+  ]);
+  const movements = movementsResult.ok ? movementsResult.data : null;
   const rounds = Math.max(0, ...Object.values(info.rounds));
   const pages = Math.max(1, Math.ceil(catalog.total / MATCH_PAGE_SIZE));
   const from = catalog.total === 0 ? 0 : catalog.offset + 1;
@@ -117,7 +123,7 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
       </p>
 
       {catalog.rows.length > 0 ? (
-        <MatchesTable rows={catalog.rows} view={view} baseHref={BASE} offset={catalog.offset} />
+        <MatchesTable rows={catalog.rows} view={view} baseHref={BASE} offset={catalog.offset} movements={movements} />
       ) : (
         <p className="rounded-lg border border-dashed border-line p-6 text-muted">
           No hay partidos con esos filtros. Quita alguno o{" "}

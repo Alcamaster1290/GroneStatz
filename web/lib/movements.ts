@@ -66,3 +66,10 @@ export function clubHref(entry: MovementItem, pageLiga: string, season: number):
   if (pageLiga === "liga-1") return entry.team_id === null ? null : `/equipos/${slug(entry.team_id, entry.name ?? "")}?season=${season}`;
   return entry.club_key === null ? null : `/competicion/${pageLiga}/${season}/clubes/${entry.club_key}`;
 }
+
+/** Los años de un club por liga y sus movimientos, de `GET /v1/clubs/{club_id}/trayectoria`. */
+export type ClubTrajectory = {
+  club_id: string; name: string;
+  seasons: { liga: string; season: number; name: string | null; n_matches: number }[];
+  movements: { liga: string; season: number; tipo: MovementType; fecha: string | null; desde_liga: string; hacia_liga: string; motivo: string }[];
+};

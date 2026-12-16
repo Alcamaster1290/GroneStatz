@@ -1,5 +1,7 @@
 /** Tipos de las respuestas de `/v1/competiciones/*` (Liga 2 y Liga 3). Contrato en `gronestats/api/competitions.py`. */
 
+import type { CalendarStatusValue } from "@/lib/movements";
+
 export type Liga = "liga-2" | "liga-3";
 
 export interface CompClub {
@@ -66,6 +68,7 @@ export interface CompMatchRow {
   home_score: number | null;
   away_score: number | null;
   walkover: boolean;
+  calendar_status?: CalendarStatusValue;
   has_sheet: boolean;
 }
 

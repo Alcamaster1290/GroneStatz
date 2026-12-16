@@ -1,8 +1,10 @@
 import Link from "next/link";
 import Crest from "@/components/Crest";
+import MovementBadge from "@/components/MovementBadge";
 import { altitudeParam } from "@/lib/altitude";
 import { number, pct, slug } from "@/lib/format";
 import { extremeTeams, perMatchRows, rankingColumn, type ColumnSpec } from "@/lib/leagueBest";
+import type { MovementType } from "@/lib/movements";
 import { href, nextDirection, type Params } from "@/lib/query";
 import type { LeagueRow, LeagueTableData } from "@/lib/types";
 
@@ -69,8 +71,9 @@ function format(row: LeagueRow, column: Column, values: string): string {
   return number(value, values === "promedio" || column.key === "possession" ? average : total);
 }
 
-/** `perMatch` son las filas de la misma vista en promedio por partido: con ellas se deciden el verde y el rojo cuando la tabla muestra totales. */
-export default function LeagueTable({ table, baseHref, view, perMatch }: { table: LeagueTableData; baseHref: string; view: LeagueView; perMatch?: LeagueRow[] }) {
+/** `perMatch` son las filas de la misma vista en promedio por partido: con ellas se deciden el verde y el rojo cuando la tabla muestra totales.
+ * `badges` es el movimiento más grave de cada club de la temporada (por `team_id`), que se muestra como insignia junto al nombre. */
+export default function LeagueTable({ table, baseHref, view, perMatch, badges }: { table: LeagueTableData; baseHref: string; view: LeagueView; perMatch?: LeagueRow[]; badges?: Record<string, MovementType> }) {
   const season = table.season;
   // el mejor (verde) y el peor (rojo) de cada columna, siempre por partido jugado: un club no es peor por haber jugado menos partidos
   const ranked = perMatchRows(perMatch ?? table.rows);
@@ -126,10 +129,13 @@ export default function LeagueTable({ table, baseHref, view, perMatch }: { table
             <tr key={row.team_id} className="border-b border-line last:border-0 hover:bg-bg">
               <td className="num px-3 py-2 text-right text-muted">{row.pos}</td>
               <td className="sticky left-0 z-10 bg-surface px-3 py-2">
-                <Link href={`/equipos/${slug(row.team_id, row.name ?? String(row.team_id))}${query}`} className="flex items-center gap-2 whitespace-nowrap font-medium hover:underline">
-                  <Crest team={{ name: row.name ?? "", color: row.color, crest: row.crest }} size={24} />
-                  {row.name}
-                </Link>
+                <div className="flex items-center gap-2">
+                  <Link href={`/equipos/${slug(row.team_id, row.name ?? String(row.team_id))}${query}`} className="flex items-center gap-2 whitespace-nowrap font-medium hover:underline">
+                    <Crest team={{ name: row.name ?? "", color: row.color, crest: row.crest }} size={24} />
+                    {row.name}
+                  </Link>
+                  {badges?.[String(row.team_id)] ? <MovementBadge tipo={badges[String(row.team_id)]} /> : null}
+                </div>
               </td>
               {RESULTS.map((column) => {
                 const { className, ...attributes } = mark(column, row, column.key === "pts" ? "bg-accent/10 font-semibold" : view.orden === column.key ? "bg-accent/5" : "");
