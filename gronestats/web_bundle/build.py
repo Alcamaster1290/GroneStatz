@@ -16,6 +16,7 @@ import json
 import math
 import re
 import shutil
+import sys
 from collections import Counter
 from datetime import datetime
 from pathlib import Path
@@ -731,6 +732,14 @@ def _publish_current(release: Path, out_dir: Path) -> None:
     temporary.rename(current)
 
 
+def _append_rows(base: pd.DataFrame, extra: pd.DataFrame) -> pd.DataFrame:
+    """``base`` y luego ``extra``. Una tabla vacía no se concatena: con tipos distintos cambia el resultado y pandas avisa (FutureWarning)."""
+    parts = [frame for frame in (base, extra) if len(frame)]
+    if len(parts) > 1:
+        return pd.concat(parts, ignore_index=True)
+    return parts[0].reset_index(drop=True) if parts else base.reset_index(drop=True)
+
+
 def build_club_tables(
     matches: pd.DataFrame, final_matches: pd.DataFrame, teams: pd.DataFrame, competitions_dir: Path | None, movements_path: Path, identity_path: Path | None = None,
 ) -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame]:
@@ -738,7 +747,7 @@ def build_club_tables(
     con él, una regla rota (errores) detiene el release. ``identity_path`` (``club_identidad.csv``: ``club_key``, ``club_id``, ``nota``), si existe, une bajo un mismo ``club_id`` a los clubes de Liga 2 y 3
     que cambiaron de nombre y de identificador entre años."""
     columns = ["season", "match_id", "home_id", "away_id", "date"]
-    liga1 = pd.concat([matches[columns], final_matches[columns]], ignore_index=True).drop_duplicates("match_id")
+    liga1 = _append_rows(matches[columns], final_matches[columns]).drop_duplicates("match_id")
     comp: dict[str, pd.DataFrame] = {}
     if competitions_dir is not None and (Path(competitions_dir) / "group_teams.parquet").exists():
         comp = {name: pd.read_parquet(Path(competitions_dir) / f"{name}.parquet") for name in ("matches", "teams", "group_teams")}
@@ -810,7 +819,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["final_matches"] = final_matches
     club_seasons, club_movements, movement_gaps = build_club_tables(matches, final_matches, tables["teams"], competitions_dir, analytics_dir / "movimientos_clubes.csv", analytics_dir / "club_identidad.csv")
     tables["club_seasons"], tables["club_movements"] = _typed(club_seasons, "club_seasons"), _typed(club_movements, "club_movements")
-    tables["known_gaps"] = _typed(pd.concat([tables["known_gaps"], movement_gaps], ignore_index=True), "known_gaps")
+    tables["known_gaps"] = _typed(_append_rows(tables["known_gaps"], movement_gaps), "known_gaps")
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, detailed), "match_momentum")
     tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, detailed), "average_positions")
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
@@ -871,6 +880,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--seasons", default=",".join(str(season) for season in DEFAULT_SEASONS))
     parser.add_argument("--competitions-dir", type=Path, default=root / "data" / "competiciones" / "web" / "current", help="Release de competiciones (plantillas de Liga 2 y 3).")
     args = parser.parse_args(argv)
+    competitions = Path(args.competitions_dir)
+    if not competitions.exists() or not (competitions / "group_teams.parquet").exists():  # build_club_tables lo ignora en silencio: aquí se dice
+        reason = "no existe" if not competitions.exists() else "no tiene group_teams.parquet"
+        print(f"AVISO: --competitions-dir {competitions} {reason}; el release sale sin las plantillas de Liga 2 y 3 (club_seasons solo trae Liga 1).", file=sys.stderr)
     data_dir = args.data_dir or root / "data" / args.league
     out = args.out or data_dir / "web"
     release = build_web_bundle(data_dir, args.analytics_dir, args.analytics_dir, out, seasons=[int(token) for token in args.seasons.split(",")], images_dir=args.images_dir, competitions_dir=args.competitions_dir)

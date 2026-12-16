@@ -158,3 +158,102 @@ def test_the_bundle_reads_club_identidad_csv_from_the_analytics_folder(identity_
     assert [item["club_id"] for item in page["groups"]["salieron_en_torneo"]] == ["delta-historico"]
     assert [(row["liga"], row["season"], row["club_key"], row["name"]) for row in trajectory["seasons"]] == [("liga-2", 2025, "delta-fc", "Delta FC")]
     assert identity_client.get("/v1/clubs/delta-fc/trayectoria").status_code == 404  # el id viejo ya no existe
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Ronda 2 (API): ids enteros, nombres nulos, desempates estables y orden por fecha. Un release en memoria: solo lo que leen `movements` y `club_trajectory`.
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+import duckdb
+
+from gronestats.analysis.club_movements import MOVEMENT_TABLE_COLUMNS, SEASON_COLUMNS
+from gronestats.api import queries
+
+
+class _MemoryRelease:
+    release_id = "memoria"
+
+    def __init__(self, seasons: list[tuple], moves: list[tuple]) -> None:
+        frame = pd.DataFrame(seasons, columns=list(SEASON_COLUMNS)).astype({"team_id": "Int64", "n_matches": "int64", "season": "int64"})
+        self._con = duckdb.connect()
+        self._con.register("club_seasons", frame)
+        self._con.register("club_movements", pd.DataFrame(moves, columns=list(MOVEMENT_TABLE_COLUMNS)).astype({"season": "int64"}))
+
+    def q(self, sql: str, params: list | tuple = ()) -> pd.DataFrame:
+        return self._con.execute(sql, list(params)).df()
+
+
+def _s(liga: str, season: int, club: str, key: str | None, team: int | None, name: str | None) -> tuple:
+    return (liga, season, club, key, team, name, 30, f"{season}-02-01", f"{season}-11-30")
+
+
+def _m(club: str, fecha: str = "", liga: str = "liga-1", season: int = 2026, tipo: str = "retiro", hacia: str = "fuera") -> tuple:
+    return (club, liga, season, tipo, "a_mitad_de_torneo", fecha, liga, hacia, "Se retiró", "", "alta")
+
+
+SEASON_ROWS = [
+    _s("liga-1", 2025, "10", None, 10, "Viejo FC"), _s("liga-1", 2026, "10", None, 10, None),  # su nombre más reciente es nulo: vale el anterior
+    _s("liga-2", 2026, "20", "veinte", None, None),  # nunca tuvo nombre ni team_id
+    _s("liga-1", 2026, "30", None, 30, "Treinta Uno"), _s("liga-2", 2026, "30", "treinta", 30, "Treinta Dos"),  # dos nombres en la misma temporada
+    _s("liga-1", 2026, "41", None, 41, "Mismo"), _s("liga-1", 2026, "42", None, 42, "Mismo"),  # mismo nombre: manda el id
+    _s("liga-2", 2025, "50", "cincuenta", None, "Cincuenta"), _s("liga-1", 2026, "50", None, 50, "Cincuenta FC"),  # un año sin team_id y otro con él
+]
+
+
+def _release(reverse: bool = False, moves: list[tuple] | None = None) -> _MemoryRelease:
+    rows = SEASON_ROWS[::-1] if reverse else SEASON_ROWS
+    return _MemoryRelease(rows, moves if moves is not None else [_m("42"), _m("10"), _m("41"), _m("30"), _m("20"), _m("50")])
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_the_movements_page_has_integer_team_ids_a_name_for_every_club_and_a_stable_order(reverse) -> None:
+    page = queries.movements(_release(reverse), "liga-1", 2026)
+    items = page["groups"]["salieron_en_torneo"]
+
+    assert [(item["club_id"], item["name"]) for item in items] == [("20", "20"), ("50", "Cincuenta FC"), ("41", "Mismo"), ("42", "Mismo"), ("30", "Treinta Uno"), ("10", "Viejo FC")]
+    assert {item["club_id"]: item["team_id"] for item in items} == {"20": None, "50": 50, "41": 41, "42": 42, "30": 30, "10": 10}
+    assert all(isinstance(item["team_id"], int) for item in items if item["team_id"] is not None)  # 50, no 50.0
+    assert all(item["name"] not in ("None", "nan") for item in items)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_the_trajectory_has_integer_team_ids_and_a_name_even_when_the_latest_one_is_null(reverse) -> None:
+    release = _release(reverse)
+
+    old = queries.club_trajectory(release, "10")
+    nameless = queries.club_trajectory(release, "20")
+    two = queries.club_trajectory(release, "30")
+    mixed = queries.club_trajectory(release, "50")
+
+    assert old["name"] == "Viejo FC" and [row["name"] for row in old["seasons"]] == ["Viejo FC", None]  # el nombre de la ficha es el más reciente que existe; cada año conserva el suyo
+    assert nameless["name"] == "20" and nameless["seasons"][0]["team_id"] is None  # sin ningún nombre: el id, nunca «None» ni «nan»
+    assert two["name"] == "Treinta Uno"  # el mismo año en dos ligas: gana la de mayor categoría, en cualquier orden de entrada
+    assert [row["team_id"] for row in mixed["seasons"]] == [None, 50] and isinstance(mixed["seasons"][1]["team_id"], int)
+
+
+def test_the_page_lists_by_date_with_the_undated_last_and_ties_by_name_then_id() -> None:
+    moves = [_m("41", ""), _m("10", "2026-09-01"), _m("20", "2026-05-01"), _m("42", ""), _m("30", "2026-05-01")]
+
+    items = queries.movements(_release(moves=moves), "liga-1", 2026)["groups"]["salieron_en_torneo"]
+
+    assert [(item["club_id"], item["fecha"]) for item in items] == [("20", "2026-05-01"), ("30", "2026-05-01"), ("10", "2026-09-01"), ("41", None), ("42", None)]
+
+
+def test_a_before_the_tournament_descent_reaches_the_destination_page_in_its_own_edition() -> None:
+    moves = [("10", "liga-2", 2024, "descenso_administrativo", "antes_del_torneo", "", "liga-2", "liga-3", "Descenso administrativo", "", "alta")]
+    release = _release(moves=moves)
+
+    def group(liga: str, season: int) -> dict[str, list[str]]:
+        return {key: [item["club_id"] for item in items] for key, items in queries.movements(release, liga, season)["groups"].items() if items}
+
+    assert group("liga-2", 2024) == {"descendieron": ["10"]}
+    assert group("liga-3", 2024) == {"llegaron_por_descenso": ["10"]}
+    assert group("liga-3", 2025) == {}
+
+
+def test_the_trajectory_lists_its_movements_by_season_then_date() -> None:
+    moves = [_m("10", "2026-09-01", season=2026), _m("10", "", season=2025, liga="liga-1"), _m("10", "2026-03-01", season=2026, tipo="expulsion")]
+
+    trajectory = queries.club_trajectory(_release(moves=moves), "10")
+
+    assert [(move["season"], move["fecha"]) for move in trajectory["movements"]] == [(2025, None), (2026, "2026-03-01"), (2026, "2026-09-01")]

@@ -2159,33 +2159,48 @@ def title_odds_series(release: Release, season: int) -> dict[str, Any]:
     return {"release_id": release.release_id, "season": season, "tournaments": tournaments, "schedule": _title_schedule(release, season)}
 
 
+CLUB_RECENCY_SQL = "season * 10 + (10 - CAST(right(liga, 1) AS INTEGER))"  # más reciente primero y, en la misma temporada, la liga de mayor categoría; es única por club porque la llave es (liga, season, club_id)
+CLUB_LATEST_SQL = (  # un club, un nombre: el más reciente que exista (nunca depende del orden de las filas)
+    f"SELECT club_id, arg_max(name, {CLUB_RECENCY_SQL}) FILTER (WHERE name IS NOT NULL AND name <> '') AS name, "
+    f"arg_max(club_key, {CLUB_RECENCY_SQL}) FILTER (WHERE club_key IS NOT NULL) AS club_key, max(CAST(team_id AS BIGINT)) AS team_id FROM club_seasons GROUP BY club_id"
+)
+
+
+def _whole_numbers(frame: pd.DataFrame, *columns: str) -> pd.DataFrame:
+    """DuckDB entrega un BIGINT con nulos como decimal (``3.0``): con tipo entero que admite nulos sale ``3`` o ``null``."""
+    return frame.astype({column: "Int64" for column in columns})
+
+
 def movements(release: Release, liga: str, season: int) -> dict[str, Any]:
     """Los movimientos que tocan una liga y temporada, en los grupos de ``MOVEMENT_GROUPS`` (salen al terminar esa temporada, llegan para ella o se van con el torneo en marcha).
-    ``fecha`` y ``partidos_afectados`` van como ``null`` cuando el CSV los dejó vacíos."""
+    ``fecha`` y ``partidos_afectados`` van como ``null`` cuando el CSV los dejó vacíos. Dentro de cada grupo: por fecha (sin fecha al final), luego por nombre y luego por id y tipo.
+    ``name`` es el nombre más reciente del club o, si no tiene ninguno, su ``club_id``."""
     if liga not in LIGAS:
         raise Invalid(f"liga desconocida: {liga}; disponibles: {', '.join(LIGAS)}")
     frame = release.q(
         "SELECT mv.club_id, mv.liga, mv.season, mv.tipo, mv.momento, NULLIF(mv.fecha, '') AS fecha, mv.desde_liga, mv.hacia_liga, mv.motivo, NULLIF(mv.partidos_afectados, '') AS partidos_afectados, mv.confianza, "
-        "n.name, n.club_key, n.team_id FROM club_movements mv "
-        "LEFT JOIN (SELECT club_id, arg_max(name, season) AS name, any_value(club_key) AS club_key, any_value(team_id) AS team_id FROM club_seasons GROUP BY club_id) n ON n.club_id = mv.club_id "
-        "WHERE (mv.liga = ? AND mv.season = ?) OR (mv.hacia_liga = ? AND mv.season IN (?, ?)) ORDER BY NULLIF(mv.fecha, '') NULLS LAST, n.name",
+        f"COALESCE(n.name, CAST(mv.club_id AS VARCHAR)) AS name, n.club_key, CAST(n.team_id AS BIGINT) AS team_id FROM club_movements mv LEFT JOIN ({CLUB_LATEST_SQL}) n ON n.club_id = mv.club_id "
+        "WHERE (mv.liga = ? AND mv.season = ?) OR (mv.hacia_liga = ? AND mv.season IN (?, ?)) "
+        "ORDER BY NULLIF(mv.fecha, '') NULLS LAST, COALESCE(n.name, CAST(mv.club_id AS VARCHAR)), mv.club_id, mv.tipo",
         [liga, season, liga, season - 1, season],
     )
     groups: dict[str, list[dict[str, Any]]] = {key: [] for key in MOVEMENT_GROUPS}
-    for row in records(frame):
-        key = movement_group(row["tipo"], row["liga"], row["season"], row["hacia_liga"], liga, season)
+    for row in records(_whole_numbers(frame, "team_id")):
+        key = movement_group(row["tipo"], row["liga"], row["season"], row["hacia_liga"], liga, season, row["momento"])
         if key is not None:
             groups[key].append(row)
     return {"release_id": release.release_id, "liga": liga, "season": season, "count": sum(len(items) for items in groups.values()), "groups": groups}
 
 
 def club_trajectory(release: Release, club_id: str) -> dict[str, Any]:
-    """Los años de un club en cada liga y los movimientos entre ellos."""
-    seasons = release.q("SELECT liga, season, club_id, club_key, team_id, name, n_matches, first_date, last_date FROM club_seasons WHERE club_id = ? ORDER BY season, liga", [club_id])
+    """Los años de un club en cada liga y los movimientos entre ellos. ``name`` es el nombre más reciente que se le conozca (cada año conserva el suyo, también si es ``null``) o, si no tiene ninguno, el ``club_id``."""
+    seasons = release.q("SELECT liga, season, club_id, club_key, CAST(team_id AS BIGINT) AS team_id, name, n_matches, first_date, last_date FROM club_seasons WHERE club_id = ? ORDER BY season, liga", [club_id])
     if seasons.empty:
         raise NotFound(f"no existe el club {club_id}")
     moves = release.q(
         "SELECT liga, season, tipo, momento, NULLIF(fecha, '') AS fecha, desde_liga, hacia_liga, motivo, NULLIF(partidos_afectados, '') AS partidos_afectados FROM club_movements WHERE club_id = ? "
-        "ORDER BY season, NULLIF(fecha, '') NULLS LAST", [club_id],
+        "ORDER BY season, NULLIF(fecha, '') NULLS LAST, tipo", [club_id],
     )
-    return {"release_id": release.release_id, "club_id": club_id, "name": str(seasons.iloc[-1]["name"]), "seasons": records(seasons), "movements": records(moves)}
+    named = seasons[seasons["name"].notna() & (seasons["name"] != "")]
+    latest = named[named["season"] == named["season"].max()].sort_values(["liga", "name"]) if len(named) else named  # misma regla que ``CLUB_LATEST_SQL``
+    return {"release_id": release.release_id, "club_id": club_id, "name": str(latest.iloc[0]["name"]) if len(latest) else club_id, "seasons": records(_whole_numbers(seasons, "team_id")), "movements": records(moves)}

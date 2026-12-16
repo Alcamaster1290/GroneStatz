@@ -329,6 +329,30 @@ def test_with_the_identity_map_the_renamed_club_is_no_longer_an_exit_plus_an_ent
     assert validate_movements(frame, _movements()).gaps == []
 
 
+@pytest.mark.parametrize(
+    "identity",
+    [
+        pd.DataFrame(columns=["club_key", "club_id"]),  # mapa vacío
+        pd.DataFrame({"club_key": ["otro-club"], "club_id": ["999"]}),  # una clave que ninguna plantilla usa
+        pd.DataFrame({"club_key": ["", "ucv-moquegua", " "], "club_id": ["999", "", "888"]}),  # filas a medio llenar: se ignoran
+    ],
+)
+def test_an_empty_unknown_or_half_filled_identity_map_changes_nothing(identity) -> None:
+    assert _renamed_club_squads(identity).equals(_renamed_club_squads(None))
+
+
+def test_the_identity_map_does_not_touch_liga_1_rows() -> None:
+    liga1 = pd.DataFrame({"season": [2025], "home_id": [2301], "away_id": [7], "date": pd.to_datetime(["2025-03-01"])})
+    teams = pd.DataFrame({"team_id": [2301, 7], "name": ["Cusco FC", "Otro"]})
+    comp_teams = pd.DataFrame({"club_key": ["cusco"], "name": ["Cusco FC"], "team_id": [2301]})
+    group_teams = pd.DataFrame({"liga": ["liga-2"], "season": [2024], "phase": ["g"], "group_key": ["g"], "club_key": ["cusco"]})
+    identity = pd.DataFrame({"club_key": ["cusco"], "club_id": ["cusco-historico"]})
+
+    frame = build_club_seasons(liga1, teams, None, comp_teams, group_teams, identity)
+
+    assert sorted(zip(frame["liga"], frame["club_id"])) == [("liga-1", "2301"), ("liga-1", "7"), ("liga-2", "cusco-historico")]
+
+
 def test_the_identity_csv_loads_as_text_with_a_bom_and_needs_its_two_columns(tmp_path) -> None:
     from gronestats.analysis.club_movements import load_identity
 
@@ -412,6 +436,27 @@ def test_the_reason_cannot_name_the_data_source_because_the_web_publishes_it(mot
 
 def test_a_neutral_reason_passes() -> None:
     assert _errors(_movement(motivo="Terminó en los últimos puestos de la tabla acumulada")) == []
+
+
+def test_the_sources_column_may_name_the_data_source_because_only_the_reason_is_published() -> None:
+    assert _errors(_movement(fuentes="https://www.sofascore.com/es/torneo (2026-12-16); https://dechalaca.com/fichas (2026-12-16)")) == []
+
+
+def test_a_before_the_tournament_destination_edition_without_data_is_not_an_error() -> None:
+    seasons = _world({("liga-2", 2023): "7 8", ("liga-2", 2024): "8"})  # no hay datos de Liga 3 2024: no se puede contrastar el destino
+
+    assert validate_movements(seasons, _juan_aurich()).errors == []
+
+
+def test_the_csv_tolerates_spaces_around_the_season_and_an_empty_file(tmp_path) -> None:
+    path = tmp_path / "movimientos_clubes.csv"
+    pd.DataFrame([_movement(temporada=" 2025 ")]).to_csv(path, index=False, encoding="utf-8-sig")
+    assert list(load_movements(path)["temporada"]) == [2025]
+
+    pd.DataFrame(columns=list(CSV_COLUMNS)).to_csv(path, index=False, encoding="utf-8-sig")
+    empty = load_movements(path)
+    assert empty.empty and list(empty.columns) == list(CSV_COLUMNS)
+    assert validate_movements(_seasons(), empty).errors == []
 
 
 # --- F: casos directos que faltaban ---------------------------------------------------------------------------------------------------------

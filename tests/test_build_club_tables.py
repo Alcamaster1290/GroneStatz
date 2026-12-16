@@ -2,12 +2,17 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
+
 import pandas as pd
 import pytest
 
 from gronestats.analysis.club_movements import CSV_COLUMNS
-from gronestats.web_bundle.build import build_club_tables
+from gronestats.web_bundle import build
+from gronestats.web_bundle.build import build_club_tables, build_web_bundle
 from tests.fixtures.competitions_bundle import write_competitions_bundle
+from tests.fixtures.web_inputs import SEASONS, make_web_inputs
 
 MATCH_COLUMNS = ["season", "match_id", "home_id", "away_id", "date"]
 
@@ -140,3 +145,85 @@ def test_a_folder_without_group_teams_is_ignored(tmp_path) -> None:
     seasons, movements, _ = build_club_tables(matches, finals, teams, tmp_path / "vacia", tmp_path / "no-existe.csv")
 
     assert set(seasons["liga"]) == {"liga-1"} and movements.empty
+
+
+# --- ronda 2: sin avisos de pandas (solo el de concatenar vacíos, no los ajenos) y un aviso claro de `main` ----------------------------------------
+
+CONCAT_WARNING = "error:The behavior of DataFrame concatenation with empty or all-NA entries:FutureWarning"
+
+
+@pytest.mark.filterwarnings(CONCAT_WARNING)
+def test_the_club_tables_do_not_concatenate_empty_frames_with_the_final_stage_empty(tmp_path) -> None:
+    matches, finals, teams = _liga1()  # sin llaves de fin de año: ``finals`` va vacío
+    folder = _renamed_squads(tmp_path / "comp")
+    path = tmp_path / "movimientos_clubes.csv"
+    _csv(path, _row())
+
+    seasons, movements, gaps = build_club_tables(matches, finals, teams, folder, path)
+
+    assert set(seasons["liga"]) == {"liga-1", "liga-2"} and len(movements) == 1 and len(gaps) == 3
+
+
+@pytest.mark.filterwarnings(CONCAT_WARNING)
+def test_the_club_tables_of_a_league_with_only_the_final_stage_matches_still_build() -> None:
+    matches, finals, teams = _liga1()
+
+    seasons, _, _ = build_club_tables(matches.iloc[0:0], matches, teams, None, Path("no-existe.csv"))  # sin partidos de fase regular: solo vale lo que traiga la fase final
+
+    assert set(seasons["season"]) == {2025, 2026} and set(seasons["club_id"]) == {"1", "3", "4"}
+
+
+@pytest.mark.filterwarnings(CONCAT_WARNING)
+def test_a_whole_bundle_builds_without_the_concatenation_warning(tmp_path) -> None:
+    inputs = make_web_inputs(tmp_path / "inputs")
+
+    release = build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, tmp_path / "web", seasons=SEASONS, images_dir=inputs.images_dir)
+
+    assert (release / "known_gaps.parquet").exists()
+
+
+def _fake_build(tmp_path, monkeypatch) -> list[dict]:
+    """Sustituye el constructor del release: `main` solo imprime su manifiesto."""
+    calls: list[dict] = []
+
+    def fake(*args, **kwargs):
+        calls.append(kwargs)
+        release = tmp_path / "release"
+        release.mkdir(exist_ok=True)
+        (release / "manifest.json").write_text(json.dumps({"release_id": "x", "data_as_of": None, "tables": {}}), encoding="utf-8")
+        return release
+
+    monkeypatch.setattr(build, "build_web_bundle", fake)
+    return calls
+
+
+def _main(tmp_path, competitions) -> int:
+    return build.main(["--data-dir", str(tmp_path / "datos"), "--out", str(tmp_path / "web"), "--analytics-dir", str(tmp_path / "apoyo"), "--competitions-dir", str(competitions)])
+
+
+def test_main_warns_clearly_when_the_competitions_folder_does_not_exist_and_still_builds(tmp_path, monkeypatch, capsys) -> None:
+    calls = _fake_build(tmp_path, monkeypatch)
+
+    code = _main(tmp_path, tmp_path / "no-existe")
+
+    captured = capsys.readouterr()
+    assert code == 0 and len(calls) == 1  # es un aviso, no un error
+    assert "AVISO" in captured.err and "no existe" in captured.err and "Liga 2 y 3" in captured.err and str(tmp_path / "no-existe") in captured.err
+
+
+def test_main_warns_when_the_competitions_folder_has_no_squads(tmp_path, monkeypatch, capsys) -> None:
+    _fake_build(tmp_path, monkeypatch)
+    (tmp_path / "vacia").mkdir()
+
+    assert _main(tmp_path, tmp_path / "vacia") == 0
+
+    assert "AVISO" in capsys.readouterr().err
+
+
+def test_main_is_silent_about_competitions_when_the_folder_has_its_squads(tmp_path, monkeypatch, capsys) -> None:
+    _fake_build(tmp_path, monkeypatch)
+    folder = _renamed_squads(tmp_path / "comp")
+
+    assert _main(tmp_path, folder) == 0
+
+    assert "AVISO" not in capsys.readouterr().err
