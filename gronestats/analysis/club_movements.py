@@ -35,3 +35,71 @@ def normalize_calendar_status(status: object, home_score: object, away_score: ob
     if not has_score:
         return "postponed"
     return "played"
+
+
+def _iso(value: object) -> str | None:
+    return None if pd.isna(value) else pd.Timestamp(value).strftime("%Y-%m-%d")
+
+
+def _liga1_rows(matches: pd.DataFrame, teams: pd.DataFrame) -> pd.DataFrame:
+    if matches.empty:
+        return pd.DataFrame(columns=SEASON_COLUMNS)
+    sides = pd.concat(
+        [
+            matches[["season", "home_id", "date"]].rename(columns={"home_id": "team_id"}),
+            matches[["season", "away_id", "date"]].rename(columns={"away_id": "team_id"}),
+        ],
+        ignore_index=True,
+    )
+    sides["date"] = pd.to_datetime(sides["date"], errors="coerce")
+    grouped = sides.groupby(["season", "team_id"]).agg(n_matches=("date", "size"), first_date=("date", "min"), last_date=("date", "max")).reset_index()
+    names = dict(zip(teams["team_id"], teams["name"]))
+    grouped["liga"] = "liga-1"
+    grouped["club_key"] = None
+    grouped["club_id"] = grouped["team_id"].astype(int).astype(str)
+    grouped["name"] = grouped["team_id"].map(names)
+    grouped["first_date"] = grouped["first_date"].map(_iso)
+    grouped["last_date"] = grouped["last_date"].map(_iso)
+    return grouped[list(SEASON_COLUMNS)]
+
+
+def _competition_rows(matches: pd.DataFrame | None, teams: pd.DataFrame, group_teams: pd.DataFrame | None) -> pd.DataFrame:
+    if group_teams is None or group_teams.empty:
+        return pd.DataFrame(columns=SEASON_COLUMNS)
+    members = group_teams[["liga", "season", "club_key"]].drop_duplicates()
+    if matches is not None and not matches.empty:
+        sides = pd.concat(
+            [
+                matches[["liga", "season", "home_key", "date"]].rename(columns={"home_key": "club_key"}),
+                matches[["liga", "season", "away_key", "date"]].rename(columns={"away_key": "club_key"}),
+            ],
+            ignore_index=True,
+        )
+        sides["date"] = pd.to_datetime(sides["date"], errors="coerce")
+        stats = sides.groupby(["liga", "season", "club_key"]).agg(n_matches=("date", "size"), first_date=("date", "min"), last_date=("date", "max")).reset_index()
+        members = members.merge(stats, how="left", on=["liga", "season", "club_key"])
+    else:
+        members = members.assign(n_matches=0, first_date=pd.NaT, last_date=pd.NaT)
+    members = members.merge(teams[["club_key", "name", "team_id"]], how="left", on="club_key")
+    members["n_matches"] = members["n_matches"].fillna(0).astype(int)
+    members["team_id"] = members["team_id"].astype("Int64")
+    members["club_id"] = [str(int(team)) if pd.notna(team) else key for team, key in zip(members["team_id"], members["club_key"])]
+    members["first_date"] = members["first_date"].map(_iso)
+    members["last_date"] = members["last_date"].map(_iso)
+    return members[list(SEASON_COLUMNS)]
+
+
+def build_club_seasons(
+    liga1_matches: pd.DataFrame, liga1_teams: pd.DataFrame, comp_matches: pd.DataFrame | None = None, comp_teams: pd.DataFrame | None = None, comp_group_teams: pd.DataFrame | None = None,
+) -> pd.DataFrame:
+    """Una fila por club, liga y temporada. El club se identifica por su ``team_id`` (el mismo en las tres ligas) y, si no lo tiene, por su ``club_key``."""
+    frames = [_liga1_rows(liga1_matches, liga1_teams)]
+    if comp_teams is not None:
+        frames.append(_competition_rows(comp_matches, comp_teams, comp_group_teams))
+    frames = [frame for frame in frames if len(frame)]
+    if not frames:
+        return pd.DataFrame(columns=SEASON_COLUMNS)
+    result = pd.concat(frames, ignore_index=True)
+    result["season"] = result["season"].astype(int)
+    result["team_id"] = result["team_id"].astype("Int64")
+    return result.sort_values(["liga", "season", "club_id"]).reset_index(drop=True)
