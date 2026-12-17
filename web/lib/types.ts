@@ -523,7 +523,7 @@ export interface SimFixture {
   round: number | null;
   date: string | null;
   status: string | null;
-  /** Del partido de verdad, no de la simulación; ojo: marca «aplazado» a todo partido sin marcador, también al que aún no se juega (ver `pendingStatusLabel`). */
+  /** Del partido de verdad, no de la simulación; un pendiente que aún no se juega es `pending` y no muestra texto (ver `pendingStatusLabel`). */
   calendar_status?: CalendarStatusValue;
   home: Team | null;
   away: Team | null;

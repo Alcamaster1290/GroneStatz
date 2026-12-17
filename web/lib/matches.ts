@@ -105,7 +105,3 @@ export function nextMatchDirection(current: string, chosen: string, direction: "
 }
 
 export const resultLabel = (result: "G" | "E" | "P"): string => (result === "G" ? "Ganó" : result === "E" ? "Empató" : "Perdió");
-
-export function statusLabel(status: string | null | undefined): string | null {
-  return status === "postponed" ? "Aplazado" : status === "annulled" ? "Anulado" : status === "awarded" ? "Adjudicado" : null;
-}

@@ -1,4 +1,4 @@
-import { catalogHref, matchHref, matchParams, nextMatchDirection, parseMatchView, resultLabel, statusLabel } from "./matches";
+import { catalogHref, matchHref, matchParams, nextMatchDirection, parseMatchView, resultLabel } from "./matches";
 
 describe("parseMatchView", () => {
   it("sin parámetros usa la temporada dada, todos los partidos y lo más reciente primero", () => {
@@ -58,14 +58,10 @@ describe("nextMatchDirection", () => {
 });
 
 describe("etiquetas", () => {
-  it("el resultado del equipo y el estado del partido", () => {
+  it("el resultado del equipo", () => {
     expect(resultLabel("G")).toBe("Ganó");
     expect(resultLabel("E")).toBe("Empató");
     expect(resultLabel("P")).toBe("Perdió");
-    expect(statusLabel("postponed")).toBe("Aplazado");
-    expect(statusLabel("annulled")).toBe("Anulado");
-    expect(statusLabel("awarded")).toBe("Adjudicado");
-    expect(statusLabel(null)).toBeNull();
   });
 });
 
