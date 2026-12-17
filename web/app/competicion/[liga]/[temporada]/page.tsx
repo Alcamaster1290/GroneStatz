@@ -12,6 +12,7 @@ import { getJson } from "@/lib/api";
 import type { CompetitionsIndex, CompMatchList, CompSeasonView } from "@/lib/competitionTypes";
 import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matchesHref, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
+import { badgesByClubKey } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
 import { first, type RawSearch } from "@/lib/players";
 
@@ -38,6 +39,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
   const phaseKey = view.phases.some((phase) => phase.phase === asked) ? (asked as string) : defaultPhase(view.phases);
   const phase = view.phases.find((item) => item.phase === phaseKey);
   const label = LIGA_LABEL[liga];
+  const badges = badgesByClubKey(movements); // el movimiento más grave de cada club, junto a su nombre en las tablas
 
   return (
     <div>
@@ -101,7 +103,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
                     ) : null}
                   </p>
                 </header>
-                {group.kind === "tabla" ? <GroupTable liga={liga} season={season} group={group} /> : <SeriesCard liga={liga} season={season} group={group} movements={movements} />}
+                {group.kind === "tabla" ? <GroupTable liga={liga} season={season} group={group} badges={badges} /> : <SeriesCard liga={liga} season={season} group={group} movements={movements} />}
               </article>
             ))}
           </div>

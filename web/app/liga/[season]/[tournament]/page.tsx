@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
+import MovementLegend from "@/components/MovementLegend";
 import MovementsBlock from "@/components/MovementsBlock";
 import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
@@ -58,6 +59,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
     getMovements("liga-1", season), // sin movimientos o con la API caída, la página sigue igual
   ]);
   const info = seasons.find((item) => item.season === season);
+  const badges = badgesByClub(movements); // el movimiento más grave de cada club, junto a su nombre en la tabla
   const leader = standings.rows[0];
   const defaultTournament = (item: SeasonInfo) => (item.tournaments.includes(tournament) ? tournament : item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0]);
   const rounds = tournament === "Acumulada" ? 0 : standings.rounds;
@@ -140,7 +142,8 @@ export default async function LigaPage({ params, searchParams }: Props) {
           </div>
       </div>
 
-      <LeagueTable table={table} baseHref={base} view={view} perMatch={perMatchTable?.rows} badges={badgesByClub(movements)} />
+      <LeagueTable table={table} baseHref={base} view={view} perMatch={perMatchTable?.rows} badges={badges} />
+      {Object.keys(badges).length > 0 ? <MovementLegend className="mt-2" /> : null}
       {new Set(table.rows.map((row) => row.pj)).size > 1 ? <p className="mt-2 text-xs text-muted">Los colores comparan por partido jugado.</p> : null}
       {table.note ? <p className="mt-1 text-xs text-muted">{table.note}</p> : null}
       <MethodNote>
