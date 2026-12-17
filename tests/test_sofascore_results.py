@@ -272,10 +272,42 @@ def test_event_row_nunca_da_marcador_negativo(score, pens):
     assert (home, away) == score and (home_pens, away_pens) == pens
 
 
-def test_event_row_solo_resta_si_queda_un_empate():
-    # 5-3 con tanda 3-1 daria 2-2 (empate): current traia los penales sumados. Con tanda 3-2 daria 2-1: no es empate, se deja 5-3.
-    assert _score_row(event(1, score=(5, 3), pens=(3, 1))) == (2, 2, 3, 1)
-    assert _score_row(event(1, score=(5, 3), pens=(3, 2))) == (5, 3, 3, 2)
+def _with_display(event_, display, *, drop_penalties=False):
+    """Agrega ``display`` (marcador sin penales) a los dos lados; ``drop_penalties`` quita la clave ``penalties``."""
+    for side, shown in zip(("homeScore", "awayScore"), display):
+        event_[side]["display"] = shown
+        if drop_penalties:
+            event_[side].pop("penalties", None)
+    return event_
+
+
+def test_event_row_display_es_el_marcador_y_los_penales_vienen_aparte():
+    assert _score_row(_with_display(event(1, score=(7, 8), pens=(4, 5)), (3, 3))) == (3, 3, 4, 5)
+
+
+def test_event_row_display_sin_clave_penalties_saca_los_penales_de_current_menos_display():
+    assert _score_row(_with_display(event(1, score=(7, 8)), (3, 3))) == (3, 3, 4, 5)
+
+
+def test_event_row_vuelta_de_eliminatoria_con_global_empatado_resta_los_penales():
+    # vuelta 2-1 y tanda 4-3: current trae 6-4. Una tanda no siempre sigue a un empate del partido.
+    assert _score_row(_with_display(event(1, score=(6, 4), pens=(4, 3)), (2, 1))) == (2, 1, 4, 3)
+    assert _score_row(event(1, score=(6, 4), pens=(4, 3))) == (2, 1, 4, 3)
+
+
+def test_event_row_display_igual_a_current_no_inventa_penales():
+    assert _score_row(_with_display(event(1, score=(2, 1)), (2, 1))) == (2, 1, None, None)
+
+
+def test_event_row_display_mayor_que_current_es_incoherente_y_deja_los_penales_nulos():
+    # display 3-3 con current 2-2 es incoherente: restar daria -1 y -1, asi que no se saca ninguna tanda.
+    assert _score_row(_with_display(event(1, score=(2, 2)), (3, 3))) == (3, 3, None, None)
+
+
+def test_event_row_display_en_un_solo_lado_se_ignora():
+    ev = event(1, score=(2, 1))
+    ev["homeScore"]["display"] = 9
+    assert _score_row(ev) == (2, 1, None, None)
 
 
 def test_event_row_penales_en_un_solo_lado_no_inventan_el_otro():

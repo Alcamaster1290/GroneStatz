@@ -17,8 +17,8 @@ Uso:
 
 Salida, en ``<data-dir>/<Liga 2 Peru|Liga 3 Peru>/<temporada>/sofascore/``:
   - ``events.parquet``: una fila por evento de la temporada (``EVENT_COLUMNS``), escritura atómica. El marcador es el del juego sin penales, que van
-    aparte en ``home_pens`` y ``away_pens``. ``current`` unas veces trae los penales sumados y otras no: se restan solo si queda un empate sin lados
-    negativos (``_scores``); si no, ``current`` ya es el marcador.
+    aparte en ``home_pens`` y ``away_pens``. En SofaScore ``current`` trae los penales sumados: el marcador es ``display`` si existe y, si no, ``current``
+    menos ``penalties`` (con una defensa: si alguna resta da negativo, ``current`` ya era el marcador). Detalle en ``_scores``.
   - ``incidents.jsonl``: ``{"match_id", "incidents": [...]}`` por partido terminado (``sofascore_batches.parse_incidents``). Si un partido se repite
     (``--retry-empty``), vale la última línea: ``last_incidents``.
   - ``lineups.jsonl``: ``{"match_id", "confirmed", "home", "away"}`` por partido terminado, con la plantilla completa (``parse_squads``).
@@ -73,18 +73,27 @@ def _as_int(value: Any) -> int | None:
 
 
 def _scores(event: dict[str, Any]) -> tuple[int | None, int | None, int | None, int | None]:
-    """``(goles local, goles visita, penales local, penales visita)``.
+    """``(goles local, goles visita, penales local, penales visita)``: el marcador del juego (tiempo extra incluido) y, aparte, la tanda.
 
-    ``current`` a veces trae los penales sumados (visto en Liga 1) y a veces no, y la respuesta no lo dice. Una tanda solo se juega tras un empate, así que
-    los penales se restan únicamente si con ellos fuera de ``current`` el partido queda empatado y ningún lado en negativo (7-8 con tanda 3-4 -> 4-4). Si no,
-    ``current`` ya era el marcador del juego (1-1 con tanda 5-4 se queda en 1-1). Los penales van siempre aparte; un lado sin ``penalties`` queda nulo
-    (no se inventa un 0) y entonces no se resta nada, porque no se puede comprobar el empate."""
+    En Liga 1 ``current`` trae los penales sumados (7-8) y el marcador sin penales sale de ``display`` (3-3). Por eso:
+      1. ``display`` en los dos lados: es el marcador. Los penales son ``penalties`` si vienen en los dos lados; si no, ``current - display`` por lado
+         cuando alguno es mayor que 0 y ninguno negativo (si no, nulos: un partido sin tanda tiene ``display == current``).
+      2. Sin ``display`` y con ``penalties`` en los dos lados: se restan de ``current`` (7-8 con tanda 3-4 -> 4-4). Una tanda no siempre sigue a un empate
+         del partido (vuelta 2-1 y tanda 4-3: ``current`` 6-4), así que no se exige empate; la única defensa es que ninguna resta dé negativo, y entonces
+         ``current`` ya era el marcador (1-1 con tanda 5-4 se queda en 1-1).
+      3. Sin penales: ``current`` tal cual y penales nulos. Un lado sin ``penalties`` (y sin ``display``) queda nulo (no se inventa un 0) y no se resta nada."""
     home, away = event.get("homeScore") or {}, event.get("awayScore") or {}
     goals = (_as_int(home.get("current")), _as_int(away.get("current")))
+    shown = (_as_int(home.get("display")), _as_int(away.get("display")))
     pens = (_as_int(home.get("penalties")), _as_int(away.get("penalties")))
+    if None not in shown:
+        if None in pens:
+            extra = tuple(None if goal is None else goal - score for goal, score in zip(goals, shown))
+            pens = extra if None not in extra and min(extra) >= 0 and max(extra) > 0 else (None, None)
+        return (*shown, *pens)
     if None not in goals and None not in pens:
         net = (goals[0] - pens[0], goals[1] - pens[1])
-        if net[0] == net[1] and min(net) >= 0:
+        if min(net) >= 0:
             return (*net, *pens)
     return (*goals, *pens)
 
