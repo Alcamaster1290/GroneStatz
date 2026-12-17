@@ -4,7 +4,7 @@ import ClubLink from "@/components/competitions/ClubLink";
 import type { CompMatchRow, Liga } from "@/lib/competitionTypes";
 import { matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
-import { noteForMatch, type MovementsData } from "@/lib/movements";
+import { isUnusual, noteForMatch, type MovementsData } from "@/lib/movements";
 
 /** Lista de partidos apta para móvil: fecha y fase arriba (en estrecho), local, marcador (enlace a la ficha) y visita. Solo fecha, sin hora.
  * Al final de la fila, el estado de un partido aplazado, anulado o de oficio y, si un movimiento de clubes lo explica, su motivo. */
@@ -13,7 +13,7 @@ export default function CompetitionMatchList({ liga, season, rows, phaseNames, g
     <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
       {rows.map((row) => {
         const score = row.home_score === null || row.away_score === null ? NO_DATA : `${row.home_score} – ${row.away_score}`;
-        const unusual = row.calendar_status !== undefined && row.calendar_status !== "played"; // ya lo dice CalendarStatus: un aplazado o un anulado sin hoja no necesita además «sin hoja»
+        const unusual = isUnusual(row.calendar_status); // ya lo dice CalendarStatus: un aplazado o un anulado sin hoja no necesita además «sin hoja»
         return (
           <li key={row.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
             <div className="w-full shrink-0 text-xs text-muted sm:w-52">

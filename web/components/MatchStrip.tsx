@@ -4,7 +4,7 @@ import Crest from "@/components/Crest";
 import { formatDate, meters, number, pct, shortDate, signedMeters, slug } from "@/lib/format";
 import { matchHref } from "@/lib/matches";
 import { BAND_COLORS, BAND_HINTS, BAND_NAMES, HIGH_ALTITUDE_DIFF, MID_ALTITUDE_DIFF, RESULT_LABEL } from "@/lib/labels";
-import { noteForMatch, showsStatusBesideResult, type MovementsData } from "@/lib/movements";
+import { noResultLabel, noteForMatch, showsStatusBesideResult, type MovementsData } from "@/lib/movements";
 import type { Importance, StripMatch } from "@/lib/types";
 
 const BAND_TEXT = ["#ffffff", "#06280f", "#2b2400", "#2b1700", "#ffffff", "#ffffff"];
@@ -165,7 +165,7 @@ export default function MatchStrip({ matches, tournament, season, movements }: {
                   </Link>
                 ) : showStatus ? null : (
                   <span className="whitespace-nowrap text-muted" title="Sin marcador en el bundle">
-                    {match.status === "postponed" ? "Aplazado" : match.status === "canceled" ? "Cancelado" : "Sin marcador"}
+                    {noResultLabel(match.calendar_status, match.status)}
                   </span>
                 )}
                 {showStatus ? <CalendarStatus status={match.calendar_status} note={note} className="mt-0.5 block" /> : null}

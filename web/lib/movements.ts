@@ -1,7 +1,8 @@
 import { formatDate, slug } from "./format"; // relativo: los tests de lib/ no dependen del alias `@/`
 
 export type MovementType = "ascenso" | "descenso" | "descenso_administrativo" | "reposicion" | "retiro" | "expulsion" | "descalificacion" | "licencia_revocada" | "ingreso";
-export type CalendarStatusValue = "played" | "awarded" | "annulled" | "postponed";
+/** `pending`: sin marcador y sin que la fuente diga aplazado (aún sin jugar o sin dato); no muestra ningún texto, como `played`. `postponed` es solo lo que la fuente marca. */
+export type CalendarStatusValue = "played" | "awarded" | "annulled" | "postponed" | "pending";
 
 export type MovementItem = {
   club_id: string; name: string | null; club_key: string | null; team_id: number | null; liga: string; season: number; tipo: MovementType; momento: string;
@@ -13,11 +14,11 @@ export type GroupKey = (typeof GROUP_KEYS)[number];
 export type MovementsData = { liga: string; season: number; count: number; groups: Record<GroupKey, MovementItem[]> };
 
 export const GROUP_LABELS: Record<GroupKey, string> = {
-  ascendieron: "Ascendieron al terminar la temporada",
-  descendieron: "Descendieron al terminar la temporada",
+  ascendieron: "Ascendieron",
+  descendieron: "Descendieron",
   llegaron_por_ascenso: "Llegaron por ascenso",
   llegaron_por_descenso: "Llegaron por descenso",
-  salieron_en_torneo: "Salieron durante el torneo",
+  salieron_en_torneo: "Salieron antes o durante el torneo",
   repuestos: "Repuestos o admitidos",
 };
 
@@ -32,23 +33,60 @@ const BADGES: Record<MovementType, { symbol: string; label: string }> = {
   retiro: { symbol: "✖", label: "Se retiró" }, expulsion: { symbol: "✖", label: "Fue expulsado" }, descalificacion: { symbol: "✖", label: "Fue descalificado" }, licencia_revocada: { symbol: "✖", label: "Perdió la licencia" },
 };
 const PRIORITY: MovementType[] = ["retiro", "expulsion", "descalificacion", "licencia_revocada", "descenso_administrativo", "descenso", "ascenso", "reposicion", "ingreso"];
+/** Las salidas del torneo: un club repuesto a mitad de torneo ya no está fuera, así que no cuentan para su insignia. */
+const EXITS: MovementType[] = ["retiro", "expulsion", "descalificacion", "licencia_revocada"];
+
+/** Lo que significa cada símbolo de las insignias, para la leyenda visible bajo las tablas (no solo en el `title`). */
+export const LEGEND: { symbol: string; text: string }[] = [
+  { symbol: "▲", text: "ascendió" },
+  { symbol: "▼", text: "descendió" },
+  { symbol: "✖", text: "salió del torneo" },
+  { symbol: "↺", text: "repuesto o admitido" },
+];
 
 export function badgeFor(tipo: MovementType): { symbol: string; label: string } {
   return BADGES[tipo];
 }
 
-export function flattenMovements(data: MovementsData | null): MovementItem[] {
-  return data === null ? [] : GROUP_KEYS.flatMap((key) => data.groups[key]);
+/** Los grupos que traen movimientos, en el orden en que se muestran. Un grupo que falta en la respuesta o que viene vacío no cuenta (la respuesta puede venir incompleta). */
+export function presentGroups(data: MovementsData | null): { key: GroupKey; rows: MovementItem[] }[] {
+  if (data === null || !data.groups) return [];
+  return GROUP_KEYS.flatMap((key) => {
+    const rows = data.groups[key];
+    return rows && rows.length > 0 ? [{ key, rows }] : [];
+  });
 }
 
-/** Una insignia por club para las tablas: gana el movimiento más grave. */
-export function badgesByClub(data: MovementsData | null): Record<string, MovementType> {
+export function flattenMovements(data: MovementsData | null): MovementItem[] {
+  return presentGroups(data).flatMap((group) => group.rows);
+}
+
+/** La insignia de cada club (por la llave que dé `keyOf`): gana el movimiento más grave, salvo que el club fuera repuesto a mitad de torneo, que anula sus salidas de esos datos. */
+function bestBadges(data: MovementsData | null, keyOf: (entry: MovementItem) => string | null): Record<string, MovementType> {
+  const entries = flattenMovements(data);
+  const replaced = new Set<string>();
+  for (const entry of entries) {
+    const key = keyOf(entry);
+    if (key !== null && entry.tipo === "reposicion" && entry.momento === "a_mitad_de_torneo") replaced.add(key);
+  }
   const best: Record<string, MovementType> = {};
-  for (const entry of flattenMovements(data)) {
-    const current = best[entry.club_id];
-    if (current === undefined || PRIORITY.indexOf(entry.tipo) < PRIORITY.indexOf(current)) best[entry.club_id] = entry.tipo;
+  for (const entry of entries) {
+    const key = keyOf(entry);
+    if (key === null || (replaced.has(key) && EXITS.includes(entry.tipo))) continue;
+    const current = best[key];
+    if (current === undefined || PRIORITY.indexOf(entry.tipo) < PRIORITY.indexOf(current)) best[key] = entry.tipo;
   }
   return best;
+}
+
+/** Una insignia por club para las tablas de Liga 1 (por `club_id`, que es el `team_id`). */
+export function badgesByClub(data: MovementsData | null): Record<string, MovementType> {
+  return bestBadges(data, (entry) => entry.club_id);
+}
+
+/** Una insignia por club para las tablas de Liga 2 y 3 (por `club_key`); un club sin clave ese año no tiene fila donde pintarla. */
+export function badgesByClubKey(data: MovementsData | null): Record<string, MovementType> {
+  return bestBadges(data, (entry) => entry.club_key);
 }
 
 /** Un grupo con más clubes que esto se muestra plegado: Liga 3 2025 admitió a 33 y la tabla quedaría pantallas más abajo. */
@@ -73,15 +111,57 @@ export function clubHref(entry: MovementItem, pageLiga: string, season: number):
   return entry.club_key === null ? null : `/${pageLiga}/${season}/clubes/${encodeURIComponent(entry.club_key)}`;
 }
 
-/** Los años de un club por liga y sus movimientos, de `GET /v1/clubs/{club_id}/trayectoria`. */
+/** Los años de un club por liga y sus movimientos, de `GET /v1/clubs/{club_id}/trayectoria` (`club_id` es el `team_id` o la clave del club). */
 export type ClubTrajectory = {
   club_id: string; name: string;
   seasons: { liga: string; season: number; name: string | null; n_matches: number }[];
-  movements: { liga: string; season: number; tipo: MovementType; fecha: string | null; desde_liga: string; hacia_liga: string; motivo: string }[];
+  movements: { liga: string; season: number; tipo: MovementType; momento: string; fecha: string | null; desde_liga: string; hacia_liga: string; motivo: string; partidos_afectados: string | null }[];
 };
+export type TrajectoryMove = ClubTrajectory["movements"][number];
+
+/** Una fila de la trayectoria: un año del club en una liga (con los movimientos de ese año colgando de ella) o un movimiento de un año sin fila de temporada.
+ * `absence` dice por qué no hay fila: `no_jugo` (salida antes del torneo: esa edición no la jugó) o `sin_partidos` (no hay partidos suyos en los datos de ese año). */
+export type TrajectoryRow =
+  | { kind: "season"; liga: string; season: number; name: string | null; n_matches: number; moves: TrajectoryMove[] }
+  | { kind: "move"; liga: string; season: number; move: TrajectoryMove; absence: "no_jugo" | "sin_partidos" };
+
+const MOMENT_RANK: Record<string, number> = { antes_del_torneo: 0, a_mitad_de_torneo: 1, fin_de_temporada: 2 };
+const momentRank = (momento: string): number => MOMENT_RANK[momento] ?? 2;
+const SEASON_RANK = 1; // la temporada transcurre «a mitad»: lo de antes del torneo va delante y lo del final detrás
 
 /**
- * Aviso de la hoja de un partido anulado o aplazado, con el motivo del movimiento que lo explica si lo hay. Lo jugado no lleva aviso.
+ * Las filas de la trayectoria de un club, por año y por momento. Un movimiento cuyo año tiene fila de temporada en esa liga cuelga de ella; el que no
+ * (Municipal, descalificado de Liga 3 2026 antes del torneo; Cusco FC, ascendido de Liga 2 2022) es una fila propia, porque si no se perdería.
+ */
+export function trajectoryRows(data: ClubTrajectory | null): TrajectoryRow[] {
+  if (data === null) return [];
+  const seasonKey = (liga: string, season: number) => `${liga}|${season}`;
+  const played = new Set(data.seasons.map((row) => seasonKey(row.liga, row.season)));
+  const entries: { row: TrajectoryRow; rank: number }[] = [
+    ...data.seasons.map((row) => ({
+      row: {
+        kind: "season" as const, liga: row.liga, season: row.season, name: row.name, n_matches: row.n_matches,
+        moves: data.movements.filter((move) => seasonKey(move.liga, move.season) === seasonKey(row.liga, row.season)).sort((a, b) => momentRank(a.momento) - momentRank(b.momento)),
+      },
+      rank: SEASON_RANK,
+    })),
+    ...data.movements
+      .filter((move) => !played.has(seasonKey(move.liga, move.season)))
+      .map((move) => ({ row: { kind: "move" as const, liga: move.liga, season: move.season, move, absence: move.momento === "antes_del_torneo" ? ("no_jugo" as const) : ("sin_partidos" as const) }, rank: momentRank(move.momento) })),
+  ];
+  const order = new Map(entries.map((entry, index) => [entry, index]));
+  return entries
+    .sort((a, b) => a.row.season - b.row.season || a.rank - b.rank || Number(a.row.kind === "move") - Number(b.row.kind === "move") || a.row.liga.localeCompare(b.row.liga) || (order.get(a) ?? 0) - (order.get(b) ?? 0))
+    .map((entry) => entry.row);
+}
+
+/** Los partidos de una temporada de la trayectoria son los del calendario: cuentan los anulados y los de oficio (Binacional 2025: 23 en el calendario, 18 en su tabla). */
+export function calendarMatchesLabel(count: number): string {
+  return `${count} ${count === 1 ? "partido" : "partidos"} en el calendario`;
+}
+
+/**
+ * Aviso de la hoja de un partido anulado o aplazado, con el motivo del movimiento que lo explica si lo hay. Lo jugado y lo `pending` no llevan aviso.
  * Lo de oficio solo lo lleva si la página pasa su propio texto en `awardedText` (la hoja de competición ya tiene el suyo y no lo pasa).
  */
 export function calendarNotice(status: CalendarStatusValue | undefined, note: string | null, awardedText?: string): string | null {
@@ -89,19 +169,26 @@ export function calendarNotice(status: CalendarStatusValue | undefined, note: st
   return head ? (note ? `${head} ${note}` : head) : null;
 }
 
-/** `true` si el partido no se jugó con normalidad: de oficio, anulado o aplazado. */
+/** `true` si el partido no se jugó con normalidad: de oficio, anulado o aplazado (`played` y `pending` no muestran nada). */
 export function isUnusual(status: CalendarStatusValue | undefined): boolean {
-  return status !== undefined && status !== "played";
+  return status === "awarded" || status === "annulled" || status === "postponed";
 }
 
 /**
  * Etiqueta breve (en minúscula) del estado de un partido en una lista de pendientes, como el simulador o el calendario de la carrera por el título.
- * `calendar_status` llama «aplazado» a todo partido sin marcador, también al que todavía no se juega: por eso «aplazado» solo sale si la fuente de la fila lo dijo (`rawStatus`).
+ * «aplazado» sale solo con `postponed`, que es lo que la fuente marca; sin `calendar_status` (API anterior) vale lo que ya decía `rawStatus`.
  */
-export function pendingStatusLabel(status: CalendarStatusValue | undefined, rawStatus: string | null | undefined): string | null {
+export function pendingStatusLabel(status: CalendarStatusValue | undefined, rawStatus?: string | null): string | null {
   if (status === "awarded") return "de oficio";
   if (status === "annulled") return "anulado";
-  return rawStatus === "postponed" ? "aplazado" : null;
+  if (status === "postponed") return "aplazado";
+  return status === undefined && rawStatus === "postponed" ? "aplazado" : null;
+}
+
+/** Qué dice la celda de resultado de un partido sin marcador: «Aplazado» solo con `postponed`; «Cancelado» si la fuente lo dice; si no, «Sin marcador». */
+export function noResultLabel(status: CalendarStatusValue | undefined, rawStatus: string | null | undefined): string {
+  if (status === "postponed" || (status === undefined && rawStatus === "postponed")) return "Aplazado";
+  return rawStatus === "canceled" ? "Cancelado" : "Sin marcador";
 }
 
 /**

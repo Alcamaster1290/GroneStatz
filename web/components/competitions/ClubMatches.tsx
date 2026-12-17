@@ -4,14 +4,11 @@ import ClubLink from "@/components/competitions/ClubLink";
 import type { CompClubMatch, Liga } from "@/lib/competitionTypes";
 import { matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
-import { noteForMatch, type MovementsData } from "@/lib/movements";
+import { isUnusual, noteForMatch, type MovementsData } from "@/lib/movements";
 
 /** Fondos suaves para que el texto de color llegue a 4,5:1 en los dos temas (con 15 % el verde del claro daba 4,36 y el rojo del oscuro 4,16). */
 const CHIP = { G: "bg-win/10 text-win", E: "bg-draw/15 text-muted", P: "bg-loss/5 text-loss" } as const;
 const WORD = { G: "Ganó", E: "Empató", P: "Perdió" } as const;
-
-/** Un aplazado o un anulado ya lo dice CalendarStatus: no necesita además «sin hoja». */
-const unusual = (match: CompClubMatch) => match.calendar_status !== undefined && match.calendar_status !== "played";
 
 /** Partido a partido del club en la temporada: resultado escrito (G, E, P), condición, rival y marcador con enlace a la ficha.
  * Al final de la fila, el estado de un partido aplazado, anulado o de oficio y, si un movimiento de clubes lo explica, su motivo. */
@@ -35,7 +32,8 @@ export default function ClubMatches({ liga, season, matches, phaseNames, movemen
             {match.gf === null || match.gc === null ? NO_DATA : `${match.gf} – ${match.gc}`}
           </Link>
           <CalendarStatus status={match.calendar_status} note={noteForMatch(movements ?? null, match.slug)} />
-          {!match.walkover && !unusual(match) && !match.has_sheet ? <span className="text-xs text-muted">sin hoja</span> : null}
+          {/* un aplazado o un anulado ya lo dice CalendarStatus: no necesita además «sin hoja» */}
+          {!match.walkover && !isUnusual(match.calendar_status) && !match.has_sheet ? <span className="text-xs text-muted">sin hoja</span> : null}
         </li>
       ))}
     </ul>

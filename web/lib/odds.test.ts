@@ -164,7 +164,9 @@ describe("fixtureOutcome", () => {
     expect(fixtureOutcome(fixture(1, { calendar_status: "annulled" }))).toEqual({ text: "anulado", result: null });
     expect(fixtureOutcome(fixture(1, { goals_for: 2, goals_against: 1, calendar_status: "played" }))).toEqual({ text: "G 2–1", result: "G" });
   });
-  it("un partido sin marcador que calendar_status llama aplazado, pero la fuente no, sigue «por jugar»", () => {
-    expect(fixtureOutcome(fixture(1, { calendar_status: "postponed" }))).toEqual({ text: "por jugar", result: null });
+  it("«aplazado» sale solo con postponed; un partido sin marcador que es «pending» sigue «por jugar»", () => {
+    expect(fixtureOutcome(fixture(1, { calendar_status: "postponed" }))).toEqual({ text: "aplazado", result: null });
+    expect(fixtureOutcome(fixture(1, { calendar_status: "pending" }))).toEqual({ text: "por jugar", result: null });
+    expect(fixtureOutcome(fixture(1, { calendar_status: "pending", status: "postponed" }))).toEqual({ text: "por jugar", result: null });
   });
 });
