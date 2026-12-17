@@ -29,7 +29,8 @@ MOVEMENT_TYPES = LEVEL_TYPES + ENTRY_TYPES + MID_TOURNAMENT
 MOMENTS = ("antes_del_torneo", "a_mitad_de_torneo", "fin_de_temporada")
 CONFIDENCE = ("alta", "media", "baja")
 PUBLIC_CONFIDENCE = ("alta", "media")  # la web no muestra `baja`
-CALENDAR_STATUSES = ("played", "awarded", "annulled", "postponed")
+CALENDAR_STATUSES = ("played", "awarded", "annulled", "postponed", "pending")  # pending: sin marcador y sin un estado que lo explique (aún sin jugar o sin dato); la web no muestra nada
+CANCELED = ("canceled", "cancelled")
 CSV_COLUMNS = ("club_id", "liga", "temporada", "tipo", "momento", "fecha", "desde_liga", "hacia_liga", "motivo", "partidos_afectados", "fuentes", "confianza")
 MOVEMENT_TABLE_COLUMNS = ("club_id", "liga", "season", "tipo", "momento", "fecha", "desde_liga", "hacia_liga", "motivo", "partidos_afectados", "confianza")
 SEASON_COLUMNS = ("liga", "season", "club_id", "club_key", "team_id", "name", "n_matches", "first_date", "last_date")
@@ -40,15 +41,16 @@ SOURCE_NAMES = ("sofascore", "dechalaca")  # el motivo se publica en la web, que
 
 
 def normalize_calendar_status(status: object, home_score: object, away_score: object, walkover: bool = False) -> str:
-    """Una sola palabra por partido para todas las ligas: jugado, adjudicado (W.O. o resultado administrativo), anulado o aplazado."""
+    """Una sola palabra por partido para todas las ligas: jugado, adjudicado (W.O. o resultado administrativo), anulado, aplazado (el estado dice aplazado, cancelado o suspendido y no hay marcador)
+    o ``pending`` (sin marcador y con cualquier otro estado, o sin estado: aún sin jugar o sin dato)."""
     text = "" if status is None or (not isinstance(status, str) and pd.isna(status)) else str(status).strip().lower()
     has_score = not (pd.isna(home_score) or pd.isna(away_score))
     if text == "annulled":
         return "annulled"
-    if walkover or text == "awarded" or (text in ("postponed", "canceled") and has_score):
+    if walkover or text == "awarded" or (text in ("postponed", *CANCELED) and has_score):
         return "awarded"
     if not has_score:
-        return "postponed"
+        return "postponed" if text in ("postponed", *CANCELED, "suspended") else "pending"
     return "played"
 
 

@@ -21,14 +21,28 @@ from gronestats.analysis.club_movements import normalize_calendar_status
         ("finished", 2, 1, False, "played"),
         (None, 2, 1, False, "played"),
         (float("nan"), 0, 0, False, "played"),
-        ("finished", None, None, False, "postponed"),
+        ("finished", None, None, False, "pending"),  # sin marcador y sin un estado que lo explique: aún sin jugar o sin dato
+        (None, None, None, False, "pending"),
+        (float("nan"), None, None, False, "pending"),
+        ("notstarted", None, None, False, "pending"),
+        ("inprogress", None, None, False, "pending"),
+        ("canceled", None, None, False, "postponed"),
+        ("cancelled", None, None, False, "postponed"),
+        ("suspended", None, None, False, "postponed"),
+        (" Postponed ", None, None, False, "postponed"),
+        ("cancelled", 3, 0, False, "awarded"),
+        (None, None, None, True, "awarded"),  # un W.O. no necesita marcador para estar adjudicado
     ],
 )
 def test_calendar_status_is_the_same_word_for_every_league_and_season(status, home, away, walkover, expected) -> None:
     assert normalize_calendar_status(status, home, away, walkover) == expected
 
 
-from gronestats.analysis.club_movements import build_club_seasons
+from gronestats.analysis.club_movements import CALENDAR_STATUSES, build_club_seasons
+
+
+def test_the_calendar_contract_has_five_statuses_and_pending_is_the_one_without_data() -> None:
+    assert CALENDAR_STATUSES == ("played", "awarded", "annulled", "postponed", "pending")
 
 
 def test_liga_1_clubs_get_one_row_per_season_with_their_dates() -> None:

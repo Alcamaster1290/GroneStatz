@@ -157,7 +157,57 @@ def test_the_bundle_reads_club_identidad_csv_from_the_analytics_folder(identity_
 
     assert [item["club_id"] for item in page["groups"]["salieron_en_torneo"]] == ["gamma-historico"]
     assert [(row["liga"], row["season"], row["club_key"], row["name"]) for row in trajectory["seasons"]] == [("liga-2", 2025, "gamma-fc", "Gamma FC")]
-    assert identity_client.get("/v1/clubs/gamma-fc/trayectoria").status_code == 404  # el id viejo ya no existe
+    assert identity_client.get("/v1/clubs/gamma-fc/trayectoria").json()["club_id"] == "gamma-historico"  # la clave del club también abre su ficha: la web de Liga 2 y 3 conoce la clave, no el id unificado
+    assert identity_client.get("/v1/clubs/no-existe/trayectoria").status_code == 404
+
+
+@pytest.fixture(scope="module")
+def renamed_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
+    """Gamma FC jugó Liga 2 2024 como `UCV FC` (otra clave, sin team_id) y 2025 como `Gamma FC`: `club_identidad.csv` los junta bajo `gamma-historico`.
+    Para construir se parchea una copia del release de competiciones (UCV FC en el grupo final 2024); la API sirve la copia intacta."""
+    root = tmp_path_factory.mktemp("api_movements_renamed")
+    inputs = make_web_inputs(root / "inputs")
+    served, patched = root / "competiciones", root / "para-construir"
+    write_competitions_bundle(served)
+    write_competitions_bundle(patched)
+    for path in patched.glob("**/group_teams.parquet"):
+        frame = pd.read_parquet(path)
+        old = frame[frame["club_key"] == "gamma-fc"].iloc[[0]].assign(season=2024, phase="definiciones", group_key="final", club_key="ucv-fc")
+        pd.concat([frame, old], ignore_index=True).to_parquet(path, index=False)
+    for path in patched.glob("**/teams.parquet"):
+        frame = pd.read_parquet(path)
+        old = frame[frame["club_key"] == "gamma-fc"].iloc[[0]].assign(club_key="ucv-fc", name="UCV FC")
+        pd.concat([frame, old], ignore_index=True).to_parquet(path, index=False)
+    slug = pd.read_parquet(patched / "current" / "matches.parquet")["slug"].iloc[0]
+    rows = [
+        {"club_id": "gamma-historico", "liga": "liga-2", "temporada": 2024, "tipo": "retiro", "momento": "antes_del_torneo", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "fuera",
+         "motivo": "No se inscribió", "partidos_afectados": "", "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"},
+        {"club_id": "gamma-historico", "liga": "liga-2", "temporada": 2025, "tipo": "retiro", "momento": "a_mitad_de_torneo", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "fuera",
+         "motivo": "Se retiró con el torneo en marcha", "partidos_afectados": slug, "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"},
+    ]
+    pd.DataFrame(rows, columns=list(CSV_COLUMNS)).to_csv(inputs.analytics_dir / "movimientos_clubes.csv", index=False, encoding="utf-8-sig")
+    pd.DataFrame({"club_key": ["gamma-fc", "ucv-fc"], "club_id": ["gamma-historico"] * 2, "nota": ["nombre actual", "se llamaba UCV FC"]}).to_csv(inputs.analytics_dir / "club_identidad.csv", index=False, encoding="utf-8-sig")
+    bundle = root / "web"
+    build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, bundle, seasons=SEASONS, images_dir=inputs.images_dir, competitions_dir=patched / "current")
+    return TestClient(create_app(bundle_dir=bundle, images_dir=root / "images", competitions_dir=served))
+
+
+def test_a_renamed_club_is_called_and_linked_by_the_name_and_key_of_the_edition_of_the_page(renamed_client: TestClient) -> None:
+    def item(season: int) -> dict:
+        return renamed_client.get("/v1/movimientos", params={"liga": "liga-2", "season": season}).json()["groups"]["salieron_en_torneo"][0]
+
+    assert (item(2024)["name"], item(2024)["club_key"]) == ("UCV FC", "ucv-fc")  # el nombre y la ficha de ese año, no los del año más reciente
+    assert (item(2025)["name"], item(2025)["club_key"]) == ("Gamma FC", "gamma-fc")
+    assert item(2024)["club_id"] == item(2025)["club_id"] == "gamma-historico"
+
+
+def test_the_trajectory_opens_with_the_id_or_with_any_key_of_the_club(renamed_client: TestClient) -> None:
+    by_id = renamed_client.get("/v1/clubs/gamma-historico/trayectoria").json()
+
+    assert [(row["season"], row["club_key"]) for row in by_id["seasons"]] == [(2024, "ucv-fc"), (2025, "gamma-fc")]
+    for key in ("ucv-fc", "gamma-fc"):
+        assert renamed_client.get(f"/v1/clubs/{key}/trayectoria").json() == by_id
+    assert renamed_client.get("/v1/clubs/nadie/trayectoria").status_code == 404
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------
@@ -237,6 +287,58 @@ def test_the_page_lists_by_date_with_the_undated_last_and_ties_by_name_then_id()
     items = queries.movements(_release(moves=moves), "liga-1", 2026)["groups"]["salieron_en_torneo"]
 
     assert [(item["club_id"], item["fecha"]) for item in items] == [("20", "2026-05-01"), ("30", "2026-05-01"), ("10", "2026-09-01"), ("41", None), ("42", None)]
+
+
+RENAMED_ROWS = [
+    _s("liga-2", 2024, "60", "ucv-moquegua", None, "UCV Moquegua"), _s("liga-2", 2025, "60", "deportivo-moquegua", 60, "Deportivo Moquegua"), _s("liga-1", 2026, "60", None, 60, "Deportivo Moquegua"),
+    _s("liga-1", 2026, "70", None, 70, "Setenta"),
+]
+RENAMED_MOVES = [
+    _m("60", liga="liga-2", season=2024),  # retiro de UCV Moquegua en Liga 2 2024
+    _m("60", liga="liga-2", season=2025, tipo="ascenso", hacia="liga-1"),  # ascenso de Deportivo Moquegua en 2025
+    _m("60", liga="liga-1", season=2026, tipo="descenso", hacia="liga-2"),  # y baja otra vez: llega a Liga 2 2027, edición que no tiene su fila
+]
+
+
+def _renamed_page(liga: str, season: int) -> dict[str, list[dict]]:
+    release = _MemoryRelease(RENAMED_ROWS, RENAMED_MOVES)
+    return queries.movements(release, liga, season)["groups"]
+
+
+def test_each_item_takes_its_name_and_key_from_the_row_of_the_league_and_season_of_the_page() -> None:
+    old = _renamed_page("liga-2", 2024)["salieron_en_torneo"][0]
+    new = _renamed_page("liga-2", 2025)["ascendieron"][0]
+    liga_1 = _renamed_page("liga-1", 2026)["llegaron_por_ascenso"][0]
+
+    assert (old["name"], old["club_key"]) == ("UCV Moquegua", "ucv-moquegua")
+    assert (new["name"], new["club_key"]) == ("Deportivo Moquegua", "deportivo-moquegua")
+    assert (liga_1["name"], liga_1["club_key"]) == ("Deportivo Moquegua", None)  # la fila de Liga 1 no tiene clave
+
+
+def test_a_page_without_the_clubs_row_uses_its_latest_name_and_no_key_so_the_web_links_to_nothing() -> None:
+    arrived = _renamed_page("liga-2", 2027)["llegaron_por_descenso"][0]
+
+    assert arrived["name"] == "Deportivo Moquegua" and arrived["club_key"] is None  # el más reciente; sin fila en Liga 2 2027 no hay ficha a la que enlazar
+    assert arrived["team_id"] == 60
+
+
+def test_the_trajectory_accepts_a_club_key_when_no_club_has_that_id() -> None:
+    release = _release()
+
+    by_key = queries.club_trajectory(release, "veinte")
+
+    assert by_key["club_id"] == "20" and [(row["liga"], row["season"]) for row in by_key["seasons"]] == [("liga-2", 2026)]
+    assert queries.club_trajectory(release, "20")["seasons"] == by_key["seasons"]
+    with pytest.raises(queries.NotFound):
+        queries.club_trajectory(release, "no-existe")
+
+
+def test_a_club_id_wins_over_a_key_that_looks_the_same_and_two_clubs_sharing_a_key_resolve_to_the_lowest_id() -> None:
+    rows = [_s("liga-1", 2026, "9", None, 9, "Nueve"), _s("liga-2", 2026, "88", "9", None, "Ochenta y ocho"), _s("liga-2", 2026, "77", "compartida", None, "Setenta y siete"), _s("liga-2", 2026, "66", "compartida", None, "Sesenta y seis")]
+    release = _MemoryRelease(rows, [])
+
+    assert queries.club_trajectory(release, "9")["club_id"] == "9"
+    assert queries.club_trajectory(release, "compartida")["club_id"] == "66"
 
 
 def test_a_before_the_tournament_descent_reaches_the_destination_page_in_its_own_edition() -> None:
