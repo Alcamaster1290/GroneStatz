@@ -665,6 +665,7 @@ def _digest(path: Path) -> str:
 
 def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[str, Iterable[int]] | None = None) -> Assembly:
     """Lee los `curated` y los CSV de apoyo y arma las 13 tablas de datos (falta `release_log`, que escribe la publicación)."""
+    from . import competitions_sofascore
     from .competitions_schema import DEFAULT_SEASONS, LIGA_NAMES
     from .competitions_structure import contrast as structure_contrast, load_adjustments, load_gap_rules, load_match_actions, load_match_exceptions, load_structure
 
@@ -689,6 +690,9 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
     actions, action_errors = load_match_actions(support_dir / "competiciones_partidos.csv")
     sources, moves_errors, counts = apply_match_actions(sources, actions)
     problems.extend([*action_errors, *moves_errors])
+    sources, sofascore_notes, sofascore_inputs = competitions_sofascore.add_sofascore_matches(sources, data_root, support_dir)   # lo que SofaScore trae y DeChalaca aún no; sin carpeta `sofascore/`, nada
+    warnings.extend(sofascore_notes)
+    inputs.update(sofascore_inputs)
     built = build_match_tables(sources, club_aliases(alias_path))
     warnings.extend(built.notes)
 
