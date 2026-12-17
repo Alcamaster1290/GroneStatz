@@ -102,7 +102,7 @@ Vercel ofrece Python **3.12 (por omisión), 3.13, 3.14 y 3.15**; **no ofrece 3.1
 
 Prueba de que no es decorativa: los tests parten de una copia de la salida y la rompen de seis maneras: borran `team_tables.py` (se importa al arrancar), borran `season_compare.py` (solo dentro de una función), repiten el primer caso con `PYTHONPATH` apuntando al repo (donde el módulo sí existe), quitan de `app.py` la línea que elimina `/internal/reload`, añaden un `import pyarrow` a un módulo que se carga al arrancar y otro a uno que solo se carga al atender `compare-seasons`. Las seis veces la prueba de humo falla, y falla nombrando el módulo o la comprobación.
 
-Resultado con los datos reales (Liga 1 `20261216_160522`, competiciones `20261206_173910`): 16 comprobaciones OK (2026-12-16). Importar `app.py` y crear la aplicación tardó entre 3.5 y 5.0 s en este PC (varias ejecuciones, disco caliente; una medición anterior, con el disco en frío, dio ~10 s solo en los imports más 1.3 s en crear la aplicación).
+Resultado con los datos reales (Liga 1 `20261216_213037`, competiciones `20261206_173910`): 16 comprobaciones OK (2026-12-16). Importar `app.py` y crear la aplicación tardó entre 3.5 y 5.0 s en este PC (varias ejecuciones, disco caliente; una medición anterior, con el disco en frío, dio ~10 s solo en los imports más 1.3 s en crear la aplicación).
 
 ## 5. Presupuesto de tamaño
 
@@ -287,7 +287,7 @@ py -3.11 scripts/build_vercel_api.py --out .vercel-api --liga1-release 20261206_
 vercel deploy --cwd .vercel-api --prod
 ```
 
-El límite: **solo sirven los releases que validan con el esquema de hoy**. El esquema subió a **1.20.0** el 2026-12-16 (tablas `club_seasons` y `club_movements`, los movimientos de clubes): medido ese día con `validate_bundle` (Liga 1) y `check_release` (competiciones), de **55 releases de Liga 1 solo 2 validan** (el más antiguo, `20261216_101316`, y el actual) y de 36 de competiciones validan 17 (el más antiguo, `20261204_124511`). Antes de ese cambio (esquema 1.19, 2026-12-15) eran 9 de 52. Los demás fallan porque les faltan tablas o columnas que el esquema de hoy exige. Con uno que no valida, el ensamblador se niega y dice qué tabla falla; no hay forma de volver más atrás con datos sin reconstruir ese release. **Cada cambio de esquema recorta esa lista**: si necesitas poder volver a un release, conserva el `.vercel-api/` de la jornada o rehaz el release con `py -3.11 -m gronestats.web_bundle.build`.
+El límite: **solo sirven los releases que validan con el esquema de hoy**. El esquema subió a **1.20.0** el 2026-12-16 (tablas `club_seasons` y `club_movements`, los movimientos de clubes): medido ese día con `validate_bundle` (Liga 1) y `check_release` (competiciones), de **57 releases de Liga 1 solo 4 validan** (el más antiguo, `20261216_101316`; cada reconstrucción del día añadió uno válido) y de 36 de competiciones validan 17 (el más antiguo, `20261204_124511`). Antes de ese cambio (esquema 1.19, 2026-12-15) eran 9 de 52. Los demás fallan porque les faltan tablas o columnas que el esquema de hoy exige. Con uno que no valida, el ensamblador se niega y dice qué tabla falla; no hay forma de volver más atrás con datos sin reconstruir ese release. **Cada cambio de esquema recorta esa lista**: si necesitas poder volver a un release, conserva el `.vercel-api/` de la jornada o rehaz el release con `py -3.11 -m gronestats.web_bundle.build`.
 
 Un rollback de Vercel vuelve también al **código** de aquel despliegue; rearmar con otro `--liga1-release` cambia solo los datos.
 
