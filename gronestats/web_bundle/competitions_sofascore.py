@@ -46,8 +46,9 @@ GOAL_CLASSES = ("regular", "penalty", "ownGoal")
 # Qué hacer con un partido incompleto. La ingesta no vuelve a pedir un partido que su libro tiene como `ok` (`--retry-empty` solo repite los `vacio`), así que
 # volver a correrla solo sirve si falta su línea en el .jsonl; si la línea está pero viene incompleta, hay que esperar a SofaScore o a DeChalaca.
 RETRY = "vuelve a correr sofascore_results; si quedó vacío, con --retry-empty"
-INCOMPLETE = ("SofaScore los trae incompletos; el partido entrará cuando SofaScore los complete (borra su línea de scrape_ledger.jsonl para volver a pedirlo) "
-              "o cuando DeChalaca lo publique")
+INCOMPLETE = ("SofaScore los trae incompletos; el partido entrará cuando SofaScore los complete o cuando DeChalaca lo publique. Para volver a pedirlos, borra de "
+              "scrape_ledger.jsonl la línea de este partido con mode incidents (si los goles no suman el marcador) o con mode lineups (si faltan jugadores o un "
+              "cambio no tiene minuto)")
 
 
 class Waiting(Exception):
