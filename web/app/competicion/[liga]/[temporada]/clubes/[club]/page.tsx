@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
+import ClubTrajectory from "@/components/ClubTrajectory";
 import Crest from "@/components/Crest";
 import MethodNote from "@/components/MethodNote";
 import StatCard from "@/components/StatCard";
@@ -13,7 +14,7 @@ import { getJson } from "@/lib/api";
 import type { CompClubView, CompSeasonView } from "@/lib/competitionTypes";
 import { competitionHref, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
 import { signedNumber } from "@/lib/format";
-import { getMovements } from "@/lib/movementsApi";
+import { getClubTrajectory, getMovements } from "@/lib/movementsApi";
 
 type Props = { params: { liga: string; temporada: string; club: string } };
 
@@ -26,10 +27,11 @@ export default async function CompetitionClubPage({ params }: Props) {
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
   const key = decodeURIComponent(params.club);
-  const [view, seasonView, movements] = await Promise.all([
+  const [view, seasonView, movements, trajectory] = await Promise.all([
     getJson<CompClubView>(`/v1/competiciones/${liga}/${season}/clubes/${encodeURIComponent(key)}`),
     getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
     getMovements(liga, season), // sin movimientos o con la API caída, la ficha sigue igual
+    getClubTrajectory(key), // la API acepta la clave del club; si falla o no la conoce, la ficha sigue sin la trayectoria
   ]);
   const phaseNames = Object.fromEntries(seasonView.phases.map((phase) => [phase.phase, phase.name]));
   const label = LIGA_LABEL[liga];
@@ -50,6 +52,8 @@ export default async function CompetitionClubPage({ params }: Props) {
           </p>
         </div>
       </header>
+
+      <ClubTrajectory data={trajectory} />
 
       <section aria-label="Resumen" className="mb-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Partidos jugados" value={String(record.pj)} />
