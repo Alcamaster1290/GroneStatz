@@ -1,6 +1,6 @@
 import {
   badgeFor, badgesByClub, badgesByClubKey, calendarMatchesLabel, calendarNotice, clubHref, flattenMovements, GROUP_KEYS, GROUP_LABELS, isLongGroup, isUnusual, LEGEND, noResultLabel, noteForMatch, pendingStatusLabel,
-  presentGroups, showsStatusBesideResult, trajectoryRows, TYPE_LABELS, type CalendarStatusValue, type ClubTrajectory, type MovementItem, type MovementsData,
+  presentGroups, seasonDetails, showsStatusBesideResult, trajectoryRows, TYPE_LABELS, type CalendarStatusValue, type ClubTrajectory, type MovementItem, type MovementsData, type TrajectoryRow,
 } from "./movements";
 
 const item = (changes: Partial<MovementItem>): MovementItem => ({
@@ -182,6 +182,61 @@ describe("movements", () => {
     expect(badgesByClub(data(other))).toEqual({ "4": "retiro", "3": "reposicion" });
   });
 
+  describe("la salida de otra edición no marca al club en la tabla a la que llega", () => {
+    // los datos reales de /v1/movimientos: la página de una liga trae también lo que le pasó al club en la edición anterior
+    const club = (changes: Partial<MovementItem>) => item({ club_id: "275839", club_key: "deportivo-binacional", team_id: 275839, name: "Deportivo Binacional", ...changes });
+    const edition = (liga: string, season: number, groups: Partial<MovementsData["groups"]>): MovementsData => ({
+      liga, season, count: 0, groups: { ascendieron: [], descendieron: [], llegaron_por_ascenso: [], llegaron_por_descenso: [], salieron_en_torneo: [], repuestos: [], ...groups },
+    });
+
+    it("Binacional en Liga 2 2026: su expulsión de Liga 1 2025 no cuenta; queda con el descenso de esa temporada", () => {
+      const liga2 = edition("liga-2", 2026, {
+        descendieron: [club({ tipo: "descenso", liga: "liga-2", season: 2026, momento: "fin_de_temporada", desde_liga: "liga-2", hacia_liga: "liga-3" })],
+        llegaron_por_descenso: [club({ tipo: "expulsion", liga: "liga-1", season: 2025, momento: "a_mitad_de_torneo", desde_liga: "liga-1", hacia_liga: "liga-2" })],
+        repuestos: [club({ tipo: "reposicion", liga: "liga-2", season: 2026, momento: "antes_del_torneo", desde_liga: "liga-2", hacia_liga: "liga-2" })],
+      });
+      expect(badgesByClubKey(liga2)).toEqual({ "deportivo-binacional": "descenso" });
+      expect(badgesByClub(liga2)).toEqual({ "275839": "descenso" });
+    });
+
+    it("Municipal en Liga 3 2025: su licencia revocada de Liga 2 2024 no cuenta; sin insignia", () => {
+      const municipal = club({ club_id: "9", club_key: "deportivo-municipal", team_id: null, name: "Deportivo Municipal", tipo: "licencia_revocada", liga: "liga-2", season: 2024, momento: "a_mitad_de_torneo", desde_liga: "liga-2", hacia_liga: "liga-3" });
+      const liga3 = edition("liga-3", 2025, { llegaron_por_descenso: [municipal] });
+      expect(badgesByClubKey(liga3)).toEqual({});
+      expect(badgesByClub(liga3)).toEqual({});
+    });
+
+    it("las cuatro salidas de otra edición se ignoran, también si es otra temporada de la misma liga", () => {
+      for (const tipo of ["retiro", "expulsion", "descalificacion", "licencia_revocada"] as const) {
+        expect(badgesByClubKey(edition("liga-2", 2026, { llegaron_por_descenso: [club({ tipo, liga: "liga-2", season: 2025 })] }))).toEqual({});
+        expect(badgesByClubKey(edition("liga-2", 2026, { llegaron_por_descenso: [club({ tipo, liga: "liga-1", season: 2026 })] }))).toEqual({});
+      }
+    });
+
+    it("lo que ocurre en la edición de la página no cambia: Binacional en Liga 1 2025, Sporting Company, Defensor Arguedas y Corazón de León en Liga 3 2026", () => {
+      const liga1 = edition("liga-1", 2025, {
+        salieron_en_torneo: [club({ tipo: "expulsion", liga: "liga-1", season: 2025, momento: "a_mitad_de_torneo", desde_liga: "liga-1", hacia_liga: "liga-2" })],
+        repuestos: [club({ tipo: "reposicion", liga: "liga-1", season: 2025, momento: "antes_del_torneo", desde_liga: "liga-1", hacia_liga: "liga-1" })],
+      });
+      expect(badgesByClub(liga1)).toEqual({ "275839": "expulsion" });
+      const in2026 = (key: string, id: string, tipo: MovementItem["tipo"], momento = "a_mitad_de_torneo") =>
+        item({ club_id: id, club_key: key, team_id: null, tipo, liga: "liga-3", season: 2026, momento, desde_liga: "liga-3", hacia_liga: tipo === "reposicion" ? "liga-3" : "fuera" });
+      const liga3 = edition("liga-3", 2026, {
+        salieron_en_torneo: [in2026("sporting-company", "1", "expulsion"), in2026("defensor-arguedas", "2", "expulsion"), in2026("corazon-de-leon", "3", "descalificacion")],
+        repuestos: [in2026("sporting-company", "1", "reposicion")],
+      });
+      expect(badgesByClubKey(liga3)).toEqual({ "sporting-company": "reposicion", "defensor-arguedas": "expulsion", "corazon-de-leon": "descalificacion" });
+    });
+
+    it("una reposición a mitad de torneo de otra edición no anula la salida de esta", () => {
+      const liga3 = edition("liga-3", 2026, {
+        salieron_en_torneo: [club({ tipo: "expulsion", liga: "liga-3", season: 2026, momento: "a_mitad_de_torneo", desde_liga: "liga-3", hacia_liga: "fuera" })],
+        repuestos: [club({ tipo: "reposicion", liga: "liga-3", season: 2025, momento: "a_mitad_de_torneo", desde_liga: "liga-3", hacia_liga: "liga-3" })],
+      });
+      expect(badgesByClubKey(liga3)).toEqual({ "deportivo-binacional": "expulsion" });
+    });
+  });
+
   it("badgesByClubKey usa la clave del club y se salta a quien no la tiene (sin fila ese año no hay tabla donde pintarla)", () => {
     const moves = [item({ club_id: "1", club_key: "gama", tipo: "ascenso" }), item({ club_id: "1", club_key: "gama", tipo: "retiro" }), item({ club_id: "2", club_key: null, tipo: "descenso" })];
     expect(badgesByClubKey(data(moves))).toEqual({ gama: "retiro" });
@@ -241,6 +296,26 @@ describe("movements", () => {
         move({ liga: "liga-3", season: 2025, tipo: "reposicion", momento: "antes_del_torneo", desde_liga: "fuera", hacia_liga: "liga-3" }),
       ]);
       expect(shape(club)).toEqual(["2025 liga-3 reposicion no_jugo", "2025 liga-2 []", "2025 liga-3 descenso sin_partidos"]);
+    });
+
+    it("un club que se llamaba distinto lo dice en esa fila: «entonces Alto Rendimiento» (Corazón de León) y «entonces UCV Moquegua»", () => {
+      const named = (liga: string, year: number, name: string | null, n = 20) => ({ liga, season: year, name, n_matches: n });
+      const corazon: ClubTrajectory = { club_id: "1106442", name: "Corazón de León", seasons: [named("liga-3", 2025, "Alto Rendimiento", 16), named("liga-3", 2026, "Corazón de León", 14)], movements: [] };
+      const former = (data: ClubTrajectory) => trajectoryRows(data).map((row) => (row.kind === "season" ? row.formerName : "movimiento"));
+      expect(former(corazon)).toEqual(["Alto Rendimiento", null]);
+      const moquegua: ClubTrajectory = { club_id: "492848", name: "CD Moquegua", seasons: [named("liga-2", 2024, "UCV Moquegua"), named("liga-2", 2025, "Deportivo Moquegua"), named("liga-1", 2026, "CD Moquegua")], movements: [] };
+      expect(former(moquegua)).toEqual(["UCV Moquegua", "Deportivo Moquegua", null]);
+    });
+
+    it("no cuenta como otro nombre lo que solo cambia en mayúsculas, tildes o puntuación, ni un año sin nombre", () => {
+      const named = (name: string | null): ClubTrajectory => ({ club_id: "1", name: "Corazón de León", seasons: [{ liga: "liga-3", season: 2025, name, n_matches: 3 }], movements: [] });
+      for (const name of ["Corazon de Leon", "CORAZÓN DE LEÓN", "Corazón  de León.", null, ""]) expect((trajectoryRows(named(name))[0] as Extract<TrajectoryRow, { kind: "season" }>).formerName).toBeNull();
+    });
+
+    it("el detalle de un año junta el nombre de entonces con los partidos del calendario", () => {
+      const row = (formerName: string | null, n_matches: number): Extract<TrajectoryRow, { kind: "season" }> => ({ kind: "season", liga: "liga-3", season: 2025, name: formerName, n_matches, moves: [], formerName });
+      expect(seasonDetails(row("Alto Rendimiento", 16))).toBe("entonces Alto Rendimiento · 16 partidos en el calendario");
+      expect(seasonDetails(row(null, 1))).toBe("1 partido en el calendario");
     });
 
     it("sin trayectoria no hay filas", () => {

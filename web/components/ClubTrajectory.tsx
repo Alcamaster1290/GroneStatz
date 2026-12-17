@@ -1,5 +1,5 @@
 import MovementBadge from "@/components/MovementBadge";
-import { calendarMatchesLabel, trajectoryRows, TYPE_LABELS, type ClubTrajectory as Trajectory, type TrajectoryMove } from "@/lib/movements";
+import { seasonDetails, trajectoryRows, TYPE_LABELS, type ClubTrajectory as Trajectory, type TrajectoryMove } from "@/lib/movements";
 
 const LIGA_NAMES: Record<string, string> = { "liga-1": "Liga 1", "liga-2": "Liga 2", "liga-3": "Liga 3", fuera: "fuera de las ligas" };
 const ligaName = (liga: string) => LIGA_NAMES[liga] ?? liga;
@@ -24,7 +24,7 @@ export default function ClubTrajectory({ data }: { data: Trajectory | null }) {
         {rows.map((row, index) =>
           row.kind === "season" ? (
             <li key={`${row.kind}-${row.liga}-${row.season}-${index}`}>
-              <span className="num font-medium">{row.season}</span> · {ligaName(row.liga)} <span className="text-xs text-muted">({calendarMatchesLabel(row.n_matches)})</span>
+              <span className="num font-medium">{row.season}</span> · {ligaName(row.liga)} <span className="text-xs text-muted">({seasonDetails(row)})</span>
               {row.moves.map((move, at) => (
                 <span key={`${move.tipo}-${at}`} className="block pl-4 text-xs text-muted"><MovementBadge tipo={move.tipo} /> {moveText(move)}</span>
               ))}

@@ -61,18 +61,23 @@ export function flattenMovements(data: MovementsData | null): MovementItem[] {
   return presentGroups(data).flatMap((group) => group.rows);
 }
 
-/** La insignia de cada club (por la llave que dé `keyOf`): gana el movimiento más grave, salvo que el club fuera repuesto a mitad de torneo, que anula sus salidas de esos datos. */
+/**
+ * La insignia de cada club (por la llave que dé `keyOf`) en la tabla de la edición de la página: gana el movimiento más grave.
+ * Una salida (retiro, expulsión, descalificación, licencia revocada) solo cuenta si ocurrió EN esta edición: la respuesta de una liga trae también las de la edición anterior
+ * de los clubes que llegan (Binacional, expulsado de Liga 1 2025, juega Liga 2 2026), y no es lo que les pasó aquí. Un club repuesto a mitad de torneo en esta edición tampoco lleva su salida.
+ */
 function bestBadges(data: MovementsData | null, keyOf: (entry: MovementItem) => string | null): Record<string, MovementType> {
   const entries = flattenMovements(data);
+  const here = (entry: MovementItem) => data !== null && entry.liga === data.liga && entry.season === data.season;
   const replaced = new Set<string>();
   for (const entry of entries) {
     const key = keyOf(entry);
-    if (key !== null && entry.tipo === "reposicion" && entry.momento === "a_mitad_de_torneo") replaced.add(key);
+    if (key !== null && here(entry) && entry.tipo === "reposicion" && entry.momento === "a_mitad_de_torneo") replaced.add(key);
   }
   const best: Record<string, MovementType> = {};
   for (const entry of entries) {
     const key = keyOf(entry);
-    if (key === null || (replaced.has(key) && EXITS.includes(entry.tipo))) continue;
+    if (key === null || (EXITS.includes(entry.tipo) && (!here(entry) || replaced.has(key)))) continue;
     const current = best[key];
     if (current === undefined || PRIORITY.indexOf(entry.tipo) < PRIORITY.indexOf(current)) best[key] = entry.tipo;
   }
@@ -120,14 +125,16 @@ export type ClubTrajectory = {
 export type TrajectoryMove = ClubTrajectory["movements"][number];
 
 /** Una fila de la trayectoria: un año del club en una liga (con los movimientos de ese año colgando de ella) o un movimiento de un año sin fila de temporada.
- * `absence` dice por qué no hay fila: `no_jugo` (salida antes del torneo: esa edición no la jugó) o `sin_partidos` (no hay partidos suyos en los datos de ese año). */
+ * `formerName` es el nombre de ese año si difiere del que lleva hoy el club («entonces Alto Rendimiento»). `absence` dice por qué no hay fila: `no_jugo` (salida antes del torneo: esa edición no la jugó) o `sin_partidos` (no hay partidos suyos en los datos de ese año). */
 export type TrajectoryRow =
-  | { kind: "season"; liga: string; season: number; name: string | null; n_matches: number; moves: TrajectoryMove[] }
+  | { kind: "season"; liga: string; season: number; name: string | null; n_matches: number; moves: TrajectoryMove[]; formerName: string | null }
   | { kind: "move"; liga: string; season: number; move: TrajectoryMove; absence: "no_jugo" | "sin_partidos" };
 
 const MOMENT_RANK: Record<string, number> = { antes_del_torneo: 0, a_mitad_de_torneo: 1, fin_de_temporada: 2 };
 const momentRank = (momento: string): number => MOMENT_RANK[momento] ?? 2;
 const SEASON_RANK = 1; // la temporada transcurre «a mitad»: lo de antes del torneo va delante y lo del final detrás
+/** Un nombre sin mayúsculas, tildes, espacios ni puntuación: «Corazón  de León.» y «Corazon de Leon» son el mismo. */
+const nameKey = (name: string): string => name.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^a-z0-9]+/g, "");
 
 /**
  * Las filas de la trayectoria de un club, por año y por momento. Un movimiento cuyo año tiene fila de temporada en esa liga cuelga de ella; el que no
@@ -141,6 +148,7 @@ export function trajectoryRows(data: ClubTrajectory | null): TrajectoryRow[] {
     ...data.seasons.map((row) => ({
       row: {
         kind: "season" as const, liga: row.liga, season: row.season, name: row.name, n_matches: row.n_matches,
+        formerName: row.name && nameKey(row.name) !== "" && nameKey(row.name) !== nameKey(data.name) ? row.name.trim() : null,
         moves: data.movements.filter((move) => seasonKey(move.liga, move.season) === seasonKey(row.liga, row.season)).sort((a, b) => momentRank(a.momento) - momentRank(b.momento)),
       },
       rank: SEASON_RANK,
@@ -153,6 +161,11 @@ export function trajectoryRows(data: ClubTrajectory | null): TrajectoryRow[] {
   return entries
     .sort((a, b) => a.row.season - b.row.season || a.rank - b.rank || Number(a.row.kind === "move") - Number(b.row.kind === "move") || a.row.liga.localeCompare(b.row.liga) || (order.get(a) ?? 0) - (order.get(b) ?? 0))
     .map((entry) => entry.row);
+}
+
+/** El detalle de un año de la trayectoria: el nombre de entonces, si era otro, y los partidos del calendario. */
+export function seasonDetails(row: Extract<TrajectoryRow, { kind: "season" }>): string {
+  return [row.formerName ? `entonces ${row.formerName}` : null, calendarMatchesLabel(row.n_matches)].filter(Boolean).join(" · ");
 }
 
 /** Los partidos de una temporada de la trayectoria son los del calendario: cuentan los anulados y los de oficio (Binacional 2025: 23 en el calendario, 18 en su tabla). */
