@@ -12,7 +12,8 @@ Un partido de SofaScore entra solo si nada lo contradice y está completo; si no
   estructura debe tener a los dos clubes, y la pareja no debe tener ya todos sus partidos en ese grupo.
 * El club sale del id de equipo (``sofascore_team_ids.csv`` y, si no está, ``competiciones_escudos.csv``): nunca se inventa un `club_key`.
 * Completo: plantilla con jugadores en los dos lados y goles de los incidentes que suman el marcador de cada lado (un 0-0 no necesita incidentes), y los minutos de entrada y
-  salida conocidos. Si falta algo queda «esperando detalles» hasta la próxima corrida de ``sofascore_results``.
+  salida conocidos. Si falta algo queda «esperando detalles»: si falta su línea en el ``.jsonl``, hasta que ``sofascore_results`` la baje; si la línea está pero viene
+  incompleta, hasta que SofaScore la complete (y se vuelva a pedir) o DeChalaca publique el partido. Un 0-0 sin incidentes entra con un aviso (sin cambios ni tarjetas).
 * Un archivo dañado (línea truncada, columna que falta, id nulo) se salta con un aviso.
 Los partidos agregados no traen técnico ni árbitro: el constructor no los exige, y se avisa. Sin carpeta ``sofascore/`` las fuentes salen tal cual.
 """
@@ -42,11 +43,19 @@ EVENT_COLUMNS = ("source_match_id", "kickoff_utc", "status", "home_id", "away_id
 CARD_KINDS = {"yellow": ("amarilla",), "red": ("roja",), "yellowRed": ("amarilla", "roja")}   # la doble amarilla, como DeChalaca: segunda amarilla y roja al mismo minuto
 RED_CLASSES = ("red", "yellowRed")
 GOAL_CLASSES = ("regular", "penalty", "ownGoal")
-RETRY = "vuelve a correr sofascore_results (con --retry-empty si quedó vacío)"
+# Qué hacer con un partido incompleto. La ingesta no vuelve a pedir un partido que su libro tiene como `ok` (`--retry-empty` solo repite los `vacio`), así que
+# volver a correrla solo sirve si falta su línea en el .jsonl; si la línea está pero viene incompleta, hay que esperar a SofaScore o a DeChalaca.
+RETRY = "vuelve a correr sofascore_results; si quedó vacío, con --retry-empty"
+INCOMPLETE = ("SofaScore los trae incompletos; el partido entrará cuando SofaScore los complete (borra su línea de scrape_ledger.jsonl para volver a pedirlo) "
+              "o cuando DeChalaca lo publique")
 
 
 class Waiting(Exception):
-    """El partido todavía no está completo: el mensaje dice qué falta."""
+    """El partido todavía no está completo: el mensaje dice qué falta y `missing` si es que falta la línea del partido (y no que la línea venga incompleta)."""
+
+    def __init__(self, reason: str, *, missing: bool = False) -> None:
+        super().__init__(reason)
+        self.missing = missing
 
 
 def sofascore_dir(data_root: Path, liga: str, season: int) -> Path:
@@ -154,7 +163,8 @@ def lima_date(kickoff: object) -> date | None:
 def score_problem(home: object, away: object, home_pens: object, away_pens: object) -> str | None:
     """Qué tiene de inválido el marcador (goles nulos o negativos; una tanda con un solo lado, negativa o empatada), o None.
 
-    Con ida y vuelta, un partido con tanda no tiene por qué terminar empatado (cuenta el global): eso no se exige."""
+    No se exige que un partido con tanda termine empatado: en una eliminatoria a dos partidos la tanda la decide el global (ida más vuelta), así que la vuelta puede
+    acabar 2-1 y seguir con penales si la ida fue 1-2. Solo un partido único con tanda tiene que terminar empatado, y el evento no dice si lo es."""
     goals = (_int(home), _int(away))
     if None in goals or min(goals) < 0:
         return f"goles {_text(home) or '?'}-{_text(away) or '?'}"
@@ -384,10 +394,12 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
             uid = f"sofascore-{sid}"
             lineups, incidents = lineups_by_match.get(sid), incidents_by_match.get(sid)
             try:
-                if lineups is None or not _players(lineups, "home") or not _players(lineups, "away"):
-                    raise Waiting("faltan las alineaciones de los dos lados")
+                if lineups is None:
+                    raise Waiting("lineups.jsonl no trae las alineaciones", missing=True)
+                if not _players(lineups, "home") or not _players(lineups, "away"):
+                    raise Waiting("las alineaciones no traen jugadores de los dos lados")
                 if incidents is None and score != (0, 0):
-                    raise Waiting("faltan los incidentes (goles y tarjetas)")
+                    raise Waiting("incidents.jsonl no trae los incidentes (goles y tarjetas)", missing=True)
                 items = [i for i in (incidents or {}).get("incidents") or [] if isinstance(i, dict)]
                 names = {_int(p.get("player_id")): p.get("name") or p.get("short_name") for side in ("home", "away") for p in _players(lineups, side)}
                 goals, cards = _incident_rows(uid, home[1], away[1], items, names)
@@ -396,8 +408,10 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
                     raise Waiting(f"los goles de los incidentes ({by_club[0]}-{by_club[1]}) no suman el marcador ({score[0]}-{score[1]})")
                 rows = _lineup_rows(uid, {"home": home[1], "away": away[1]}, lineups, None if incidents is None else items)
             except Waiting as reason:
-                warnings.append(f"{here}: {label}: esperando detalles ({reason}); {RETRY}")
+                warnings.append(f"{here}: {label}: esperando detalles ({reason}); {RETRY if reason.missing else INCOMPLETE}")
                 continue
+            if incidents is None:
+                warnings.append(f"{here}: {label}: entra 0-0 sin incidentes (no se conocen cambios ni tarjetas)")
             match_rows.append({
                 "match_uid": uid, "match_id": uid, "fase": fase, "fecha": day.isoformat(), "fecha_iso": day.isoformat(), "local": home[1], "visitante": away[1],
                 "goles_local": score[0], "goles_visitante": score[1], "arbitro": None, "estadio": _text(event.venue) or None,

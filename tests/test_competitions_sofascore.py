@@ -320,13 +320,21 @@ def test_sin_fecha_no_entra_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPa
 def test_sin_alineaciones_queda_esperando_detalles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     assembly = _assemble(tmp_path, [VUELTA], lineups=(), monkeypatch=monkeypatch)
     assert _pair(assembly, "zeta-fc", "beta-fc").empty
-    assert any("esperando detalles" in w and "alineaciones" in w and "--retry-empty" in w for w in assembly.warnings)
+    # falta la línea (404 o aún sin pedir): volver a correr la ingesta sí lo resuelve
+    assert any("esperando detalles" in w and "alineaciones" in w and "vuelve a correr sofascore_results; si quedó vacío, con --retry-empty" in w for w in assembly.warnings)
 
 
-def test_alineaciones_de_un_solo_lado_quedan_esperando_detalles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _incomplete(notes: list[str]) -> list[str]:
+    """Los avisos de detalles que SofaScore trae incompletos: no deben prometer que `--retry-empty` lo arregla (la ingesta no vuelve a pedir un partido `ok`)."""
+    found = [n for n in notes if "esperando detalles" in n]
+    assert found and all("--retry-empty" not in n and "SofaScore los trae incompletos" in n and "scrape_ledger.jsonl" in n for n in found)
+    return found
+
+
+def test_alineaciones_de_un_solo_lado_quedan_esperando_sin_prometer_retry_empty(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     half = {**VUELTA_LINEUPS, "away": {"team_id": BETA, "formation": None, "players": []}}
     _, out, notes, _ = _direct(tmp_path, monkeypatch, [VUELTA], lineups=[half])
-    assert _added(out).empty and any("esperando detalles" in n for n in notes)
+    assert _added(out).empty and _incomplete(notes)
 
 
 def test_con_goles_y_sin_incidentes_queda_esperando_detalles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -336,12 +344,13 @@ def test_con_goles_y_sin_incidentes_queda_esperando_detalles(tmp_path: Path, mon
 
 def test_si_los_goles_de_los_incidentes_no_suman_el_marcador_queda_esperando(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _, out, notes, _ = _direct(tmp_path, monkeypatch, [{**VUELTA, "home_score": 3}])
-    assert _added(out).empty and any("esperando detalles" in n and "3-2" in n for n in notes)
+    assert _added(out).empty and any("3-2" in n for n in _incomplete(notes))
 
 
-def test_un_cero_a_cero_sin_incidentes_entra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_un_cero_a_cero_sin_incidentes_entra_y_avisa_que_faltan_cambios_y_tarjetas(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     _, out, notes, _ = _direct(tmp_path, monkeypatch, [SCORELESS], incidents=[])
     assert len(_added(out)) == 1
+    assert any("Zeta FC – Beta FC (2025-07-19): entra 0-0 sin incidentes (no se conocen cambios ni tarjetas)" in n for n in notes)
 
 
 def test_si_un_partido_se_repite_en_los_jsonl_manda_la_ultima_linea(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
