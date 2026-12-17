@@ -69,7 +69,7 @@ def _competitions(tmp_path):
 
 
 def _withdrawal(slug: str) -> dict:
-    return _row(club_id="delta-fc", liga="liga-2", temporada=2025, tipo="retiro", momento="antes_del_torneo", desde_liga="liga-2", hacia_liga="fuera", motivo="Se retiró antes de empezar", partidos_afectados=slug)
+    return _row(club_id="gamma-fc", liga="liga-2", temporada=2025, tipo="retiro", momento="a_mitad_de_torneo", desde_liga="liga-2", hacia_liga="fuera", motivo="Se retiró con el torneo en marcha", partidos_afectados=slug)
 
 
 def test_the_competitions_release_adds_the_squads_of_liga_2_and_3_and_its_slugs_are_valid_references(tmp_path) -> None:
@@ -81,8 +81,8 @@ def test_the_competitions_release_adds_the_squads_of_liga_2_and_3_and_its_slugs_
     seasons, movements, _ = build_club_tables(matches, finals, teams, folder, path)
 
     assert set(seasons["liga"]) == {"liga-1", "liga-2", "liga-3"}
-    assert "delta-fc" in set(seasons["club_id"]) and "1" in set(seasons[seasons["liga"] == "liga-2"]["club_id"])  # sin team_id manda el club_key; con team_id, el mismo club de Liga 1
-    assert list(movements["club_id"]) == ["delta-fc"] and movements.loc[0, "partidos_afectados"] == slug
+    assert "gamma-fc" in set(seasons["club_id"]) and "1" in set(seasons[seasons["liga"] == "liga-2"]["club_id"])  # sin team_id manda el club_key; con team_id, el mismo club de Liga 1
+    assert list(movements["club_id"]) == ["gamma-fc"] and movements.loc[0, "partidos_afectados"] == slug
 
 
 def test_a_slug_that_does_not_exist_in_the_competitions_release_stops_the_build(tmp_path) -> None:

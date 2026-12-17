@@ -96,14 +96,14 @@ def test_without_a_csv_the_page_is_empty_but_keeps_its_six_groups(plain_client: 
 
 @pytest.fixture(scope="module")
 def competitions_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
-    """Liga 1 más el release de competiciones (Liga 2 y 3): Delta FC se retira de Liga 2 2025 y cita uno de sus partidos."""
+    """Liga 1 más el release de competiciones (Liga 2 y 3): Gamma FC se retira de Liga 2 2025 con el torneo en marcha y cita uno de sus partidos."""
     root = tmp_path_factory.mktemp("api_movements_competitions")
     inputs = make_web_inputs(root / "inputs")
     competitions = root / "competiciones"
     write_competitions_bundle(competitions)
     slug = pd.read_parquet(competitions / "current" / "matches.parquet")["slug"].iloc[0]
-    row = {"club_id": "delta-fc", "liga": "liga-2", "temporada": 2025, "tipo": "retiro", "momento": "antes_del_torneo", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "fuera",
-           "motivo": "Se retiró antes de empezar", "partidos_afectados": slug, "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"}
+    row = {"club_id": "gamma-fc", "liga": "liga-2", "temporada": 2025, "tipo": "retiro", "momento": "a_mitad_de_torneo", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "fuera",
+           "motivo": "Se retiró con el torneo en marcha", "partidos_afectados": slug, "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"}
     pd.DataFrame([row], columns=list(CSV_COLUMNS)).to_csv(inputs.analytics_dir / "movimientos_clubes.csv", index=False, encoding="utf-8-sig")
     bundle = root / "web"
     build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, bundle, seasons=SEASONS, images_dir=inputs.images_dir, competitions_dir=competitions / "current")
@@ -114,9 +114,9 @@ def test_a_club_of_liga_2_leaves_during_the_tournament_and_its_trajectory_shows_
     page = competitions_client.get("/v1/movimientos", params={"liga": "liga-2", "season": 2025}).json()
     left = page["groups"]["salieron_en_torneo"]
 
-    assert page["count"] == 1 and [(item["club_id"], item["name"], item["hacia_liga"]) for item in left] == [("delta-fc", "Delta FC", "fuera")]
-    assert left[0]["team_id"] is None and left[0]["club_key"] == "delta-fc" and left[0]["partidos_afectados"]
-    trajectory = competitions_client.get("/v1/clubs/delta-fc/trayectoria").json()
+    assert page["count"] == 1 and [(item["club_id"], item["name"], item["hacia_liga"]) for item in left] == [("gamma-fc", "Gamma FC", "fuera")]
+    assert left[0]["team_id"] is None and left[0]["club_key"] == "gamma-fc" and left[0]["partidos_afectados"]
+    trajectory = competitions_client.get("/v1/clubs/gamma-fc/trayectoria").json()
     assert [(row["liga"], row["season"]) for row in trajectory["seasons"]] == [("liga-2", 2025)] and [move["tipo"] for move in trajectory["movements"]] == ["retiro"]
     shared = competitions_client.get("/v1/clubs/1/trayectoria").json()  # Alfa tiene el mismo team_id en Liga 1 y en Liga 2: una sola trayectoria
     assert {row["liga"] for row in shared["seasons"]} == {"liga-1", "liga-2"}
@@ -136,16 +136,16 @@ def test_the_matches_of_liga_2_carry_a_calendar_status_and_a_walkover_is_awarded
 
 @pytest.fixture(scope="module")
 def identity_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
-    """Como `competitions_client`, pero `club_identidad.csv` renombra a `delta-fc` como `delta-historico`: el CSV de movimientos y la API hablan del club con ese id."""
+    """Como `competitions_client`, pero `club_identidad.csv` renombra a `gamma-fc` como `gamma-historico`: el CSV de movimientos y la API hablan del club con ese id."""
     root = tmp_path_factory.mktemp("api_movements_identity")
     inputs = make_web_inputs(root / "inputs")
     competitions = root / "competiciones"
     write_competitions_bundle(competitions)
     slug = pd.read_parquet(competitions / "current" / "matches.parquet")["slug"].iloc[0]
-    row = {"club_id": "delta-historico", "liga": "liga-2", "temporada": 2025, "tipo": "retiro", "momento": "antes_del_torneo", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "fuera",
-           "motivo": "Se retiró antes de empezar", "partidos_afectados": slug, "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"}
+    row = {"club_id": "gamma-historico", "liga": "liga-2", "temporada": 2025, "tipo": "retiro", "momento": "a_mitad_de_torneo", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "fuera",
+           "motivo": "Se retiró con el torneo en marcha", "partidos_afectados": slug, "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"}
     pd.DataFrame([row], columns=list(CSV_COLUMNS)).to_csv(inputs.analytics_dir / "movimientos_clubes.csv", index=False, encoding="utf-8-sig")
-    pd.DataFrame({"club_key": ["delta-fc"], "club_id": ["delta-historico"], "nota": ["id estable del club"]}).to_csv(inputs.analytics_dir / "club_identidad.csv", index=False, encoding="utf-8-sig")
+    pd.DataFrame({"club_key": ["gamma-fc"], "club_id": ["gamma-historico"], "nota": ["id estable del club"]}).to_csv(inputs.analytics_dir / "club_identidad.csv", index=False, encoding="utf-8-sig")
     bundle = root / "web"
     build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, bundle, seasons=SEASONS, images_dir=inputs.images_dir, competitions_dir=competitions / "current")
     return TestClient(create_app(bundle_dir=bundle, images_dir=root / "images", competitions_dir=competitions))
@@ -153,11 +153,11 @@ def identity_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
 
 def test_the_bundle_reads_club_identidad_csv_from_the_analytics_folder(identity_client: TestClient) -> None:
     page = identity_client.get("/v1/movimientos", params={"liga": "liga-2", "season": 2025}).json()
-    trajectory = identity_client.get("/v1/clubs/delta-historico/trayectoria").json()
+    trajectory = identity_client.get("/v1/clubs/gamma-historico/trayectoria").json()
 
-    assert [item["club_id"] for item in page["groups"]["salieron_en_torneo"]] == ["delta-historico"]
-    assert [(row["liga"], row["season"], row["club_key"], row["name"]) for row in trajectory["seasons"]] == [("liga-2", 2025, "delta-fc", "Delta FC")]
-    assert identity_client.get("/v1/clubs/delta-fc/trayectoria").status_code == 404  # el id viejo ya no existe
+    assert [item["club_id"] for item in page["groups"]["salieron_en_torneo"]] == ["gamma-historico"]
+    assert [(row["liga"], row["season"], row["club_key"], row["name"]) for row in trajectory["seasons"]] == [("liga-2", 2025, "gamma-fc", "Gamma FC")]
+    assert identity_client.get("/v1/clubs/gamma-fc/trayectoria").status_code == 404  # el id viejo ya no existe
 
 
 # ---------------------------------------------------------------------------------------------------------------------------------------------

@@ -429,7 +429,10 @@ def test_the_cited_matches_are_split_trimmed_and_joined_and_a_lone_separator_cit
     assert any("debe citar los partidos afectados" in error for error in bare)  # aunque el marcador llegue sin normalizar
 
 
-@pytest.mark.parametrize("motivo", ["Dato de SofaScore", "según DeChalaca", "SOFASCORE y otros", "fuente: dechalaca.com"])
+@pytest.mark.parametrize(
+    "motivo",
+    ["Dato de SofaScore", "según DeChalaca", "SOFASCORE y otros", "fuente: dechalaca.com", "Sofa Score lo marca", "según De Chalaca", "sofa-score", "sofa.score", "De  Chalaca", "SOFA SCORE"],
+)
 def test_the_reason_cannot_name_the_data_source_because_the_web_publishes_it(motivo) -> None:
     assert any("nombra la fuente de los datos" in error for error in _errors(_movement(motivo=motivo)))
 
@@ -508,3 +511,123 @@ def test_a_gap_names_the_club_and_its_id() -> None:
 
 def test_the_public_table_keeps_the_column_order_of_the_bundle() -> None:
     assert list(public_movements(_movements(_movement())).columns) == list(MOVEMENT_TABLE_COLUMNS)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Ronda 3: falsos negativos del validador (cada regla con un CSV incorrecto que antes pasaba) y llegadas de los tipos que salen con el torneo en marcha
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+MID_TYPES = ["retiro", "expulsion", "descalificacion", "licencia_revocada"]
+
+
+def _mid(**changes) -> dict:
+    """Un retiro a mitad de torneo válido del club 3 en Liga 1 2025 (cita el partido «10»); cada prueba cambia lo que quiere romper."""
+    base = dict(club_id="3", liga="liga-1", temporada=2025, tipo="retiro", momento="a_mitad_de_torneo", fecha="2025-06-01", desde_liga="liga-1", hacia_liga="fuera", motivo="Se retiró", partidos_afectados="10")
+    return _movement(**base | changes)
+
+
+def _mid_errors(*rows: dict, seasons: pd.DataFrame | None = None) -> list[str]:
+    return _errors(*rows, seasons=seasons, refs={"10"})
+
+
+def test_the_valid_mid_tournament_base_row_has_no_errors() -> None:
+    assert _mid_errors(_mid()) == []
+
+
+@pytest.mark.parametrize("tipo", MID_TYPES)
+def test_an_exit_during_the_tournament_starts_in_its_own_league(tipo) -> None:
+    errors = _mid_errors(_mid(tipo=tipo, liga="liga-2"))
+
+    assert any("liga «liga-2» y desde_liga «liga-1» deben ser la misma" in error for error in errors)
+
+
+@pytest.mark.parametrize("tipo", ["reposicion", "ingreso"])
+def test_an_entry_is_filed_under_the_league_it_arrives_in(tipo) -> None:
+    wrong = _movement(club_id="4", liga="liga-2", temporada=2026, tipo=tipo, momento="antes_del_torneo", desde_liga="fuera", hacia_liga="liga-1")
+    right = _movement(club_id="4", liga="liga-1", temporada=2026, tipo=tipo, momento="antes_del_torneo", desde_liga="fuera", hacia_liga="liga-1")
+
+    assert any("liga «liga-2» y hacia_liga «liga-1» deben ser la misma" in error for error in _errors(wrong))
+    assert not any("deben ser la misma" in error for error in _errors(right))
+
+
+@pytest.mark.parametrize("tipo", MID_TYPES)
+def test_an_exit_during_the_tournament_needs_the_club_in_the_league_it_leaves(tipo) -> None:
+    assert any("no estaba en liga-1 2025" in error for error in _mid_errors(_mid(tipo=tipo, club_id="5")))  # el club 5 solo jugó Liga 2
+    assert _mid_errors(_mid(tipo=tipo, liga="liga-3", desde_liga="liga-3")) == []  # no hay datos de Liga 3 2025: no se puede contrastar
+
+
+def test_an_exit_before_the_tournament_looks_at_the_previous_edition() -> None:
+    before = dict(momento="antes_del_torneo", temporada=2026, fecha="")
+
+    assert _mid_errors(_mid(club_id="3", **before)) == []  # el club 3 jugó Liga 1 2025 y no la 2026
+    assert any("no estaba en liga-1 2025" in error for error in _mid_errors(_mid(club_id="4", **before)))  # el club 4 llegó a Liga 1 en 2026: en 2025 no estaba
+
+
+@pytest.mark.parametrize("tipo", ["reposicion", "ingreso"])
+def test_an_entry_needs_the_club_in_the_destination_edition_when_it_has_data(tipo) -> None:
+    arriving = dict(liga="liga-1", temporada=2026, tipo=tipo, momento="antes_del_torneo", desde_liga="fuera", hacia_liga="liga-1")
+    nothing = dict(arriving, liga="liga-3", hacia_liga="liga-3")
+
+    assert any("no aparece en liga-1 2026" in error for error in _errors(_movement(club_id="5", **arriving)))  # el club 5 no está en Liga 1 2026
+    assert not any("no aparece" in error for error in _errors(_movement(club_id="4", **arriving)))
+    assert not any("no aparece" in error for error in _errors(_movement(club_id="5", **nothing)))  # sin datos de Liga 3 2026 no se puede contrastar
+
+
+@pytest.mark.parametrize("tipo", MID_TYPES)
+def test_an_exit_during_the_tournament_goes_out_or_to_a_league_of_higher_number(tipo) -> None:
+    seasons = _world({("liga-1", 2025): "3", ("liga-2", 2025): "3", ("liga-2", 2026): "3", ("liga-3", 2026): "3"})
+    row = dict(tipo=tipo, club_id="3", desde_liga="liga-2", liga="liga-2")
+
+    def errors(target: str) -> list[str]:
+        return [error for error in _mid_errors(_mid(**row, hacia_liga=target), seasons=seasons) if "va a «fuera» o a una liga de número mayor" in error]
+
+    assert errors("liga-1") and errors("liga-2")  # a una superior o a la misma
+    assert not errors("liga-3") and not errors("fuera")
+
+
+@pytest.mark.parametrize("fuentes", ["Wikipedia (2026-12-16)", "es.wikipedia.org/wiki/Liga_1 (2026-12-16)", "ftp://ejemplo.org (2026-12-16)", "http:// ", "www.ejemplo.org"])
+def test_the_sources_need_at_least_one_http_link(fuentes) -> None:
+    assert any("URL" in error for error in _errors(_movement(fuentes=fuentes)))
+
+
+@pytest.mark.parametrize("fuentes", ["https://ejemplo.org (2026-12-16)", "http://ejemplo.org", "Wikipedia; https://es.wikipedia.org/wiki/Liga_1_2025 (2026-12-16)"])
+def test_a_source_with_an_http_or_https_link_passes(fuentes) -> None:
+    assert _errors(_movement(fuentes=fuentes)) == []
+
+
+@pytest.mark.parametrize("fecha, valid", [("2023-12-31", False), ("2024-01-01", True), ("2025-06-01", True), ("2026-12-31", True), ("2027-01-01", False), ("2019-05-05", False)])
+def test_a_date_stays_within_a_year_of_the_season_in_every_row(fecha, valid) -> None:
+    errors = _errors(_movement(fecha=fecha))  # un descenso de fin de temporada 2025: la regla vale para todas las filas
+
+    assert (not any("más de un año" in error for error in errors)) is valid
+
+
+def test_a_date_that_far_from_the_season_in_a_mid_tournament_row_is_also_flagged() -> None:
+    assert any("más de un año" in error for error in _mid_errors(_mid(fecha="2021-06-01")))
+
+
+def test_an_exit_to_a_league_also_explains_the_entry_there() -> None:
+    seasons = _world({("liga-2", 2024): "7 8", ("liga-2", 2025): "8", ("liga-3", 2024): "10", ("liga-3", 2025): "10 7"})
+    row = _movement(club_id="7", liga="liga-2", temporada=2024, tipo="licencia_revocada", momento="a_mitad_de_torneo", fecha="2024-06-01", desde_liga="liga-2", hacia_liga="liga-3", partidos_afectados="10", motivo="Perdió la licencia")
+
+    findings = validate_movements(seasons, _movements(row), {"10"})
+
+    assert findings.errors == [] and findings.gaps == []
+
+
+@pytest.mark.parametrize(
+    "tipo, row_liga, row_season, hacia, liga, season, momento, expected",
+    [
+        ("licencia_revocada", "liga-2", 2024, "liga-3", "liga-3", 2025, "a_mitad_de_torneo", "llegaron_por_descenso"),  # el caso de Municipal
+        ("licencia_revocada", "liga-2", 2024, "liga-3", "liga-2", 2024, "a_mitad_de_torneo", "salieron_en_torneo"),
+        ("licencia_revocada", "liga-2", 2024, "liga-3", "liga-3", 2024, "a_mitad_de_torneo", None),  # todavía no llegó
+        ("licencia_revocada", "liga-2", 2024, "liga-3", "liga-3", 2026, "a_mitad_de_torneo", None),  # ni se cuenta dos años
+        ("descalificacion", "liga-2", 2024, "liga-3", "liga-3", 2024, "antes_del_torneo", "llegaron_por_descenso"),
+        ("expulsion", "liga-3", 2026, "liga-2", "liga-2", 2027, "a_mitad_de_torneo", "llegaron_por_ascenso"),  # a una liga de número menor
+        ("retiro", "liga-2", 2026, "fuera", "liga-3", 2027, "a_mitad_de_torneo", None),  # «fuera» no llega a ninguna página
+        ("expulsion", "liga-1", 2025, "liga-2", "liga-1", 2025, "a_mitad_de_torneo", "salieron_en_torneo"),
+        ("expulsion", "liga-1", 2025, "liga-2", "liga-2", 2026, "a_mitad_de_torneo", "llegaron_por_descenso"),
+    ],
+)
+def test_a_mid_tournament_exit_to_a_league_arrives_there_the_next_edition(tipo, row_liga, row_season, hacia, liga, season, momento, expected) -> None:
+    assert movement_group(tipo, row_liga, row_season, hacia, liga, season, momento=momento) == expected

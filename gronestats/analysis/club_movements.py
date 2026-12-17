@@ -208,8 +208,9 @@ def movement_group(tipo: str, row_liga: str, row_season: int, hacia_liga: str, l
     if hacia_liga == liga:
         if tipo in ENTRY_TYPES and row_season == season:
             return "repuestos"
-        if tipo in LEVEL_TYPES and _edition_after(tipo, momento, row_season) == season:
-            return "llegaron_por_ascenso" if tipo == "ascenso" else "llegaron_por_descenso"
+        if tipo in EXIT_TYPES and _edition_after(tipo, momento, row_season) == season:  # incluye al que sale con el torneo en marcha hacia otra liga (licencia revocada, expulsión...)
+            rises = tipo == "ascenso" or (tipo in MID_TOURNAMENT and row_liga in LIGAS and LIGAS.index(hacia_liga) < LIGAS.index(row_liga))  # en los demás, el destino de número menor que el origen
+            return "llegaron_por_ascenso" if rises else "llegaron_por_descenso"
     return None
 
 
@@ -246,13 +247,18 @@ def _row_errors(movements: pd.DataFrame, club_ids: set[str]) -> list[str]:
         for column in ("motivo", "fuentes"):
             if not str(row[column]).strip():
                 errors.append(f"{_where(row)}: falta {column}")
-        named = [name for name in SOURCE_NAMES if name in str(row["motivo"]).lower()]
+        squashed = re.sub(r"[\s.\-]", "", str(row["motivo"]).lower())  # «Sofa Score», «sofa-score» y «de Chalaca» también nombran la fuente
+        named = [name for name in SOURCE_NAMES if name in squashed]
         if named:
             errors.append(f"{_where(row)}: el motivo nombra la fuente de los datos («{named[0]}»); la web lo publica")
+        if str(row["fuentes"]).strip() and not re.search(r"https?://\S+", str(row["fuentes"])):
+            errors.append(f"{_where(row)}: fuentes debe incluir al menos una URL (http:// o https://)")
         if row["fecha"] != "" and not _valid_date(row["fecha"]):
             errors.append(f"{_where(row)}: la fecha «{row['fecha']}» no es AAAA-MM-DD ni está vacía")
         if not _valid_season(row["temporada"]):
             errors.append(f"{_where(row)}: temporada «{row['temporada']}» no es un año entero desde {MIN_SEASON}")
+        elif _valid_date(row["fecha"]) and not int(row["temporada"]) - 1 <= int(row["fecha"][:4]) <= int(row["temporada"]) + 1:
+            errors.append(f"{_where(row)}: la fecha {row['fecha']} está a más de un año de la temporada {int(row['temporada'])}")
         if row["club_id"] not in club_ids:
             errors.append(f"{_where(row)}: el club no existe en club_seasons")
     for _, row in movements[movements.duplicated(["club_id", "liga", "temporada", "tipo"], keep="first")].iterrows():
@@ -271,21 +277,35 @@ def _destination_errors(movements: pd.DataFrame, present: dict[tuple[str, int], 
     return errors
 
 
-def _level_errors(movements: pd.DataFrame, present: dict[tuple[str, int], set[str]]) -> list[str]:
-    """Un ascenso, descenso o descenso administrativo sale de su propia liga, cambia de liga, sube o baja según el tipo y parte de una liga en la que el club estaba."""
+def _direction_errors(movements: pd.DataFrame, present: dict[tuple[str, int], set[str]]) -> list[str]:
+    """Coherencia de cada fila con las plantillas y con la dirección del movimiento.
+
+    - Los tipos que salen (ascenso, descensos, retiro, expulsión, descalificación, licencia revocada): ``liga`` es ``desde_liga`` y el club estaba en ella en la edición que deja
+      (cuando esa edición tiene datos). Un ascenso va a una liga de número menor; un descenso, un retiro, una expulsión, una descalificación o una licencia revocada, a «fuera» o a una de número mayor.
+    - Los tipos que entran (reposición, ingreso): ``liga`` es ``hacia_liga`` y el club figura en ella en ``temporada`` (cuando esa edición tiene datos)."""
     number = {liga: position for position, liga in enumerate(LIGAS, start=1)}
     errors: list[str] = []
-    for _, row in movements[movements["tipo"].isin(LEVEL_TYPES)].iterrows():
-        origin, target = row["desde_liga"], row["hacia_liga"]
+    for _, row in movements.iterrows():
+        tipo, origin, target = row["tipo"], row["desde_liga"], row["hacia_liga"]
+        if tipo in ENTRY_TYPES:
+            if row["liga"] != target:
+                errors.append(f"{_where(row)}: liga «{row['liga']}» y hacia_liga «{target}» deben ser la misma en una {tipo}")
+            arrived = present.get((target, int(row["temporada"])))
+            if target in LIGAS and arrived is not None and row["club_id"] not in arrived:
+                errors.append(f"{_where(row)}: no aparece en {target} {int(row['temporada'])}")
+        if tipo not in EXIT_TYPES:
+            continue
         if row["liga"] != origin:
-            errors.append(f"{_where(row)}: liga «{row['liga']}» y desde_liga «{origin}» deben ser la misma en un {row['tipo']}")
-        if target == origin:
+            errors.append(f"{_where(row)}: liga «{row['liga']}» y desde_liga «{origin}» deben ser la misma en un {tipo}")
+        if tipo in LEVEL_TYPES and target == origin:
             errors.append(f"{_where(row)}: hacia_liga debe ser distinta de desde_liga («{origin}»)")
         elif origin in number and target in DESTINOS:
-            if row["tipo"] == "ascenso" and not (target in number and number[target] < number[origin]):
+            if tipo == "ascenso" and not (target in number and number[target] < number[origin]):
                 errors.append(f"{_where(row)}: un ascenso va a una liga de número menor que {origin}, no a «{target}»")
-            if row["tipo"] != "ascenso" and not (target == "fuera" or number[target] > number[origin]):
+            if tipo in LEVEL_TYPES and tipo != "ascenso" and not (target == "fuera" or number[target] > number[origin]):
                 errors.append(f"{_where(row)}: un descenso va a una liga de número mayor o a «fuera», no a «{target}»")
+            if tipo in MID_TOURNAMENT and not (target == "fuera" or number[target] > number[origin]):
+                errors.append(f"{_where(row)}: un {tipo} va a «fuera» o a una liga de número mayor que {origin}, no a «{target}»")
         edition = int(row["temporada"]) - (1 if row["momento"] == "antes_del_torneo" else 0)  # la edición que el club deja
         here = present.get((origin, edition))
         if here is not None and row["club_id"] not in here:
@@ -347,7 +367,7 @@ def _unexplained(present: dict[tuple[str, int], set[str]], movements: pd.DataFra
         after = _edition_after(row["tipo"], row["momento"], int(row["temporada"]))
         if row["tipo"] in MOVEMENT_TYPES:
             exits.add((row["club_id"], row["desde_liga"], after))
-        if row["tipo"] in LEVEL_TYPES + ENTRY_TYPES:
+        if row["tipo"] in MOVEMENT_TYPES and row["hacia_liga"] in LIGAS:  # también un retiro o una licencia revocada que lleva a otra liga explican su llegada
             entries.add((row["club_id"], row["hacia_liga"], after))
 
     gaps: list[dict[str, object]] = []
@@ -371,7 +391,7 @@ def validate_movements(seasons: pd.DataFrame, movements: pd.DataFrame, known_ref
     present = _presence(seasons)
     errors = _row_errors(movements, set(seasons["club_id"]))
     usable = movements[movements["temporada"].map(_valid_season).astype(bool)]  # una temporada ilegible ya está informada; el resto de las reglas necesita un año
-    errors += _destination_errors(usable, present) + _level_errors(usable, present) + _mid_tournament_errors(usable, seasons)
+    errors += _destination_errors(usable, present) + _direction_errors(usable, present) + _mid_tournament_errors(usable, seasons)
     if known_refs is not None:
         errors += _reference_errors(movements, known_refs)
     label = _namer(seasons)
