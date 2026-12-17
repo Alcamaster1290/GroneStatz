@@ -16,8 +16,9 @@ Uso:
     py -3.11 -m gronestats.processing.sofascore_results --dry-run             # solo imprime las URL
 
 Salida, en ``<data-dir>/<Liga 2 Peru|Liga 3 Peru>/<temporada>/sofascore/``:
-  - ``events.parquet``: una fila por evento de la temporada (``EVENT_COLUMNS``), escritura atómica. El marcador es el del juego sin penales:
-    si SofaScore trae ``penalties``, ``home_score = current - penalties`` y ``home_pens = penalties``.
+  - ``events.parquet``: una fila por evento de la temporada (``EVENT_COLUMNS``), escritura atómica. El marcador es el del juego sin penales, que van
+    aparte en ``home_pens`` y ``away_pens``. ``current`` unas veces trae los penales sumados y otras no: se restan solo si queda un empate sin lados
+    negativos (``_scores``); si no, ``current`` ya es el marcador.
   - ``incidents.jsonl``: ``{"match_id", "incidents": [...]}`` por partido terminado (``sofascore_batches.parse_incidents``). Si un partido se repite
     (``--retry-empty``), vale la última línea: ``last_incidents``.
   - ``lineups.jsonl``: ``{"match_id", "confirmed", "home", "away"}`` por partido terminado, con la plantilla completa (``parse_squads``).
@@ -72,13 +73,20 @@ def _as_int(value: Any) -> int | None:
 
 
 def _scores(event: dict[str, Any]) -> tuple[int | None, int | None, int | None, int | None]:
-    """``(goles local, goles visita, penales local, penales visita)``. ``current`` puede traer los penales sumados: se restan y quedan aparte."""
+    """``(goles local, goles visita, penales local, penales visita)``.
+
+    ``current`` a veces trae los penales sumados (visto en Liga 1) y a veces no, y la respuesta no lo dice. Una tanda solo se juega tras un empate, así que
+    los penales se restan únicamente si con ellos fuera de ``current`` el partido queda empatado y ningún lado en negativo (7-8 con tanda 3-4 -> 4-4). Si no,
+    ``current`` ya era el marcador del juego (1-1 con tanda 5-4 se queda en 1-1). Los penales van siempre aparte; un lado sin ``penalties`` queda nulo
+    (no se inventa un 0) y entonces no se resta nada, porque no se puede comprobar el empate."""
     home, away = event.get("homeScore") or {}, event.get("awayScore") or {}
-    goals = [_as_int(home.get("current")), _as_int(away.get("current"))]
-    if home.get("penalties") is None and away.get("penalties") is None:
-        return goals[0], goals[1], None, None
-    pens = [_as_int(home.get("penalties")) or 0, _as_int(away.get("penalties")) or 0]
-    return (*[None if goal is None else goal - pen for goal, pen in zip(goals, pens)], *pens)
+    goals = (_as_int(home.get("current")), _as_int(away.get("current")))
+    pens = (_as_int(home.get("penalties")), _as_int(away.get("penalties")))
+    if None not in goals and None not in pens:
+        net = (goals[0] - pens[0], goals[1] - pens[1])
+        if net[0] == net[1] and min(net) >= 0:
+            return (*net, *pens)
+    return (*goals, *pens)
 
 
 def event_row(event: dict[str, Any], *, fetched_at: str) -> dict[str, Any]:

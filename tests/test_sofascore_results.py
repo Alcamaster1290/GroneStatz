@@ -251,3 +251,34 @@ def test_help_dice_que_since_es_utc(capsys):
     with pytest.raises(SystemExit):
         sr.main(["--help"])
     assert "UTC" in capsys.readouterr().out
+
+
+# --- marcador: ``current`` con o sin los penales sumados -------------------------------------------------------------------------------
+
+def _score_row(event_):
+    row = sr.event_row(event_, fetched_at="x")
+    return row["home_score"], row["away_score"], row["home_pens"], row["away_pens"]
+
+
+def test_event_row_current_sin_penales_sumados_se_deja_tal_cual():
+    # 1-1 en el juego y tanda 5-4: restar daria -4 y -3, asi que ``current`` no traia los penales sumados.
+    assert _score_row(event(1, score=(1, 1), pens=(5, 4))) == (1, 1, 5, 4)
+
+
+@pytest.mark.parametrize("score, pens", [((0, 0), (4, 3)), ((2, 2), (5, 4)), ((2, 2), (3, 3)), ((1, 0), (3, 1))])
+def test_event_row_nunca_da_marcador_negativo(score, pens):
+    home, away, home_pens, away_pens = _score_row(event(1, score=score, pens=pens))
+    assert home >= 0 and away >= 0
+    assert (home, away) == score and (home_pens, away_pens) == pens
+
+
+def test_event_row_solo_resta_si_queda_un_empate():
+    # 5-3 con tanda 3-1 daria 2-2 (empate): current traia los penales sumados. Con tanda 3-2 daria 2-1: no es empate, se deja 5-3.
+    assert _score_row(event(1, score=(5, 3), pens=(3, 1))) == (2, 2, 3, 1)
+    assert _score_row(event(1, score=(5, 3), pens=(3, 2))) == (5, 3, 3, 2)
+
+
+def test_event_row_penales_en_un_solo_lado_no_inventan_el_otro():
+    ev = event(1, score=(1, 1))
+    ev["homeScore"]["penalties"] = 3
+    assert _score_row(ev) == (1, 1, 3, None)
