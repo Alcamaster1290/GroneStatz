@@ -645,3 +645,69 @@ def test_an_exit_to_a_league_also_explains_the_entry_there() -> None:
 )
 def test_a_mid_tournament_exit_to_a_league_arrives_there_the_next_edition(tipo, row_liga, row_season, hacia, liga, season, momento, expected) -> None:
     assert movement_group(tipo, row_liga, row_season, hacia, liga, season, momento=momento) == expected
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Ronda 4: la llegada se comprueba contra los INSCRITOS de la edición (también los que aún no jugaron); lo que ya había sigue usando a quien jugó
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+def _unplayed(frame: pd.DataFrame, liga: str, season: int, *clubs: str) -> pd.DataFrame:
+    """Los mismos inscritos, pero esos clubes todavía sin partidos en esa edición (un torneo con grupos que empiezan en días distintos)."""
+    frame = frame.copy()
+    frame.loc[(frame["liga"] == liga) & (frame["season"] == season) & frame["club_id"].isin(clubs), "n_matches"] = 0
+    return frame
+
+
+def _running_edition() -> pd.DataFrame:
+    """Liga 1 2027 ya empezó: 1 y 2 jugaron; 4 está inscrito y aún no. El club 4 jugó Liga 2 2026."""
+    seasons = _world({("liga-2", 2026): "4 5", ("liga-1", 2026): "1 2", ("liga-1", 2027): "1 2 4"})
+    return _unplayed(seasons, "liga-1", 2027, "4")
+
+
+def test_a_promotion_to_a_running_edition_passes_with_an_enrolled_club_that_has_not_played_yet() -> None:
+    row = _movements(_movement(club_id="4", liga="liga-2", temporada=2026, tipo="ascenso", desde_liga="liga-2", hacia_liga="liga-1"))
+
+    assert validate_movements(_running_edition(), row).errors == []
+
+
+@pytest.mark.parametrize("tipo", ["reposicion", "ingreso"])
+def test_an_entry_into_a_running_edition_passes_with_an_enrolled_club_that_has_not_played_yet(tipo) -> None:
+    row = _movements(_movement(club_id="4", liga="liga-1", temporada=2027, tipo=tipo, momento="antes_del_torneo", desde_liga="fuera", hacia_liga="liga-1"))
+
+    assert validate_movements(_running_edition(), row).errors == []
+
+
+def test_a_club_that_is_not_enrolled_in_the_destination_edition_is_still_an_error() -> None:
+    promotion = _movements(_movement(club_id="5", liga="liga-2", temporada=2026, tipo="ascenso", desde_liga="liga-2", hacia_liga="liga-1"))
+    entry = _movements(_movement(club_id="5", liga="liga-1", temporada=2027, tipo="reposicion", momento="antes_del_torneo", desde_liga="fuera", hacia_liga="liga-1"))
+
+    assert any("no aparece en liga-1 2027" in error for error in validate_movements(_running_edition(), promotion).errors)
+    assert any("no aparece en liga-1 2027" in error for error in validate_movements(_running_edition(), entry).errors)
+
+
+def _two_administrative_relegations() -> tuple[pd.DataFrame, pd.DataFrame]:
+    """El caso real que motivó contar solo a quien jugó: Juan Aurich (7) y Unión Huaral (9) figuran inscritos en Liga 2 2024 con 0 partidos y bajan antes del torneo."""
+    seasons = _world({("liga-2", 2023): "7 8 9", ("liga-2", 2024): "7 8 9", ("liga-3", 2024): "7 9 10"})
+    rows = [_movement(club_id=club, liga="liga-2", temporada=2024, tipo="descenso_administrativo", momento="antes_del_torneo", desde_liga="liga-2", hacia_liga="liga-3", motivo="Descenso administrativo") for club in ("7", "9")]
+    return _unplayed(seasons, "liga-2", 2024, "7", "9"), _movements(*rows)
+
+
+def test_the_two_administrative_relegations_with_zero_matches_in_the_edition_still_have_no_gap_and_no_error() -> None:
+    seasons, rows = _two_administrative_relegations()
+
+    findings = validate_movements(seasons, rows)
+
+    assert findings.errors == [] and findings.gaps == []
+
+
+def test_an_enrolled_club_without_matches_still_counts_as_an_exit_when_nothing_explains_it() -> None:
+    seasons, _ = _two_administrative_relegations()
+
+    assert _scopes(validate_movements(seasons, _movements())) == ["liga-2:7", "liga-2:9"]  # `_unexplained` sigue contando a quien jugó
+
+
+def test_an_exit_during_the_tournament_still_needs_the_club_to_have_played_that_edition() -> None:
+    seasons = _unplayed(_world({("liga-2", 2025): "4 5 6"}), "liga-2", 2025, "4")
+    row = _movements(_movement(club_id="4", liga="liga-2", temporada=2025, tipo="retiro", momento="a_mitad_de_torneo", fecha="2025-06-01", desde_liga="liga-2", hacia_liga="fuera", partidos_afectados="10"))
+
+    assert any("no estaba en liga-2 2025" in error for error in validate_movements(seasons, row, {"10"}).errors)

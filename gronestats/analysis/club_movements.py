@@ -229,6 +229,12 @@ def _presence(seasons: pd.DataFrame) -> dict[tuple[str, int], set[str]]:
     return present
 
 
+def _enrolled(seasons: pd.DataFrame) -> dict[tuple[str, int], set[str]]:
+    """Quién está inscrito en cada liga y edición: todas las filas de ``club_seasons``, también las de 0 partidos. Es lo que vale para comprobar una LLEGADA: en las primeras fechas de un torneo
+    con grupos que empiezan en días distintos, un club ya inscrito todavía no jugó y no por eso deja de estar."""
+    return {(liga, int(season)): set(group["club_id"]) for (liga, season), group in seasons.groupby(["liga", "season"])}
+
+
 def _valid_date(text: object) -> bool:
     if not isinstance(text, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
         return False
@@ -268,23 +274,24 @@ def _row_errors(movements: pd.DataFrame, club_ids: set[str]) -> list[str]:
     return errors
 
 
-def _destination_errors(movements: pd.DataFrame, present: dict[tuple[str, int], set[str]]) -> list[str]:
-    """V2: un ascenso o descenso hacia una liga se ve en ella en la edición en que el club ya está allí."""
+def _destination_errors(movements: pd.DataFrame, enrolled: dict[tuple[str, int], set[str]]) -> list[str]:
+    """V2: un ascenso o descenso hacia una liga se ve en ella (inscrito, haya jugado o no todavía) en la edición en que el club ya está allí."""
     errors: list[str] = []
     for _, row in movements[movements["tipo"].isin(LEVEL_TYPES) & movements["hacia_liga"].isin(LIGAS)].iterrows():
         edition = _edition_after(row["tipo"], row["momento"], int(row["temporada"]))
-        target = present.get((row["hacia_liga"], edition))
+        target = enrolled.get((row["hacia_liga"], edition))
         if target is not None and row["club_id"] not in target:
             errors.append(f"{_where(row)}: no aparece en {row['hacia_liga']} {edition}")
     return errors
 
 
-def _direction_errors(movements: pd.DataFrame, present: dict[tuple[str, int], set[str]]) -> list[str]:
+def _direction_errors(movements: pd.DataFrame, present: dict[tuple[str, int], set[str]], enrolled: dict[tuple[str, int], set[str]]) -> list[str]:
     """Coherencia de cada fila con las plantillas y con la dirección del movimiento.
 
     - Los tipos que salen (ascenso, descensos, retiro, expulsión, descalificación, licencia revocada): ``liga`` es ``desde_liga`` y el club estaba en ella en la edición que deja
       (cuando esa edición tiene datos). Un ascenso va a una liga de número menor; un descenso, un retiro, una expulsión, una descalificación o una licencia revocada, a «fuera» o a una de número mayor.
-    - Los tipos que entran (reposición, ingreso): ``liga`` es ``hacia_liga`` y el club figura en ella en ``temporada`` (cuando esa edición tiene datos)."""
+    - Los tipos que entran (reposición, ingreso): ``liga`` es ``hacia_liga`` y el club está inscrito en ella en ``temporada`` (cuando esa edición tiene datos).
+    ``present`` (quien jugó) vale para lo que el club deja; ``enrolled`` (los inscritos), para a lo que llega."""
     number = {liga: position for position, liga in enumerate(LIGAS, start=1)}
     errors: list[str] = []
     for _, row in movements.iterrows():
@@ -292,7 +299,7 @@ def _direction_errors(movements: pd.DataFrame, present: dict[tuple[str, int], se
         if tipo in ENTRY_TYPES:
             if row["liga"] != target:
                 errors.append(f"{_where(row)}: liga «{row['liga']}» y hacia_liga «{target}» deben ser la misma en una {tipo}")
-            arrived = present.get((target, int(row["temporada"])))
+            arrived = enrolled.get((target, int(row["temporada"])))
             if target in LIGAS and arrived is not None and row["club_id"] not in arrived:
                 errors.append(f"{_where(row)}: no aparece en {target} {int(row['temporada'])}")
         if tipo not in EXIT_TYPES:
@@ -390,10 +397,10 @@ def _unexplained(present: dict[tuple[str, int], set[str]], movements: pd.DataFra
 def validate_movements(seasons: pd.DataFrame, movements: pd.DataFrame, known_refs: set[str] | None = None) -> Findings:
     """Cruza los movimientos con las plantillas. Errores (bloquean): valores inválidos, destino que no se cumple, retiros sin partidos o fuera de fecha, partidos que no existen.
     Huecos (avisan): entradas y salidas sin movimiento, y movimientos de confianza baja. Lo que significa ``temporada`` según el ``momento`` está en el docstring del módulo."""
-    present = _presence(seasons)
+    present, enrolled = _presence(seasons), _enrolled(seasons)
     errors = _row_errors(movements, set(seasons["club_id"]))
     usable = movements[movements["temporada"].map(_valid_season).astype(bool)]  # una temporada ilegible ya está informada; el resto de las reglas necesita un año
-    errors += _destination_errors(usable, present) + _direction_errors(usable, present) + _mid_tournament_errors(usable, seasons)
+    errors += _destination_errors(usable, enrolled) + _direction_errors(usable, present, enrolled) + _mid_tournament_errors(usable, seasons)
     if known_refs is not None:
         errors += _reference_errors(movements, known_refs)
     label = _namer(seasons)
