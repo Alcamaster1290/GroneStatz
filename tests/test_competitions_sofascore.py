@@ -21,6 +21,7 @@ from tests.fixtures.competitions_inputs import SEASON, make_competition_inputs
 
 BETA, ZETA, ALFA, EPSILON = 1, 2, 3, 4
 TEAMS = {BETA: ("beta-fc", "Beta FC"), ZETA: ("zeta-fc", "Zeta FC"), ALFA: ("alfa-fc", "Alfa FC"), EPSILON: ("epsilon-fc", "Épsilon FC")}
+SEASONS = {"liga-2": [SEASON], "liga-3": [SEASON]}
 
 
 def _event(match_id: int, home: int, away: int, kickoff: str, home_score: int | None, away_score: int | None, **extra) -> dict:
@@ -42,8 +43,8 @@ def _incident(kind: str, minute: int, is_home: bool, player_id: int | None = Non
             "player_in_id": player_in, "player_out_id": player_out, "assist_id": None}
 
 
-# La vuelta de la Semifinal B: Zeta FC 2-1 Beta FC (4-3 en penales), con un autogol de Beta, un gol en el añadido, un cambio por lado, una roja y una amarilla al técnico.
-VUELTA = _event(900, ZETA, BETA, "2025-07-20T01:30:00+00:00", 2, 1, home_pens=4, away_pens=3)   # en Lima es el 19 por la noche
+# La vuelta de la Semifinal B: Zeta FC 2-2 Beta FC (4-3 en penales), con un autogol de Beta, un gol en el añadido, un cambio por lado, una roja y una amarilla al técnico.
+VUELTA = _event(900, ZETA, BETA, "2025-07-20T01:30:00+00:00", 2, 2, home_pens=4, away_pens=3)   # en Lima es el 19 por la noche
 VUELTA_LINEUPS = {
     "match_id": 900, "confirmed": True,
     "home": {"team_id": ZETA, "formation": "4-4-2", "players": [
@@ -54,6 +55,7 @@ VUELTA_LINEUPS = {
 VUELTA_INCIDENTS = {"match_id": 900, "incidents": [
     _incident("goal", 30, True, 201, "regular"),
     _incident("card", 33, True, 202, "yellow"),
+    _incident("goal", 50, False, 101, "regular"),
     _incident("goal", 60, True, 102, "ownGoal"),                  # el autogol lo hace Beta y se acredita a Zeta
     _incident("substitution", 70, True, player_in=203, player_out=202),
     _incident("substitution", 75, False, player_in=103, player_out=102),
@@ -61,6 +63,7 @@ VUELTA_INCIDENTS = {"match_id": 900, "incidents": [
     _incident("card", 85, True, None, "yellow"),                 # al cuerpo técnico: no es de un jugador
     _incident("goal", 90, False, 103, "penalty", added=3),
 ]}
+SCORELESS = {**VUELTA, "home_score": 0, "away_score": 0, "home_pens": None, "away_pens": None}
 
 
 def _write_contract(data_root: Path, events: list[dict], incidents: list[dict] = (), lineups: list[dict] = (), liga: str = "liga-2", season: int = SEASON) -> Path:
@@ -95,12 +98,34 @@ def _assemble(tmp_path: Path, events: list[dict], incidents=(VUELTA_INCIDENTS,),
     _write_contract(inputs.data_root, events, list(incidents), list(lineups))
     team_ids = _write_support(inputs.support_dir, tmp_path, fases)
     monkeypatch.setattr(cs, "TEAM_IDS_PATH", team_ids)
-    return cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons={"liga-2": [SEASON], "liga-3": [SEASON]})
+    return cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=SEASONS)
+
+
+def _direct(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, events: list[dict], incidents=(VUELTA_INCIDENTS,), lineups=(VUELTA_LINEUPS,), prepare=None):
+    """`add_sofascore_matches` sobre la fuente de Liga 2 2025: (fuente original, fuente de salida, avisos, carpeta del contrato)."""
+    inputs = make_competition_inputs(tmp_path)
+    if prepare:
+        prepare(inputs)
+    folder = _write_contract(inputs.data_root, events, list(incidents), list(lineups))
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    source = cb.load_source(inputs.data_root, "liga-2", SEASON)
+    out, notes, _ = cs.add_sofascore_matches([source], inputs.data_root, inputs.support_dir)
+    return source, out[0], notes, folder
+
+
+def _added(source: cb.Source) -> pd.DataFrame:
+    return source.matches[source.matches["match_uid"].astype(str).str.startswith("sofascore-")]
 
 
 def _pair(assembly: cb.Assembly, home: str, away: str) -> pd.DataFrame:
     matches = assembly.tables["matches"]
     return matches[(matches["home_key"] == home) & (matches["away_key"] == away)]
+
+
+def _ida(inputs) -> pd.Series:
+    """La ida de la Semifinal B en DeChalaca: Beta FC - Zeta FC."""
+    matches = cb.load_source(inputs.data_root, "liga-2", SEASON).matches
+    return matches[(matches["local"] == "Beta FC") & (matches["visitante"] == "Zeta FC")].iloc[0]
 
 
 # --- un partido nuevo -----------------------------------------------------
@@ -111,13 +136,14 @@ def test_un_partido_ausente_en_dechalaca_entra_con_marcador_goles_tarjetas_y_ali
     assert len(rows) == 1
     match = rows.iloc[0]
     assert (match["phase"], match["group_key"]) == ("definiciones", "semifinal-b")
-    assert (match["home_score"], match["away_score"]) == (2, 1)                  # los penales (4-3) no se suman al marcador
+    assert (match["home_score"], match["away_score"]) == (2, 2)                  # los penales (4-3) no se suman al marcador
     assert match["date"] == "2025-07-19"                                          # 01:30 UTC del 20 es el 19 en Lima
     assert bool(match["has_sheet"]) and match["venue"] == "Estadio Zeta" and match["source_id"] == "sofascore-900"
 
     goals = assembly.tables["goals"][lambda g: g["match_id"] == match["match_id"]]
     assert list(zip(goals["club_key"], goals["scorer_club_key"], goals["player"], goals["minute"], goals["own_goal"])) == [
-        ("zeta-fc", "zeta-fc", "Jugador Zeta1", 30, False), ("zeta-fc", "beta-fc", "Jugador Beta2", 60, True), ("beta-fc", "beta-fc", "Jugador Beta3", 93, False),
+        ("zeta-fc", "zeta-fc", "Jugador Zeta1", 30, False), ("beta-fc", "beta-fc", "Jugador Beta1", 50, False), ("zeta-fc", "beta-fc", "Jugador Beta2", 60, True),
+        ("beta-fc", "beta-fc", "Jugador Beta3", 93, False),
     ]
     cards = assembly.tables["cards"][lambda c: c["match_id"] == match["match_id"]]
     assert list(zip(cards["club_key"], cards["player"], cards["kind"], cards["minute"])) == [("zeta-fc", "Jugador Zeta2", "amarilla", 33), ("beta-fc", "Jugador Beta1", "roja", 80)]
@@ -147,7 +173,27 @@ def test_el_partido_agregado_no_tiene_tecnico_y_no_rompe_el_modo_estricto(tmp_pa
     assert errors == ["1 partidos o errores de calidad sin explicar (falta su motivo en el CSV de huecos)"]
 
 
-# --- lo que no entra ------------------------------------------------------
+def test_la_doble_amarilla_queda_como_en_dechalaca_amarilla_amarilla_y_roja(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    incidents = {"match_id": 900, "incidents": [_incident("card", 20, False, 101, "yellow"), _incident("card", 60, False, 101, "yellowRed")]}
+    _, out, _, _ = _direct(tmp_path, monkeypatch, [SCORELESS], [incidents])
+    cards = out.cards[out.cards["match_uid"] == "sofascore-900"]
+    assert list(zip(cards["tipo"], cards["minuto"])) == [("amarilla", 20), ("amarilla", 60), ("roja", 60)]
+    beta1 = out.lineups[(out.lineups["match_uid"] == "sofascore-900") & (out.lineups["jugador"] == "Jugador Beta1")].iloc[0]
+    assert beta1["min_sale"] == 60
+
+
+def test_no_modifica_las_fuentes_que_recibe(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _write_contract(inputs.data_root, [VUELTA], [VUELTA_INCIDENTS], [VUELTA_LINEUPS])
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    source = cb.load_source(inputs.data_root, "liga-2", SEASON)
+    before = {name: getattr(source, name).copy() for name in ("matches", "goals", "lineups", "cards")}
+    cs.add_sofascore_matches([source], inputs.data_root, inputs.support_dir)
+    for name, frame in before.items():
+        pd.testing.assert_frame_equal(frame, getattr(source, name))
+
+
+# --- lo que ya está -------------------------------------------------------
 
 def test_un_partido_presente_no_se_duplica_aunque_la_fecha_difiera_un_dia_y_manda_dechalaca(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     # La ida de la Final (Alfa FC 1-0 Épsilon FC, 2025-06-28 en DeChalaca); SofaScore la fecha un día después y con otro marcador.
@@ -159,14 +205,61 @@ def test_un_partido_presente_no_se_duplica_aunque_la_fecha_difiera_un_dia_y_mand
     assert any("marcador" in w and "1-0" in w and "2-0" in w for w in assembly.warnings)
 
 
-def test_a_dos_dias_ya_no_es_el_mismo_partido(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    inputs = make_competition_inputs(tmp_path)
-    _write_contract(inputs.data_root, [_event(901, ALFA, EPSILON, "2025-06-30T18:00:00+00:00", 1, 0)])
-    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
-    sources = [cb.load_source(inputs.data_root, "liga-2", SEASON)]
-    out, notes, _ = cs.add_sofascore_matches(sources, inputs.data_root, inputs.support_dir)
-    assert len(out[0].matches) == len(sources[0].matches) + 1
+def test_la_vuelta_una_semana_despues_de_la_ida_entra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Zeta FC - Beta FC una semana después de la ida (Beta - Zeta): el cruce invertido solo cuenta a ±1 día, así que la vuelta entra.
+    source, out, notes, _ = _direct(tmp_path, monkeypatch, [VUELTA])
+    assert len(_added(out)) == 1
 
+
+def test_un_partido_excluido_a_proposito_no_vuelve_a_entrar(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    ida = _ida(inputs)
+    path = inputs.support_dir / "competiciones_partidos.csv"
+    header = ["liga", "temporada", "match_key", "fase", "grupo", "accion", "liga_destino", "temporada_destino", "evidencia"]
+    rows = list(csv.DictReader(path.open(encoding="utf-8-sig")))   # el del fixture no trae la columna `accion`
+    with path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, header, lineterminator="\n", extrasaction="ignore")
+        writer.writeheader()
+        writer.writerows(rows)
+        writer.writerow({"liga": "liga-2", "temporada": SEASON, "match_key": ida["match_key"], "accion": "excluir", "evidencia": "prueba"})
+    _write_contract(inputs.data_root, [_event(950, BETA, ZETA, f"{ida['fecha_iso']}T20:00:00+00:00", 2, 1)], [VUELTA_INCIDENTS], [VUELTA_LINEUPS])
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    assembly = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=SEASONS)
+    assert _pair(assembly, "beta-fc", "zeta-fc").empty
+    assert any("excluido" in w for w in assembly.warnings)
+
+
+def test_un_partido_de_dechalaca_sin_fecha_con_el_mismo_cruce_no_se_duplica(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    day: list[str] = []
+
+    def undate(inputs) -> None:
+        path = cb.curated_dir(inputs.data_root, "liga-2", SEASON) / "matches.parquet"
+        matches = pd.read_parquet(path)
+        at = (matches["local"] == "Beta FC") & (matches["visitante"] == "Zeta FC")
+        day.append(matches.loc[at, "fecha_iso"].iloc[0])
+        matches.loc[at, ["fecha", "fecha_iso"]] = None
+        matches.to_parquet(path, index=False)
+
+    inputs = make_competition_inputs(tmp_path)
+    undate(inputs)
+    _write_contract(inputs.data_root, [_event(951, BETA, ZETA, f"{day[0]}T20:00:00+00:00", 2, 1)], [VUELTA_INCIDENTS], [VUELTA_LINEUPS])
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    out, notes, _ = cs.add_sofascore_matches([cb.load_source(inputs.data_root, "liga-2", SEASON)], inputs.data_root, inputs.support_dir)
+    assert _added(out[0]).empty
+    assert any("coincide por cruce con un partido sin fecha de DeChalaca" in n for n in notes)
+
+
+def test_el_cruce_invertido_el_mismo_dia_no_se_agrega(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    ida = _ida(inputs)
+    _write_contract(inputs.data_root, [_event(952, ZETA, BETA, f"{ida['fecha_iso']}T20:00:00+00:00", 1, 2)], [VUELTA_INCIDENTS], [VUELTA_LINEUPS])
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    out, notes, _ = cs.add_sofascore_matches([cb.load_source(inputs.data_root, "liga-2", SEASON)], inputs.data_root, inputs.support_dir)
+    assert _added(out[0]).empty
+    assert any("localía invertida" in n for n in notes)
+
+
+# --- lo que no entra ------------------------------------------------------
 
 def test_una_fase_sin_mapear_no_entra_y_avisa_con_la_pareja(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     odd = {**VUELTA, "tournament_name": "Liga 2, Torneo raro", "round_name": "Round 9"}
@@ -179,6 +272,16 @@ def test_el_round_name_de_la_fila_manda_sobre_la_fila_sin_round_name(tmp_path: P
     fases = [["liga-2", SEASON, "Liga 2, Playoffs", "", "fase-regional"], ["liga-2", SEASON, "Liga 2, Playoffs", "Final", "definiciones"]]
     assembly = _assemble(tmp_path, [VUELTA], fases=fases, monkeypatch=monkeypatch)
     assert _pair(assembly, "zeta-fc", "beta-fc").iloc[0]["phase"] == "definiciones"
+
+
+def test_un_partido_que_ningun_grupo_de_su_fase_puede_ubicar_no_entra_ni_rompe_el_estricto(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    # Alfa FC - Zeta FC en los play-offs: ningún grupo de definiciones tiene a los dos (como las semifinales de Liga 3 2026 sin declarar en la estructura).
+    stray = {**SCORELESS, "home_id": ALFA, "away_id": ZETA, "home_name": "Alfa FC", "away_name": "Zeta FC"}
+    lineups = {**VUELTA_LINEUPS, "home": {**VUELTA_LINEUPS["home"], "team_id": ALFA}}
+    assembly = _assemble(tmp_path, [stray], incidents=(), lineups=(lineups,), monkeypatch=monkeypatch)
+    assert _pair(assembly, "alfa-fc", "zeta-fc").empty
+    assert assembly.problems == []
+    assert any("ningún grupo" in w and "Play-offs" in w and "Alfa FC" in w for w in assembly.warnings)
 
 
 def test_un_equipo_sin_mapear_no_entra_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -195,23 +298,51 @@ def test_solo_entran_los_partidos_terminados(tmp_path: Path, monkeypatch: pytest
     assert _pair(assembly, "zeta-fc", "beta-fc").empty
 
 
-# --- minutos sin incidentes -----------------------------------------------
-
-def test_sin_incidentes_los_minutos_salen_de_minutes_played(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    inputs = make_competition_inputs(tmp_path)
-    lineups = json.loads(json.dumps(VUELTA_LINEUPS))
-    home = lineups["home"]["players"]
-    home[1]["minutes_played"], home[2]["minutes_played"], home[3]["minutes_played"] = 60, 30, None
-    _write_contract(inputs.data_root, [{**VUELTA, "home_score": 0, "away_score": 0}], [], [lineups])
-    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
-    out, _, _ = cs.add_sofascore_matches([cb.load_source(inputs.data_root, "liga-2", SEASON)], inputs.data_root, inputs.support_dir)
-    rows = out[0].lineups[out[0].lineups["match_uid"] == "sofascore-900"].set_index("jugador")
-    assert rows.loc["Jugador Zeta2", "min_sale"] == 60 and pd.isna(rows.loc["Jugador Zeta2", "min_entra"])
-    assert rows.loc["Jugador Zeta3", "min_entra"] == 60
-    assert pd.isna(rows.loc["Jugador Zeta4", "min_entra"])
+@pytest.mark.parametrize("bad", [
+    {"home_score": -3, "away_score": -4},
+    {"home_pens": 4, "away_pens": None},       # una tanda con un solo lado
+    {"home_pens": 3, "away_pens": 3},          # una tanda no termina empatada
+    {"home_pens": -1, "away_pens": 3},
+])
+def test_un_marcador_invalido_no_entra_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch, bad: dict) -> None:
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [{**VUELTA, **bad}])
+    assert _added(out).empty
+    assert any("marcador inválido" in n for n in notes)
 
 
-# --- reintentos y detalles que faltan ----------------------------------------
+def test_sin_fecha_no_entra_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [{**VUELTA, "kickoff_utc": None}])
+    assert _added(out).empty and any("sin fecha" in n for n in notes)
+
+
+# --- detalles: solo entra un partido completo -----------------------------
+
+def test_sin_alineaciones_queda_esperando_detalles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    assembly = _assemble(tmp_path, [VUELTA], lineups=(), monkeypatch=monkeypatch)
+    assert _pair(assembly, "zeta-fc", "beta-fc").empty
+    assert any("esperando detalles" in w and "alineaciones" in w and "--retry-empty" in w for w in assembly.warnings)
+
+
+def test_alineaciones_de_un_solo_lado_quedan_esperando_detalles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    half = {**VUELTA_LINEUPS, "away": {"team_id": BETA, "formation": None, "players": []}}
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [VUELTA], lineups=[half])
+    assert _added(out).empty and any("esperando detalles" in n for n in notes)
+
+
+def test_con_goles_y_sin_incidentes_queda_esperando_detalles(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [VUELTA], incidents=[])
+    assert _added(out).empty and any("esperando detalles" in n and "incidentes" in n for n in notes)
+
+
+def test_si_los_goles_de_los_incidentes_no_suman_el_marcador_queda_esperando(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [{**VUELTA, "home_score": 3}])
+    assert _added(out).empty and any("esperando detalles" in n and "3-2" in n for n in notes)
+
+
+def test_un_cero_a_cero_sin_incidentes_entra(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [SCORELESS], incidents=[])
+    assert len(_added(out)) == 1
+
 
 def test_si_un_partido_se_repite_en_los_jsonl_manda_la_ultima_linea(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     old_lineups = {**VUELTA_LINEUPS, "home": {**VUELTA_LINEUPS["home"], "players": [_player(299, "Jugador Viejo", 9, False)]}}
@@ -223,22 +354,89 @@ def test_si_un_partido_se_repite_en_los_jsonl_manda_la_ultima_linea(tmp_path: Pa
     assert len(assembly.tables["cards"][lambda c: c["match_id"] == match_id]) == 2
 
 
-def test_un_partido_sin_incidentes_ni_alineaciones_entra_con_su_marcador_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    assembly = _assemble(tmp_path, [VUELTA], incidents=(), lineups=(), monkeypatch=monkeypatch)
-    match = _pair(assembly, "zeta-fc", "beta-fc").iloc[0]
-    assert (match["home_score"], match["away_score"]) == (2, 1) and not bool(match["has_sheet"])
-    assert not (assembly.tables["goals"]["match_id"] == match["match_id"]).any()
-    assert any("sin alineaciones" in w for w in assembly.warnings) and any("sin incidentes" in w for w in assembly.warnings)
+# --- minutos --------------------------------------------------------------
+
+def test_sin_incidentes_los_minutos_salen_de_minutes_played(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lineups = json.loads(json.dumps(VUELTA_LINEUPS))
+    home = lineups["home"]["players"]
+    home[1]["minutes_played"], home[2]["minutes_played"], home[3]["minutes_played"] = 60, 30, None
+    _, out, _, _ = _direct(tmp_path, monkeypatch, [SCORELESS], incidents=[], lineups=[lineups])
+    rows = out.lineups[out.lineups["match_uid"] == "sofascore-900"].set_index("jugador")
+    assert rows.loc["Jugador Zeta2", "min_sale"] == 60 and pd.isna(rows.loc["Jugador Zeta2", "min_entra"])
+    assert rows.loc["Jugador Zeta3", "min_entra"] == 60
+    assert pd.isna(rows.loc["Jugador Zeta4", "min_entra"])
+
+
+def test_un_cambio_con_minuto_desconocido_usa_minutes_played_y_el_suplente_jugo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    lineups = json.loads(json.dumps(VUELTA_LINEUPS))
+    lineups["home"]["players"][1]["minutes_played"], lineups["home"]["players"][2]["minutes_played"] = 64, 26
+    incidents = {"match_id": 900, "incidents": [_incident("substitution", -5, True, player_in=203, player_out=202)]}
+    inputs = make_competition_inputs(tmp_path)
+    _write_contract(inputs.data_root, [SCORELESS], [incidents], [lineups])
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    assembly = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=SEASONS)
+    match_id = _pair(assembly, "zeta-fc", "beta-fc").iloc[0]["match_id"]
+    rows = assembly.tables["lineups"][lambda l: l["match_id"] == match_id].set_index("player")
+    assert bool(rows.loc["Jugador Zeta3", "played"]) and (rows.loc["Jugador Zeta3", "minute_in"], rows.loc["Jugador Zeta3", "minutes"]) == (64, 26)
+    assert (rows.loc["Jugador Zeta2", "minute_out"], rows.loc["Jugador Zeta2", "minutes"]) == (64, 64)
+
+
+def test_un_cambio_con_minuto_desconocido_y_sin_minutes_played_queda_esperando(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    incidents = {"match_id": 900, "incidents": [_incident("substitution", -5, True, player_in=203, player_out=202)]}
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [SCORELESS], [incidents])
+    assert _added(out).empty and any("esperando detalles" in n and "minuto" in n for n in notes)
+
+
+# --- archivos dañados del contrato ------------------------------------------
+
+def test_una_linea_truncada_en_los_jsonl_se_salta_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    folder = _write_contract(inputs.data_root, [VUELTA], [VUELTA_INCIDENTS], [VUELTA_LINEUPS])
+    for name in ("incidents.jsonl", "lineups.jsonl"):
+        with (folder / name).open("a", encoding="utf-8") as handle:
+            handle.write('{"match_id": 901, "incidents": [{"type": "go')     # corte a mitad de escritura
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    out, notes, _ = cs.add_sofascore_matches([cb.load_source(inputs.data_root, "liga-2", SEASON)], inputs.data_root, inputs.support_dir)
+    assert len(_added(out[0])) == 1
+    assert any("incidents.jsonl" in n and "línea 2" in n for n in notes) and any("lineups.jsonl" in n for n in notes)
+
+
+def test_events_sin_una_columna_esperada_se_salta_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source, _, _, folder = _direct(tmp_path, monkeypatch, [VUELTA])
+    pd.read_parquet(folder / "events.parquet").drop(columns=["home_score"]).to_parquet(folder / "events.parquet")
+    out, notes, _ = cs.add_sofascore_matches([source], folder.parents[2], folder.parents[3] / "support")
+    assert _added(out[0]).empty and any("home_score" in n for n in notes)
+
+
+def test_events_ilegible_se_salta_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    source, _, _, folder = _direct(tmp_path, monkeypatch, [VUELTA])
+    (folder / "events.parquet").write_bytes(b"no es un parquet")
+    out, notes, _ = cs.add_sofascore_matches([source], folder.parents[2], folder.parents[3] / "support")
+    assert _added(out[0]).empty and any("events.parquet" in n for n in notes)
+
+
+def test_un_source_match_id_nulo_se_salta_y_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    _, out, notes, _ = _direct(tmp_path, monkeypatch, [{**VUELTA, "source_match_id": None}, SCORELESS | {"source_match_id": 905, "kickoff_utc": "2025-07-27T20:00:00+00:00"}],
+                               lineups=[VUELTA_LINEUPS | {"match_id": 905}])
+    assert list(_added(out)["match_uid"]) == ["sofascore-905"]
+    assert any("sin source_match_id" in n for n in notes)
+
+
+def test_una_carpeta_sofascore_sin_datos_de_dechalaca_avisa(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _write_contract(inputs.data_root, [VUELTA], liga="liga-3", season=2024)
+    monkeypatch.setattr(cs, "TEAM_IDS_PATH", _write_support(inputs.support_dir, tmp_path))
+    _, notes, _ = cs.add_sofascore_matches([cb.load_source(inputs.data_root, "liga-2", SEASON)], inputs.data_root, inputs.support_dir)
+    assert any("Liga 3 2024" in n and "sin datos de DeChalaca" in n for n in notes)
 
 
 # --- sin carpeta, nada cambia ----------------------------------------------
 
 def test_sin_carpeta_sofascore_el_ensamblado_es_identico(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     inputs = make_competition_inputs(tmp_path)
-    seasons = {"liga-2": [SEASON], "liga-3": [SEASON]}
-    with_call = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=seasons)
+    with_call = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=SEASONS)
     monkeypatch.setattr(cs, "add_sofascore_matches", lambda sources, data_root, support_dir: (sources, [], {}))
-    without = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=seasons)
+    without = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=SEASONS)
     assert with_call.tables.keys() == without.tables.keys()
     for name in with_call.tables:
         pd.testing.assert_frame_equal(with_call.tables[name], without.tables[name])

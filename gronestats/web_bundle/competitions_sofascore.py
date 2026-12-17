@@ -4,12 +4,17 @@ Lee el contrato de la ingesta (``<liga>/<temporada>/sofascore/``: ``events.parqu
 en DeChalaca a las mismas columnas de los parquets `curated` (partido, goles, alineaciones y tarjetas), para que el resto del constructor lo trate igual. Solo lee archivos
 locales: nunca pide páginas de SofaScore.
 
-* DeChalaca manda: un partido con el mismo local, visitante y fecha (en hora de Lima, ±1 día por la zona horaria) en cualquier fuente cargada no se agrega; si el
-  marcador difiere, se avisa.
-* La `fase` sale de ``sofascore_fases.csv`` (``liga,season,tournament_name,round_name,fase``; `round_name` vacío vale para cualquier ronda). Sin fila, el partido no entra.
-* El club sale del id de equipo (``sofascore_team_ids.csv`` y, si no está, ``competiciones_escudos.csv``). Sin club, el partido no entra: nunca se inventa un `club_key`.
-* Los partidos agregados no traen técnico ni árbitro: el constructor no los exige, y se avisa.
-Sin carpeta ``sofascore/`` las fuentes salen tal cual.
+Un partido de SofaScore entra solo si nada lo contradice y está completo; si no, no entra y se avisa (nunca rompe el modo estricto ni tumba el build):
+
+* DeChalaca manda: no entra si ya existe con el mismo local y visitante a ±1 día (hora de Lima), con la localía invertida a ±1 día, con el mismo cruce y sin fecha en DeChalaca,
+  o si `competiciones_partidos.csv` lo excluye. Si el marcador del que ya existe difiere, se avisa.
+* La `fase` sale de ``sofascore_fases.csv`` (``liga,season,tournament_name,round_name,fase``; `round_name` vacío vale para cualquier ronda) y un único grupo de esa fase de la
+  estructura debe tener a los dos clubes, y la pareja no debe tener ya todos sus partidos en ese grupo.
+* El club sale del id de equipo (``sofascore_team_ids.csv`` y, si no está, ``competiciones_escudos.csv``): nunca se inventa un `club_key`.
+* Completo: plantilla con jugadores en los dos lados y goles de los incidentes que suman el marcador de cada lado (un 0-0 no necesita incidentes), y los minutos de entrada y
+  salida conocidos. Si falta algo queda «esperando detalles» hasta la próxima corrida de ``sofascore_results``.
+* Un archivo dañado (línea truncada, columna que falta, id nulo) se salta con un aviso.
+Los partidos agregados no traen técnico ni árbitro: el constructor no los exige, y se avisa. Sin carpeta ``sofascore/`` las fuentes salen tal cual.
 """
 
 from __future__ import annotations
@@ -19,22 +24,29 @@ import json
 from dataclasses import replace
 from datetime import date, timedelta
 from pathlib import Path
-from typing import Iterable
 
 import pandas as pd
 
 from gronestats.scrapers.dechalaca.normalize import canonical_club, fold, person_key
 
 from .competitions_build import REPO_ROOT, Source, _digest, club_aliases, club_key
-from .competitions_schema import LIGAS
-from .competitions_structure import where
+from .competitions_schema import LIGAS, PHASE_NAMES
+from .competitions_structure import load_match_actions, load_structure, where
 
 TEAM_IDS_PATH = REPO_ROOT / "gronestats" / "images" / "sofascore_team_ids.csv"
 FASES_FILE = "sofascore_fases.csv"
 LIMA = timedelta(hours=-5)            # Perú no cambia de hora: UTC-5 todo el año
 FULL_MATCH = 90
-CARD_KINDS = {"yellow": "amarilla", "red": "roja", "yellowRed": "roja"}   # la doble amarilla es la expulsión; la primera amarilla llega como su propia tarjeta
+EVENT_COLUMNS = ("source_match_id", "kickoff_utc", "status", "home_id", "away_id", "home_name", "away_name", "home_score", "away_score", "home_pens", "away_pens",
+                 "round_name", "tournament_name", "venue")
+CARD_KINDS = {"yellow": ("amarilla",), "red": ("roja",), "yellowRed": ("amarilla", "roja")}   # la doble amarilla, como DeChalaca: segunda amarilla y roja al mismo minuto
+RED_CLASSES = ("red", "yellowRed")
 GOAL_CLASSES = ("regular", "penalty", "ownGoal")
+RETRY = "vuelve a correr sofascore_results (con --retry-empty si quedó vacío)"
+
+
+class Waiting(Exception):
+    """El partido todavía no está completo: el mensaje dice qué falta."""
 
 
 def sofascore_dir(data_root: Path, liga: str, season: int) -> Path:
@@ -43,32 +55,54 @@ def sofascore_dir(data_root: Path, liga: str, season: int) -> Path:
 
 # --- lectura ---------------------------------------------------------------
 
-def _last_by_match(path: Path) -> dict[int, dict]:
-    """Una línea por partido de un ``.jsonl``; si el partido se repite (reintentos), manda la última. Sin archivo, ninguna."""
+def _last_by_match(path: Path, warnings: list[str], here: str) -> dict[int, dict]:
+    """Una línea por partido de un ``.jsonl``; si el partido se repite (reintentos), manda la última. Una línea ilegible se salta con aviso. Sin archivo, ninguna."""
     if not path.exists():
         return {}
     out: dict[int, dict] = {}
     with path.open(encoding="utf-8") as handle:
-        for line in handle:
-            if line.strip():
+        for number, line in enumerate(handle, start=1):
+            if not line.strip():
+                continue
+            try:
                 row = json.loads(line)
                 out[int(row["match_id"])] = row
+            except (ValueError, TypeError, KeyError):
+                warnings.append(f"{here}: {path.name}, línea {number} ilegible (¿escritura cortada?): se salta")
     return out
+
+
+def _read_events(path: Path, warnings: list[str], here: str) -> pd.DataFrame | None:
+    """`events.parquet` con las columnas que se usan, o None (con aviso) si no se puede leer o le falta alguna."""
+    try:
+        events = pd.read_parquet(path)
+    except Exception as error:   # un parquet roto no debe tumbar el build: la carpeta se salta
+        warnings.append(f"{here}: no se puede leer {path.name} ({type(error).__name__}): se salta la carpeta sofascore/")
+        return None
+    missing = [c for c in EVENT_COLUMNS if c not in events.columns]
+    if missing:
+        warnings.append(f"{here}: a {path.name} le faltan columnas ({', '.join(missing)}): se salta la carpeta sofascore/")
+        return None
+    nameless = events["source_match_id"].isna()
+    if nameless.any():
+        warnings.append(f"{here}: {int(nameless.sum())} filas de {path.name} sin source_match_id: se saltan")
+    events = events[~nameless & (events["status"].astype("string") == "finished")]
+    return events.drop_duplicates("source_match_id", keep="last")
 
 
 def load_fases(path: Path) -> list[dict[str, str]]:
     if not Path(path).exists():
         return []
     with Path(path).open(encoding="utf-8-sig", newline="") as handle:
-        return [{k: (v or "").strip() for k, v in row.items()} for row in csv.DictReader(handle)]
+        return [{k: (v or "").strip() for k, v in row.items() if k} for row in csv.DictReader(handle)]
 
 
 def fase_of(fases: list[dict[str, str]], liga: str, season: int, tournament: object, round_name: object) -> str | None:
     """La fase de DeChalaca de un torneo y ronda de SofaScore: la fila con ese `round_name` manda sobre la que lo deja vacío."""
-    tournament, round_name = str(tournament or "").strip(), str(round_name or "").strip()
-    mine = [r for r in fases if r["liga"] == liga and r["season"] == str(season) and r["tournament_name"] == tournament]
-    exact = [r for r in mine if r["round_name"] == round_name]
-    any_round = [r for r in mine if not r["round_name"]]
+    tournament, round_name = _text(tournament), _text(round_name)
+    mine = [r for r in fases if r.get("liga") == liga and r.get("season") == str(season) and r.get("tournament_name") == tournament]
+    exact = [r for r in mine if r.get("round_name") == round_name]
+    any_round = [r for r in mine if not r.get("round_name")]
     hit = (exact or any_round or [None])[0]
     return hit["fase"] if hit else None
 
@@ -83,7 +117,7 @@ def load_team_clubs(team_ids_path: Path, crests_path: Path) -> dict[int, list[tu
         with Path(path).open(encoding="utf-8-sig", newline="") as handle:
             for row in csv.DictReader(handle):
                 key, raw, name = (row.get("club_key") or "").strip(), (row.get("team_id") or "").strip(), (row.get("club") or "").strip()
-                if key and raw and name:
+                if key and raw.isdigit() and name:
                     found.setdefault(int(raw), []).append((key, name, (row.get(liga_column) or "").strip() if liga_column else ""))
         for team_id, rows in found.items():
             clubs.setdefault(team_id, rows)
@@ -92,55 +126,97 @@ def load_team_clubs(team_ids_path: Path, crests_path: Path) -> dict[int, list[tu
 
 # --- conversión -------------------------------------------------------------
 
-def lima_date(kickoff: object) -> date | None:
-    if kickoff is None or pd.isna(kickoff) or not str(kickoff).strip():
+def _text(value: object) -> str:
+    return "" if value is None or (not isinstance(value, str) and pd.isna(value)) else str(value).strip()
+
+
+def _int(value: object) -> int | None:
+    if value is None or isinstance(value, bool) or (not isinstance(value, str) and pd.isna(value)):
         return None
-    stamp = pd.Timestamp(str(kickoff))
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    return int(number) if number.is_integer() else None
+
+
+def lima_date(kickoff: object) -> date | None:
+    if not _text(kickoff):
+        return None
+    try:
+        stamp = pd.Timestamp(_text(kickoff))
+    except ValueError:
+        return None
     stamp = stamp.tz_localize("UTC") if stamp.tzinfo is None else stamp.tz_convert("UTC")
     return (stamp + LIMA).date()
 
 
+def score_problem(home: object, away: object, home_pens: object, away_pens: object) -> str | None:
+    """Qué tiene de inválido el marcador (goles nulos o negativos; una tanda con un solo lado, negativa o empatada), o None.
+
+    Con ida y vuelta, un partido con tanda no tiene por qué terminar empatado (cuenta el global): eso no se exige."""
+    goals = (_int(home), _int(away))
+    if None in goals or min(goals) < 0:
+        return f"goles {_text(home) or '?'}-{_text(away) or '?'}"
+    pens = (_int(home_pens), _int(away_pens))
+    if pens == (None, None):
+        return None
+    if None in pens or min(pens) < 0 or pens[0] == pens[1]:
+        return f"penales {_text(home_pens) or '?'}-{_text(away_pens) or '?'}"
+    return None
+
+
 def _minute(incident: dict) -> float:
-    """Minuto con el añadido sumado (90+3 -> 93), como lo escribe DeChalaca; ``-5`` es «minuto desconocido» en SofaScore."""
-    minute = incident.get("minute")
+    """Minuto con el añadido sumado (90+3 -> 93), como lo escribe DeChalaca; ``-5`` (o nada) es «minuto desconocido» en SofaScore y queda NaN."""
+    minute = _int(incident.get("minute"))
     if minute is None or minute < 0:
         return float("nan")
-    return float(minute + (incident.get("added_time") or 0))
+    return float(minute + (_int(incident.get("added_time")) or 0))
 
 
-def _entries_and_exits(incidents: list[dict]) -> tuple[dict[int, float], dict[int, float]]:
-    """Minuto de entrada y de salida por jugador: los cambios y, para quien no salió antes, la roja."""
-    entry: dict[int, float] = {}
-    exit_: dict[int, float] = {}
-    for item in incidents:
-        if item.get("type") == "substitution":
-            if item.get("player_in_id") is not None:
-                entry[int(item["player_in_id"])] = _minute(item)
-            if item.get("player_out_id") is not None:
-                exit_[int(item["player_out_id"])] = _minute(item)
-    for item in incidents:
-        if item.get("type") == "card" and item.get("class") in ("red", "yellowRed") and item.get("player_id") is not None:
-            exit_.setdefault(int(item["player_id"]), _minute(item))
-    return entry, exit_
+def _players(lineups: dict, side: str) -> list[dict]:
+    team = lineups.get(side)
+    players = team.get("players") if isinstance(team, dict) else None
+    return [p for p in players if isinstance(p, dict) and _int(p.get("player_id")) is not None] if isinstance(players, list) else []
 
 
 def _lineup_rows(uid: str, sides: dict[str, str], lineups: dict, incidents: list[dict] | None) -> list[dict]:
-    """Toda la plantilla, titulares y suplentes (como DeChalaca). Con incidentes, los minutos de entrada y salida salen de los cambios y las rojas; sin ellos, de
-    `minutes_played` (un titular con menos de 90 salió en ese minuto; un suplente con minutos entró a los 90 menos esos minutos). `minutes` lo calcula el constructor (`_minutes`)."""
-    entry, exit_ = _entries_and_exits(incidents) if incidents is not None else ({}, {})
+    """Toda la plantilla, titulares y suplentes (como DeChalaca). Los minutos de entrada y salida salen de los cambios y de la roja; lo que los incidentes no dicen (no hay
+    incidentes, o el cambio o la roja traen minuto desconocido) sale de `minutes_played`: un titular con menos de 90 salió en ese minuto y un suplente con minutos entró a los 90
+    menos esos minutos. Si ni así se sabe cuándo entró quien entró, el partido queda esperando. `minutes` lo calcula el constructor (`_minutes`)."""
+    entry: dict[int, float] = {}
+    exit_: dict[int, float] = {}
+    entered: set[int] = set()
+    for item in incidents or []:
+        if item.get("type") == "substitution":
+            player_in, player_out = _int(item.get("player_in_id")), _int(item.get("player_out_id"))
+            if player_in is not None:
+                entered.add(player_in)
+                entry[player_in] = _minute(item)
+            if player_out is not None:
+                exit_[player_out] = _minute(item)
+    for item in incidents or []:
+        player = _int(item.get("player_id"))
+        if item.get("type") == "card" and item.get("class") in RED_CLASSES and player is not None and pd.isna(exit_.get(player, float("nan"))):
+            exit_[player] = _minute(item)   # quien ya salió en un cambio vio la roja en el banquillo: manda el cambio
     rows = []
     for side, club in sides.items():
-        for player in (lineups.get(side) or {}).get("players") or []:
-            pid, starter, played = player.get("player_id"), not bool(player.get("substitute")), player.get("minutes_played")
-            if incidents is not None:
-                minute_in, minute_out = (float("nan") if starter else entry.get(pid, float("nan"))), exit_.get(pid, float("nan"))
-            elif starter:
-                minute_in, minute_out = float("nan"), (float(played) if played is not None and played < FULL_MATCH else float("nan"))
-            else:
-                minute_in, minute_out = (float(max(FULL_MATCH - played, 0)) if played else float("nan")), float("nan")
+        for player in _players(lineups, side):
+            pid, starter, played = _int(player.get("player_id")), not bool(player.get("substitute")), _int(player.get("minutes_played"))
+            minute_out = exit_.get(pid, float("nan"))
+            if pd.isna(minute_out) and starter and played is not None and played < FULL_MATCH and (incidents is None or pid in exit_):
+                minute_out = float(played)
+            minute_in = float("nan")
+            if not starter:
+                minute_in = entry.get(pid, float("nan"))
+                if pd.isna(minute_in) and played:
+                    minute_in = float(max(FULL_MATCH - played, 0))
+                if pd.isna(minute_in) and pid in entered:
+                    raise Waiting(f"{player.get('name') or pid} entró en un cambio de minuto desconocido y no tiene minutes_played")
             name = player.get("name") or player.get("short_name")
+            shirt = _int(player.get("shirt"))
             rows.append({
-                "match_uid": uid, "match_id": uid, "equipo": club, "jugador": name, "dorsal": float(player["shirt"]) if player.get("shirt") is not None else float("nan"),
+                "match_uid": uid, "match_id": uid, "equipo": club, "jugador": name, "dorsal": float(shirt) if shirt is not None else float("nan"),
                 "posicion": player.get("position"), "es_titular": starter, "min_entra": minute_in, "min_sale": minute_out, "nota": float("nan"),
                 "player_key": person_key(name) if name else None, "jugador_display": name,
             })
@@ -148,19 +224,21 @@ def _lineup_rows(uid: str, sides: dict[str, str], lineups: dict, incidents: list
 
 
 def _incident_rows(uid: str, home: str, away: str, incidents: list[dict], names: dict[int, str]) -> tuple[list[dict], list[dict]]:
-    """Goles y tarjetas con las columnas de DeChalaca. En un autogol `is_home` es el lado al que se acredita y el goleador es del rival; una tarjeta sin jugador es
-    del cuerpo técnico y no se guarda (DeChalaca solo registra las de jugadores)."""
+    """Goles y tarjetas con las columnas de DeChalaca. En un autogol `is_home` es el lado al que se acredita y el goleador es del rival (medido con Liga 1 2024); una tarjeta
+    sin jugador es del cuerpo técnico y no se guarda (DeChalaca solo registra las de jugadores)."""
     goals, cards = [], []
     for item in incidents:
-        name = names.get(item.get("player_id")) or item.get("player_name")
-        credited, rival = (home, away) if item.get("is_home") else (away, home)
+        if not isinstance(item, dict) or item.get("is_home") not in (True, False):
+            continue
+        pid = _int(item.get("player_id"))
+        name = names.get(pid) or item.get("player_name")
+        credited, rival = (home, away) if item["is_home"] else (away, home)
+        common = {"match_uid": uid, "match_id": uid, "jugador": name, "minuto": _minute(item), "player_key": person_key(name) if name else None, "jugador_display": name}
         if item.get("type") == "goal" and item.get("class") in GOAL_CLASSES:
             own = item.get("class") == "ownGoal"
-            goals.append({"match_uid": uid, "match_id": uid, "equipo": credited, "jugador": name, "minuto": _minute(item), "es_autogol": own,
-                          "equipo_jugador": rival if own else credited, "player_key": person_key(name) if name else None, "jugador_display": name})
-        elif item.get("type") == "card" and item.get("class") in CARD_KINDS and item.get("player_id") is not None:
-            cards.append({"match_uid": uid, "match_id": uid, "equipo": credited, "jugador": name, "tipo": CARD_KINDS[item["class"]], "minuto": _minute(item),
-                          "player_key": person_key(name) if name else None, "jugador_display": name})
+            goals.append({**common, "equipo": credited, "es_autogol": own, "equipo_jugador": rival if own else credited})
+        elif item.get("type") == "card" and item.get("class") in CARD_KINDS and pid is not None:
+            cards.extend({**common, "equipo": credited, "tipo": kind} for kind in CARD_KINDS[item["class"]])
     return goals, cards
 
 
@@ -173,30 +251,56 @@ def _append(frame: pd.DataFrame, rows: list[dict]) -> pd.DataFrame:
 
 # --- agregado ---------------------------------------------------------------
 
-def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: Path) -> tuple[list[Source], list[str], dict[str, str]]:
-    """Las fuentes con los partidos terminados de SofaScore que DeChalaca no trae; los avisos; y el hash de cada archivo leído (para `inputs`).
+def _orphan_folders(data_root: Path, sources: list[Source]) -> list[str]:
+    """Avisos de las carpetas ``sofascore/`` de temporadas sin `curated` de DeChalaca cargado (no hay dónde agregar sus partidos)."""
+    loaded = {(s.liga, s.season) for s in sources}
+    notes = []
+    for liga, folder in LIGAS.items():
+        for events in sorted((Path(data_root) / folder).glob("*/sofascore/events.parquet")):
+            season = events.parent.parent.name
+            if season.isdigit() and (liga, int(season)) not in loaded:
+                notes.append(f"{where(liga, season)}: hay carpeta sofascore/ pero sin datos de DeChalaca cargados para esa temporada: no se usa")
+    return notes
 
-    Solo actúa sobre las temporadas con carpeta ``sofascore/``; sin ninguna, devuelve las mismas fuentes, sin avisos ni archivos."""
+
+def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: Path) -> tuple[list[Source], list[str], dict[str, str]]:
+    """Las fuentes con los partidos terminados y completos de SofaScore que DeChalaca no trae; los avisos; y el hash de cada archivo leído (para `inputs`).
+
+    `sources` son las fuentes ya con las acciones de `competiciones_partidos.csv` aplicadas; lo excluido ahí se vuelve a leer del CSV para no reintroducirlo. Solo actúa sobre
+    las temporadas con carpeta ``sofascore/``; sin ninguna, devuelve las mismas fuentes, sin avisos ni archivos. Nunca modifica las fuentes que recibe."""
+    warnings = _orphan_folders(data_root, sources)
     folders = {(s.liga, s.season): sofascore_dir(data_root, s.liga, s.season) for s in sources}
     folders = {k: v for k, v in folders.items() if (v / "events.parquet").exists()}
     if not folders:
-        return sources, [], {}
+        return sources, warnings, {}
     support_dir = Path(support_dir)
+    alias_path = support_dir / "dechalaca_alias_clubes.csv"
     fases = load_fases(support_dir / FASES_FILE)
     teams = load_team_clubs(TEAM_IDS_PATH, support_dir / "competiciones_escudos.csv")
-    aliases = club_aliases(support_dir / "dechalaca_alias_clubes.csv")
+    aliases = club_aliases(alias_path)
+    groups = load_structure(support_dir / "competiciones_estructura.csv", alias_path).groups
+    actions, _ = load_match_actions(support_dir / "competiciones_partidos.csv")   # sus errores ya los informa el constructor
     inputs = {FASES_FILE: _digest(support_dir / FASES_FILE)} if (support_dir / FASES_FILE).exists() else {}
-    warnings: list[str] = []
 
-    # lo que ya trae DeChalaca, en cualquier liga o temporada cargada (un partido movido de liga sigue siendo el mismo): (local, visitante) -> [(fecha, liga, temporada, marcador)]
-    present: dict[tuple[str, str], list[tuple[date, str, int, tuple]]] = {}
+    def keys_of(liga: str, home: object, away: object) -> tuple[str, str]:
+        alias = aliases.get(liga, {})
+        return club_key(canonical_club(home, alias)), club_key(canonical_club(away, alias))
+
+    # Lo que ya existe, en cualquier liga o temporada cargada (un partido movido de liga sigue siendo el mismo): (local, visitante) -> [(fecha, liga, temporada, fase, marcador)].
+    present: dict[tuple[str, str], list[tuple[date | None, str, int, str, tuple]]] = {}
     for source in sources:
-        alias = aliases.get(source.liga, {})
         for row in source.matches.itertuples():
-            if pd.isna(row.fecha_iso) or not str(row.fecha_iso).strip():
+            day = date.fromisoformat(str(row.fecha_iso)) if _text(row.fecha_iso) else None
+            present.setdefault(keys_of(source.liga, row.local, row.visitante), []).append((day, source.liga, source.season, _text(row.fase), (row.goles_local, row.goles_visitante)))
+    excluded: dict[tuple[str, str], list[tuple[date, str, int]]] = {}   # la clave de `excluir` es `fecha|local|visitante` plegados, que el alias de la liga resuelve igual
+    for action in actions:
+        day, _, rest = action.match_key.partition("|")
+        home, _, away = rest.partition("|")
+        if action.action == "excluir" and day and home and away:
+            try:
+                excluded.setdefault(keys_of(action.liga, home, away), []).append((date.fromisoformat(day), action.liga, action.season))
+            except ValueError:
                 continue
-            pair = (club_key(canonical_club(row.local, alias)), club_key(canonical_club(row.visitante, alias)))
-            present.setdefault(pair, []).append((date.fromisoformat(str(row.fecha_iso)), source.liga, source.season, (row.goles_local, row.goles_visitante)))
 
     out: list[Source] = []
     for source in sources:
@@ -209,14 +313,18 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
         for name in ("events.parquet", "incidents.jsonl", "lineups.jsonl"):
             if (folder / name).exists():
                 inputs[f"{LIGAS[source.liga]}/{source.season}/sofascore/{name}"] = _digest(folder / name)
-        events = pd.read_parquet(folder / "events.parquet")
-        events = events[events["status"].astype("string") == "finished"].drop_duplicates("source_match_id", keep="last")
-        incidents_by_match, lineups_by_match = _last_by_match(folder / "incidents.jsonl"), _last_by_match(folder / "lineups.jsonl")
+        events = _read_events(folder / "events.parquet", warnings, here)
+        if events is None:
+            out.append(source)
+            continue
+        incidents_by_match = _last_by_match(folder / "incidents.jsonl", warnings, here)
+        lineups_by_match = _last_by_match(folder / "lineups.jsonl", warnings, here)
+        mine_groups = [g for g in groups if (g.liga, g.season) == (source.liga, source.season)]
         match_rows, goal_rows, lineup_rows, card_rows = [], [], [], []
 
-        def club_of(team_id: object, shown: object) -> tuple[str, str] | None:
+        def club_of(team_id: object) -> tuple[str, str] | None:
             """(club_key, nombre del club) de un id de SofaScore, o None si no se conoce o si el nombre no lleva al mismo `club_key` con los alias de la liga."""
-            rows = teams.get(int(team_id)) if not pd.isna(team_id) else None
+            rows = teams.get(_int(team_id)) if _int(team_id) is not None else None
             if not rows:
                 return None
             key, name, _ = next((r for r in rows if r[2] == source.liga), rows[0])
@@ -224,50 +332,82 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
 
         for event in events.itertuples():
             sid = int(event.source_match_id)
-            label = f"SofaScore {sid} ({event.home_name} – {event.away_name})"
-            home, away = club_of(event.home_id, event.home_name), club_of(event.away_id, event.away_name)
+            day = lima_date(event.kickoff_utc)
+            label = f"SofaScore {sid} {_text(event.home_name)} – {_text(event.away_name)} ({day or 'sin fecha'})"
+            home, away = club_of(event.home_id), club_of(event.away_id)
             if home is None or away is None:
-                missing = [f"{shown} (id {tid})" for shown, tid, club in ((event.home_name, event.home_id, home), (event.away_name, event.away_id, away)) if club is None]
+                missing = [f"{_text(shown)} (id {_text(tid)})" for shown, tid, club in ((event.home_name, event.home_id, home), (event.away_name, event.away_id, away)) if club is None]
                 warnings.append(f"{here}: {label} no se agrega: equipo sin club conocido en sofascore_team_ids.csv ni en competiciones_escudos.csv: {', '.join(missing)}")
                 continue
-            day = lima_date(event.kickoff_utc)
-            score = (event.home_score, event.away_score)
-            seen = next((p for p in present.get((home[0], away[0]), []) if day is not None and abs((p[0] - day).days) <= 1), None)
-            if seen is not None:
-                if not any(pd.isna(v) for v in (*seen[3], *score)) and tuple(int(v) for v in seen[3]) != tuple(int(v) for v in score):
-                    warnings.append(f"{where(seen[1], seen[2])}: {label}, {day}: el marcador difiere ({int(seen[3][0])}-{int(seen[3][1])} en DeChalaca, "
-                                    f"{int(score[0])}-{int(score[1])} en SofaScore); manda DeChalaca")
+            if day is None:
+                warnings.append(f"{here}: {label} no se agrega: terminado sin fecha (kickoff_utc vacío o ilegible)")
+                continue
+            invalid = score_problem(event.home_score, event.away_score, event.home_pens, event.away_pens)
+            if invalid:
+                warnings.append(f"{here}: {label} no se agrega: marcador inválido en events.parquet ({invalid})")
+                continue
+            score = (int(event.home_score), int(event.away_score))
+            near = lambda found: [p for p in found if p[0] is not None and abs((p[0] - day).days) <= 1]   # noqa: E731
+            same, flipped = near(present.get((home[0], away[0]), [])), near(present.get((away[0], home[0]), []))
+            undated = [p for p in present.get((home[0], away[0]), []) if p[0] is None and (p[1], p[2]) == (source.liga, source.season)]
+            if same:
+                seen = same[0]
+                if not any(pd.isna(v) for v in seen[4]) and tuple(int(v) for v in seen[4]) != score:
+                    warnings.append(f"{where(seen[1], seen[2])}: {label}: el marcador difiere ({int(seen[4][0])}-{int(seen[4][1])} en DeChalaca, "
+                                    f"{score[0]}-{score[1]} en SofaScore); manda DeChalaca")
+                continue
+            if any(abs((d - day).days) <= 1 for d, _, _ in excluded.get((home[0], away[0]), [])):
+                warnings.append(f"{here}: {label} no se agrega: competiciones_partidos.csv lo tiene excluido")
+                continue
+            if flipped:
+                warnings.append(f"{where(flipped[0][1], flipped[0][2])}: {label} no se agrega: DeChalaca tiene ese partido con la localía invertida ({flipped[0][0]})")
+                continue
+            if undated:
+                warnings.append(f"{here}: {label} no se agrega: coincide por cruce con un partido sin fecha de DeChalaca (fecharlo en competiciones_partidos.csv)")
                 continue
             fase = fase_of(fases, source.liga, source.season, event.tournament_name, event.round_name)
             if fase is None:
-                warnings.append(f"{here}: {label} no se agrega: la pareja «{event.tournament_name}», «{event.round_name}» no tiene fase en {FASES_FILE}")
+                warnings.append(f"{here}: {label} no se agrega: la pareja «{_text(event.tournament_name)}», «{_text(event.round_name)}» no tiene fase en {FASES_FILE}")
                 continue
-            if day is None or any(pd.isna(v) for v in score):
-                warnings.append(f"{here}: {label} no se agrega: terminado sin fecha o sin marcador")
+            phase = PHASE_NAMES.get(fase, fase)
+            candidates = [g for g in mine_groups if g.phase == fase and {home[0], away[0]} <= g.club_keys]
+            if len(candidates) != 1:
+                why = "ningún grupo de la fase tiene a los dos clubes" if not candidates else f"cabe en varios grupos ({', '.join(g.name for g in candidates)})"
+                warnings.append(f"{here}: {label} ({home[1]} – {away[1]}, {phase}) no se agrega: {why}; declararlo en competiciones_estructura.csv")
+                continue
+            group = candidates[0]
+            played = [p for pair in ((home[0], away[0]), (away[0], home[0])) if group.legs == 1 or pair == (home[0], away[0])
+                      for p in present.get(pair, []) if (p[1], p[2], p[3]) == (source.liga, source.season, fase)]
+            if played:
+                warnings.append(f"{here}: {label} no se agrega: la pareja ya tiene su partido en «{group.name}» ({played[0][0] or 'sin fecha'}) y el formato no admite otro")
                 continue
             uid = f"sofascore-{sid}"
+            lineups, incidents = lineups_by_match.get(sid), incidents_by_match.get(sid)
+            try:
+                if lineups is None or not _players(lineups, "home") or not _players(lineups, "away"):
+                    raise Waiting("faltan las alineaciones de los dos lados")
+                if incidents is None and score != (0, 0):
+                    raise Waiting("faltan los incidentes (goles y tarjetas)")
+                items = [i for i in (incidents or {}).get("incidents") or [] if isinstance(i, dict)]
+                names = {_int(p.get("player_id")): p.get("name") or p.get("short_name") for side in ("home", "away") for p in _players(lineups, side)}
+                goals, cards = _incident_rows(uid, home[1], away[1], items, names)
+                by_club = (sum(g["equipo"] == home[1] for g in goals), sum(g["equipo"] == away[1] for g in goals))
+                if by_club != score:
+                    raise Waiting(f"los goles de los incidentes ({by_club[0]}-{by_club[1]}) no suman el marcador ({score[0]}-{score[1]})")
+                rows = _lineup_rows(uid, {"home": home[1], "away": away[1]}, lineups, None if incidents is None else items)
+            except Waiting as reason:
+                warnings.append(f"{here}: {label}: esperando detalles ({reason}); {RETRY}")
+                continue
             match_rows.append({
                 "match_uid": uid, "match_id": uid, "fase": fase, "fecha": day.isoformat(), "fecha_iso": day.isoformat(), "local": home[1], "visitante": away[1],
-                "goles_local": int(score[0]), "goles_visitante": int(score[1]), "arbitro": None, "estadio": None if pd.isna(event.venue) else event.venue,
+                "goles_local": score[0], "goles_visitante": score[1], "arbitro": None, "estadio": _text(event.venue) or None,
                 "url": "", "walkover": False, "dia_semana_ok": None, "match_key": f"{day.isoformat()}|{fold(home[1])}|{fold(away[1])}",
                 "dt_local_key": "", "dt_visitante_key": "",
             })
-            present.setdefault((home[0], away[0]), []).append((day, source.liga, source.season, score))
-            lineups, incidents = lineups_by_match.get(sid), incidents_by_match.get(sid)
-            if lineups is None:
-                warnings.append(f"{here}: {label}, {day}: entra sin alineaciones (lineups.jsonl no lo trae)")
-            else:
-                lineup_rows.extend(_lineup_rows(uid, {"home": home[1], "away": away[1]}, lineups, None if incidents is None else incidents.get("incidents") or []))
-            if incidents is None:
-                warnings.append(f"{here}: {label}, {day}: entra sin incidentes (incidents.jsonl no lo trae): sin goles ni tarjetas")
-                continue
-            names = {p["player_id"]: p.get("name") or p.get("short_name") for side in ("home", "away") for p in ((lineups or {}).get(side) or {}).get("players") or []}
-            goals, cards = _incident_rows(uid, home[1], away[1], incidents.get("incidents") or [], names)
+            present.setdefault((home[0], away[0]), []).append((day, source.liga, source.season, fase, score))
+            lineup_rows.extend(rows)
             goal_rows.extend(goals)
             card_rows.extend(cards)
-            by_club = (sum(g["equipo"] == home[1] for g in goals), sum(g["equipo"] == away[1] for g in goals))
-            if by_club != (int(score[0]), int(score[1])):
-                warnings.append(f"{here}: {label}, {day}: los goles de los incidentes ({by_club[0]}-{by_club[1]}) no suman el marcador ({int(score[0])}-{int(score[1])})")
         if match_rows:
             warnings.append(f"{here}: {len(match_rows)} partidos agregados desde SofaScore (DeChalaca aún no los publica), sin técnico ni árbitro")
         out.append(replace(source, matches=_append(source.matches, match_rows), goals=_append(source.goals, goal_rows),
