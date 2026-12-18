@@ -104,4 +104,20 @@ def audit(matches: pd.DataFrame, goals: pd.DataFrame, lineups: pd.DataFrame, car
         if group["club"].nunique() > 1:
             out.append(_row("error", "tecnico_en_dos_clubes", ", ".join(group["match_uid"]), f"{coach} dirige a {', '.join(sorted(group['club'].unique()))} el {day}"))
 
+    # 7. penales: la tanda de un partido definido así trae ambos lados, distintos y sin negativos; `matches.parquet` deja vacíos los que no lo cumplen y aquí se dice cuáles
+    if {"penales_local", "penales_visitante"} <= set(matches.columns):
+        for m in matches.itertuples():
+            local, visitante = m.penales_local, m.penales_visitante
+            if pd.isna(local) and pd.isna(visitante):
+                continue
+            if pd.isna(local) != pd.isna(visitante):
+                detail = f"solo un equipo tiene penales (local {'' if pd.isna(local) else int(local)}, visitante {'' if pd.isna(visitante) else int(visitante)})"
+            elif local < 0 or visitante < 0:
+                detail = f"penales negativos: {int(local)}-{int(visitante)}"
+            elif local == visitante:
+                detail = f"penales iguales ({int(local)}-{int(visitante)}): una tanda tiene ganador"
+            else:
+                continue
+            out.append(_row("warn", "penales", m.match_uid, f"{detail}; se dejan vacíos en matches.parquet"))
+
     return pd.DataFrame(out, columns=REPORT_COLUMNS)

@@ -124,3 +124,35 @@ def test_el_alias_de_tecnico_une_grafias_de_un_club_y_no_toca_a_otro_club(tmp_pa
     assert matches.loc["a", "dt_local_display"] == "Guido Góngora"
     assert matches.loc["c", "dt_local_key"] == "gongora"   # otro club: no se toca
     assert sorted(pd.read_parquet(curated / "coaches.parquet")["coach_key"]) == ["dt r", "gongora", "gongora guido"]
+
+
+def test_matches_parquet_trae_los_penales_pobladas_si_hay_tanda_y_nulas_si_no_y_en_su_lugar(tmp_path: Path) -> None:
+    staging, curated = tmp_path / "staging", tmp_path / "curated"
+    _write_staging(staging)   # sin las claves de penales: un staging anterior a esta función
+    conpenales = {
+        "match_id": "mannucci-comercio", "fase": "definiciones", "url": "u2", "local": "Mannucci", "visitante": "Comercio", "goles_local": 2, "goles_visitante": 2, "static_goals": [],
+        "meta": {"fecha": "Martes 08/12/2026"}, "goals": [], "lineups": [], "cards": [], "penales_local": 3, "penales_visitante": 1,
+        "tanda": [{"equipo": "Mannucci", "orden": 1, "jugador": "Aparicio, Koichi", "resultado": "Convertido"}],
+    }
+    (staging / "definiciones-mannucci-comercio.json").write_text(json.dumps(conpenales, ensure_ascii=False), encoding="utf-8")
+
+    build_parquets(staging_dir=staging, curated_dir=curated)
+
+    matches = pd.read_parquet(curated / "matches.parquet")
+    columnas = list(matches.columns)
+    assert columnas[columnas.index("goles_visitante") + 1:columnas.index("goles_visitante") + 3] == ["penales_local", "penales_visitante"]
+    assert str(matches["penales_local"].dtype) == "Int64" and str(matches["penales_visitante"].dtype) == "Int64"
+    por_partido = matches.set_index("match_id")
+    assert (por_partido.loc["mannucci-comercio", "penales_local"], por_partido.loc["mannucci-comercio", "penales_visitante"]) == (3, 1)
+    assert pd.isna(por_partido.loc["alianza-lima-b-boys-b", "penales_local"]) and pd.isna(por_partido.loc["alianza-lima-b-boys-b", "penales_visitante"])
+    assert "tanda" not in columnas   # el detalle de los cobros se queda en el staging: el parquet solo lleva los totales
+
+
+def test_matches_parquet_vacio_tambien_trae_las_columnas_de_penales(tmp_path: Path) -> None:
+    staging, curated = tmp_path / "staging", tmp_path / "curated"
+    staging.mkdir()
+
+    build_parquets(staging_dir=staging, curated_dir=curated)
+
+    matches = pd.read_parquet(curated / "matches.parquet")
+    assert len(matches) == 0 and str(matches["penales_local"].dtype) == "Int64" and str(matches["penales_visitante"].dtype) == "Int64"

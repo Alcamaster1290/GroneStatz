@@ -27,6 +27,8 @@ Layout de la tabla (verificado sobre el fixture alianza-lima-b-boys-b):
   - Fila DT: `DT <nombre local> DT <nombre visita>`.
   - Cabecera de cambios: `MIN Entra Sale` (x2), seguida de las filas de cambios.
   - Cabecera de goles: `MIN Anotador Cuerpo Tipo` (x2), seguida de los goles.
+  - Tanda de penales (solo si el partido se definió así): título «Definición de penales», cabecera `ORD Jugador Condición` (x2) y una fila por cobro, local a la
+    izquierda y visitante a la derecha. Las hojas de 2020-2021 la titulan «Penales» y su cabecera dice `Ejecutante`.
 """
 from __future__ import annotations
 
@@ -43,7 +45,7 @@ from .models import Match
 from .normalize import fold
 from .repair import repair_sheet
 
-__all__ = ["extract_sheet_url", "has_row_headers", "has_sheet_table", "parse_ficha_sheet"]
+__all__ = ["extract_sheet_url", "has_row_headers", "has_sheet_table", "parse_ficha_sheet", "penalty_totals"]
 
 _LEGACY_SHEET_KEY_RE = re.compile(r"docs\.google\.com/spreadsheet/pub\?(?:[^#]*?&)?key=([\w-]+)")
 
@@ -156,11 +158,13 @@ def _norm_name(name: str) -> str:
 # ---------------------------------------------------------------------------
 
 def parse_ficha_sheet(sheet_html: str, *, match: Match, row_headers: bool = True) -> dict:
-    """`row_headers=False` si la tabla no trae la columna con el número de fila (ruta `pubhtml/sheet?headers=false`)."""
+    """`row_headers=False` si la tabla no trae la columna con el número de fila (ruta `pubhtml/sheet?headers=false`).
+
+    `penales` es la tanda de un partido definido así (ver `_parse_penalties`) o `None` si la hoja no la trae."""
     soup = BeautifulSoup(sheet_html, "lxml")
     table = soup.find("table")
     if table is None:
-        return {"meta": _empty_meta(), "goals": [], "lineups": [], "cards": [], "notes": []}
+        return {"meta": _empty_meta(), "goals": [], "lineups": [], "cards": [], "penales": None, "notes": []}
 
     # Cada fila lleva un gutter con el número de fila como primera celda; lo
     # descartamos para trabajar con las columnas reales de contenido.
@@ -176,8 +180,10 @@ def parse_ficha_sheet(sheet_html: str, *, match: Match, row_headers: bool = True
     goals = _parse_goals(rows, match)
     notes += _resolve_scorers(goals, lineups, match)
     notes += repair_sheet(goals, lineups, match)
+    penales, penalty_notes = _parse_penalties(rows, match)
+    notes += penalty_notes
 
-    return {"meta": meta, "goals": goals, "lineups": lineups, "cards": cards, "notes": notes}
+    return {"meta": meta, "goals": goals, "lineups": lineups, "cards": cards, "penales": penales, "notes": notes}
 
 
 def _resolve_scorers(goals: list[dict], lineups: list[dict], match: Match) -> list[str]:
@@ -544,3 +550,86 @@ def _parse_goals(rows: list[list[str]], match: Match) -> list[dict]:
         if not row_had_goal:
             break
     return goals
+
+
+# --- penales ----------------------------------------------------------------
+
+_PENALTY_TITLES = {"DEFINICION DE PENALES", "PENALES"}   # las hojas recientes titulan la sección «Definición de penales»; las de 2020-2021, «Penales»
+_KNOWN_CONDITIONS = {"CONVERTIDO", "ATAJADO", "ESTRELLADO", "DESVIADO"}   # las condiciones vistas en las hojas; cualquier otra se conserva pero se avisa
+
+
+def _find_penalties_header(rows: list[list[str]]) -> int | None:
+    """Índice de la cabecera `ORD Jugador Condición` (x2) de la tanda: la fila que sigue al título de la sección. Las hojas antiguas dicen `Ejecutante` en vez de `Jugador`."""
+    for idx, cells in enumerate(rows[:-1]):
+        if cells and _strip_accents(cells[0]) in _PENALTY_TITLES:
+            following = rows[idx + 1]
+            if following and _strip_accents(following[0]) == "ORD":
+                return idx + 1
+    return None
+
+
+def _club_named_by(header: str, match: Match) -> str | None:
+    """El club del partido que nombra el encabezado de equipo de la hoja (`Unión Comercio (4-3-2-1)`), o `None` si no nombra a ninguno.
+
+    Se compara por palabras completas y sin tildes. Si nombra a los dos (un filial: `Alianza Lima` y `Alianza Lima B`) gana el de nombre más largo."""
+    text = f" {fold(header)} "
+    named = [club for club in (match.local, match.visitante) if f" {fold(club)} " in text]
+    return max(named, key=lambda club: len(fold(club))) if named else None
+
+
+def _penalty_blocks(rows: list[list[str]], match: Match) -> tuple[bool, str | None]:
+    """(¿los bloques de la hoja van al revés del partido?, aviso) según la fila de equipos que antecede a la cabecera de jugadores (`FC Carlos Stein (5-trapecio-1) | Unión Comercio (4-3-2-1)`).
+
+    Normalmente el bloque izquierdo es el local, pero no siempre (Comercio-Stein 2021 lista a Stein a la izquierda siendo el visitante). Se asigna por el nombre del equipo del encabezado;
+    si no hay forma de saber cuál encabeza cuál (no hay fila de equipos o sus nombres no son los del partido) se asume izquierdo = local y se avisa."""
+    header = _find_player_header(rows)
+    names = [c for c in rows[header - 1] if c] if header else []
+    if len(names) == 2:
+        left, right = (_club_named_by(name, match) for name in names)
+        if (left, right) == (match.local, match.visitante):
+            return False, None
+        if (left, right) == (match.visitante, match.local):
+            return True, f"tanda de penales: la hoja lista a «{names[0]}» a la izquierda y a «{names[1]}» a la derecha, al revés del partido ({match.local} - {match.visitante}): bloques invertidos; se asignó cada bloque por el nombre de su equipo"
+        why = f"el encabezado dice «{names[0]}» y «{names[1]}»"
+    else:
+        why = "la hoja no trae la fila con los nombres de los equipos"
+    return False, f"tanda de penales: no se pudo saber a qué equipo corresponde cada bloque de la hoja ({why}); se asumió que el bloque de la izquierda es el local ({match.local})"
+
+
+def _parse_penalties(rows: list[list[str]], match: Match) -> tuple[dict | None, list[str]]:
+    """La tanda de penales de la hoja y los avisos de lo que no se reconoció, o `(None, [])` si la hoja no trae la sección (o trae la plantilla vacía).
+
+    Por fila, un bloque izquierdo `[ORD, Jugador, Condición]` y uno derecho. Cada bloque es de un equipo que se decide por el nombre del encabezado de equipos (ver `_penalty_blocks`),
+    nunca por la paridad de ORD: cobra primero quien cobre primero (en Chankas CYC-Alianza Universidad 2023 el local trae los ORD pares y el visitante los impares).
+    Los cobros que no se patearon vienen como `-` y se omiten. Devuelve `{"local": [{"orden": 1, "jugador": "...", "resultado": "Convertido"}, ...], "visitante": [...]}`
+    (local y visitante del partido); el total de cada equipo es el número de `Convertido` (ver `penalty_totals`)."""
+    header = _find_penalties_header(rows)
+    if header is None:
+        return None, []
+
+    tanda: dict[str, list[dict]] = {"izquierdo": [], "derecho": []}
+    notes: list[str] = []
+    for cells in rows[header + 1:]:
+        # la tanda termina en la primera fila sin número de cobro en ninguno de sus dos lados (`Incidencias`, la leyenda de colores, filas vacías); un lado sin patear puede traer `-` en su ORD
+        if len(cells) < 6 or not any(re.fullmatch(r"\d+", cells[i]) for i in (0, 3)):
+            break
+        for block, side in ((cells[0:3], "izquierdo"), (cells[3:6], "derecho")):
+            orden, jugador, resultado = block
+            if not jugador or jugador == "-":
+                continue
+            if _strip_accents(resultado) not in _KNOWN_CONDITIONS:
+                notes.append(f"tanda de penales (bloque {side}): condición «{resultado}» desconocida para {jugador}; no cuenta como convertido")
+            tanda[side].append({"orden": _to_int(orden), "jugador": jugador, "resultado": resultado})
+    if not tanda["izquierdo"] and not tanda["derecho"]:
+        return None, []   # la plantilla de la sección sin ningún cobro no es una tanda de 0-0
+    swapped, blocks_note = _penalty_blocks(rows, match)
+    if blocks_note:
+        notes.insert(0, blocks_note)
+    left, right = (tanda["derecho"], tanda["izquierdo"]) if swapped else (tanda["izquierdo"], tanda["derecho"])
+    return {"local": left, "visitante": right}, notes
+
+
+def penalty_totals(tanda: dict) -> tuple[int, int]:
+    """(penales del local, penales del visitante) de la tanda que devuelve `parse_ficha_sheet`: el número de cobros `Convertido` de cada equipo."""
+    local, visitante = (sum(1 for cobro in tanda[side] if _strip_accents(cobro["resultado"]) == "CONVERTIDO") for side in ("local", "visitante"))
+    return local, visitante

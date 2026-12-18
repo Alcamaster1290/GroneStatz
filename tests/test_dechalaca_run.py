@@ -26,6 +26,7 @@ def test_safe_stem_nunca_vacio() -> None:
 
 from pathlib import Path  # noqa: E402
 
+import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 
 from gronestats.scrapers.dechalaca import run  # noqa: E402
@@ -817,3 +818,108 @@ def test_una_ficha_sin_destino_se_descarta_del_origen(tmp_path) -> None:
 
     assert list(origen.staging_dir.glob("*.json")) == []
     assert not destino.staging_dir.exists() or list(destino.staging_dir.glob("*.json")) == []
+
+
+# --- penales -----------------------------------------------------------------------------------------------------------------------------
+
+def test_el_manifiesto_conserva_los_penales_y_uno_antiguo_o_con_celdas_vacias_se_lee(tmp_path) -> None:
+    from gronestats.scrapers.dechalaca.models import Match
+
+    layout = season_layout(2026, league="Liga 2 Peru", repo_root=tmp_path).dechalaca
+    matches = [Match("a", "definiciones", "u1", "L", "V", 2, 2, penales_local=3, penales_visitante=1), Match("b", "definiciones", "u2", "L", "V", 1, 0),
+               Match("c", "definiciones", "u3", "L", "V", 1, 1, penales_local=4)]   # un titular con un solo lado: se conserva tal cual, la validación lo avisa
+
+    manifest = run.write_manifest(matches, layout)
+
+    assert manifest.read_text(encoding="utf-8").splitlines()[0].endswith(",walkover,penales_local,penales_visitante")
+    leidos = run.load_manifest(layout)
+    assert [(m.penales_local, m.penales_visitante) for m in leidos] == [(3, 1), (None, None), (4, None)]   # las celdas vacías llegan como NaN y no se convierten a entero
+    assert all(type(n) is int for m in leidos for n in (m.penales_local, m.penales_visitante) if n is not None)   # JSON no serializa los enteros de numpy
+    assert [m.walkover for m in leidos] == [False, False, False]
+
+    todos_vacios = [Match("d", "definiciones", "u4", "L", "V", 0, 0)]   # la columna entera vacía llega como float NaN
+    run.write_manifest(todos_vacios, layout)
+    assert [(m.penales_local, m.penales_visitante) for m in run.load_manifest(layout)] == [(None, None)]
+
+    antiguo = "match_id,fase,local,visitante,goles_local,goles_visitante,url,walkover" + chr(10) + "e,definiciones,L,V,1,1,u5,False" + chr(10)
+    (layout.raw_dir / "matches_manifest.csv").write_text(antiguo, encoding="utf-8")
+    assert [(m.penales_local, m.penales_visitante) for m in run.load_manifest(layout)] == [(None, None)]
+
+
+def _reparse_con_tanda(tmp_path, *, league: str, season: int, fase: str, slug: str, local: str, visitante: str, goles: tuple[int, int], sheet: str, penales: tuple | None):
+    """Reprocesa sin red un partido cuya hoja en caché es `sheet` y cuyo manifiesto trae `penales` (los del índice); devuelve el layout, con los parquets construidos."""
+    layout = season_layout(season, league=league, repo_root=tmp_path).dechalaca
+    (layout.raw_dir / "fichas").mkdir(parents=True)
+    (layout.raw_dir / "sheets").mkdir(parents=True)
+    stem = f"{fase}-{slug}"
+    (layout.raw_dir / "fichas" / f"{stem}.html").write_text((FIXTURES / "ficha_alianza_boys.html").read_text(encoding="utf-8"), encoding="utf-8")
+    (layout.raw_dir / "sheets" / f"{stem}.html").write_text(sheet, encoding="utf-8")
+    fila = {"match_id": slug, "fase": fase, "local": local, "visitante": visitante, "goles_local": goles[0], "goles_visitante": goles[1], "url": f"https://dechalaca.com/fichas/x/{slug}"}
+    if penales is not None:
+        fila |= {"penales_local": penales[0], "penales_visitante": penales[1]}
+    pd.DataFrame([fila]).to_csv(layout.raw_dir / "matches_manifest.csv", index=False)
+    run.reparse(league, season, repo_root=tmp_path)
+    return layout
+
+
+def _staging(layout) -> dict:
+    import json
+
+    (archivo,) = layout.staging_dir.glob("*.json")
+    return json.loads(archivo.read_text(encoding="utf-8"))
+
+
+def test_reparse_de_un_partido_por_penales_guarda_la_tanda_de_la_hoja_en_el_staging_y_los_totales_en_el_parquet(tmp_path) -> None:
+    sheet = (FIXTURES / "sheet_definiciones_mannucci_comercio_penales.html").read_text(encoding="utf-8")
+
+    layout = _reparse_con_tanda(tmp_path, league="Liga 2 Peru", season=2026, fase="definiciones", slug="mannucci-comercio", local="Mannucci", visitante="Comercio",
+                                goles=(2, 2), sheet=sheet, penales=(3, 1))
+
+    rec = _staging(layout)
+    assert (rec["penales_local"], rec["penales_visitante"]) == (3, 1)
+    assert [(c["orden"], c["equipo"]) for c in rec["tanda"]] == [(1, "Mannucci"), (2, "Comercio"), (3, "Mannucci"), (4, "Comercio"), (5, "Mannucci"), (6, "Comercio"), (7, "Mannucci"), (8, "Comercio")]
+    assert rec["tanda"][0]["jugador"] == "Aparicio, Koichi" and rec["tanda"][3]["resultado"] == "Estrellado"
+    matches = pd.read_parquet(layout.curated_dir / "matches.parquet")
+    assert (matches.loc[0, "goles_local"], matches.loc[0, "goles_visitante"], matches.loc[0, "penales_local"], matches.loc[0, "penales_visitante"]) == (2, 2, 3, 1)
+    assert not (layout.staging_dir / "review_manual.csv").exists() or "penales" not in (layout.staging_dir / "review_manual.csv").read_text(encoding="utf-8")
+
+
+def test_reparse_toma_los_penales_de_la_hoja_aunque_el_indice_traiga_otros_y_deja_el_aviso(tmp_path) -> None:
+    sheet = (FIXTURES / "sheet_definiciones_mannucci_comercio_penales.html").read_text(encoding="utf-8")
+
+    layout = _reparse_con_tanda(tmp_path, league="Liga 2 Peru", season=2026, fase="definiciones", slug="mannucci-comercio", local="Mannucci", visitante="Comercio",
+                                goles=(2, 2), sheet=sheet, penales=(3, 2))
+
+    assert (_staging(layout)["penales_local"], _staging(layout)["penales_visitante"]) == (3, 1)
+    assert "la hoja da 3-1 y el índice 3-2" in (layout.staging_dir / "review_manual.csv").read_text(encoding="utf-8")
+    assert pd.read_parquet(layout.curated_dir / "matches.parquet").loc[0, "penales_visitante"] == 1
+
+
+def test_reparse_sin_tanda_en_la_hoja_usa_los_penales_del_indice_y_sin_ninguno_deja_nulo(tmp_path) -> None:
+    sheet = (FIXTURES / "sheet_alianza_boys.html").read_text(encoding="utf-8")
+    nombres = dict(league="Liga 3 Peru", season=2025, fase="fase-regional", slug="alianza-lima-b-boys-b", local="Alianza Lima B", visitante="Boys B", goles=(3, 0), sheet=sheet)
+
+    con_indice = _reparse_con_tanda(tmp_path / "con", penales=(4, 5), **nombres)
+    sin_nada = _reparse_con_tanda(tmp_path / "sin", penales=None, **nombres)   # un manifiesto de antes de esta función: ni siquiera trae las columnas
+
+    rec = _staging(con_indice)
+    assert (rec["penales_local"], rec["penales_visitante"], rec["tanda"]) == (4, 5, [])
+    assert pd.read_parquet(con_indice.curated_dir / "matches.parquet").loc[0, ["penales_local", "penales_visitante"]].tolist() == [4, 5]
+    rec = _staging(sin_nada)
+    assert (rec["penales_local"], rec["penales_visitante"], rec["tanda"]) == (None, None, [])
+    nulos = pd.read_parquet(sin_nada.curated_dir / "matches.parquet")
+    assert nulos["penales_local"].isna().all() and nulos["penales_visitante"].isna().all()
+
+
+def test_reparse_de_una_hoja_con_los_bloques_invertidos_cuadra_con_el_indice_y_deja_la_tanda_en_cada_club(tmp_path) -> None:
+    """Comercio-Stein 2021: la hoja lista a Stein a la izquierda; el índice dice «0(6) - 0(7)» (Comercio, local). Sin la asignación por nombre salía 7-6 y un aviso que elegía la hoja equivocada."""
+    sheet = (FIXTURES / "sheet_reducido_comercio_stein_penales.html").read_text(encoding="utf-8")
+
+    layout = _reparse_con_tanda(tmp_path, league="Liga 2 Peru", season=2021, fase="reducido", slug="comercio-stein", local="Comercio", visitante="Stein",
+                                goles=(0, 0), sheet=sheet, penales=(6, 7))
+
+    rec = _staging(layout)
+    assert (rec["penales_local"], rec["penales_visitante"]) == (6, 7)
+    assert {c["jugador"] for c in rec["tanda"] if c["equipo"] == "Stein"} >= {"Salas, Víctor", "Brundo, Stefano"}
+    assert not [p for p in rec["parse_notes"] if "la hoja da" in p]
+    assert pd.read_parquet(layout.curated_dir / "matches.parquet").loc[0, ["penales_local", "penales_visitante"]].tolist() == [6, 7]

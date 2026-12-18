@@ -7,8 +7,9 @@ from bs4 import BeautifulSoup
 from .models import Match
 
 # Texto del anchor: "FINAL: Alianza Lima B 3 - Boys B 0". El sitio mezcla guiones: Liga 3 2026 escribe «UDA 0 – Ecosem Pasco 0» (guion largo).
+# Un partido definido por penales los trae entre paréntesis pegados al marcador («Mannucci 2(3) - Comercio 2(1)»): el marcador es el de los goles y los penales (`pl`, `pv`) son los de la tanda.
 _SCORE_RE = re.compile(
-    r"(?P<local>.+?)\s+(?P<gl>\d+)\s*[-–—‐‑−]\s*(?P<visit>.+?)\s+(?P<gv>\d+)\s*$"
+    r"(?P<local>.+?)\s+(?P<gl>\d+)(?:\s*\((?P<pl>\d+)\))?\s*[-–—‐‑−]\s*(?P<visit>.+?)\s+(?P<gv>\d+)(?:\s*\((?P<pv>\d+)\))?\s*$"
 )
 
 
@@ -49,7 +50,10 @@ def _read_match(anchor, *, fase: str, slug: str, href: str, teams: tuple[str, ..
     local, visitante = m.group("local").strip(), m.group("visit").strip()
     if not _is_target(local, visitante, teams):
         return None
-    return Match(match_id=slug, fase=fase, url=href, local=local, visitante=visitante, goles_local=int(m.group("gl")), goles_visitante=int(m.group("gv")), walkover=walkover)
+    # cada lado trae lo que el texto dice: si solo uno trae paréntesis no se inventa el otro (la validación del registro lo avisa)
+    penales_local, penales_visitante = (int(n) if n is not None else None for n in (m.group("pl"), m.group("pv")))
+    return Match(match_id=slug, fase=fase, url=href, local=local, visitante=visitante, goles_local=int(m.group("gl")), goles_visitante=int(m.group("gv")), walkover=walkover,
+                 penales_local=penales_local, penales_visitante=penales_visitante)
 
 
 def parse_index(html: str, *, fase: str, base_url: str, teams: tuple[str, ...] | None = None) -> list[Match]:

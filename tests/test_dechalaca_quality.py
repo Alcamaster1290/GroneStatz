@@ -302,3 +302,41 @@ def test_un_jugador_excluido_desaparece_de_las_alineaciones_y_de_la_tabla_de_jug
     lineups = pd.read_parquet(curated / "lineups.parquet")
     assert "Deza, Patrick" not in set(lineups["jugador"]) and len(lineups) == before - 2
     assert "Deza, Patrick" not in " ".join(pd.read_parquet(curated / "players.parquet")["variantes"])
+
+
+def _penales_de(tmp_path: Path, pares: dict[str, tuple]) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Reporte y `matches.parquet` de un partido por cada `{match_id: (penales_local, penales_visitante)}` (cada uno en su fecha, para que no se tomen por el mismo partido)."""
+    records = [_record(mid, f"Domingo {10 + 7 * i}/08/2025", "Club L", "Club V", 0, 0, penales_local=pl, penales_visitante=pv) for i, (mid, (pl, pv)) in enumerate(pares.items())]
+    _, report, curated = _build(tmp_path, *records)
+    return report, pd.read_parquet(curated / "matches.parquet").set_index("match_id")
+
+
+def test_una_tanda_coherente_no_da_aviso_de_penales(tmp_path: Path) -> None:
+    report, matches = _penales_de(tmp_path, {"a": (3, 1), "b": (4, 5), "c": (None, None)})
+
+    assert "penales" not in _checks(report)
+    assert [(matches.loc[m, "penales_local"], matches.loc[m, "penales_visitante"]) for m in ("a", "b")] == [(3, 1), (4, 5)]
+
+
+def test_los_penales_dudosos_avisan_con_severidad_warn_y_se_dejan_vacios_en_el_parquet(tmp_path: Path) -> None:
+    """Solo un lado con valor, iguales o negativos: el contrato del parquet (ambas con valor o ambas nulas, nunca iguales) se cumple dejándolos vacíos, y el reporte dice cuáles y por qué."""
+    report, matches = _penales_de(tmp_path, {"uno": (4, None), "iguales": (3, 3), "negativo": (-1, 2), "bien": (5, 4)})
+
+    avisos = report[report["check"] == "penales"].set_index("match_uid")
+    assert set(avisos.index) == {"fase-regional-uno", "fase-regional-iguales", "fase-regional-negativo"} and set(avisos["severity"]) == {"warn"}
+    assert "solo" in avisos.loc["fase-regional-uno", "detail"] and "iguales" in avisos.loc["fase-regional-iguales", "detail"] and "negativ" in avisos.loc["fase-regional-negativo", "detail"]
+    for dudoso in ("uno", "iguales", "negativo"):
+        assert pd.isna(matches.loc[dudoso, "penales_local"]) and pd.isna(matches.loc[dudoso, "penales_visitante"]), dudoso
+    assert (matches.loc["bien", "penales_local"], matches.loc["bien", "penales_visitante"]) == (5, 4)
+    assert {c for c in report["check"] if c != "penales"} == set()   # nada más se rompió
+
+
+def test_audit_sin_columnas_de_penales_no_falla() -> None:
+    """Quien llama a `audit` con una tabla de partidos anterior a las columnas de penales (otras pruebas, otros datos) sigue funcionando."""
+    from gronestats.scrapers.dechalaca.quality import audit
+
+    matches = pd.DataFrame([{"match_uid": "f-a", "local": "L", "visitante": "V", "goles_local": 0, "goles_visitante": 0, "fecha": "x", "fecha_iso": "2025-08-03", "dia_semana_ok": True,
+                             "match_key": "k", "dt_local_key": "a", "dt_visitante_key": "b"}])
+    empty = pd.DataFrame(columns=["match_uid", "equipo", "player_key", "jugador", "es_titular", "min_entra", "min_sale", "dorsal", "nota", "tipo"])
+
+    assert "penales" not in set(audit(matches, empty, empty, empty)["check"])

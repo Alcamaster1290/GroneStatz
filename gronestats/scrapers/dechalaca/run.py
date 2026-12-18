@@ -104,9 +104,9 @@ def write_manifest(matches: list[Match], layout) -> Path:
     manifest.parent.mkdir(parents=True, exist_ok=True)
     with manifest.open("w", newline="", encoding="utf-8") as fh:
         w = csv.writer(fh)
-        w.writerow(["match_id", "fase", "local", "visitante", "goles_local", "goles_visitante", "url", "walkover"])
+        w.writerow(["match_id", "fase", "local", "visitante", "goles_local", "goles_visitante", "url", "walkover", "penales_local", "penales_visitante"])
         for m in matches:
-            w.writerow([m.match_id, m.fase, m.local, m.visitante, m.goles_local, m.goles_visitante, m.url, m.walkover])
+            w.writerow([m.match_id, m.fase, m.local, m.visitante, m.goles_local, m.goles_visitante, m.url, m.walkover, m.penales_local, m.penales_visitante])
     return manifest
 
 
@@ -121,9 +121,11 @@ def load_manifest(layout) -> list[Match]:
     """Los partidos de la última descarga, desde `matches_manifest.csv` (para reprocesar sin red)."""
     frame = pd.read_csv(layout.raw_dir / "matches_manifest.csv", encoding="utf-8")
     walkover = frame["walkover"].fillna(False).astype(bool) if "walkover" in frame.columns else pd.Series(False, index=frame.index)   # los manifiestos antiguos no la traen
+    # los penales tampoco; y donde faltan la celda llega como NaN, que `int()` no admite
+    penales = {col: [None if pd.isna(n) else int(n) for n in frame[col]] if col in frame.columns else [None] * len(frame) for col in ("penales_local", "penales_visitante")}
     return [
-        Match(r.match_id, r.fase, r.url, r.local, r.visitante, int(r.goles_local), int(r.goles_visitante), bool(w))
-        for r, w in zip(frame.itertuples(), walkover)
+        Match(r.match_id, r.fase, r.url, r.local, r.visitante, int(r.goles_local), int(r.goles_visitante), bool(w), pl, pv)
+        for r, w, pl, pv in zip(frame.itertuples(), walkover, penales["penales_local"], penales["penales_visitante"])
     ]
 
 

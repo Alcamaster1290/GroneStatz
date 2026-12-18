@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from gronestats.scrapers.dechalaca.models import Match
 from gronestats.scrapers.dechalaca.ficha_sheet import (
     extract_sheet_url,
@@ -608,3 +610,282 @@ def test_hoja_de_otra_competicion_que_tampoco_nombra_a_los_clubes_es_de_otro_par
 
     html = _hoja("Liga2 2026 / Fase Regional / Grupo 1 - Fecha 15 / Ficha Cantolao - Pirata FC - Google Drive", "Academia Deportiva Cantolao Pirata FC")
     assert foreign_sheet_reason(html, match=MATCH, competition=(3, 2025)) == "no nombra a ninguno de los dos clubes"
+
+
+# --- definición de penales -----------------------------------------------------------------------------------------------------------------
+
+MANNUCCI_COMERCIO = FIXTURES / "sheet_definiciones_mannucci_comercio_penales.html"   # copia de la hoja real de la vuelta del Repechaje de Liga 2 2026 (3-1 en penales)
+ALIANZA_CRISTAL = FIXTURES / "sheet_final_alianza_lima_cristal_penales.html"         # copia de la hoja real de la final de Liga 1 2025 (4-5 en penales)
+PARTIDO_MANNUCCI = Match(match_id="mannucci-comercio", fase="definiciones", url="u", local="Mannucci", visitante="Comercio", goles_local=2, goles_visitante=2)
+PARTIDO_FINAL = Match(match_id="alianza-lima-34-cristal-35", fase="definiciones", url="u", local="Alianza Lima", visitante="Cristal", goles_local=3, goles_visitante=3)
+
+
+def _cobro(orden: int, jugador: str, resultado: str) -> dict:
+    return {"orden": orden, "jugador": jugador, "resultado": resultado}
+
+
+def _convertidos(cobros: list[dict]) -> int:
+    return sum(1 for c in cobros if c["resultado"] == "Convertido")
+
+
+def test_la_hoja_de_una_tanda_trae_los_cobros_de_cada_equipo_y_omite_los_guiones() -> None:
+    """Mannucci 3 - 1 Comercio: 4 cobros por lado y las filas 9 y 10 (`-`) son cobros que no se patearon."""
+    penales = parse_ficha_sheet(MANNUCCI_COMERCIO.read_text(encoding="utf-8"), match=PARTIDO_MANNUCCI)["penales"]
+
+    assert penales["local"] == [
+        _cobro(1, "Aparicio, Koichi", "Convertido"), _cobro(3, "Murillo, Miguel Ángel", "Convertido"),
+        _cobro(5, "Malpartida, Mauricio", "Convertido"), _cobro(7, "Acosta, Felipe", "Atajado"),
+    ]
+    assert penales["visitante"] == [
+        _cobro(2, "Guerrero, Gino", "Convertido"), _cobro(4, "Peralta, Juan Martín", "Estrellado"),
+        _cobro(6, "Álvarez, Emiliano", "Atajado"), _cobro(8, "Navea, Javier", "Atajado"),
+    ]
+    assert (_convertidos(penales["local"]), _convertidos(penales["visitante"])) == (3, 1)
+
+
+def test_la_hoja_de_la_final_trae_cinco_cobros_por_lado_con_el_atajado_de_pena() -> None:
+    """Alianza Lima 4 - 5 Cristal: Peña (el primero del local) fue atajado y los diez cobros tienen jugador."""
+    penales = parse_ficha_sheet(ALIANZA_CRISTAL.read_text(encoding="utf-8"), match=PARTIDO_FINAL)["penales"]
+
+    assert [(c["orden"], c["jugador"], c["resultado"]) for c in penales["local"]] == [
+        (1, "Peña, Sergio", "Atajado"), (3, "Castillo, Eryc", "Convertido"), (5, "Trauco, Miguel", "Convertido"),
+        (7, "Lavandeira, Pablo", "Convertido"), (9, "Barcos, Hernán", "Convertido"),
+    ]
+    assert [c["orden"] for c in penales["visitante"]] == [2, 4, 6, 8, 10]
+    assert (_convertidos(penales["local"]), _convertidos(penales["visitante"])) == (4, 5)
+
+
+def test_la_tanda_no_altera_lo_demas_que_lee_la_hoja() -> None:
+    """La sección de penales cuelga después de los goles: los goles y las alineaciones siguen igual (2 goles de cada lado en la hoja de Mannucci)."""
+    data = parse_ficha_sheet(MANNUCCI_COMERCIO.read_text(encoding="utf-8"), match=PARTIDO_MANNUCCI)
+
+    assert [(g["equipo"], g["jugador"], g["minuto"]) for g in data["goals"]] == [
+        ("Mannucci", "Murillo, Johan", 78), ("Comercio", "Álvarez, Emiliano", 31), ("Mannucci", "Caballero, José Eduardo", 96), ("Comercio", "Goluz, Breidy", 39),
+    ]
+    assert len(data["lineups"]) == 40 and data["meta"]["fecha"] == "Martes 08/12/2026"
+
+
+def _sin_numeros_de_fila(sheet_html: str) -> str:
+    """La misma hoja como la sirve la ruta `pubhtml/sheet?headers=false`: sin la columna con el número de fila."""
+    from bs4 import BeautifulSoup
+
+    soup = BeautifulSoup(sheet_html, "lxml")
+    for th in soup.find_all("th"):
+        th.decompose()
+    return str(soup)
+
+
+def test_la_tanda_se_lee_igual_en_una_tabla_sin_columna_de_numeros_de_fila() -> None:
+    from gronestats.scrapers.dechalaca.ficha_sheet import has_row_headers
+
+    for path, partido in ((MANNUCCI_COMERCIO, PARTIDO_MANNUCCI), (ALIANZA_CRISTAL, PARTIDO_FINAL)):
+        html = path.read_text(encoding="utf-8")
+        sin_numeros = _sin_numeros_de_fila(html)
+        assert has_row_headers(sin_numeros) is False
+
+        assert parse_ficha_sheet(sin_numeros, match=partido, row_headers=False)["penales"] == parse_ficha_sheet(html, match=partido)["penales"]
+
+
+def test_una_hoja_sin_la_seccion_de_penales_da_none() -> None:
+    assert parse_ficha_sheet(_sheet(), match=MATCH)["penales"] is None
+    assert parse_ficha_sheet("<html><body>sin tabla</body></html>", match=MATCH)["penales"] is None
+
+
+ENCABEZADO_DE_JUGADORES = ["#", "Jugadores", "1A", "2A", "TR", "Nota", "#", "Jugadores", "1A", "2A", "TR", "Nota"]
+
+
+def _hoja_con_tanda(*filas: list[str], equipos: list[str] | None = ("Alianza Lima B (4-2-3-1)", "Sport Boys B (4-4-2)")) -> str:
+    """Tabla mínima: la fila de equipos con su formación y la cabecera de jugadores (como las hojas reales; `equipos=None` las omite), la tanda y lo que la sigue."""
+    arriba = [list(equipos), ENCABEZADO_DE_JUGADORES] if equipos else []
+    cabecera = [["Definición de penales"], ["ORD", "Jugador", "Condición", "ORD", "Jugador", "Condición"]]
+    cierre = [["Incidencias"], ["51+", "Un jugador fue amonestado en el banco"]]
+    return "<table>" + "".join(_row(["40"] + cells) for cells in (*arriba, *cabecera, *filas, *cierre)) + "</table>"
+
+
+def test_una_seccion_de_penales_sin_ningun_cobro_real_no_es_una_tanda() -> None:
+    """Una plantilla con la sección y solo guiones no cuenta como 0-0: el partido queda sin tanda."""
+    hoja = _hoja_con_tanda(["1", "-", "-", "2", "-", "-"], ["3", "-", "-", "4", "-", "-"])
+
+    assert parse_ficha_sheet(hoja, match=MATCH)["penales"] is None
+
+
+def test_la_tanda_se_corta_en_la_primera_fila_que_no_es_un_cobro_y_conserva_el_resultado_tal_como_viene() -> None:
+    """`Incidencias` y la leyenda que siguen a la tanda no son cobros; una condición poco común (`Poste`) se conserva y no cuenta como convertido."""
+    hoja = _hoja_con_tanda(["1", "Ortiz, Marcos", "Convertido", "2", "Soto, Ana", "Poste"], ["3", "Gómez, Luis", "convertido ", "4", "-", "-"])
+
+    penales = parse_ficha_sheet(hoja, match=MATCH)["penales"]
+
+    assert penales == {
+        "local": [_cobro(1, "Ortiz, Marcos", "Convertido"), _cobro(3, "Gómez, Luis", "convertido")],
+        "visitante": [_cobro(2, "Soto, Ana", "Poste")],
+    }
+
+
+def test_una_condicion_desconocida_se_conserva_avisa_y_no_cuenta_como_convertida() -> None:
+    """Una errata como `Convertdo` no debe restar un penal en silencio: el cobro queda en la lista, el total no lo cuenta y la nota lo señala."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    data = parse_ficha_sheet(_hoja_con_tanda(["1", "Ortiz, Marcos", "Convertido", "2", "Soto, Ana", "Convertdo"]), match=MATCH)
+
+    assert penalty_totals(data["penales"]) == (1, 0)
+    assert data["penales"]["visitante"] == [_cobro(2, "Soto, Ana", "Convertdo")]
+    assert any("Convertdo" in n and "Soto, Ana" in n for n in data["notes"])
+    assert not any("tanda" in n for n in parse_ficha_sheet(_hoja_con_tanda(["1", "Ortiz, Marcos", "Atajado", "2", "Soto, Ana", "Desviado"]), match=MATCH)["notes"])   # las condiciones vistas no avisan
+
+
+def test_el_total_de_la_tanda_cuenta_los_convertidos_sin_importar_mayusculas_ni_acentos() -> None:
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    tanda = {"local": [_cobro(1, "A", "convertido"), _cobro(3, "B", "CONVERTIDO"), _cobro(5, "C", "Atajado")], "visitante": [_cobro(2, "D", "Estrellado")]}
+
+    assert penalty_totals(tanda) == (2, 0)
+
+
+def test_la_tanda_de_las_hojas_de_2020_y_2021_se_asigna_por_bloque_y_no_por_la_paridad_de_orden() -> None:
+    """Comercio-Stein 2021 titula la sección `Penales`, usa `Ejecutante` y el visitante cobra primero: sus ORD son los impares y están a la derecha, pero el bloque izquierdo sigue siendo el local.
+    Filas copiadas de la hoja real (`reducido-comercio-stein`), recortadas a los primeros cobros; `Desviado` viene de la de Cristal-Ayacucho 2020."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    hoja = "<table>" + "".join(_row(["34"] + cells) for cells in (
+        ["Alianza Lima B (4-2-3-1)", "Sport Boys B (4-4-2)"], ENCABEZADO_DE_JUGADORES,
+        ["Penales"], ["ORD", "Ejecutante", "Condición", "ORD", "Ejecutante", "Condición"],
+        ["2", "Salas, Víctor", "Convertido", "1", "Almirón, Sergio", "Convertido"],
+        ["4", "Brundo, Stefano", "Atajado", "3", "Muñoz, Julián", "Convertido"],
+        ["6", "Ramírez, Mario", "Convertido", "5", "Ibargüen, Edis", "Desviado"],
+        ["", "Capitán", "", "La figura", "MIN", "Tarjeta amarilla", "MIN", "Tarjeta roja"],
+    )) + "</table>"
+
+    data = parse_ficha_sheet(hoja, match=MATCH)
+
+    assert [(c["orden"], c["jugador"]) for c in data["penales"]["local"]] == [(2, "Salas, Víctor"), (4, "Brundo, Stefano"), (6, "Ramírez, Mario")]
+    assert [(c["orden"], c["jugador"]) for c in data["penales"]["visitante"]] == [(1, "Almirón, Sergio"), (3, "Muñoz, Julián"), (5, "Ibargüen, Edis")]
+    assert penalty_totals(data["penales"]) == (2, 2)
+    assert data["notes"] == []
+
+
+CHANKAS_ALIANZA_U = FIXTURES / "sheet_reducido_chankas_alianza_universidad_penales.html"        # copia de la hoja real del Reducido 2023 de Liga 2: el local cobra segundo (ORD pares a la izquierda), 3-2
+LLACUABAMBA_SAN_MARTIN = FIXTURES / "sheet_reducido_final_llacuabamba_san_martin_penales.html"   # copia de la hoja real de la final del Reducido 2023: 3-4 y el cobro 10 del visitante sin patear
+
+
+def test_el_bloque_izquierdo_es_el_local_aunque_cobre_segundo_y_sus_orden_sean_pares() -> None:
+    """Chankas CYC (local) - Alianza Universidad: la izquierda trae los ORD 2, 4, 6, 8, 10 y la derecha los 1, 3, 5, 7, 9. La paridad no decide el equipo: lo decide el bloque (3-2, como el índice «3(3) - 1(2)»)."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    partido = Match(match_id="x", fase="reducido", url="u", local="Chankas CYC", visitante="Alianza Universidad", goles_local=3, goles_visitante=1)
+    data = parse_ficha_sheet(CHANKAS_ALIANZA_U.read_text(encoding="utf-8"), match=partido)
+
+    assert [(c["orden"], c["jugador"], c["resultado"]) for c in data["penales"]["local"]] == [
+        (2, "López, Carlos Augusto", "Convertido"), (4, "Vásquez, Yoffré", "Atajado"), (6, "Robles, Ademar", "Convertido"),
+        (8, "Benites, Arly", "Atajado"), (10, "Ramos, Luis Alejandro", "Convertido"),
+    ]
+    assert [(c["orden"], c["jugador"], c["resultado"]) for c in data["penales"]["visitante"]] == [
+        (1, "Vásquez, Omar", "Desviado"), (3, "Sernaqué, Jorginho", "Convertido"), (5, "Pajoy, Lionard", "Convertido"),
+        (7, "Ibargüen, Jhon", "Estrellado"), (9, "Tito, Raúl", "Atajado"),
+    ]
+    assert penalty_totals(data["penales"]) == (3, 2)
+    assert data["notes"] == []   # `Desviado` es una condición conocida: no hay aviso
+
+
+def test_un_cobro_sin_patear_en_un_solo_bloque_no_corta_la_tanda_ni_se_cuenta() -> None:
+    """Llacuabamba 3 - 4 San Martín: el visitante no cobró el 10 (`-`) y el local sí cobró el 9 (`Desviado`, no suma)."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    partido = Match(match_id="x", fase="reducido", url="u", local="Llacuabamba", visitante="San Martín", goles_local=1, goles_visitante=0)
+    penales = parse_ficha_sheet(LLACUABAMBA_SAN_MARTIN.read_text(encoding="utf-8"), match=partido)["penales"]
+
+    assert [c["orden"] for c in penales["local"]] == [1, 3, 5, 7, 9]
+    assert [c["orden"] for c in penales["visitante"]] == [2, 4, 6, 8]
+    assert penales["local"][-1] == _cobro(9, "García, Luis", "Desviado")
+    assert penalty_totals(penales) == (3, 4)
+
+
+def test_un_cobro_sin_patear_en_medio_de_un_bloque_no_corta_la_tanda() -> None:
+    """Los cobros que no se patearon no tienen por qué estar al final de ambos bloques: la fila 3-4 trae el local sin cobro y el visitante con él, y la 5-6 sigue."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    hoja = _hoja_con_tanda(["1", "Ortiz, Marcos", "Convertido", "2", "Soto, Ana", "Convertido"], ["-", "-", "-", "4", "Díaz, Eva", "Atajado"], ["5", "Gómez, Luis", "Convertido", "6", "Paz, Rosa", "Convertido"])
+
+    penales = parse_ficha_sheet(hoja, match=MATCH)["penales"]
+
+    assert [c["orden"] for c in penales["local"]] == [1, 5] and [c["orden"] for c in penales["visitante"]] == [2, 4, 6]
+    assert penalty_totals(penales) == (2, 2)
+
+
+# --- a qué equipo pertenece cada bloque de la tanda ------------------------------------------------------------------------------------------
+
+COMERCIO_STEIN = FIXTURES / "sheet_reducido_comercio_stein_penales.html"                  # copia de la hoja real de Comercio-Stein 2021 (Reducido): los bloques van invertidos respecto al partido
+PARTIDO_COMERCIO_STEIN = Match(match_id="comercio-stein", fase="reducido", url="u", local="Comercio", visitante="Stein", goles_local=0, goles_visitante=0)
+
+
+def test_los_bloques_invertidos_de_la_hoja_se_asignan_por_el_nombre_del_equipo_del_encabezado() -> None:
+    """Comercio-Stein 2021: la fila de equipos dice `FC Carlos Stein` a la izquierda y `Unión Comercio` a la derecha, pero el partido es Comercio (local) - Stein. Stein convirtió 7 y Comercio 6 (el índice dice «0(6) - 0(7)»)."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    data = parse_ficha_sheet(COMERCIO_STEIN.read_text(encoding="utf-8"), match=PARTIDO_COMERCIO_STEIN)
+
+    penales = data["penales"]
+    assert penalty_totals(penales) == (6, 7)
+    assert [c["orden"] for c in penales["local"]] == [1, 3, 5, 7, 9, 11, 13, 15, 17] and penales["local"][0]["jugador"] == "Almirón, Sergio"      # Comercio: el bloque derecho
+    assert [c["orden"] for c in penales["visitante"]] == [2, 4, 6, 8, 10, 12, 14, 16, 18] and penales["visitante"][0]["jugador"] == "Salas, Víctor"   # Stein: el bloque izquierdo
+    nota = [n for n in data["notes"] if "tanda" in n]
+    assert len(nota) == 1 and "invertidos" in nota[0] and "FC Carlos Stein" in nota[0]   # no se corrige en silencio
+
+
+def test_sin_los_nombres_de_equipo_en_la_hoja_la_tanda_cae_a_izquierdo_igual_local_y_lo_anota() -> None:
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    hoja = _hoja_con_tanda(["1", "Ortiz, Marcos", "Convertido", "2", "Soto, Ana", "Atajado"], equipos=None)
+
+    data = parse_ficha_sheet(hoja, match=MATCH)
+
+    assert penalty_totals(data["penales"]) == (1, 0)   # izquierda = local
+    notas = [n for n in data["notes"] if "tanda" in n]
+    assert len(notas) == 1 and "izquierda" in notas[0]
+
+
+def test_un_encabezado_que_no_nombra_a_los_clubes_del_partido_tampoco_decide_y_se_anota() -> None:
+    hoja = _hoja_con_tanda(["1", "Ortiz, Marcos", "Convertido", "2", "Soto, Ana", "Atajado"], equipos=["Otro Club (4-4-2)", "Otro Rival (4-4-2)"])
+
+    notes = parse_ficha_sheet(hoja, match=MATCH)["notes"]
+
+    assert any("tanda" in n and "izquierda" in n for n in notes)
+
+
+def test_el_encabezado_decide_aunque_un_club_lleve_el_nombre_del_otro() -> None:
+    """`Alianza Lima` y `Alianza Lima B` (un filial) se distinguen: gana el nombre más largo que el encabezado contiene."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import penalty_totals
+
+    match = Match(match_id="x", fase="f", url="u", local="Alianza Lima", visitante="Alianza Lima B", goles_local=0, goles_visitante=0)
+    fila = ["1", "Ortiz, Marcos", "Convertido", "2", "Soto, Ana", "Atajado"]
+
+    normal = parse_ficha_sheet(_hoja_con_tanda(fila, equipos=["Alianza Lima (4-2-3-1)", "Alianza Lima B (4-4-2)"]), match=match)
+    invertida = parse_ficha_sheet(_hoja_con_tanda(fila, equipos=["Alianza Lima B (4-4-2)", "Alianza Lima (4-2-3-1)"]), match=match)
+
+    assert penalty_totals(normal["penales"]) == (1, 0) and not [n for n in normal["notes"] if "tanda" in n]
+    assert penalty_totals(invertida["penales"]) == (0, 1) and [c["jugador"] for c in invertida["penales"]["visitante"]] == ["Ortiz, Marcos"]
+
+
+HOJAS_REALES_CON_TANDA = [   # (fixture, local y visitante del índice, penales que dice el índice, ¿bloques invertidos en la hoja?)
+    ("sheet_fase_2_cristal_ayacucho_penales.html", "Cristal", "Ayacucho", (2, 3), False),
+    ("sheet_final_alianza_lima_cristal_penales.html", "Alianza Lima", "Cristal", (4, 5), False),
+    ("sheet_reducido_comercio_stein_penales.html", "Comercio", "Stein", (6, 7), True),
+    ("sheet_reducido_chankas_alianza_universidad_penales.html", "Chankas CYC", "Alianza Universidad", (3, 2), False),
+    ("sheet_reducido_final_llacuabamba_san_martin_penales.html", "Llacuabamba", "San Martín", (3, 4), False),
+    ("sheet_definiciones_comerciantes_vallejo_penales.html", "Comerciantes FC", "Vallejo", (2, 4), False),
+    ("sheet_definiciones_mannucci_comercio_penales.html", "Mannucci", "Comercio", (3, 1), False),
+    ("sheet_final_huancayo_b_nacional_penales.html", "Huancayo B", "Nacional FBC", (4, 2), False),
+]
+
+
+@pytest.mark.parametrize(("archivo", "local", "visitante", "indice", "invertida"), HOJAS_REALES_CON_TANDA, ids=[h[0] for h in HOJAS_REALES_CON_TANDA])
+def test_los_totales_de_cada_hoja_real_coinciden_con_el_indice_y_solo_avisa_la_que_viene_invertida(archivo, local, visitante, indice, invertida) -> None:
+    """Las ocho hojas reales con tanda que hay en la caché: con los bloques asignados por el nombre del equipo, la hoja y el índice dicen lo mismo."""
+    from gronestats.scrapers.dechalaca.ficha_sheet import has_row_headers, penalty_totals
+
+    html = (FIXTURES / archivo).read_text(encoding="utf-8")
+    partido = Match(match_id="x", fase="f", url="u", local=local, visitante=visitante, goles_local=0, goles_visitante=0)
+
+    data = parse_ficha_sheet(html, match=partido, row_headers=has_row_headers(html))
+
+    assert penalty_totals(data["penales"]) == indice
+    assert bool([n for n in data["notes"] if "tanda" in n]) is invertida

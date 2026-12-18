@@ -141,6 +141,48 @@ def test_parse_index_reconoce_cualquier_guion_en_el_marcador() -> None:
     assert [(m.local, m.goles_local, m.visitante, m.goles_visitante) for m in matches] == [("UDA", 0, "Ecosem Pasco", 0), ("A", 1, "B", 2), ("C", 3, "D", 4)]
 
 
+def test_parse_index_lee_el_marcador_de_un_partido_definido_por_penales() -> None:
+    """Liga 2 2026 escribe `Mannucci 2(3) - Comercio 2(1)` (los penales entre paréntesis pegados al marcador) y el lector lo descartaba: la vuelta del Repechaje no entraba."""
+    html = _indice((FASE_L2 + "/mannucci-comercio", "FINAL: Mannucci 2(3) - Comercio 2(1)"), (FASE_L2 + "/a-b", "FINAL: A 1 (4) – B 1 (5)"))
+
+    matches = parse_index(html, fase="definiciones", base_url=FASE_L2)
+
+    assert [(m.match_id, m.local, m.goles_local, m.visitante, m.goles_visitante) for m in matches] == [("mannucci-comercio", "Mannucci", 2, "Comercio", 2), ("a-b", "A", 1, "B", 1)]
+
+
+def test_parse_index_guarda_los_penales_de_la_tanda_y_un_partido_sin_tanda_los_deja_vacios() -> None:
+    html = _indice(
+        (FASE_L2 + "/mannucci-comercio", "FINAL: Mannucci 2(3) - Comercio 2(1)"),
+        (FASE_L2 + "/a-b", "FINAL: A 1 (4) – B 1 (5)"),   # con espacios y guion largo
+        (FASE_L2 + "/c-d", "FINAL: C 2 - D 1"),
+    )
+
+    matches = {m.match_id: m for m in parse_index(html, fase="definiciones", base_url=FASE_L2)}
+
+    assert {k: (m.goles_local, m.goles_visitante, m.penales_local, m.penales_visitante) for k, m in matches.items()} == {
+        "mannucci-comercio": (2, 2, 3, 1), "a-b": (1, 1, 4, 5), "c-d": (2, 1, None, None),
+    }
+
+
+def test_parse_index_no_inventa_el_otro_lado_si_solo_uno_trae_penales() -> None:
+    """Un titular mal escrito (`A 1(4) - B 1`) conserva lo que dice y deja el resto vacío: la validación del registro lo avisa."""
+    html = _indice((FASE_L2 + "/a-b", "FINAL: A 1(4) - B 1"))
+
+    (m,) = parse_index(html, fase="definiciones", base_url=FASE_L2)
+
+    assert (m.goles_local, m.goles_visitante, m.penales_local, m.penales_visitante) == (1, 1, 4, None)
+
+
+def test_parse_other_folders_tambien_lee_los_penales() -> None:
+    from gronestats.scrapers.dechalaca.index_scraper import parse_other_folders
+
+    html = _indice(("https://dechalaca.com/fichas/liga3-2026-fase-regional/a", "FINAL: Pirata 1(5) - Llacuabamba 1(4)"))
+
+    (m,) = parse_other_folders(html, fase="definiciones", base_url=FASE_L2)
+
+    assert (m.penales_local, m.penales_visitante) == (5, 4)
+
+
 def test_parse_other_folders_devuelve_las_fichas_que_el_indice_lista_pero_cuelgan_de_otra_carpeta() -> None:
     """El sitio archiva algunas fichas bajo otra competición (`liga3-2026-fase-regional/...` para un partido de Liga 2) aunque el índice de la fase las lista."""
     from gronestats.scrapers.dechalaca.index_scraper import parse_other_folders

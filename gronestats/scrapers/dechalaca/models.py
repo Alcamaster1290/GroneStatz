@@ -14,6 +14,8 @@ class Match:
     goles_local: int
     goles_visitante: int
     walkover: bool = False  # resuelto de oficio («WALK OVER:» en el índice): el marcador es administrativo y no trae goles
+    penales_local: int | None = None       # goles de la tanda de penales que el índice escribe entre paréntesis («2(3) - 2(1)»); None si el partido no se definió así
+    penales_visitante: int | None = None
 
     @property
     def stem(self) -> str:

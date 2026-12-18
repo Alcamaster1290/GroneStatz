@@ -21,7 +21,7 @@ from .quality import audit
 from .util import match_stem
 
 _MATCH_COLS = ["match_id", "fase", "fecha", "local", "visitante",
-               "goles_local", "goles_visitante", "arbitro", "estadio",
+               "goles_local", "goles_visitante", "penales_local", "penales_visitante", "arbitro", "estadio",
                "dt_local", "dt_visitante", "url", "walkover", "articulo_goles_local", "articulo_goles_visitante"]
 _MATCH_EXTRA = ["match_uid", "fecha_iso", "dia_semana_ok", "match_key",
                 "dt_local_key", "dt_local_display", "dt_visitante_key", "dt_visitante_display"]
@@ -71,6 +71,17 @@ def _enrich_matches(matches: pd.DataFrame, coach_aliases: dict[tuple[str, str], 
     return matches
 
 
+def _without_doubtful_penalties(matches: pd.DataFrame) -> pd.DataFrame:
+    """Deja vacíos los dos penales de un partido cuya tanda no es coherente (solo un lado con valor, iguales o negativos).
+
+    `matches.parquet` garantiza que los penales vienen ambos con valor o ambos vacíos, y que una tanda con valor tiene ganador; lo dudoso se avisa en el reporte (`audit`, comprobación `penales`)."""
+    local, visitante = matches["penales_local"], matches["penales_visitante"]
+    coherente = (local.notna() & visitante.notna() & (local >= 0) & (visitante >= 0) & (local != visitante)).fillna(False).astype(bool)
+    dudoso = (local.notna() | visitante.notna()) & ~coherente
+    matches.loc[dudoso, ["penales_local", "penales_visitante"]] = pd.NA
+    return matches
+
+
 def _coaches(matches: pd.DataFrame) -> pd.DataFrame:
     sides = pd.concat(
         [
@@ -115,6 +126,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
             "match_id": r["match_id"], "fase": r["fase"], "fecha": meta.get("fecha"),
             "local": r["local"], "visitante": r["visitante"],
             "goles_local": r["goles_local"], "goles_visitante": r["goles_visitante"],
+            "penales_local": r.get("penales_local"), "penales_visitante": r.get("penales_visitante"),   # los staging anteriores a la tanda de penales no los traen
             "arbitro": meta.get("arbitro"), "estadio": meta.get("estadio"),
             "dt_local": meta.get("dt_local"), "dt_visitante": meta.get("dt_visitante"),
             "url": r["url"], "walkover": bool(r.get("walkover", False)),
@@ -132,7 +144,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
             cards.append({"match_uid": uid, "match_id": r["match_id"], **{k: c.get(k) for k in ("equipo", "jugador", "tipo", "minuto")}})
 
     df_matches = _enrich_matches(pd.DataFrame(matches, columns=[_UID] + _MATCH_COLS), coach_aliases)
-    for col in ("articulo_goles_local", "articulo_goles_visitante"):   # goles que cuenta el artículo; vacío si no se pudo atribuir
+    for col in ("articulo_goles_local", "articulo_goles_visitante", "penales_local", "penales_visitante"):   # goles que cuenta el artículo (vacío si no se pudo atribuir) y goles de la tanda (vacío sin tanda)
         df_matches[col] = pd.to_numeric(df_matches[col], errors="coerce").astype("Int64")
     df_lineups = pd.DataFrame(lineups, columns=[_UID] + _LINEUP_COLS)
     df_goals = pd.DataFrame(goals, columns=[_UID] + _GOAL_COLS)
@@ -157,6 +169,7 @@ def build_parquets(*, staging_dir: Path, curated_dir: Path, player_aliases_path:
 
     coaches = _coaches(df_matches)
     report = audit(df_matches, df_goals, df_lineups, df_cards, season=season)
+    df_matches = _without_doubtful_penalties(df_matches)   # después de auditar: el reporte dice qué se dejó vacío y por qué
 
     df_matches[[_UID] + _MATCH_COLS + [c for c in _MATCH_EXTRA if c != _UID]].to_parquet(curated_dir / "matches.parquet", index=False)
     df_goals.to_parquet(curated_dir / "goals.parquet", index=False)
