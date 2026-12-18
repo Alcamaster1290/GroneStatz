@@ -1,8 +1,9 @@
 import Link from "next/link";
 import CalendarStatus from "@/components/CalendarStatus";
 import ClubLink from "@/components/competitions/ClubLink";
+import PensMark from "@/components/competitions/PensMark";
 import type { CompMatchRow, Liga } from "@/lib/competitionTypes";
-import { matchHref, NO_DATA } from "@/lib/competitions";
+import { labelWithPens, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
 import { isUnusual, noteForMatch, type MovementsData } from "@/lib/movements";
 
@@ -26,10 +27,11 @@ export default function CompetitionMatchList({ liga, season, rows, phaseNames, g
             <ClubLink liga={liga} season={season} club={row.home} className="flex-1 basis-36 sm:justify-end sm:text-right" />
             <Link
               href={matchHref(liga, season, row.slug)}
-              aria-label={`Ver el partido ${row.home?.name ?? ""} contra ${row.away?.name ?? ""}`}
+              aria-label={labelWithPens(`Ver el partido ${row.home?.name ?? ""} contra ${row.away?.name ?? ""}`, row.home_pens, row.away_pens)}
               className="num shrink-0 rounded border border-line-strong px-2 py-0.5 text-center font-semibold hover:bg-wash"
             >
               {score}
+              <PensMark home={row.home_pens} away={row.away_pens} />
             </Link>
             <ClubLink liga={liga} season={season} club={row.away} className="flex-1 basis-36" />
             <CalendarStatus status={row.calendar_status} note={noteForMatch(movements ?? null, row.slug)} />

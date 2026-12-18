@@ -67,6 +67,9 @@ export interface CompMatchRow {
   away: CompClub | null;
   home_score: number | null;
   away_score: number | null;
+  /** Tanda de penales (local y visita) de un partido de playoff decidido así; ambos con valor o ambos `null`, nunca iguales. Ausentes en las respuestas antiguas: se tratan como `null`. */
+  home_pens?: number | null;
+  away_pens?: number | null;
   walkover: boolean;
   calendar_status?: CalendarStatusValue;
   has_sheet: boolean;
@@ -84,7 +87,9 @@ export interface PendingLeg {
 export interface SeriesAggregate {
   aggregate: { club: CompClub | null; goals: number }[];
   complete: boolean;
+  /** Quien pasa: por goles o, con el global empatado, por la tanda de penales (entonces `definition` lo dice). `null` si no hay quien pase. */
   leader: CompClub | null;
+  /** `null` si pasa por goles; «por penales (3–1)» (primero los penales del que pasa) si decidió la tanda; «definición no registrada en el origen» si la serie está completa, empatada y sin tanda. */
   definition: string | null;
   /** Partidos programados que faltan en los datos; vacío o ausente si no hay (la API los da solo con partidos programados). */
   pending?: PendingLeg[];
@@ -201,6 +206,9 @@ export interface CompMatchDetail {
   source_url: string | null;
   home: { club: CompClub | null; score: number | null; coach: CompCoachRef | null };
   away: { club: CompClub | null; score: number | null; coach: CompCoachRef | null };
+  /** Tanda de penales que decidió el partido (local primero); `null` si no hubo. Ver `matchPens`. */
+  home_pens?: number | null;
+  away_pens?: number | null;
   goals: CompGoal[];
   lineups: { home: CompPlayerLine[]; away: CompPlayerLine[] };
   cards: CompCard[];
@@ -241,6 +249,9 @@ export interface CompClubMatch {
   walkover: boolean;
   calendar_status?: CalendarStatusValue;
   has_sheet: boolean;
+  /** Tanda de penales como el partido (local primero, no como `gf`/`gc`); `null` si no hubo. Ver `clubPens`. */
+  home_pens?: number | null;
+  away_pens?: number | null;
 }
 
 export interface CompSquadRow {

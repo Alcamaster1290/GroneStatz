@@ -6,6 +6,8 @@ import ClubLink from "@/components/competitions/ClubLink";
 import { CardList, GoalList } from "@/components/competitions/GoalList";
 import GapList from "@/components/competitions/GapList";
 import MatchPlayers from "@/components/competitions/MatchPlayers";
+import PensMark from "@/components/competitions/PensMark";
+import { MoveLegend } from "@/components/MatchIcons";
 import MethodNote from "@/components/MethodNote";
 import SeriesCard from "@/components/competitions/SeriesCard";
 import SideSummary from "@/components/competitions/SideSummary";
@@ -13,7 +15,7 @@ import StintsTimeline from "@/components/StintsTimeline";
 import { getJson } from "@/lib/api";
 import type { CompMatchDetail, SeriesGroup } from "@/lib/competitionTypes";
 import { stintsFromLineups } from "@/lib/competitionStints";
-import { competitionHref, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
+import { competitionHref, isLiga, labelWithPens, LIGA_LABEL, matchesHref, matchPens, NO_DATA } from "@/lib/competitions";
 import { assignColors } from "@/lib/duelColors";
 import { formatDate } from "@/lib/format";
 import type { DuelColors } from "@/lib/matchView";
@@ -41,6 +43,7 @@ export default async function CompetitionMatchPage({ params }: Props) {
   const home = match.home.club;
   const away = match.away.club;
   const scored = match.home.score !== null && match.away.score !== null;
+  const pens = matchPens(match);
   const stints = match.has_sheet ? stintsFromLineups(match.lineups.home, match.lineups.away, match.cards, { home: home?.key, away: away?.key }) : null;
   const [homePaint, awayPaint] = assignColors([home?.color, away?.color]);
   const colors: DuelColors = { home: homePaint.color, away: awayPaint.color };
@@ -77,8 +80,9 @@ export default async function CompetitionMatchPage({ params }: Props) {
           <div className="min-w-0 text-right">
             <ClubLink liga={liga} season={season} club={home} size={32} className="text-base sm:justify-end sm:text-right" />
           </div>
-          <p className="num text-3xl font-semibold" aria-label={scored ? `Marcador ${match.home.score} a ${match.away.score}` : "Marcador sin dato"}>
+          <p className="num text-center text-3xl font-semibold" aria-label={labelWithPens(scored ? `Marcador ${match.home.score} a ${match.away.score}` : "Marcador sin dato", pens?.home, pens?.away)}>
             {scored ? `${match.home.score} – ${match.away.score}` : "– –"}
+            <PensMark home={pens?.home} away={pens?.away} className="text-xs" />
           </p>
           <div className="min-w-0">
             <ClubLink liga={liga} season={season} club={away} size={32} className="text-base" />
@@ -153,7 +157,11 @@ export default async function CompetitionMatchPage({ params }: Props) {
                 xMax={lastMinute}
                 colors={colors}
                 playerHref={() => null}
-                intro="▲ entra · ▼ sale · ■ roja. Los minutos salen de las entradas y salidas de la hoja del partido."
+                intro={
+                  <>
+                    <MoveLegend />. Los minutos salen de las entradas y salidas de la hoja del partido.
+                  </>
+                }
               />
             </div>
           </section>

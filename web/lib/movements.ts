@@ -7,6 +7,8 @@ export type CalendarStatusValue = "played" | "awarded" | "annulled" | "postponed
 export type MovementItem = {
   club_id: string; name: string | null; club_key: string | null; team_id: number | null; liga: string; season: number; tipo: MovementType; momento: string;
   fecha: string | null; desde_liga: string; hacia_liga: string; motivo: string; partidos_afectados: string | null;
+  /** Ruta del escudo de la API (`/assets/teams/<id>.<ext>`) y color del club (solo los de Liga 1); `null` si no hay archivo o color. Una respuesta antigua no los trae. */
+  crest?: string | null; color?: string | null;
 };
 
 export const GROUP_KEYS = ["ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos"] as const;
@@ -46,6 +48,13 @@ export const LEGEND: { symbol: string; text: string }[] = [
 
 export function badgeFor(tipo: MovementType): { symbol: string; label: string } {
   return BADGES[tipo];
+}
+
+/** Si el símbolo de un movimiento es una subida (▲), una bajada o una salida del torneo (▼, ✖) o ninguna de las dos (↺: un club repuesto no sube ni baja).
+ * El color solo acompaña: la forma y el texto accesible siguen diciendo lo mismo. Las clases van en los componentes porque Tailwind no escanea `lib/`. */
+export type MovementTone = "up" | "down" | "neutral";
+export function toneForSymbol(symbol: string): MovementTone {
+  return symbol === "▲" ? "up" : symbol === "▼" || symbol === "✖" ? "down" : "neutral";
 }
 
 /** Los grupos que traen movimientos, en el orden en que se muestran. Un grupo que falta en la respuesta o que viene vacío no cuenta (la respuesta puede venir incompleta). */

@@ -1,8 +1,9 @@
 import Link from "next/link";
 import CalendarStatus from "@/components/CalendarStatus";
 import ClubLink from "@/components/competitions/ClubLink";
+import PensMark from "@/components/competitions/PensMark";
 import type { CompClubMatch, Liga } from "@/lib/competitionTypes";
-import { matchHref, NO_DATA } from "@/lib/competitions";
+import { clubPens, labelWithPens, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
 import { isUnusual, noteForMatch, type MovementsData } from "@/lib/movements";
 
@@ -15,27 +16,31 @@ const WORD = { G: "Ganó", E: "Empató", P: "Perdió" } as const;
 export default function ClubMatches({ liga, season, matches, phaseNames, movements }: { liga: Liga; season: number; matches: CompClubMatch[]; phaseNames: Record<string, string>; movements?: MovementsData | null }) {
   return (
     <ul className="divide-y divide-line rounded-lg border border-line bg-surface">
-      {matches.map((match) => (
-        <li key={match.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
-          <span className="num w-24 shrink-0 text-xs text-muted">{formatDate(match.date)}</span>
-          <span className="w-28 shrink-0 text-xs text-muted">{phaseNames[match.phase] ?? match.phase}</span>
-          <span
-            title={match.result ? WORD[match.result] : "Sin resultado"}
-            aria-label={match.result ? WORD[match.result] : "Sin resultado"}
-            className={`w-6 shrink-0 rounded text-center text-xs font-semibold ${match.result ? CHIP[match.result] : "text-muted"}`}
-          >
-            {match.result ?? "—"}
-          </span>
-          <span className="w-14 shrink-0 text-xs text-muted">{match.condition === "local" ? "Local" : "Visita"}</span>
-          <ClubLink liga={liga} season={season} club={match.rival} className="flex-1 basis-40" />
-          <Link href={matchHref(liga, season, match.slug)} aria-label="Ver el partido" className="num shrink-0 rounded border border-line-strong px-2 py-0.5 text-center font-semibold hover:bg-wash">
-            {match.gf === null || match.gc === null ? NO_DATA : `${match.gf} – ${match.gc}`}
-          </Link>
-          <CalendarStatus status={match.calendar_status} note={noteForMatch(movements ?? null, match.slug)} />
-          {/* un aplazado o un anulado ya lo dice CalendarStatus: no necesita además «sin hoja» */}
-          {!match.walkover && !isUnusual(match.calendar_status) && !match.has_sheet ? <span className="text-xs text-muted">sin hoja</span> : null}
-        </li>
-      ))}
+      {matches.map((match) => {
+        const pens = clubPens(match); // el club primero: «(3–1 pen.)» es que ganó la tanda
+        return (
+          <li key={match.slug} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2 text-sm">
+            <span className="num w-24 shrink-0 text-xs text-muted">{formatDate(match.date)}</span>
+            <span className="w-28 shrink-0 text-xs text-muted">{phaseNames[match.phase] ?? match.phase}</span>
+            <span
+              title={match.result ? WORD[match.result] : "Sin resultado"}
+              aria-label={match.result ? WORD[match.result] : "Sin resultado"}
+              className={`w-6 shrink-0 rounded text-center text-xs font-semibold ${match.result ? CHIP[match.result] : "text-muted"}`}
+            >
+              {match.result ?? "—"}
+            </span>
+            <span className="w-14 shrink-0 text-xs text-muted">{match.condition === "local" ? "Local" : "Visita"}</span>
+            <ClubLink liga={liga} season={season} club={match.rival} className="flex-1 basis-40" />
+            <Link href={matchHref(liga, season, match.slug)} aria-label={labelWithPens("Ver el partido", pens?.club, pens?.rival)} className="num shrink-0 rounded border border-line-strong px-2 py-0.5 text-center font-semibold hover:bg-wash">
+              {match.gf === null || match.gc === null ? NO_DATA : `${match.gf} – ${match.gc}`}
+              <PensMark home={pens?.club} away={pens?.rival} />
+            </Link>
+            <CalendarStatus status={match.calendar_status} note={noteForMatch(movements ?? null, match.slug)} />
+            {/* un aplazado o un anulado ya lo dice CalendarStatus: no necesita además «sin hoja» */}
+            {!match.walkover && !isUnusual(match.calendar_status) && !match.has_sheet ? <span className="text-xs text-muted">sin hoja</span> : null}
+          </li>
+        );
+      })}
     </ul>
   );
 }

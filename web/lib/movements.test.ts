@@ -1,6 +1,6 @@
 import {
   badgeFor, badgesByClub, badgesByClubKey, calendarMatchesLabel, calendarNotice, clubHref, flattenMovements, GROUP_KEYS, GROUP_LABELS, isLongGroup, isUnusual, LEGEND, noResultLabel, noteForMatch, pendingStatusLabel,
-  presentGroups, seasonDetails, showsStatusBesideResult, trajectoryRows, TYPE_LABELS, type CalendarStatusValue, type ClubTrajectory, type MovementItem, type MovementsData, type TrajectoryRow,
+  presentGroups, seasonDetails, showsStatusBesideResult, toneForSymbol, trajectoryRows, TYPE_LABELS, type CalendarStatusValue, type ClubTrajectory, type MovementItem, type MovementsData, type MovementType, type TrajectoryRow,
 } from "./movements";
 
 const item = (changes: Partial<MovementItem>): MovementItem => ({
@@ -17,6 +17,22 @@ describe("movements", () => {
     expect(badgeFor("descenso")).toEqual({ symbol: "▼", label: "Descendió" });
     expect(badgeFor("retiro").symbol).toBe("✖");
     expect(badgeFor("reposicion").label).toBe("Repuesto");
+  });
+
+  it("la subida es positiva, la bajada y la salida del torneo son negativas, y la reposición no es ni una ni otra", () => {
+    expect(toneForSymbol("▲")).toBe("up");
+    expect(toneForSymbol("▼")).toBe("down");
+    expect(toneForSymbol("✖")).toBe("down");
+    expect(toneForSymbol("↺")).toBe("neutral");
+    expect(toneForSymbol("?")).toBe("neutral");
+  });
+
+  it("el tono de cada tipo sigue a su símbolo: ascenso sube, descensos y salidas bajan, reposición e ingreso son neutros", () => {
+    const tones = (types: MovementType[]) => types.map((tipo) => toneForSymbol(badgeFor(tipo).symbol));
+    expect(tones(["ascenso"])).toEqual(["up"]);
+    expect(tones(["descenso", "descenso_administrativo", "retiro", "expulsion", "descalificacion", "licencia_revocada"])).toEqual(Array(6).fill("down"));
+    expect(tones(["reposicion", "ingreso"])).toEqual(["neutral", "neutral"]);
+    expect(LEGEND.map((entry) => toneForSymbol(entry.symbol))).toEqual(["up", "down", "down", "neutral"]);   // la leyenda se pinta igual que las insignias
   });
 
   it("si un club tiene varios movimientos, la insignia es el más grave", () => {

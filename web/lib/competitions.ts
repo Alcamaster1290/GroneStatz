@@ -1,5 +1,5 @@
 import { getJsonSafe } from "@/lib/api";
-import type { CompGroup, CompPhase, CompetitionsIndex, Liga, SeriesAggregate } from "@/lib/competitionTypes";
+import type { CompGroup, CompMatchRow, CompPhase, CompetitionsIndex, Liga, SeriesAggregate } from "@/lib/competitionTypes";
 import { isoDay } from "@/lib/matches";
 import { first, type RawSearch } from "@/lib/players";
 import { href, type Params } from "@/lib/query";
@@ -74,14 +74,63 @@ export function defaultPhase(phases: CompPhase[]): string {
   return (withTable ?? phases[phases.length - 1])?.phase ?? "";
 }
 
-/** Global de una serie en una línea: no se inventa ganador si empata (D9) ni si la serie está incompleta. */
+/** Global de una serie en una línea: no se inventa ganador si empata (D9) ni si la serie está incompleta.
+ * Con el global empatado y una tanda de penales, la API ya entrega quién pasa (`leader`) y cómo (`definition`, «por penales (3–1)»): «A 6 – 6 B · pasa X por penales (3–1)». */
 export function aggregateLabel(series: SeriesAggregate): string {
   if (series.aggregate.length === 0) return NO_DATA;
   const [one, two] = series.aggregate;
   const name = (club: { name: string } | null | undefined) => club?.name ?? NO_DATA;
   const base = two ? `${name(one.club)} ${one.goals} – ${two.goals} ${name(two.club)}` : `${name(one.club)} ${one.goals}`;
-  if (series.leader) return `${base} · pasa ${series.leader.name}`;
+  if (series.leader) return `${base} · pasa ${series.leader.name}${series.definition ? ` ${series.definition}` : ""}`;
   return `${base} · ${series.complete ? (series.definition ?? "definición no registrada en el origen") : "serie incompleta"}`;
+}
+
+function isPens(value: number | null | undefined): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+/** La tanda de penales de un partido para pintarla junto al marcador: «3–1 pen.» (local–visita). `null` si falta alguno de los dos números: no hubo tanda o es una respuesta antigua sin esos campos. */
+export function pensLabel(homePens: number | null | undefined, awayPens: number | null | undefined): string | null {
+  return isPens(homePens) && isPens(awayPens) ? `${homePens}–${awayPens} pen.` : null;
+}
+
+/** La misma tanda para lectores de pantalla: «penales 3 a 1»; `null` si no la hay. */
+export function pensSpoken(homePens: number | null | undefined, awayPens: number | null | undefined): string | null {
+  return isPens(homePens) && isPens(awayPens) ? `penales ${homePens} a ${awayPens}` : null;
+}
+
+/** Una etiqueta de lector de pantalla (`aria-label`) con la tanda al final si la hay: «Marcador 2 a 2, penales 3 a 1». Sin tanda, la etiqueta queda como estaba. */
+export function labelWithPens(label: string, homePens: number | null | undefined, awayPens: number | null | undefined): string {
+  const spoken = pensSpoken(homePens, awayPens);
+  return spoken ? `${label}, ${spoken}` : label;
+}
+
+/** La tanda de la ficha de un partido: la API la entrega arriba, junto a `home` y `away` (el `score` de cada lado sigue siendo solo de goles). `null` si no se decidió por penales o es una respuesta antigua sin esos campos. */
+export function matchPens(match: { home_pens?: number | null; away_pens?: number | null }): { home: number; away: number } | null {
+  return isPens(match.home_pens) && isPens(match.away_pens) ? { home: match.home_pens, away: match.away_pens } : null;
+}
+
+/** La tanda de un partido del club vista desde su lado: sus penales primero. La API la entrega como el partido (local primero); `null` si no hubo tanda o falta un lado. */
+export function clubPens(match: { condition: "local" | "visita"; home_pens?: number | null; away_pens?: number | null }): { club: number; rival: number } | null {
+  const { home_pens: home, away_pens: away } = match;
+  if (!isPens(home) || !isPens(away)) return null;
+  return match.condition === "local" ? { club: home, rival: away } : { club: away, rival: home };
+}
+
+/** Si alguno de los partidos de la serie tiene marcador. Sin ninguno, el global sería un «0 – 0» que nadie jugó y no se muestra. */
+export function hasResults(series: { matches: Pick<CompMatchRow, "home_score" | "away_score">[] }): boolean {
+  return series.matches.some((match) => match.home_score !== null && match.away_score !== null);
+}
+
+/** La fecha de hoy en Lima (UTC−5, sin horario de verano), como «AAAA-MM-DD». */
+export function todayLima(now: Date = new Date()): string {
+  return new Date(now.getTime() - 5 * 3600_000).toISOString().slice(0, 10);
+}
+
+/** Lo que dice la casilla de un partido programado: «por jugar» mientras su fecha no haya pasado y «sin resultado» cuando ya pasó y no hay marcador cargado (no se sabe si se jugó). */
+export function pendingLabel(kickoff: string | null | undefined, today: string): "por jugar" | "sin resultado" {
+  const day = kickoff ? /^(\d{4}-\d{2}-\d{2})/.exec(kickoff)?.[1] : undefined;
+  return day !== undefined && day < today ? "sin resultado" : "por jugar";
 }
 
 export function ratingLabel(rating: number | null | undefined): string {
@@ -123,7 +172,9 @@ export async function getOptional<T>(path: string): Promise<T | null> {
   }
 }
 
-/** Texto de la API listo para mostrar: la web no nombra a la fuente de los datos, así que su nombre (que aparece en algunos motivos y avisos) se sustituye por «la fuente». */
+/** Texto de la API listo para mostrar: la web no nombra a las fuentes de los datos (DeChalaca ni SofaScore), así que su nombre (que aparece en algunos motivos y en los avisos
+ * del constructor) se sustituye por «la fuente» (DeChalaca, la principal) o «la fuente de respaldo» (SofaScore), para que una comparación entre las dos siga entendiéndose, y un archivo
+ * de apoyo que lleva ese nombre (`sofascore_fases.csv`) por «un archivo de apoyo». */
 export function scrub(text: string | null | undefined): string {
-  return (text ?? "").replace(/dechalaca(\.com)?/gi, "la fuente");
+  return (text ?? "").replace(/\b(?:dechalaca|sofascore)\w*\.csv\b/gi, "un archivo de apoyo").replace(/dechalaca(\.com)?/gi, "la fuente").replace(/sofascore(\.com)?/gi, "la fuente de respaldo");
 }

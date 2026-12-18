@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
+import { MoveLegend, MoveText } from "@/components/MatchIcons";
 import { colorOutline, DEFAULT_DUEL_COLORS, type DuelColors, isDarkFill, MOMENTUM_WIDTH } from "@/lib/matchView";
 import { slug } from "@/lib/format";
 import { stintSpan, stintText, stintTitle } from "@/lib/stints";
@@ -63,8 +64,8 @@ function Team({ name, side, players, season, xMax, colors, playerHref }: { name:
                 )}
                 <span className="num block text-xs text-muted">
                   {/* cada dato es indivisible: si no cabe todo en una línea, se parte entre datos y no deja «min» solo */}
-                  {[player.shirt_number !== null ? `#${player.shirt_number}` : null, text.move || null, text.minutes, player.review ? "revisar" : null]
-                    .filter((part): part is string => part !== null)
+                  {[player.shirt_number !== null ? `#${player.shirt_number}` : null, text.move ? <MoveText move={text.move} /> : null, text.minutes, player.review ? "revisar" : null]
+                    .filter((part): part is string | JSX.Element => part !== null)
                     .map((part, index) => (
                       <Fragment key={index}>
                         {index > 0 ? " · " : ""}
@@ -86,7 +87,7 @@ function Team({ name, side, players, season, xMax, colors, playerHref }: { name:
  * El XI y los cambios de cada equipo: una barra por jugador con su tiempo en cancha, a la misma escala de minutos que el impulso, para leer una sobre otra.
  * Una barra punteada es un minuto estimado con los de SofaScore; la raya negra marca cuándo entró o salió y el cuadrado rojo, una expulsión.
  */
-export default function StintsTimeline({ data, home, away, season, xMax, colors = DEFAULT_DUEL_COLORS, playerHref, intro }: { data: MatchStintsData; home: string; away: string; season: number; xMax: number; colors?: DuelColors; playerHref?: PlayerHref; intro?: string }) {
+export default function StintsTimeline({ data, home, away, season, xMax, colors = DEFAULT_DUEL_COLORS, playerHref, intro }: { data: MatchStintsData; home: string; away: string; season: number; xMax: number; colors?: DuelColors; playerHref?: PlayerHref; intro?: ReactNode }) {
   const exact = data.sources.sofascore + data.sources.dechalaca;  // «sofascore» (incidentes) y «dechalaca» (ficha) son minutos exactos
   const total = exact + data.sources.estimado;
   return (
@@ -95,7 +96,7 @@ export default function StintsTimeline({ data, home, away, season, xMax, colors 
       <p className="mt-0.5 text-xs text-muted">
         {intro ?? (
           <>
-            Mismo eje de minutos que el impulso. ▲ entra · ▼ sale · ■ roja · ≈ estimado.{" "}
+            Mismo eje de minutos que el impulso. <MoveLegend /> · ≈ estimado.{" "}
             {exact === 0 ? "Minutos estimados." : data.sources.estimado > 0 ? `${data.sources.estimado} de ${total} estimados.` : ""}
           </>
         )}

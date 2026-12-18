@@ -12,8 +12,8 @@ export default function DraftNotice({ warnings }: { warnings: string[] }) {
             Avisos del constructor (<span className="num">{warnings.length}</span>)
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">
-            {warnings.map((warning) => (
-              <li key={warning} className="break-words">
+            {warnings.map((warning, index) => (
+              <li key={`${index}-${scrub(warning)}`} className="break-words">
                 {scrub(warning)}
               </li>
             ))}

@@ -1,5 +1,5 @@
-import { DRAFT_NOTICE, NO_DATA, RATING_SCALE, aggregateLabel, clubHref, compMatchesParams, competitionHref, defaultPhase, gapCategoryLabel, gapKindLabel, getOptional, isLiga, latestSeason, matchHref, matchesHref, minutesLabel, parseCompMatchesView, ratingLabel, scrub } from "./competitions";
-import type { CompGroup, CompPhase, SeriesAggregate } from "./competitionTypes";
+import { DRAFT_NOTICE, NO_DATA, RATING_SCALE, aggregateLabel, clubHref, clubPens, compMatchesParams, competitionHref, defaultPhase, gapCategoryLabel, gapKindLabel, getOptional, hasResults, isLiga, labelWithPens, latestSeason, matchHref, matchPens, matchesHref, minutesLabel, parseCompMatchesView, pendingLabel, pensLabel, pensSpoken, ratingLabel, scrub, todayLima } from "./competitions";
+import type { CompGroup, CompMatchRow, CompPhase, SeriesAggregate } from "./competitionTypes";
 
 describe("isLiga", () => {
   it("solo acepta liga-2 y liga-3", () => {
@@ -98,6 +98,37 @@ describe("defaultPhase", () => {
 
 const club = (key: string) => ({ key, name: key.toUpperCase(), color: "#111111", crest: null });
 
+describe("hasResults", () => {
+  const row = (home_score: number | null, away_score: number | null) => ({ home_score, away_score }) as CompMatchRow;
+  it("una serie sin partidos no tiene resultados: no hay global que mostrar (sería un 0 – 0 inventado)", () => {
+    expect(hasResults({ matches: [] })).toBe(false);
+  });
+  it("partidos sin marcador tampoco cuentan", () => {
+    expect(hasResults({ matches: [row(null, null), row(null, 1)] })).toBe(false);
+  });
+  it("con un partido con marcador, aunque sea 0 – 0, hay resultado", () => {
+    expect(hasResults({ matches: [row(null, null), row(0, 0)] })).toBe(true);
+  });
+});
+
+describe("pendingLabel y todayLima", () => {
+  it("un partido programado cuya fecha ya pasó no se llama «por jugar»: no se sabe si se jugó", () => {
+    expect(pendingLabel("2026-12-06T15:30:00", "2026-12-18")).toBe("sin resultado");
+  });
+  it("el mismo día o después sigue «por jugar»", () => {
+    expect(pendingLabel("2026-12-18T15:30:00", "2026-12-18")).toBe("por jugar");
+    expect(pendingLabel("2026-12-20T15:30:00", "2026-12-18")).toBe("por jugar");
+  });
+  it("sin fecha, «por jugar»", () => {
+    expect(pendingLabel(null, "2026-12-18")).toBe("por jugar");
+    expect(pendingLabel("fecha rara", "2026-12-18")).toBe("por jugar");
+  });
+  it("hoy se cuenta en Lima (UTC−5): las 03:00 UTC del 18 todavía son el 17", () => {
+    expect(todayLima(new Date("2026-12-18T03:00:00Z"))).toBe("2026-12-17");
+    expect(todayLima(new Date("2026-12-18T05:00:00Z"))).toBe("2026-12-18");
+  });
+});
+
 describe("aggregateLabel", () => {
   const base: SeriesAggregate = { aggregate: [{ club: club("a"), goals: 3 }, { club: club("b"), goals: 1 }], complete: true, leader: club("a"), definition: null };
   it("serie completa con líder: global y ganador", () => {
@@ -124,6 +155,65 @@ describe("aggregateLabel", () => {
   });
   it("sin clubes, sin dato", () => {
     expect(aggregateLabel({ aggregate: [], complete: false, leader: null, definition: null })).toBe(NO_DATA);
+  });
+  it("empate en el global decidido por penales: dice quién pasa y la tanda, sin repetir «penales»", () => {
+    const tied = { ...base, aggregate: [{ club: club("a"), goals: 6 }, { club: club("b"), goals: 6 }], leader: club("x"), definition: "por penales (3–1)" };
+    expect(aggregateLabel(tied)).toBe("A 6 – 6 B · pasa X por penales (3–1)");
+    expect(aggregateLabel(tied).match(/penales/g)).toHaveLength(1);
+  });
+  it("líder por goles sin definición: igual que siempre (la tanda no aparece)", () => {
+    expect(aggregateLabel({ ...base, leader: club("a"), definition: null })).toBe("A 3 – 1 B · pasa A");
+  });
+  it("sin líder y con definición (serie completa): se usa la definición tal cual", () => {
+    expect(aggregateLabel({ ...base, aggregate: [{ club: club("a"), goals: 2 }, { club: club("b"), goals: 2 }], leader: null, definition: "por sorteo" })).toBe("A 2 – 2 B · por sorteo");
+  });
+  it("serie incompleta sin líder: «serie incompleta», aunque haya tanda en la definición", () => {
+    expect(aggregateLabel({ ...base, complete: false, leader: null, definition: "por penales (3–1)" })).toBe("A 3 – 1 B · serie incompleta");
+  });
+});
+
+describe("pensLabel y pensSpoken", () => {
+  it("con los dos números: «3–1 pen.» (local–visita, guion largo, sin espacios) y «penales 3 a 1» para leer", () => {
+    expect(pensLabel(3, 1)).toBe("3–1 pen.");
+    expect(pensSpoken(3, 1)).toBe("penales 3 a 1");
+  });
+  it("el cero es un número: una tanda 0–3 se muestra", () => {
+    expect(pensLabel(0, 3)).toBe("0–3 pen.");
+    expect(pensSpoken(0, 3)).toBe("penales 0 a 3");
+  });
+  it("si falta alguno (null o undefined de una respuesta antigua) no hay tanda", () => {
+    expect(pensLabel(null, null)).toBeNull();
+    expect(pensLabel(undefined, undefined)).toBeNull();
+    expect(pensLabel(3, null)).toBeNull();
+    expect(pensLabel(null, 1)).toBeNull();
+    expect(pensLabel(3, undefined)).toBeNull();
+    expect(pensSpoken(null, null)).toBeNull();
+    expect(pensSpoken(undefined, 1)).toBeNull();
+  });
+  it("un valor no numérico (NaN) tampoco cuenta", () => {
+    expect(pensLabel(Number.NaN, 1)).toBeNull();
+  });
+});
+
+describe("labelWithPens", () => {
+  it("sin tanda deja el texto como estaba", () => {
+    expect(labelWithPens("Ver el partido", null, null)).toBe("Ver el partido");
+    expect(labelWithPens("Marcador 2 a 2", undefined, undefined)).toBe("Marcador 2 a 2");
+  });
+  it("con tanda la añade al final, una sola vez", () => {
+    expect(labelWithPens("Marcador 2 a 2", 3, 1)).toBe("Marcador 2 a 2, penales 3 a 1");
+    expect(labelWithPens("Ver el partido", 4, 5)).toBe("Ver el partido, penales 4 a 5");
+  });
+});
+
+describe("matchPens", () => {
+  it("toma la tanda de la ficha: la API la entrega arriba, junto a home y away", () => {
+    expect(matchPens({ home_pens: 3, away_pens: 1 })).toEqual({ home: 3, away: 1 });
+  });
+  it("sin tanda, con un solo lado o con una respuesta antigua (sin los campos): null", () => {
+    expect(matchPens({ home_pens: null, away_pens: null })).toBeNull();
+    expect(matchPens({ home_pens: 4, away_pens: null })).toBeNull();
+    expect(matchPens({})).toBeNull();
   });
 });
 
@@ -180,6 +270,13 @@ describe("scrub", () => {
     expect(scrub(null)).toBe("");
     expect(scrub("FC San Marcos se retiró")).toBe("FC San Marcos se retiró");
   });
+  it("tampoco nombra a SofaScore ni a sus archivos: los avisos del constructor llegan al aviso de borrador", () => {
+    expect(scrub("Liga 2 2026: SofaScore 15942390 Sport Huancayo – Alianza Universidad: el marcador difiere (1-1 en DeChalaca, 0-3 en SofaScore)")).not.toMatch(/sofascore|dechalaca/i);
+    expect(scrub("no tiene fase en sofascore_fases.csv")).toBe("no tiene fase en un archivo de apoyo");
+    expect(scrub("lineups.jsonl de sofascore.com")).toBe("lineups.jsonl de la fuente de respaldo");
+    expect(scrub("el marcador difiere (1-1 en DeChalaca, 0-3 en SofaScore); manda DeChalaca")).toBe("el marcador difiere (1-1 en la fuente, 0-3 en la fuente de respaldo); manda la fuente");   // la comparación debe seguir entendiéndose
+    expect(scrub("el partido 15942390 sigue igual")).toBe("el partido 15942390 sigue igual");
+  });
 });
 
 describe("latestSeason", () => {
@@ -196,5 +293,17 @@ describe("latestSeason", () => {
   it("es null si la liga no tiene temporadas (o no está en el índice)", () => {
     expect(latestSeason(index, "liga-3")).toBeNull();
     expect(latestSeason({ ...(index as object), ligas: [] } as never, "liga-2")).toBeNull();
+  });
+});
+
+describe("clubPens", () => {
+  it("pone primero los penales del club: de local son los del local; de visita, los del visitante", () => {
+    expect(clubPens({ condition: "local", home_pens: 3, away_pens: 1 })).toEqual({ club: 3, rival: 1 });
+    expect(clubPens({ condition: "visita", home_pens: 3, away_pens: 1 })).toEqual({ club: 1, rival: 3 });
+  });
+  it("es null si no hubo tanda, si falta un lado o si la respuesta es antigua y no trae los campos", () => {
+    expect(clubPens({ condition: "local", home_pens: null, away_pens: null })).toBeNull();
+    expect(clubPens({ condition: "local", home_pens: 4, away_pens: null })).toBeNull();
+    expect(clubPens({ condition: "visita" })).toBeNull();
   });
 });

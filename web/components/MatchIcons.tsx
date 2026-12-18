@@ -51,6 +51,15 @@ export function MoveText({ move }: { move: string }) {
   );
 }
 
+/** La leyenda de `MoveText`, con sus mismos colores: «▲ entra · ▼ sale · ■ roja». */
+export function MoveLegend() {
+  return (
+    <>
+      <span className="font-semibold text-win">▲</span> entra · <span className="font-semibold text-loss">▼</span> sale · <span className="font-semibold text-loss">■</span> roja
+    </>
+  );
+}
+
 /** Repite un icono tantas veces como goles o asistencias; con muchos, uno solo y «×n» (la lista no debe crecer sin fin). */
 export function Repeat({ count, label, children }: { count: number; label: string; children: ReactNode }) {
   const text = `${count} ${label}`;

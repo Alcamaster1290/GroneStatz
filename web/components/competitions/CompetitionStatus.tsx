@@ -75,8 +75,8 @@ export default function CompetitionStatus({ status }: { status: CompStatus }) {
             Avisos del constructor (<span className="num">{status.warnings.length}</span>)
           </summary>
           <ul className="mt-2 list-disc space-y-1 pl-5 text-xs text-muted">
-            {status.warnings.map((warning) => (
-              <li key={warning} className="break-words">
+            {status.warnings.map((warning, index) => (
+              <li key={`${index}-${scrub(warning)}`} className="break-words">
                 {scrub(warning)}
               </li>
             ))}

@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 /* Tema: neutros con un matiz frío, un solo acento azul apagado (enlaces, foco, sección activa) y un grafito para la acción principal.
-   Verde y rojo solo significan ganó y perdió. */
+   Verde y rojo significan ganó y perdió y, en las flechas, sube y baja (▲ ascendió o entra, ▼ descendió o sale, ✖ salió del torneo); el orden de una columna no los usa. */
 :root {
   color-scheme: light;
   --bg: #f6f7f9;

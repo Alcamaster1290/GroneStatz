@@ -92,31 +92,34 @@ export default function RadarChart({ data, colors }: { data: ComparePlayersData;
       ) : null}
       {hidden.length > 0 ? <p className="mt-1 text-center text-xs text-muted">Sin datos para esta posición: {hidden.map((axis) => axis.label).join(", ")}.</p> : null}
 
-      <table className="sr-only">
-        <caption>Valores del radar, de 0 a 100</caption>
-        <thead>
-          <tr>
-            <th scope="col">Eje</th>
-            {drawn.map((entry) => (
-              <th key={entry.player_id} scope="col">
-                {entry.name}
-              </th>
-            ))}
-            <th scope="col">{radar.averageLabel}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {radar.axes.map((axis, index) => (
-            <tr key={axis.key}>
-              <th scope="row">{axis.label}</th>
+      {/* `sr-only` va en el contenedor: en la tabla no recorta y su ancho mínimo desbordaba la página en pantallas estrechas */}
+      <div className="sr-only">
+        <table>
+          <caption>Valores del radar, de 0 a 100</caption>
+          <thead>
+            <tr>
+              <th scope="col">Eje</th>
               {drawn.map((entry) => (
-                <td key={entry.player_id}>{shownPercentile(entry.values[index])}</td>
+                <th key={entry.player_id} scope="col">
+                  {entry.name}
+                </th>
               ))}
-              <td>{shownPercentile(radar.average[index])}</td>
+              <th scope="col">{radar.averageLabel}</th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {radar.axes.map((axis, index) => (
+              <tr key={axis.key}>
+                <th scope="row">{axis.label}</th>
+                {drawn.map((entry) => (
+                  <td key={entry.player_id}>{shownPercentile(entry.values[index])}</td>
+                ))}
+                <td>{shownPercentile(radar.average[index])}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
     </figure>
   );
 }
