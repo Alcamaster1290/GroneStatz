@@ -11,7 +11,7 @@ import pytest
 from gronestats.web_bundle import competitions_build as cb
 from gronestats.web_bundle import competitions_validate as cv
 from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, COMPETITIONS_SCHEMA_VERSION
-from tests.fixtures.competitions_inputs import L2_FIRST_DAY, SEASON, _L2, make_competition_inputs, match_key_of
+from tests.fixtures.competitions_inputs import L2_FIRST_DAY, PENALTY_SEASON, SEASON, _L2, make_competition_inputs, match_key_of
 
 # Delta FC, retirado, no jugó 6 partidos del Grupo 1 de Liga 2: el release los cuenta como W.O. 3-0 para sus rivales (antes eran huecos)
 WO_MATCHES = 6
@@ -222,6 +222,47 @@ def test_entrada_posterior_a_la_salida(bundle: Path) -> None:
     _both(bundle, "minuto de entrada")
 
 
+def test_un_release_sin_las_columnas_de_penales_es_estructuralmente_incompleto(bundle: Path) -> None:
+    """Un release anterior a la 1.3.0 no tiene `home_pens` ni `away_pens`: la API (que comprueba lo mismo al abrirlo) lo rechaza y hay que reconstruirlo."""
+    pd.read_parquet(bundle / "matches.parquet").drop(columns=["home_pens", "away_pens"]).to_parquet(bundle / "matches.parquet", index=False)
+    assert any("matches: faltan columnas" in e and "home_pens" in e and "away_pens" in e for e in _errors(bundle))
+
+
+def test_una_tanda_valida_o_sin_tanda_no_da_errores(bundle: Path) -> None:
+    assert pd.read_parquet(bundle / "matches.parquet")[["home_pens", "away_pens"]].isna().all().all()                      # sin tanda: ambos nulos
+    _edit(bundle, "matches", lambda f: f.assign(home_pens=4, away_pens=3))
+    assert cv.check_competitions(bundle).errors == [] and cv.check_competitions(bundle).warnings == []
+    _edit(bundle, "matches", lambda f: f.assign(home_pens=0, away_pens=3))                                                   # 0 es un valor, no un nulo
+    assert cv.check_competitions(bundle).errors == []
+
+
+@pytest.mark.parametrize(
+    ("home", "away", "text"),
+    [
+        (4, pd.NA, "un solo lado"), (pd.NA, 3, "un solo lado"),
+        (-1, 3, "negativ"), (4, -3, "negativ"),
+        (3, 3, "empatad"), (0, 0, "empatad"),
+    ],
+)
+def test_una_tanda_incompleta_negativa_o_empatada_bloquea_el_estricto_y_es_aviso_en_borrador(bundle: Path, home: object, away: object, text: str) -> None:
+    _edit(bundle, "matches", lambda f: f.assign(home_pens=pd.array([home], dtype="Int64"), away_pens=pd.array([away], dtype="Int64")))
+    strict = cv.check_competitions(bundle, strict=True).errors
+    draft = cv.check_competitions(bundle, strict=False)
+    assert [e for e in strict if "penales" in e and text in e] and not [e for e in draft.errors if "penales" in e]
+    assert [w for w in draft.warnings if "penales" in w and text in w]
+
+
+def test_cada_regla_de_penales_cuenta_solo_los_partidos_que_la_incumplen(bundle: Path) -> None:
+    def two(frame: pd.DataFrame) -> pd.DataFrame:
+        second = frame.iloc[[0]].assign(match_id=2, slug="2025-05-08-a-b", match_key="2025-05-08|a|b", home_pens=pd.array([3], dtype="Int64"), away_pens=pd.array([3], dtype="Int64"))
+        return pd.concat([frame.assign(home_pens=pd.array([5], dtype="Int64"), away_pens=pd.array([4], dtype="Int64")), second], ignore_index=True)
+
+    _edit(bundle, "matches", two)
+    _edit(bundle, "groups", lambda f: f.assign(n_matches=2))
+    errors = [e for e in cv.check_competitions(bundle).errors if "penales" in e]
+    assert errors == ["1 partidos con la tanda de penales empatada"]
+
+
 def test_huecos_sin_explicar(bundle: Path) -> None:
     _edit(bundle, "known_gaps", lambda f: f.assign(category="sin_explicar"))
     _both(bundle, "sin explicar")
@@ -271,6 +312,28 @@ def test_el_borrador_se_publica_con_avisos_y_marca_draft(tmp_path: Path) -> None
     assert cv.check_competitions(out / "current", strict=False).errors == []
     log = pd.read_parquet(out / "current" / "release_log.parquet")
     assert list(log["release_id"]) == ["r1"] and int(log["matches"].iloc[0]) == 21 + WO_MATCHES
+
+
+def test_una_serie_empatada_con_tanda_llega_del_curado_hasta_la_api(tmp_path: Path) -> None:
+    """Punta a punta con el constructor: `penales_*` del curado, `home_pens` y `away_pens` del release y el club que pasa en la serie que sirve la API."""
+    from gronestats.api import competitions as api
+    from gronestats.api.competitions_store import CompetitionRelease
+
+    inputs = make_competition_inputs(tmp_path, penalties=True)
+    out = tmp_path / "out"
+    cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons={"liga-2": (PENALTY_SEASON,)}, release_id="r1", draft=True)
+    report = cv.check_competitions(out / "current", strict=False)
+    assert report.errors == [] and not [w for w in report.warnings if "penales" in w]       # las tandas del curado cumplen las reglas nuevas
+    groups = {g["group"]: g for phase in api.season_view(CompetitionRelease(out / "current", allow_draft=True), "liga-2", PENALTY_SEASON)["phases"] for g in phase["groups"]}
+
+    serie = groups["serie-con-tanda"]
+    assert [(a["club"]["key"], a["goals"]) for a in serie["aggregate"]] == [("lambda-fc", 2), ("mu-fc", 2)]                  # el global es solo de goles
+    assert serie["complete"] is True and serie["leader"]["key"] == "lambda-fc" and serie["definition"] == "por penales (4–3)"   # gana el visitante de la vuelta
+    assert [(m["home_pens"], m["away_pens"]) for m in serie["matches"]] == [(None, None), (3, 4)]
+    final = groups["final-unica"]
+    assert final["leader"]["key"] == "nu-fc" and final["definition"] == "por penales (5–4)" and (final["matches"][0]["home_pens"], final["matches"][0]["away_pens"]) == (5, 4)
+    sin = groups["serie-sin-tanda"]
+    assert sin["complete"] is True and sin["leader"] is None and sin["definition"] == api.UNDEFINED_SERIES
 
 
 def test_el_estricto_falla_con_huecos_sin_explicar_y_no_toca_current(tmp_path: Path) -> None:

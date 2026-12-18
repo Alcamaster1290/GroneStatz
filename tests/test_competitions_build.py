@@ -7,7 +7,7 @@ import pytest
 
 from gronestats.web_bundle import competitions_build as cb
 from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, PALETTE
-from tests.fixtures.competitions_inputs import L2_MATCHES, L3_MATCHES, SEASON, make_competition_inputs
+from tests.fixtures.competitions_inputs import L2_MATCHES, L3_MATCHES, PENALTY_SEASON, SEASON, make_competition_inputs
 
 
 def _tables(tmp_path: Path, mutate=None) -> cb.MatchTables:
@@ -115,6 +115,80 @@ def test_date_ok_falso_si_la_fecha_no_cuadra_con_el_dia_o_falta(tmp_path: Path) 
     assert not _match(built, "liga-2", "alfa-fc", "beta-fc")["date_ok"]
     assert matches.set_index("match_key").loc["2025-04-12|beta fc|alfa fc", "date_ok"]
     assert matches["date"].isna().sum() == 1 and not matches[matches["date"].isna()].iloc[0]["date_ok"]
+
+
+# --- penales -------------------------------------------------------------
+
+def _penalty_tables(tmp_path: Path) -> cb.MatchTables:
+    inputs = make_competition_inputs(tmp_path, penalties=True)
+    return cb.build_match_tables([cb.load_source(inputs.data_root, "liga-2", PENALTY_SEASON)], cb.club_aliases(inputs.alias_path))
+
+
+def test_sin_las_columnas_de_penales_en_el_curado_la_tabla_las_trae_nulas(tmp_path: Path) -> None:
+    """Las temporadas que no se reprocesaron no tienen `penales_local` ni `penales_visitante`: el constructor no falla y las deja como Int64 nulo."""
+    inputs = make_competition_inputs(tmp_path)
+    assert not {"penales_local", "penales_visitante"} & set(cb.load_source(inputs.data_root, "liga-2", SEASON).matches.columns)
+    matches = _tables(tmp_path / "otra").tables["matches"]
+    assert len(matches) == L2_MATCHES + L3_MATCHES
+    for column in ("home_pens", "away_pens"):
+        assert str(matches[column].dtype) == "Int64" and matches[column].isna().all()
+
+
+def test_los_penales_del_curado_pasan_a_la_tabla_con_la_orientacion_local_visitante(tmp_path: Path) -> None:
+    built = _penalty_tables(tmp_path)
+    matches = built.tables["matches"]
+    leg = _match(built, "liga-2", "mu-fc", "lambda-fc")          # la vuelta: la tanda 3-4 la gana el visitante (lambda-fc)
+    assert (leg["home_score"], leg["away_score"], leg["home_pens"], leg["away_pens"]) == (1, 0, 3, 4)
+    single = _match(built, "liga-2", "nu-fc", "xi-fc")
+    assert (single["home_score"], single["away_score"], single["home_pens"], single["away_pens"]) == (1, 1, 5, 4)
+    assert str(matches["home_pens"].dtype) == str(matches["away_pens"].dtype) == "Int64"
+    without = matches[~matches["slug"].isin([leg["slug"], single["slug"]])]
+    assert len(matches) == 5 and len(without) == 3 and without["home_pens"].isna().all() and without["away_pens"].isna().all()   # sin tanda: nulo, no 0
+
+
+def test_la_tanda_no_cambia_el_resto_de_las_tablas(tmp_path: Path) -> None:
+    with_pens, plain = _penalty_tables(tmp_path / "a"), _tables(tmp_path / "b")
+    assert list(with_pens.tables["matches"].columns) == list(plain.tables["matches"].columns) == list(COLUMN_TYPES["matches"])
+    assert with_pens.tables["goals"].empty and list(with_pens.tables["goals"].columns) == list(COLUMN_TYPES["goals"])
+
+
+def test_una_sola_de_las_dos_columnas_en_el_curado_se_lee_sin_fallar(tmp_path: Path) -> None:
+    """El contrato exige las dos juntas, pero el constructor no cae si llega una sola: la otra queda nula y la validación del release bloquea la tanda a medias."""
+    def only_home(sources: list[cb.Source]) -> None:
+        frame = sources[0].matches.copy()
+        frame["penales_local"] = pd.array([4] + [pd.NA] * (len(frame) - 1), dtype="Int64")
+        sources[0].matches = frame
+
+    matches = _tables(tmp_path, only_home).tables["matches"]
+    assert int(matches["home_pens"].notna().sum()) == 1 and matches["away_pens"].isna().all()
+
+
+def test_un_partido_con_tanda_movido_a_una_temporada_sin_las_columnas_conserva_sus_penales(tmp_path: Path) -> None:
+    """Origen reprocesado (con `penales_*`) y destino sin reprocesar (sin ellas): el partido movido lleva su tanda y los del destino quedan nulos."""
+    from gronestats.web_bundle.competitions_structure import MatchAction
+
+    inputs = make_competition_inputs(tmp_path, penalties=True)
+    origin, destination = (cb.load_source(inputs.data_root, "liga-2", season) for season in (PENALTY_SEASON, SEASON))
+    key = origin.matches.loc[origin.matches["local"] == "Nu FC", "match_key"].iloc[0]
+    out, errors, counts = cb.apply_match_actions([origin, destination], [MatchAction("liga-2", PENALTY_SEASON, key, "mover", "liga-2", SEASON, "", "", "prueba")])
+    assert errors == [] and counts["moved"] == 1
+
+    matches = cb.build_match_tables(out, cb.club_aliases(inputs.alias_path)).tables["matches"]
+    moved = matches[(matches["home_key"] == "nu-fc") & (matches["season"] == SEASON)].iloc[0]
+    assert (moved["home_pens"], moved["away_pens"]) == (5, 4)
+    assert int(matches["home_pens"].notna().sum()) == 2                    # la vuelta de la serie con tanda, que se quedó en 2023, y el partido movido
+    assert matches[matches["season"] == SEASON].drop(moved.name)["home_pens"].isna().all()
+
+
+def test_los_walkovers_agregados_y_el_ensamblado_conservan_el_tipo_de_los_penales(tmp_path: Path) -> None:
+    """`add_walkovers` pega partidos sin tanda: las columnas siguen siendo Int64 y esas filas, nulas."""
+    inputs = make_competition_inputs(tmp_path, penalties=True)
+    assembly = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons={"liga-2": (SEASON, PENALTY_SEASON), "liga-3": (SEASON,)})
+    matches = assembly.tables["matches"]
+    assert matches["walkover"].astype(bool).sum() == 7                     # el de oficio del fixture y los seis de Delta FC, retirado
+    assert str(matches["home_pens"].dtype) == str(matches["away_pens"].dtype) == "Int64"
+    assert int(matches["home_pens"].notna().sum()) == int(matches["away_pens"].notna().sum()) == 2
+    assert matches.loc[matches["walkover"].astype(bool), ["home_pens", "away_pens"]].isna().all().all()
 
 
 # --- goles, alineaciones, tarjetas ---------------------------------------

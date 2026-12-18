@@ -34,8 +34,15 @@ def test_cada_columna_tiene_un_tipo_conocido_y_ninguna_se_llama_group() -> None:
         assert "group" not in spec.columns, f"{name}: `group` es palabra reservada de SQL; se llama group_key"
 
 
-def test_la_version_es_1_2_0() -> None:
-    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.2.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1
+def test_la_version_es_1_3_0() -> None:
+    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.3.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1   # 1.3.0: `matches` gana `home_pens` y `away_pens`; un cambio menor no rompe a la API
+
+
+def test_matches_trae_la_tanda_de_penales_como_enteros_anulables_junto_al_marcador() -> None:
+    columns = list(cs.COLUMN_TYPES["matches"])
+    assert columns[columns.index("away_score") + 1:columns.index("away_score") + 3] == ["home_pens", "away_pens"]
+    assert cs.COLUMN_TYPES["matches"]["home_pens"] == cs.COLUMN_TYPES["matches"]["away_pens"] == "Int64"
+    assert "home_pens" in cs.COMPETITION_TABLES["matches"].columns and "home_pens" not in cs.COMPETITION_TABLES["matches"].key
 
 
 def test_las_ligas_apuntan_a_las_carpetas_de_dechalaca_y_las_temporadas_por_defecto_son_las_aprobadas() -> None:
@@ -65,6 +72,12 @@ def test_las_tablas_de_origen_traen_las_columnas_que_lee_el_constructor() -> Non
     assert {"match_uid", "match_key", "fase", "fecha_iso", "local", "visitante", "goles_local", "goles_visitante", "walkover", "dt_local_key", "dt_visitante_key"} <= set(cs.SOURCE_COLUMNS["matches"])
     assert {"equipo", "equipo_jugador", "es_autogol", "minuto", "player_key"} <= set(cs.SOURCE_COLUMNS["goals"])
     assert {"es_titular", "min_entra", "min_sale", "nota", "dorsal"} <= set(cs.SOURCE_COLUMNS["lineups"])
+
+
+def test_las_columnas_de_penales_del_curado_son_opcionales_y_no_estan_entre_las_obligatorias() -> None:
+    """Las temporadas que aún no se reprocesaron no las traen: el constructor las trata como nulas. Por eso no van en `SOURCE_COLUMNS`, que el contrato exige completas."""
+    assert cs.OPTIONAL_SOURCE_COLUMNS == {"matches": ("penales_local", "penales_visitante")}
+    assert not set(cs.OPTIONAL_SOURCE_COLUMNS["matches"]) & set(cs.SOURCE_COLUMNS["matches"])
 
 
 def test_las_tablas_se_abren_como_vistas_de_duckdb_sin_chocar_con_palabras_reservadas(tmp_path: Path) -> None:

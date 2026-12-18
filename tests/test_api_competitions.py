@@ -39,6 +39,14 @@ def client(world) -> TestClient:
 
 
 @pytest.fixture(scope="module")
+def penalties(world) -> TestClient:
+    """La API sobre el bundle con Liga 2 2023, que trae las series de la tanda de penales (`PENALTY_SERIES` y `PENALTY_ODD_SERIES`)."""
+    folder = world["root"] / "competiciones_penales"
+    write_competitions_bundle(folder, penalties=True)
+    return TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=folder))
+
+
+@pytest.fixture(scope="module")
 def bare(world) -> TestClient:
     """La API sin bundle de competiciones."""
     return TestClient(create_app(bundle_dir=world["liga1"], images_dir=world["images"], competitions_dir=world["root"] / "no-existe"))
@@ -47,7 +55,7 @@ def bare(world) -> TestClient:
 def test_index_lists_the_leagues_and_seasons_newest_first(client: TestClient) -> None:
     body = client.get("/v1/competiciones").json()
 
-    assert body["schema_version"] == "1.2.0" and body["release_id"] and body["draft"] is False
+    assert body["schema_version"] == "1.3.0" and body["release_id"] and body["draft"] is False
     assert body["fuente"] == {"nombre": "DeChalaca", "url": "https://dechalaca.com"}
     assert [liga["liga"] for liga in body["ligas"]] == ["liga-2", "liga-3"]
     liga2 = body["ligas"][0]
@@ -241,6 +249,115 @@ def test_a_tied_complete_series_says_the_definition_is_not_in_the_source(client:
     assert final["complete"] is True and final["leader"] is None
     assert final["definition"] == "definición no registrada en el origen"
     assert sorted(a["goals"] for a in final["aggregate"]) == [1, 1]
+
+
+# --- series decididas por penales -----------------------------------------------------------------------------------------------------------
+
+PENALTIES_BASE = "/v1/competiciones/liga-2/2023"
+TIE_UNDEFINED = "definición no registrada en el origen"
+
+
+def test_a_series_tied_on_goals_goes_to_the_club_that_won_the_shootout_even_as_the_visitor(penalties: TestClient) -> None:
+    """Ida 2-1 y vuelta 0-1 (global 2-2); la tanda 3-4 de la vuelta la gana su visitante, `Lambda FC`: pasa con «por penales (4–3)» y el global sigue siendo de goles."""
+    serie = _group(penalties.get(PENALTIES_BASE).json(), "definiciones", "serie-con-tanda")
+
+    assert serie["complete"] is True and serie["leader"]["name"] == "Lambda FC" and serie["definition"] == "por penales (4–3)"
+    assert [(a["club"]["name"], a["goals"]) for a in serie["aggregate"]] == [("Lambda FC", 2), ("Mu FC", 2)]
+    assert [(m["home"]["name"], m["home_score"], m["away_score"], m["home_pens"], m["away_pens"]) for m in serie["matches"]] == [("Lambda FC", 2, 1, None, None), ("Mu FC", 1, 0, 3, 4)]
+
+
+def test_a_single_match_final_tied_on_goals_is_decided_by_its_shootout(penalties: TestClient) -> None:
+    final = _group(penalties.get(PENALTIES_BASE).json(), "definiciones", "final-unica")
+
+    assert (final["n_expected"], final["legs"], final["complete"]) == (1, 1, True)
+    assert final["leader"]["name"] == "Nu FC" and final["definition"] == "por penales (5–4)"        # el que pasa primero: A–B con A los del que pasa
+    assert [(a["club"]["name"], a["goals"]) for a in final["aggregate"]] == [("Nu FC", 1), ("Xi FC", 1)]
+
+
+def test_a_tied_series_without_a_shootout_stays_undefined(penalties: TestClient) -> None:
+    serie = _group(penalties.get(PENALTIES_BASE).json(), "definiciones", "serie-sin-tanda")
+
+    assert serie["complete"] is True and serie["leader"] is None and serie["definition"] == TIE_UNDEFINED
+    assert [(m["home_pens"], m["away_pens"]) for m in serie["matches"]] == [(None, None), (None, None)]
+
+
+@pytest.mark.parametrize("group", ["tanda-empatada", "tanda-incompleta"])
+def test_an_equal_or_one_sided_shootout_does_not_invent_a_winner(penalties: TestClient, group: str) -> None:
+    serie = _group(penalties.get(PENALTIES_BASE).json(), "definiciones", group)
+
+    assert serie["complete"] is True and serie["leader"] is None and serie["definition"] == TIE_UNDEFINED
+    assert any(m["home_pens"] is not None or m["away_pens"] is not None for m in serie["matches"])      # sí trae el dato, pero no alcanza para decidir
+
+
+def test_every_match_row_carries_the_shootout_as_integers_or_null(client: TestClient, penalties: TestClient) -> None:
+    listed = penalties.get(f"{PENALTIES_BASE}/partidos", params={"fase": "definiciones", "limit": 20}).json()["rows"]
+    with_shootout = {r["slug"]: (r["home_pens"], r["away_pens"]) for r in listed if r["home_pens"] is not None}
+
+    assert with_shootout == {"2023-11-11-mu-fc-lambda-fc": (3, 4), "2023-11-18-nu-fc-xi-fc": (5, 4), "2023-12-16-sigma-fc-rho-fc": (3, 3), "2023-12-30-upsilon-fc-tau-fc": (4, None)}
+    assert len(listed) == 9 and all("home_pens" in r and "away_pens" in r for r in listed)
+    assert all(type(r["home_pens"]) is int for r in listed if r["home_pens"] is not None)
+    plain = client.get(f"{BASE}/partidos", params={"limit": 100}).json()["rows"]                          # una temporada sin tanda: las claves están y valen None
+    assert plain and all(r["home_pens"] is None and r["away_pens"] is None for r in plain)
+
+
+def test_the_match_sheet_and_the_series_it_carries_expose_the_shootout(penalties: TestClient) -> None:
+    leg = penalties.get(f"{PENALTIES_BASE}/partidos/2023-11-11-mu-fc-lambda-fc").json()
+
+    assert (leg["home"]["score"], leg["away"]["score"], leg["home_pens"], leg["away_pens"]) == (1, 0, 3, 4)
+    assert leg["series"]["leader"]["name"] == "Lambda FC" and leg["series"]["definition"] == "por penales (4–3)"
+    assert [(m["home_pens"], m["away_pens"]) for m in leg["series"]["matches"]] == [(None, None), (3, 4)]
+    first = penalties.get(f"{PENALTIES_BASE}/partidos/2023-11-04-lambda-fc-mu-fc").json()
+    assert first["home_pens"] is None and first["away_pens"] is None and first["series"]["leader"]["name"] == "Lambda FC"   # la ida: la misma serie, sin tanda propia
+
+
+def test_the_club_matches_carry_the_shootout_in_the_match_orientation(penalties: TestClient) -> None:
+    rows = penalties.get(f"{PENALTIES_BASE}/clubes/lambda-fc").json()["matches"]
+    vuelta = next(r for r in rows if r["slug"] == "2023-11-11-mu-fc-lambda-fc")
+
+    assert (vuelta["condition"], vuelta["gf"], vuelta["gc"], vuelta["result"]) == ("visita", 0, 1, "P")     # el resultado sigue siendo por goles
+    assert (vuelta["home_pens"], vuelta["away_pens"]) == (3, 4)                                            # la tanda va como en el partido: local primero (Mu FC)
+    assert next(r for r in rows if r["slug"] == "2023-11-04-lambda-fc-mu-fc")["home_pens"] is None
+
+
+def test_a_series_decided_on_goals_ignores_any_shootout_and_an_incomplete_one_has_no_leader() -> None:
+    from types import SimpleNamespace as NS
+
+    from gronestats.api import competitions as comp
+
+    release = NS(club=lambda key: key)
+
+    def leg(home: str, away: str, goals: tuple[int, int], pens: tuple[int | None, int | None] = (None, None)) -> NS:
+        return NS(home_key=home, away_key=away, home_score=goals[0], away_score=goals[1], home_pens=pens[0], away_pens=pens[1])
+
+    decided = comp._series(release, NS(n_expected=2), ["a", "b"], [leg("a", "b", (2, 0)), leg("b", "a", (1, 0), (5, 4))])      # global 2-1 para a: la tanda no cambia nada
+    assert decided["leader"] == "a" and decided["definition"] is None and [(x["club"], x["goals"]) for x in decided["aggregate"]] == [("a", 2), ("b", 1)]
+    incomplete = comp._series(release, NS(n_expected=2), ["a", "b"], [leg("a", "b", (1, 1), (4, 3))])                          # falta la vuelta: nada se decide
+    assert incomplete["complete"] is False and incomplete["leader"] is None and incomplete["definition"] is None
+
+
+def test_the_shootout_adds_up_per_club_across_the_legs_that_had_one() -> None:
+    from types import SimpleNamespace as NS
+
+    from gronestats.api import competitions as comp
+
+    release = NS(club=lambda key: key)
+    legs = [
+        NS(home_key="a", away_key="b", home_score=1, away_score=1, home_pens=2, away_pens=1),
+        NS(home_key="b", away_key="a", home_score=1, away_score=1, home_pens=3, away_pens=3),
+    ]
+    both = comp._series(release, NS(n_expected=2), ["a", "b"], legs)                                  # a: 2+3 = 5; b: 1+3 = 4
+    assert both["leader"] == "a" and both["definition"] == "por penales (5–4)"
+    flipped = comp._series(release, NS(n_expected=2), ["a", "b"], [legs[0], NS(**{**vars(legs[1]), "home_pens": 4, "away_pens": 3})])   # a: 2+3 = 5; b: 1+4 = 5
+    assert flipped["leader"] is None and flipped["definition"] == TIE_UNDEFINED
+
+
+def test_the_old_shape_of_a_match_without_shootout_columns_still_works() -> None:
+    from types import SimpleNamespace as NS
+
+    from gronestats.api import competitions as comp
+
+    old = comp._series(NS(club=lambda key: key), NS(n_expected=1), ["a", "b"], [NS(home_key="a", away_key="b", home_score=0, away_score=0)])
+    assert old["leader"] is None and old["definition"] == TIE_UNDEFINED
 
 
 def test_unknown_season_is_404_and_an_invalid_league_or_season_is_422(client: TestClient) -> None:

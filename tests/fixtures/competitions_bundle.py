@@ -7,6 +7,7 @@ Contenido (mismos partidos que `competitions_inputs`):
   (serie `Final` completa y serie `Semifinal B` con un solo partido).
 - Liga 2 2024: una serie `Final` completa y empatada en el global (para «definición no registrada en el origen»), sin hojas.
 - Liga 3 2025: fase regional y fase final (el partido `Pegaso FC`-`Sirena FC` ya está en su grupo real).
+- Con `penalties=True`, Liga 2 2023 con las series de la tanda de penales (`PENALTY_SERIES` y `PENALTY_ODD_SERIES` de `competitions_inputs`, sin hojas); sin esa opción no existe.
 """
 
 from __future__ import annotations
@@ -21,7 +22,9 @@ import pandas as pd
 
 from gronestats.scrapers.dechalaca.normalize import display_name, fold, person_key
 from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, COMPETITIONS_SCHEMA_VERSION, LIGA_NAMES, PALETTE, PHASE_NAMES
-from tests.fixtures.competitions_inputs import _ALFA_COACHES, _L2, _L3, _roster, _tag, L2_FIRST_DAY, L3_FIRST_DAY
+from tests.fixtures.competitions_inputs import (
+    _ALFA_COACHES, _L2, _L3, _roster, _tag, L2_FIRST_DAY, L3_FIRST_DAY, PENALTY_FIRST_DAY, PENALTY_ODD_SERIES, PENALTY_SEASON, PENALTY_SERIES,
+)
 
 # (liga, temporada, fase, grupo, vueltas, clubes)
 STRUCTURE = (
@@ -33,6 +36,10 @@ STRUCTURE = (
     ("liga-2", 2024, "definiciones", "Final", 2, ("Alfa FC", "Beta FC")),
     ("liga-3", 2025, "fase-regional", "Grupo 1", 1, ("Pegaso FC", "Quimera FC", "Ranger FC")),
     ("liga-3", 2025, "fase-final", "Grupo A", 1, ("Pegaso FC", "Quimera FC", "Sirena FC")),
+)
+# (liga, temporada, fase, grupo, vueltas, clubes) de la temporada con tanda de penales, que solo se escribe con `penalties=True`
+PENALTY_STRUCTURE = tuple(
+    ("liga-2", PENALTY_SEASON, "definiciones", group, legs, tuple(dict.fromkeys(club for leg in matches for club in leg[:2]))) for group, legs, matches in (*PENALTY_SERIES, *PENALTY_ODD_SERIES)
 )
 ADJUSTMENTS = {("liga-2", 2025, "campeonato-a", "alfa-fc"): (2, "bonificación por ganar su grupo regional"), ("liga-2", 2025, "campeonato-a", "beta-fc"): (-2, "descuento por deuda")}
 NO_SHEET_ORIGIN = "no_disponible_en_origen"
@@ -58,14 +65,15 @@ def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
     return frame.astype({column: kind for column, kind in COLUMN_TYPES[name].items()})
 
 
-def _group_of(liga: str, season: int, phase: str, home: str, away: str) -> tuple:
-    for row in STRUCTURE:
+def _group_of(structure: tuple[tuple, ...], liga: str, season: int, phase: str, home: str, away: str) -> tuple:
+    for row in structure:
         if row[:3] == (liga, season, phase) and home in row[5] and away in row[5]:
             return row
     raise LookupError((liga, season, phase, home, away))
 
 
-def _build() -> dict[str, list[dict]]:
+def _build(penalties: bool = False) -> dict[str, list[dict]]:
+    structure = (*STRUCTURE, *PENALTY_STRUCTURE) if penalties else STRUCTURE
     t: dict[str, list[dict]] = {name: [] for name in COLUMN_TYPES}
     specs: list[tuple] = []   # (match_id, liga, season, phase, home, away, hg, ag, opts, day)
     for index, (phase, home, away, hg, ag, opts) in enumerate(_L2):
@@ -75,19 +83,25 @@ def _build() -> dict[str, list[dict]]:
         specs.append((200 + index, "liga-3", 2025, real_phase, home, away, hg, ag, opts, L3_FIRST_DAY + timedelta(days=7 * index)))
     specs.append((300, "liga-2", 2024, "definiciones", "Alfa FC", "Beta FC", 1, 0, {"sheet": False}, date(2024, 6, 1)))
     specs.append((301, "liga-2", 2024, "definiciones", "Beta FC", "Alfa FC", 1, 0, {"sheet": False}, date(2024, 6, 8)))
+    if penalties:
+        legs = [leg for _, _, matches in (*PENALTY_SERIES, *PENALTY_ODD_SERIES) for leg in matches]
+        for index, (home, away, hg, ag, pens_home, pens_away) in enumerate(legs):
+            specs.append((400 + index, "liga-2", PENALTY_SEASON, "definiciones", home, away, hg, ag, {"sheet": False, "pens": (pens_home, pens_away)}, PENALTY_FIRST_DAY + timedelta(days=7 * index)))
 
-    clubs: dict[str, str] = {club_key(n): n for row in STRUCTURE for n in row[5]}
+    clubs: dict[str, str] = {club_key(n): n for row in structure for n in row[5]}
     alfa_seen = 0
     for match_id, liga, season, phase, home, away, hg, ag, opts, day in specs:
-        _, _, _, group, _, _ = _group_of(liga, season, phase, home, away)
+        _, _, _, group, _, _ = _group_of(structure, liga, season, phase, home, away)
         gkey = club_key(group)
         hk, ak = club_key(home), club_key(away)
         clubs[hk], clubs[ak] = home, away
         slug = f"{day.isoformat()}-{hk}-{ak}"
         sheet = bool(opts.get("sheet", True))
+        pens_home, pens_away = opts.get("pens", (None, None))
         t["matches"].append({
             "match_id": match_id, "slug": slug, "liga": liga, "season": season, "phase": phase, "group_key": gkey, "match_key": f"{day.isoformat()}|{fold(home)}|{fold(away)}",
-            "date": day.isoformat(), "home_key": hk, "away_key": ak, "home_score": hg, "away_score": ag, "walkover": bool(opts.get("walkover")), "has_sheet": sheet, "date_ok": True,
+            "date": day.isoformat(), "home_key": hk, "away_key": ak, "home_score": hg, "away_score": ag, "home_pens": pens_home, "away_pens": pens_away,
+            "walkover": bool(opts.get("walkover")), "has_sheet": sheet, "date_ok": True,
             "venue": f"Estadio {_tag(home).capitalize()}", "referee": "Uno, Árbitro", "source_id": slug, "source_url": f"https://dechalaca.com/fichas/{liga}-{season}-{phase}/{slug}",
         })
         coach = {}
@@ -134,7 +148,7 @@ def _build() -> dict[str, list[dict]]:
     t["teams"] = [{"club_key": k, "name": v, "color": _color(k), "team_id": SOFASCORE_IDS.get(k), "crest_id": CREST_IDS.get(k)} for k, v in sorted(clubs.items())]
 
     matches = pd.DataFrame(t["matches"])
-    for liga, season, phase, group, legs, names in STRUCTURE:
+    for liga, season, phase, group, legs, names in structure:
         gkey = club_key(group)
         mine = matches[(matches.liga == liga) & (matches.season == season) & (matches.phase == phase) & (matches.group_key == gkey)]
         kind = "serie" if len(names) == 2 else "tabla"
@@ -160,7 +174,7 @@ def _build() -> dict[str, list[dict]]:
                 t["standings"].append({"liga": liga, "season": season, "phase": phase, "group_key": gkey, **r, "pos": pos})
 
     # fases y ordinal por primera fecha
-    for liga, season in sorted({(r[0], r[1]) for r in STRUCTURE}):
+    for liga, season in sorted({(r[0], r[1]) for r in structure}):
         mine = matches[(matches.liga == liga) & (matches.season == season)]
         phases = mine.groupby("phase")["date"].agg(["min", "max", "size"]).sort_values("min")
         for ordinal, (phase, row) in enumerate(phases.iterrows(), 1):
@@ -189,6 +203,9 @@ def _build() -> dict[str, list[dict]]:
     gap("liga-2", 2025, "fase-regional", "grupo-2", "error_calidad", None, "zeta-fc", "eta-fc", 107, "partido", "gol de Zeta9, Jugador (Zeta FC)", "quality_report.csv")
     for mid, h, a in ((300, "alfa-fc", "beta-fc"), (301, "beta-fc", "alfa-fc")):
         gap("liga-2", 2024, "definiciones", "final", "hoja_faltante", NO_SHEET_ORIGIN, h, a, mid, "partido", "la ficha no tiene hoja publicada", "fixture")
+    for row in t["matches"]:
+        if row["season"] == PENALTY_SEASON:
+            gap("liga-2", PENALTY_SEASON, "definiciones", row["group_key"], "hoja_faltante", NO_SHEET_ORIGIN, row["home_key"], row["away_key"], row["match_id"], "partido", "la ficha no tiene hoja publicada", "fixture")
     t["release_log"] = []
     return t
 
@@ -197,10 +214,12 @@ def t_name(clubs: dict[str, str], key: str) -> str:
     return fold(clubs[key])
 
 
-def write_competitions_bundle(out_dir: Path, *, release_id: str = "20260101_000000", draft: bool = False, warnings: list[str] | None = None, schema_version: str = COMPETITIONS_SCHEMA_VERSION) -> Path:
-    """Escribe `out_dir/releases/<id>/` y copia a `out_dir/current/`. Devuelve la carpeta del release."""
+def write_competitions_bundle(
+    out_dir: Path, *, release_id: str = "20260101_000000", draft: bool = False, warnings: list[str] | None = None, schema_version: str = COMPETITIONS_SCHEMA_VERSION, penalties: bool = False,
+) -> Path:
+    """Escribe `out_dir/releases/<id>/` y copia a `out_dir/current/`. Devuelve la carpeta del release. `penalties=True` suma Liga 2 2023 con las series de la tanda de penales."""
     out_dir = Path(out_dir)
-    tables = _build()
+    tables = _build(penalties)
     tables["release_log"] = [{"release_id": release_id, "built_at": "2026-01-01T00:00:00", "matches": len(tables["matches"]), "data_as_of": "2025-09-01"}]
     release = out_dir / "releases" / release_id
     release.mkdir(parents=True, exist_ok=True)
@@ -208,7 +227,7 @@ def write_competitions_bundle(out_dir: Path, *, release_id: str = "20260101_0000
         _frame(name, rows).to_parquet(release / f"{name}.parquet", index=False)
     manifest = {
         "release_id": release_id, "schema_version": schema_version, "built_at": "2026-01-01T00:00:00", "data_as_of": "2025-09-01", "draft": draft,
-        "seasons": {"liga-2": [2024, 2025], "liga-3": [2025]}, "tables": {name: len(rows) for name, rows in tables.items()}, "inputs": {}, "gaps": {},
+        "seasons": {"liga-2": [*([PENALTY_SEASON] if penalties else []), 2024, 2025], "liga-3": [2025]}, "tables": {name: len(rows) for name, rows in tables.items()}, "inputs": {}, "gaps": {},
         "warnings": list(warnings if warnings is not None else (["estructura sin verificar"] if draft else [])), "source": {"name": "DeChalaca", "url": "https://dechalaca.com"},
     }
     (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=1), encoding="utf-8")

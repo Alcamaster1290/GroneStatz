@@ -9,6 +9,7 @@ Liga 2 2025 (15 partidos, clubes `Alfa FC`...`Zeta FC`) y Liga 3 2025 (6 partido
 - Un autogol (`Alfa FC` 1-0 `Gamma FC`: el goleador es de `Gamma FC`) y un técnico que vuelve (`Pérez, Juan` en `Alfa FC`: dos tramos).
 - Liga 3: `Pegaso FC` - `Sirena FC` figura en la fase regional pero es de la fase final (excepción en `competiciones_partidos.csv`).
 - En la estructura, `Eta FC` se escribe `Eta` y se resuelve con el alias de clubes.
+- Con `penalties=True` se suma Liga 2 2023 (solo play-offs, sin hojas) con las series de la tanda de penales: ver `PENALTY_SERIES`. Sin esa opción nada de esto existe.
 """
 
 from __future__ import annotations
@@ -27,6 +28,25 @@ from gronestats.web_bundle.competitions_schema import LIGAS
 SEASON = 2025
 L2_MATCHES = 15
 L3_MATCHES = 6
+
+# Liga 2 2023, solo con `penalties=True`: una serie de la fase `definiciones` por caso de la tanda de penales (sin hojas, goles ni técnicos). El curado de esa temporada trae
+# `penales_local` y `penales_visitante`, que las temporadas normales (sin reprocesar) no traen.
+PENALTY_SEASON = 2023
+# (grupo, vueltas, ((local, visitante, goles_local, goles_visitante, penales_local, penales_visitante), ...)); los penales van siempre juntos o ambos nulos, y nunca iguales
+PENALTY_SERIES: tuple[tuple, ...] = (
+    # a) ida y vuelta con el global empatado 2-2 y la tanda en la vuelta, que gana el VISITANTE de esa vuelta (Lambda FC, 4-3)
+    ("Serie con tanda", 2, (("Lambda FC", "Mu FC", 2, 1, None, None), ("Mu FC", "Lambda FC", 1, 0, 3, 4))),
+    # b) final a partido único empatada 1-1, con la tanda que gana el local (Nu FC, 5-4)
+    ("Final unica", 1, (("Nu FC", "Xi FC", 1, 1, 5, 4),)),
+    # c) serie empatada 1-1 en el global sin tanda en el origen: sigue sin definición
+    ("Serie sin tanda", 2, (("Omicron FC", "Pi FC", 1, 0, None, None), ("Pi FC", "Omicron FC", 1, 0, None, None))),
+)
+# d) datos que el scraper nunca entrega y la validación bloquea, pero la API no debe leer como un ganador: solo los usa el bundle escrito a mano
+PENALTY_ODD_SERIES: tuple[tuple, ...] = (
+    ("Tanda empatada", 2, (("Rho FC", "Sigma FC", 0, 0, None, None), ("Sigma FC", "Rho FC", 0, 0, 3, 3))),
+    ("Tanda incompleta", 2, (("Tau FC", "Upsilon FC", 1, 1, None, None), ("Upsilon FC", "Tau FC", 1, 1, 4, None))),
+)
+PENALTY_FIRST_DAY = date(2023, 11, 4)
 
 # (fase, local, visitante, goles_local, goles_visitante, opciones)
 _L2: tuple[tuple, ...] = (
@@ -169,6 +189,29 @@ def _season(liga_slug: str, specs: tuple[tuple, ...], root: Path, first_day: dat
         writer.writerows(quality)
 
 
+def _penalty_season(root: Path) -> None:
+    """Liga 2 2023 con las series de `PENALTY_SERIES`: solo partidos (sin hojas, goles ni técnicos), con las columnas opcionales `penales_local` y `penales_visitante`."""
+    rows = []
+    for home, away, goals_home, goals_away, pens_home, pens_away in (leg for _, _, legs in PENALTY_SERIES for leg in legs):
+        day = PENALTY_FIRST_DAY + timedelta(days=7 * len(rows))
+        slug = f"{fold(home).replace(' ', '-')}-{fold(away).replace(' ', '-')}"
+        rows.append({
+            "match_uid": match_stem("definiciones", slug), "match_id": slug, "fase": "definiciones", "fecha": day.strftime("%d/%m/%Y"), "local": home, "visitante": away,
+            "goles_local": goals_home, "goles_visitante": goals_away, "arbitro": "Árbitro, Uno", "estadio": f"Estadio {_tag(home).capitalize()}", "dt_local": "", "dt_visitante": "",
+            "url": f"https://dechalaca.com/fichas/liga-2-{PENALTY_SEASON}-definiciones/{slug}", "walkover": False, "fecha_iso": day.isoformat(), "dia_semana_ok": None,
+            "match_key": f"{day.isoformat()}|{fold(home)}|{fold(away)}", "dt_local_key": "", "dt_local_display": "", "dt_visitante_key": "", "dt_visitante_display": "",
+            "penales_local": pens_home, "penales_visitante": pens_away,
+        })
+    matches = pd.DataFrame(rows).astype({"penales_local": "Int64", "penales_visitante": "Int64"})
+    empty = {
+        "goals": ["match_uid", "equipo", "jugador", "minuto", "es_autogol", "equipo_jugador", "player_key", "jugador_display"],
+        "lineups": ["match_uid", "equipo", "jugador", "dorsal", "es_titular", "min_entra", "min_sale", "nota", "player_key", "jugador_display"],
+        "cards": ["match_uid", "equipo", "jugador", "tipo", "minuto", "player_key", "jugador_display"],
+        "coaches": ["coach_key", "coach_display", "variantes", "clubes", "partidos", "primera_fecha", "ultima_fecha"],
+    }
+    _write(root / LIGAS["liga-2"] / str(PENALTY_SEASON) / "dechalaca" / "curated", {"matches": matches, **{name: pd.DataFrame(columns=columns) for name, columns in empty.items()}})
+
+
 def uid_of(spec: tuple) -> str:
     fase, local, visitante = spec[0], spec[1], spec[2]
     return match_stem(fase, f"{fold(local).replace(' ', '-')}-{fold(visitante).replace(' ', '-')}")
@@ -189,14 +232,19 @@ L2_FIRST_DAY = date(2025, 4, 5)
 L3_FIRST_DAY = date(2025, 5, 3)
 
 
-def make_competition_inputs(root: Path) -> CompetitionInputs:
+def make_competition_inputs(root: Path, *, penalties: bool = False) -> CompetitionInputs:
+    """Los parquets `curated` y los CSV de apoyo del mundo sintético. `penalties=True` suma Liga 2 2023 con las series de la tanda (`PENALTY_SERIES`); sin ella, nada cambia."""
     data_root, support = root / "data", root / "support"
     support.mkdir(parents=True, exist_ok=True)
     _season("liga-2", _L2, data_root, L2_FIRST_DAY)
     _season("liga-3", _L3, data_root, L3_FIRST_DAY)
+    structure = list(_STRUCTURE)
+    if penalties:
+        _penalty_season(data_root)
+        structure += [("liga-2", PENALTY_SEASON, "definiciones", grupo, legs, tuple(dict.fromkeys(club for leg in matches for club in leg[:2]))) for grupo, legs, matches in PENALTY_SERIES]
 
     _csv(support / "competiciones_estructura.csv", ["liga", "temporada", "fase", "grupo", "vueltas", "club", "evidencia"],
-         [[liga, season, fase, grupo, legs, club, "fixture"] for liga, season, fase, grupo, legs, clubs in _STRUCTURE for club in clubs])
+         [[liga, season, fase, grupo, legs, club, "fixture"] for liga, season, fase, grupo, legs, clubs in structure for club in clubs])
     sirena_key = match_key_of(_L3[3], L3_FIRST_DAY, 3)
     _csv(support / "competiciones_partidos.csv", ["liga", "temporada", "match_key", "fase", "grupo", "evidencia"],
          [["liga-3", SEASON, sirena_key, "fase-final", "Grupo A", "fixture: la ficha lo pone en la fase regional"]])

@@ -291,6 +291,8 @@ El límite: **solo sirven los releases que validan con el esquema de hoy**. El e
 
 Un rollback de Vercel vuelve también al **código** de aquel despliegue; rearmar con otro `--liga1-release` cambia solo los datos.
 
+**Competiciones, esquema 1.3.0 (2026-12-18):** la tabla `matches` ganó `home_pens` y `away_pens` (la tanda de penales) y la API nueva **exige** esas columnas: un release de competiciones anterior (1.2.0) ya no se abre con el código nuevo (404 «competiciones no disponibles» al arrancar o 409 en `/internal/reload`), y por eso volver atrás con `--competitions-release` solo sirve con releases 1.3.0 o posteriores. El código viejo sí abre un release 1.3.0, porque solo añade columnas. **Orden al desplegar:** primero reconstruir el paquete (`competitions_build`) y armar `.vercel-api`, después reiniciar la API o desplegar; nunca el código nuevo sobre un `current` viejo. `.vercel-api/` es una copia generada y no se actualiza sola: regenérala con `scripts/build_vercel_api.py`.
+
 ## 10. Qué hay en `vercel.json` y en `app.py`, y por qué
 
 ```json

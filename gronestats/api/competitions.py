@@ -43,6 +43,12 @@ def _py(value: Any) -> Any:
     return int(value) if isinstance(value, float) and value.is_integer() else value   # DuckDB entrega los enteros con nulos como float: 2.0 pasa a 2
 
 
+def _pens(value: Any) -> int | None:
+    """Los penales de un lado como entero, o ``None`` si ese lado no tiene dato."""
+    value = _py(value)
+    return None if value is None else int(value)
+
+
 def _require_season(release: CompetitionRelease, liga: str, season: int) -> pd.Series:
     found = release.q("SELECT * FROM competitions WHERE liga = ? AND season = ?", [liga, season])
     if found.empty:
@@ -54,12 +60,47 @@ def _match_row(release: CompetitionRelease, row: Any) -> dict[str, Any]:
     """Un partido como lo lista la API (sin detalle de ficha)."""
     return {
         "slug": row.slug, "date": _py(row.date), "phase": row.phase, "group": row.group_key, "home": release.club(row.home_key), "away": release.club(row.away_key),
-        "home_score": _py(row.home_score), "away_score": _py(row.away_score), "walkover": bool(row.walkover), "calendar_status": normalize_calendar_status(None, row.home_score, row.away_score, bool(row.walkover)), "has_sheet": bool(row.has_sheet),
+        "home_score": _py(row.home_score), "away_score": _py(row.away_score), "home_pens": _py(row.home_pens), "away_pens": _py(row.away_pens), "walkover": bool(row.walkover),
+        "calendar_status": normalize_calendar_status(None, row.home_score, row.away_score, bool(row.walkover)), "has_sheet": bool(row.has_sheet),
     }
 
 
+def _shootout(matches: list[Any]) -> tuple[dict[str, int], bool]:
+    """Penales por club de los partidos de la serie que tuvieron tanda (cada lado, según el local y el visitante de ese partido) y si alguna tanda viene a medias (un solo lado con dato)."""
+    pens: dict[str, int] = {}
+    half = False
+    for match in matches:
+        home, away = _pens(getattr(match, "home_pens", None)), _pens(getattr(match, "away_pens", None))
+        if home is None and away is None:
+            continue
+        if home is None or away is None:
+            half = True
+            continue
+        pens[match.home_key] = pens.get(match.home_key, 0) + home
+        pens[match.away_key] = pens.get(match.away_key, 0) + away
+    return pens, half
+
+
+def _by_shootout(goals: dict[str, int], matches: list[Any]) -> tuple[str | None, str | None]:
+    """Quién pasa cuando el global empata en goles y cómo se dice: ``(club, "por penales (A–B)")`` con A los penales del que pasa, o ``(None, None)`` si no hay con qué decidir.
+
+    No se inventa un ganador: sin tanda, con una tanda a medias (un solo lado con dato) o con los penales empatados no se decide nada."""
+    pens, half = _shootout(matches)
+    best = max(goals.values(), default=0)
+    tied = [club for club, total in goals.items() if total == best]
+    if half or len(tied) != 2 or any(club not in pens for club in tied):
+        return None, None
+    winner, other = sorted(tied, key=lambda club: -pens[club])
+    if pens[winner] == pens[other]:
+        return None, None
+    return winner, f"por penales ({pens[winner]}–{pens[other]})"
+
+
 def _series(release: CompetitionRelease, group: Any, clubs: list[str], matches: list[Any]) -> dict[str, Any]:
-    """Global de una serie: goles por club, si está completa y quién lidera. Si está completa y empata no se inventa un ganador (D9)."""
+    """Global de una serie: goles por club, si está completa y quién lidera.
+
+    El global es solo de goles. Si está completa y un club tiene más, lidera; si empata en goles, decide la tanda de penales (``por penales (A–B)``) cuando algún partido de la serie la trae
+    y no empata ni viene a medias; si no, no se inventa un ganador (D9) y la definición es ``UNDEFINED_SERIES``. Con un líder por goles la tanda no cambia nada."""
     goals: dict[str, int] = {}
     for match in matches:   # el orden de aparición manda: en un partido único, local primero; en ida y vuelta, el local de la ida
         goals.setdefault(match.home_key, 0)
@@ -75,12 +116,15 @@ def _series(release: CompetitionRelease, group: Any, clubs: list[str], matches: 
         goals[match.away_key] = goals.get(match.away_key, 0) + int(match.away_score)
     complete = len(matches) == int(group.n_expected) and scored == len(matches)
     ranked = sorted(goals.values(), reverse=True)
-    leader = None
+    leader, definition = None, None
     if complete and len(ranked) >= 2 and ranked[0] != ranked[1]:
-        leader = release.club(max(goals, key=goals.__getitem__))
+        leader = max(goals, key=goals.__getitem__)
+    elif complete:
+        leader, definition = _by_shootout(goals, matches)
+        definition = definition or UNDEFINED_SERIES
     return {
-        "aggregate": [{"club": release.club(club), "goals": total} for club, total in goals.items()], "complete": complete, "leader": leader,
-        "definition": UNDEFINED_SERIES if complete and leader is None else None,
+        "aggregate": [{"club": release.club(club), "goals": total} for club, total in goals.items()], "complete": complete,
+        "leader": release.club(leader) if leader is not None else None, "definition": definition,
     }
 
 
@@ -269,6 +313,7 @@ def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str,
         "group": None if group.empty else {"group": m.group_key, "name": group.iloc[0]["name"], "kind": group.iloc[0]["kind"]},
         "date": _py(m.date), "date_ok": _py(m.date_ok), "venue": _py(m.venue), "referee": _py(m.referee), "walkover": bool(m.walkover), "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet),
         "source_url": _py(m.source_url), "home": side(m.home_key, m.home_score), "away": side(m.away_key, m.away_score),
+        "home_pens": _py(m.home_pens), "away_pens": _py(m.away_pens),
         "goals": [
             {"seq": _py(g.seq), "club": release.club(g.club_key), "scorer_club": release.club(g.scorer_club_key), "player_key": _py(g.player_key), "player": _py(g.player),
              "minute": _py(g.minute), "own_goal": bool(g.own_goal)}
@@ -395,7 +440,7 @@ def club_view(release: CompetitionRelease, liga: str, season: int, club: str) ->
             games.append({"match": int(m.match_id), "team": club, "date": _py(m.date), "gf": int(gf), "gc": int(gc)})
         rows.append({
             "slug": m.slug, "date": _py(m.date), "phase": m.phase, "group": m.group_key, "condition": "local" if home else "visita",
-            "rival": release.club(m.away_key if home else m.home_key), "gf": _py(gf), "gc": _py(gc), "result": result, "walkover": bool(m.walkover), "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet),
+            "rival": release.club(m.away_key if home else m.home_key), "gf": _py(gf), "gc": _py(gc), "home_pens": _py(m.home_pens), "away_pens": _py(m.away_pens), "result": result, "walkover": bool(m.walkover), "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet),
         })
     squad = _squad(release, liga, season, club)
     coaches, unknown = _coaches(release, club, pd.DataFrame(games, columns=["match", "team", "date", "gf", "gc"]), [int(x) for x in mine["match_id"]])

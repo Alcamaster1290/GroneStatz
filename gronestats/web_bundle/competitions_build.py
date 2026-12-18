@@ -21,7 +21,7 @@ import pandas as pd
 from gronestats.analysis.standings import tournament_table
 from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
 
-from .competitions_schema import COLUMN_TYPES, LIGA_NAMES, LIGAS, PALETTE, PHASE_NAMES
+from .competitions_schema import COLUMN_TYPES, LIGA_NAMES, LIGAS, OPTIONAL_SOURCE_COLUMNS, PALETTE, PHASE_NAMES
 from .competitions_structure import GapRule, Group, MatchAction, assign_groups, slugify, where
 
 SOURCE_TABLES = ("matches", "goals", "lineups", "cards", "coaches")
@@ -69,6 +69,19 @@ def club_aliases(alias_path: Path | None) -> dict[str, dict[str, str]]:
 
 def _blank(value: object) -> bool:
     return value is None or bool(pd.isna(value)) or str(value).strip() == ""
+
+
+def _pens(value: object) -> int | None:
+    """Los penales de un lado del curado como entero, o None si no hay dato (nulo o vacío)."""
+    return None if _blank(value) else int(float(value))
+
+
+def with_penalty_columns(matches: pd.DataFrame) -> pd.DataFrame:
+    """`matches` del curado con `penales_local` y `penales_visitante` (``Int64``, nulas si el origen no las trae: temporada sin reprocesar). Devuelve una copia si falta alguna; si no, la misma."""
+    missing = [column for column in OPTIONAL_SOURCE_COLUMNS["matches"] if column not in matches.columns]
+    if not missing:
+        return matches
+    return matches.assign(**{column: pd.array([pd.NA] * len(matches), dtype="Int64") for column in missing})
 
 
 # --- origen --------------------------------------------------------------
@@ -208,14 +221,15 @@ def _minutes(starter: bool, minute_in: float, minute_out: float, played: bool) -
 def build_match_tables(sources: Iterable[Source], aliases: dict[str, dict[str, str]]) -> MatchTables:
     """`matches`, `goals`, `lineups`, `cards`, `coaches`, `coach_matches` y `teams` (de los clubes que juegan) de las temporadas dadas.
 
-    `phase` y `group_key` de `matches` quedan nulos: los asigna la estructura (`assign_groups`). Un `match_key` repetido o una colisión de `match_id` abortan."""
+    `phase` y `group_key` de `matches` quedan nulos: los asigna la estructura (`assign_groups`). Un `match_key` repetido o una colisión de `match_id` abortan. Los penales del curado
+    (`penales_local` y `penales_visitante`, opcionales) pasan a `home_pens` y `away_pens` con la orientación local-visitante del partido; sin esas columnas quedan nulos."""
     match_rows, goal_rows, lineup_rows, card_rows, coach_rows, coach_match_rows = [], [], [], [], [], []
     notes: list[str] = []
     uid_to_id: dict[tuple[str, int, str], int] = {}
     owners: dict[int, tuple[str, int, str]] = {}
     for source in sorted(sources, key=lambda s: (s.liga, s.season)):
         alias = aliases.get(source.liga, {})
-        matches = source.matches.copy()
+        matches = with_penalty_columns(source.matches).copy()
         matches["local"], matches["visitante"] = _canonical(matches, "local", alias), _canonical(matches, "visitante", alias)
         matches["match_key"] = matches["match_key"].astype("string").fillna("")
         for key, count in matches["match_key"].value_counts().items():
@@ -234,7 +248,8 @@ def build_match_tables(sources: Iterable[Source], aliases: dict[str, dict[str, s
             match_rows.append({
                 "match_id": uid_to_id[(source.liga, source.season, row.match_uid)], "liga": source.liga, "season": source.season, "phase": None, "group_key": None,
                 "match_key": row.match_key, "date": date, "home_key": club_key(row.local), "away_key": club_key(row.visitante),
-                "home_score": row.goles_local, "away_score": row.goles_visitante, "walkover": bool(row.walkover), "has_sheet": row.match_uid in has_sheet,
+                "home_score": row.goles_local, "away_score": row.goles_visitante, "home_pens": _pens(row.penales_local), "away_pens": _pens(row.penales_visitante),
+                "walkover": bool(row.walkover), "has_sheet": row.match_uid in has_sheet,
                 "date_ok": date is not None and not (not _blank(weekday_ok) and not bool(weekday_ok)), "venue": None if _blank(row.estadio) else row.estadio,
                 "referee": None if _blank(row.arbitro) else row.arbitro, "source_id": row.match_id, "source_url": row.url,
                 "fase": row.fase, "local": row.local, "visitante": row.visitante, "match_uid": row.match_uid,

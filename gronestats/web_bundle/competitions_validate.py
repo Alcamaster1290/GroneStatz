@@ -5,7 +5,7 @@ Dos clases de comprobación (``Report.errors`` y ``Report.warnings``):
 * Estructurales (siempre errores): manifest y versión mayor, tablas, columnas, claves únicas, unicidad de ``slug`` y ``match_key``, referencias entre
   tablas, coherencia de ``n_clubs`` y ``n_matches``, ``standings`` y parejas repetidas más veces de las que prevé el formato.
 * De contenido (error en modo estricto, aviso en ``--draft``): goles por club contra el marcador, nota entre 0 y 20, minuto de entrada anterior al de salida,
-  huecos ``sin_explicar`` y filas de estructura o ajustes ``sin verificar``.
+  tanda de penales (``home_pens``, ``away_pens``) de un solo lado, negativa o empatada, huecos ``sin_explicar`` y filas de estructura o ajustes ``sin verificar``.
 
 No se reutiliza ``validate.py`` (Liga 1 no se toca).
 """
@@ -166,6 +166,17 @@ def _content(t: dict[str, pd.DataFrame], manifest: dict, out: list[str]) -> None
     inverted = int((both["minute_in"] > both["minute_out"]).sum())
     if inverted:
         out.append(f"{inverted} alineaciones con el minuto de entrada posterior al de salida")
+    # La tanda de penales va de a pares (los dos lados con dato o los dos nulos), sin negativos y sin empate: una tanda siempre tiene ganador. Cada regla cuenta por partido.
+    home, away = matches["home_pens"], matches["away_pens"]
+    half = int((home.isna() != away.isna()).sum())
+    if half:
+        out.append(f"{half} partidos con la tanda de penales de un solo lado (home_pens y away_pens van juntos o ambos nulos)")
+    negative = int(((home < 0) | (away < 0)).sum())
+    if negative:
+        out.append(f"{negative} partidos con penales negativos")
+    tied = int((home == away).fillna(False).sum())
+    if tied:
+        out.append(f"{tied} partidos con la tanda de penales empatada")
     unexplained = int((t["known_gaps"]["category"] == "sin_explicar").sum())
     if unexplained:
         out.append(f"{unexplained} partidos o errores de calidad sin explicar (falta su motivo en el CSV de huecos)")

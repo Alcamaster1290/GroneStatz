@@ -2,14 +2,20 @@
 
 Copia los `curated` reales de DeChalaca a ``tmp_path`` (solo lectura del repo), escribe ahí la carpeta ``sofascore/`` de Liga 2 2026 con dos partidos de la vuelta de los play-offs
 y publica en estricto en ``tmp_path``. Ningún paso toca la red ni el release real.
+
+Los dos partidos (la vuelta de la Final, 6 dic, y la del Repechaje, 8 dic) ya los trae DeChalaca, y con su ficha en los datos SofaScore sería un duplicado que no entra: se quitan
+de la copia para que la prueba no dependa de cuándo publique la fuente principal. Sin la ficha del segundo queda un hueco en el Repechaje, y la regla que lo explica la lleva la copia
+del directorio de apoyo de la prueba, no el CSV real (que ya no la necesita).
 """
 
 from __future__ import annotations
 
+import csv
 import shutil
 from datetime import datetime, timezone
 from pathlib import Path
 
+import pandas as pd
 import pytest
 
 from gronestats.processing import sofascore_results as sr
@@ -58,16 +64,48 @@ def _routes() -> dict:
     return routes                                             # las alineaciones de 1002 no existen todavía: 404, queda «vacio» en el libro
 
 
+FINAL_VUELTA = "definiciones-san-martin-ada-jaen"             # el partido 1001 en los datos de DeChalaca
+REPECHAJE_VUELTA = "definiciones-mannucci-comercio"            # el partido 1002
+REGLA_DEL_HUECO = ["liga-2", "2026", "pareja", "definiciones", "", "", "", "", "no_disponible_en_origen",
+                   "la fuente aún no trae la ficha de la vuelta del Repechaje (la prueba la simula ausente)", "prueba punta a punta"]
+
+
+def _agregar_regla_de_hueco(support: Path) -> None:
+    """Explica en la copia del directorio de apoyo el hueco que deja el partido ausente (la regla del repo se quitó cuando la ficha llegó)."""
+    path = support / "competiciones_huecos.csv"
+    assert path.read_bytes().endswith(b"\n")
+    with path.open("a", newline="", encoding="utf-8") as fh:
+        csv.writer(fh, lineterminator="\n").writerow(REGLA_DEL_HUECO)
+
+
+def _quitar_ficha(curated: Path, match_uid: str) -> None:
+    """Simula que DeChalaca aún no publicó el partido: lo quita de las tablas por partido de la copia (nunca del repo)."""
+    for name in ("matches", "lineups", "goals", "cards"):
+        path = curated / f"{name}.parquet"
+        table = pd.read_parquet(path)
+        kept = table[table["match_uid"] != match_uid]
+        assert len(kept) < len(table), f"{name}: {match_uid} no está en los datos reales; la prueba ya no simula nada"
+        kept.to_parquet(path, index=False)
+
+
 @pytest.fixture(scope="module")
 def built(tmp_path_factory: pytest.TempPathFactory):
+    absent = [f"{liga} {year}" for liga, years in DEFAULT_SEASONS.items() for year in years if not cb.curated_dir(cb.DATA_ROOT, liga, year).exists()]
+    if absent:   # los curados reales no se versionan (`.gitignore`): en un clon limpio o en CI no hay con qué armar el paquete
+        pytest.skip(f"faltan los curados reales de DeChalaca: {', '.join(absent)}")
     root = tmp_path_factory.mktemp("punta_a_punta")
     data = root / "data"
     for liga, years in DEFAULT_SEASONS.items():
         for year in years:
             shutil.copytree(cb.curated_dir(cb.DATA_ROOT, liga, year), cb.curated_dir(data, liga, year))
+    for uid in (FINAL_VUELTA, REPECHAJE_VUELTA):
+        _quitar_ficha(cb.curated_dir(data, "liga-2", 2026), uid)
+    support = root / "apoyo"
+    shutil.copytree(cb.SUPPORT_DIR, support)
+    _agregar_regla_de_hueco(support)
     code = sr.main(["--tournament", "liga-2=10297", "--year", "2026", "--data-dir", str(data), "--pause", "0"], transport=Fake(_routes()), now=NOW)
     assert code == 0 and (data / LIGAS["liga-2"] / "2026" / "sofascore" / "events.parquet").exists()
-    return root, cb.assemble_competitions(data, cb.SUPPORT_DIR)
+    return root, cb.assemble_competitions(data, support)
 
 
 def test_el_partido_completo_entra_en_su_grupo_con_su_hoja(built) -> None:
@@ -95,3 +133,15 @@ def test_el_release_estricto_se_publica(built) -> None:
     assert assembly.problems == []
     release = cb.write_release(assembly, root / "out", release_id="punta-a-punta")
     assert (release / "matches.parquet").exists()
+
+
+def test_los_curados_reales_se_construyen_con_o_sin_las_columnas_de_penales(built) -> None:
+    """Un `curated` sin `penales_local` ni `penales_visitante` (temporada sin reprocesar) no falla y publica la tanda nula; uno que ya las trae las lleva a la tabla, siempre de a pares."""
+    root, assembly = built
+    reprocessed = any({"penales_local", "penales_visitante"} & set(pd.read_parquet(cb.curated_dir(root / "data", liga, year) / "matches.parquet").columns)
+                      for liga, years in DEFAULT_SEASONS.items() for year in years)
+    matches = assembly.tables["matches"]
+    assert str(matches["home_pens"].dtype) == str(matches["away_pens"].dtype) == "Int64"
+    assert (matches["home_pens"].isna() == matches["away_pens"].isna()).all()
+    if not reprocessed:
+        assert matches["home_pens"].isna().all() and matches["away_pens"].isna().all()

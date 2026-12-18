@@ -7,15 +7,22 @@ locales: nunca pide páginas de SofaScore.
 Un partido de SofaScore entra solo si nada lo contradice y está completo; si no, no entra y se avisa (nunca rompe el modo estricto ni tumba el build):
 
 * DeChalaca manda: no entra si ya existe con el mismo local y visitante a ±1 día (hora de Lima), con la localía invertida a ±1 día, con el mismo cruce y sin fecha en DeChalaca,
-  o si `competiciones_partidos.csv` lo excluye. Si el marcador del que ya existe difiere, se avisa.
+  o si `competiciones_partidos.csv` lo excluye (una exclusión sin fecha, `|local|visitante`, no se puede comparar con la fecha de SofaScore: bloquea a todo partido de esa pareja
+  de clubes, en cualquier orientación, de su liga y temporada). Si el marcador del que ya existe difiere, se avisa.
+* Un club que salió del torneo (regla `pareja` de `competiciones_huecos.csv` de retiro, descalificacion o expulsion para toda la liga y temporada) no tiene partidos en DeChalaca a
+  propósito: los de SofaScore no se agregan y dan UNA nota por club (cuántos son y cuántos terminaron 3-0 o 0-3, la derrota por walkover que SofaScore sigue registrando).
 * La `fase` sale de ``sofascore_fases.csv`` (``liga,season,tournament_name,round_name,fase``; `round_name` vacío vale para cualquier ronda) y un único grupo de esa fase de la
-  estructura debe tener a los dos clubes, y la pareja no debe tener ya todos sus partidos en ese grupo.
+  estructura debe tener a los dos clubes, y la pareja no debe tener ya todos sus partidos en ese grupo. Los partidos sin fase se avisan agrupados por torneo y ronda.
 * El club sale del id de equipo (``sofascore_team_ids.csv`` y, si no está, ``competiciones_escudos.csv``): nunca se inventa un `club_key`.
-* Completo: plantilla con jugadores en los dos lados y goles de los incidentes que suman el marcador de cada lado (un 0-0 no necesita incidentes), y los minutos de entrada y
-  salida conocidos. Si falta algo queda «esperando detalles»: si falta su línea en el ``.jsonl``, hasta que ``sofascore_results`` la baje; si la línea está pero viene
+* Completo: plantilla con exactamente 11 titulares en cada lado y goles de los incidentes que suman el marcador de cada lado (un 0-0 no necesita incidentes), y los minutos de
+  entrada y salida conocidos. Si falta algo queda «esperando detalles»: si falta su línea en el ``.jsonl``, hasta que ``sofascore_results`` la baje, salvo que el libro
+  ``scrape_ledger.jsonl`` ya la marque `vacio` (SofaScore no trae ese dato: el aviso lo dice y el partido entra cuando DeChalaca lo publique); si la línea está pero viene
   incompleta, hasta que SofaScore la complete (y se vuelva a pedir) o DeChalaca publique el partido. Un 0-0 sin incidentes entra con un aviso (sin cambios ni tarjetas).
 * Un archivo dañado (línea truncada, columna que falta, id nulo) se salta con un aviso.
 Los partidos agregados no traen técnico ni árbitro: el constructor no los exige, y se avisa. Sin carpeta ``sofascore/`` las fuentes salen tal cual.
+
+La tanda de penales de un partido que entra (``home_pens`` y ``away_pens`` de ``events.parquet``, nulas si no hubo) pasa a ``penales_local`` y ``penales_visitante``, con la orientación del evento.
+Solo viaja con el partido que SofaScore agrega: si DeChalaca ya lo tiene, manda DeChalaca entero y la tanda de SofaScore no se mezcla; el contraste de marcadores sigue siendo solo de goles.
 """
 
 from __future__ import annotations
@@ -30,14 +37,17 @@ import pandas as pd
 
 from gronestats.scrapers.dechalaca.normalize import canonical_club, fold, person_key
 
-from .competitions_build import REPO_ROOT, Source, _digest, club_aliases, club_key
+from .competitions_build import REPO_ROOT, Source, _digest, club_aliases, club_key, with_penalty_columns
 from .competitions_schema import LIGAS, PHASE_NAMES
-from .competitions_structure import load_match_actions, load_structure, where
+from .competitions_structure import load_gap_rules, load_match_actions, load_structure, where
 
 TEAM_IDS_PATH = REPO_ROOT / "gronestats" / "images" / "sofascore_team_ids.csv"
 FASES_FILE = "sofascore_fases.csv"
 LIMA = timedelta(hours=-5)            # Perú no cambia de hora: UTC-5 todo el año
 FULL_MATCH = 90
+STARTERS = 11                          # titulares por lado de una alineación completa
+OUT_CATEGORIES = ("retiro", "descalificacion", "expulsion")   # categorías de `competiciones_huecos.csv` de un club que salió del torneo
+WALKOVER_SCORES = ((3, 0), (0, 3))     # el marcador de una derrota por walkover, en cualquier orientación
 EVENT_COLUMNS = ("source_match_id", "kickoff_utc", "status", "home_id", "away_id", "home_name", "away_name", "home_score", "away_score", "home_pens", "away_pens",
                  "round_name", "tournament_name", "venue")
 CARD_KINDS = {"yellow": ("amarilla",), "red": ("roja",), "yellowRed": ("amarilla", "roja")}   # la doble amarilla, como DeChalaca: segunda amarilla y roja al mismo minuto
@@ -46,17 +56,27 @@ GOAL_CLASSES = ("regular", "penalty", "ownGoal")
 # Qué hacer con un partido incompleto. La ingesta no vuelve a pedir un partido que su libro tiene como `ok` (`--retry-empty` solo repite los `vacio`), así que
 # volver a correrla solo sirve si falta su línea en el .jsonl; si la línea está pero viene incompleta, hay que esperar a SofaScore o a DeChalaca.
 RETRY = "vuelve a correr sofascore_results; si quedó vacío, con --retry-empty"
+# Falta la línea del partido y el libro de la ingesta (`scrape_ledger.jsonl`) ya la marca `vacio` (404 o «la respuesta no trae…»): SofaScore no tiene el dato, y repetir la
+# ingesta no lo cambia salvo que lo publique más tarde.
+UNAVAILABLE = {
+    "lineups": "SofaScore no trae las alineaciones de este partido (el libro de la ingesta lo marca vacío); --retry-empty solo sirve si SofaScore las publica más tarde y, "
+               "mientras tanto, el partido entrará cuando DeChalaca lo publique",
+    "incidents": "SofaScore no trae los incidentes de este partido (el libro de la ingesta lo marca vacío); --retry-empty solo sirve si SofaScore los publica más tarde y, "
+                 "mientras tanto, el partido entrará cuando DeChalaca lo publique",
+}
 INCOMPLETE = ("SofaScore los trae incompletos; el partido entrará cuando SofaScore los complete o cuando DeChalaca lo publique. Para volver a pedirlos, borra de "
               "scrape_ledger.jsonl la línea de este partido con mode incidents (si los goles no suman el marcador) o con mode lineups (si faltan jugadores o un "
               "cambio no tiene minuto)")
 
 
 class Waiting(Exception):
-    """El partido todavía no está completo: el mensaje dice qué falta y `missing` si es que falta la línea del partido (y no que la línea venga incompleta)."""
+    """El partido todavía no está completo: el mensaje dice qué falta y `missing` si es que falta la línea del partido (y no que la línea venga incompleta);
+    `mode` es el ``.jsonl`` donde falta (``lineups`` o ``incidents``), para consultar el libro de la ingesta."""
 
-    def __init__(self, reason: str, *, missing: bool = False) -> None:
+    def __init__(self, reason: str, *, missing: bool = False, mode: str = "") -> None:
         super().__init__(reason)
         self.missing = missing
+        self.mode = mode
 
 
 def sofascore_dir(data_root: Path, liga: str, season: int) -> Path:
@@ -79,6 +99,23 @@ def _last_by_match(path: Path, warnings: list[str], here: str) -> dict[int, dict
                 out[int(row["match_id"])] = row
             except (ValueError, TypeError, KeyError):
                 warnings.append(f"{here}: {path.name}, línea {number} ilegible (¿escritura cortada?): se salta")
+    return out
+
+
+def _ledger_status(path: Path) -> dict[tuple[str, int], str]:
+    """``(mode, match_id) -> status`` del último intento de cada partido en ``scrape_ledger.jsonl``. Solo ayuda a explicar un aviso, así que nunca avisa ni rompe: sin libro, o
+    con una línea ilegible (escritura cortada), sin `mode` o sin `match_id`, o con un archivo que no se puede leer, esa línea (o el libro) simplemente no cuenta."""
+    out: dict[tuple[str, int], str] = {}
+    try:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for line in handle:
+                try:
+                    row = json.loads(line)
+                    out[(str(row["mode"]), int(row["match_id"]))] = str(row.get("status"))
+                except (ValueError, TypeError, KeyError, AttributeError, OverflowError):   # `int(inf)` de un match_id corrupto no es un ValueError
+                    continue
+    except OSError:
+        pass
     return out
 
 
@@ -292,6 +329,16 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
     groups = load_structure(support_dir / "competiciones_estructura.csv", alias_path).groups
     actions, _ = load_match_actions(support_dir / "competiciones_partidos.csv")   # sus errores ya los informa el constructor
     inputs = {FASES_FILE: _digest(support_dir / FASES_FILE)} if (support_dir / FASES_FILE).exists() else {}
+    # Los clubes que salieron del torneo (retiro, descalificación o expulsión de TODA la liga y temporada: una regla acotada a una fase o grupo, o a un rival, no lo dice), por liga y
+    # temporada y en el orden del archivo: `(liga, temporada) -> {club_key: (club, categoría)}`. Un error del archivo lo informa el constructor al leer las reglas de huecos.
+    try:
+        gap_rules = load_gap_rules(support_dir / "competiciones_huecos.csv", alias_path)
+    except (ValueError, KeyError):
+        gap_rules = []
+    leavers_by_season: dict[tuple[str, int], dict[str, tuple[str, str]]] = {}
+    for rule in gap_rules:
+        if rule.tipo == "pareja" and rule.category in OUT_CATEGORIES and rule.club and not (rule.phase or rule.group_key or rule.rival):
+            leavers_by_season.setdefault((rule.liga, rule.season), {}).setdefault(club_key(rule.club), (rule.club, rule.category))
 
     def keys_of(liga: str, home: object, away: object) -> tuple[str, str]:
         alias = aliases.get(liga, {})
@@ -304,14 +351,21 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
             day = date.fromisoformat(str(row.fecha_iso)) if _text(row.fecha_iso) else None
             present.setdefault(keys_of(source.liga, row.local, row.visitante), []).append((day, source.liga, source.season, _text(row.fase), (row.goles_local, row.goles_visitante)))
     excluded: dict[tuple[str, str], list[tuple[date, str, int]]] = {}   # la clave de `excluir` es `fecha|local|visitante` plegados, que el alias de la liga resuelve igual
+    # Las exclusiones SIN fecha (`|local|visitante`, la forma de un partido de DeChalaca sin fecha) no se pueden comparar con la fecha de SofaScore: fallan cerrado y bloquean a
+    # todo partido de esa pareja de clubes, en cualquier orientación, de su misma liga y temporada.
+    excluded_undated: set[tuple[str, int, frozenset[str]]] = set()
     for action in actions:
         day, _, rest = action.match_key.partition("|")
         home, _, away = rest.partition("|")
-        if action.action == "excluir" and day and home and away:
-            try:
-                excluded.setdefault(keys_of(action.liga, home, away), []).append((date.fromisoformat(day), action.liga, action.season))
-            except ValueError:
-                continue
+        if action.action != "excluir" or not (home and away):
+            continue
+        if not day:
+            excluded_undated.add((action.liga, action.season, frozenset(keys_of(action.liga, home, away))))
+            continue
+        try:
+            excluded.setdefault(keys_of(action.liga, home, away), []).append((date.fromisoformat(day), action.liga, action.season))
+        except ValueError:
+            continue
 
     out: list[Source] = []
     for source in sources:
@@ -330,8 +384,12 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
             continue
         incidents_by_match = _last_by_match(folder / "incidents.jsonl", warnings, here)
         lineups_by_match = _last_by_match(folder / "lineups.jsonl", warnings, here)
+        ledger = _ledger_status(folder / "scrape_ledger.jsonl")
         mine_groups = [g for g in groups if (g.liga, g.season) == (source.liga, source.season)]
         match_rows, goal_rows, lineup_rows, card_rows = [], [], [], []
+        leavers = leavers_by_season.get((source.liga, source.season), {})
+        left: dict[str, list[int]] = {}                                            # club_key -> [partidos de SofaScore, de ellos derrotas por walkover]
+        no_phase: dict[tuple[str, str], list[tuple[date, str, str]]] = {}          # (torneo, ronda) -> [(fecha, local, visitante)] de los partidos sin fase
 
         def club_of(team_id: object) -> tuple[str, str] | None:
             """(club_key, nombre del club) de un id de SofaScore, o None si no se conoce o si el nombre no lleva al mismo `club_key` con los alias de la liga."""
@@ -370,15 +428,27 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
             if any(abs((d - day).days) <= 1 for d, _, _ in excluded.get((home[0], away[0]), [])):
                 warnings.append(f"{here}: {label} no se agrega: competiciones_partidos.csv lo tiene excluido")
                 continue
+            if (source.liga, source.season, frozenset((home[0], away[0]))) in excluded_undated:
+                warnings.append(f"{here}: {label} no se agrega: competiciones_partidos.csv tiene excluido un partido sin fecha de ese cruce; ponle fecha a la exclusión "
+                                f"para que se pueda comparar")
+                continue
             if flipped:
                 warnings.append(f"{where(flipped[0][1], flipped[0][2])}: {label} no se agrega: DeChalaca tiene ese partido con la localía invertida ({flipped[0][0]})")
                 continue
             if undated:
                 warnings.append(f"{here}: {label} no se agrega: coincide por cruce con un partido sin fecha de DeChalaca (fecharlo en competiciones_partidos.csv)")
                 continue
+            # Un club que salió del torneo: DeChalaca no trae sus partidos a propósito (el constructor ya cuenta sus W.O.). Una nota por club, no un aviso falso por partido. Un partido
+            # de dos clubes así se cuenta una vez, para el primero que aparece en el archivo de reglas.
+            leaver = next((key for key in leavers if key in (home[0], away[0])), None)
+            if leaver is not None:
+                counts = left.setdefault(leaver, [0, 0])
+                counts[0] += 1
+                counts[1] += score in WALKOVER_SCORES
+                continue
             fase = fase_of(fases, source.liga, source.season, event.tournament_name, event.round_name)
             if fase is None:
-                warnings.append(f"{here}: {label} no se agrega: la pareja «{_text(event.tournament_name)}», «{_text(event.round_name)}» no tiene fase en {FASES_FILE}")
+                no_phase.setdefault((_text(event.tournament_name), _text(event.round_name)), []).append((day, _text(event.home_name), _text(event.away_name)))
                 continue
             phase = PHASE_NAMES.get(fase, fase)
             candidates = [g for g in mine_groups if g.phase == fase and {home[0], away[0]} <= g.club_keys]
@@ -396,11 +466,15 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
             lineups, incidents = lineups_by_match.get(sid), incidents_by_match.get(sid)
             try:
                 if lineups is None:
-                    raise Waiting("lineups.jsonl no trae las alineaciones", missing=True)
+                    raise Waiting("lineups.jsonl no trae las alineaciones", missing=True, mode="lineups")
                 if not _players(lineups, "home") or not _players(lineups, "away"):
                     raise Waiting("las alineaciones no traen jugadores de los dos lados")
+                for side, (_, club) in (("home", home), ("away", away)):   # la misma regla que rechaza las hojas de DeChalaca con «N titulares en vez de 11»
+                    starters = sum(not bool(p.get("substitute")) for p in _players(lineups, side))
+                    if starters != STARTERS:
+                        raise Waiting(f"la alineación de {club} trae {starters} titulares en vez de {STARTERS}")
                 if incidents is None and score != (0, 0):
-                    raise Waiting("incidents.jsonl no trae los incidentes (goles y tarjetas)", missing=True)
+                    raise Waiting("incidents.jsonl no trae los incidentes (goles y tarjetas)", missing=True, mode="incidents")
                 items = [i for i in (incidents or {}).get("incidents") or [] if isinstance(i, dict)]
                 names = {_int(p.get("player_id")): p.get("name") or p.get("short_name") for side in ("home", "away") for p in _players(lineups, side)}
                 goals, cards = _incident_rows(uid, home[1], away[1], items, names)
@@ -409,13 +483,20 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
                     raise Waiting(f"los goles de los incidentes ({by_club[0]}-{by_club[1]}) no suman el marcador ({score[0]}-{score[1]})")
                 rows = _lineup_rows(uid, {"home": home[1], "away": away[1]}, lineups, None if incidents is None else items)
             except Waiting as reason:
-                warnings.append(f"{here}: {label}: esperando detalles ({reason}); {RETRY if reason.missing else INCOMPLETE}")
+                if not reason.missing:
+                    advice = INCOMPLETE
+                elif ledger.get((reason.mode, sid)) == "vacio":
+                    advice = UNAVAILABLE[reason.mode]
+                else:
+                    advice = RETRY
+                warnings.append(f"{here}: {label}: esperando detalles ({reason}); {advice}")
                 continue
             if incidents is None:
                 warnings.append(f"{here}: {label}: entra 0-0 sin incidentes (no se conocen cambios ni tarjetas)")
             match_rows.append({
                 "match_uid": uid, "match_id": uid, "fase": fase, "fecha": day.isoformat(), "fecha_iso": day.isoformat(), "local": home[1], "visitante": away[1],
-                "goles_local": score[0], "goles_visitante": score[1], "arbitro": None, "estadio": _text(event.venue) or None,
+                "goles_local": score[0], "goles_visitante": score[1], "penales_local": _int(event.home_pens), "penales_visitante": _int(event.away_pens),
+                "arbitro": None, "estadio": _text(event.venue) or None,
                 "url": "", "walkover": False, "dia_semana_ok": None, "match_key": f"{day.isoformat()}|{fold(home[1])}|{fold(away[1])}",
                 "dt_local_key": "", "dt_visitante_key": "",
             })
@@ -423,8 +504,17 @@ def add_sofascore_matches(sources: list[Source], data_root: Path, support_dir: P
             lineup_rows.extend(rows)
             goal_rows.extend(goals)
             card_rows.extend(cards)
+        for key, (total, walkovers) in left.items():
+            club, category = leavers[key]
+            result = ("ninguno terminó" if not walkovers else f"{walkovers} {'terminó' if walkovers == 1 else 'terminaron'}") + " 3-0 o 0-3" + (" (derrota por walkover)" if walkovers else "")
+            warnings.append(f"{here}: {total} {'partido' if total == 1 else 'partidos'} de SofaScore de {club} {'no se agrega' if total == 1 else 'no se agregan'}: el club salió del torneo "
+                            f"({category}) y DeChalaca no {'lo trae' if total == 1 else 'los trae'}; {result}")
+        for (tournament, round_name), found in no_phase.items():
+            examples = "; ".join(f"{home} – {away} {day.isoformat()}" for day, home, away in sorted(found)[:3])
+            warnings.append(f"{here}: {len(found)} {'partido' if len(found) == 1 else 'partidos'} de SofaScore de «{tournament}», «{round_name}» "
+                            f"{'no se agrega' if len(found) == 1 else 'no se agregan'}: la pareja no tiene fase en {FASES_FILE} (p. ej. {examples})")
         if match_rows:
             warnings.append(f"{here}: {len(match_rows)} partidos agregados desde SofaScore (DeChalaca aún no los publica), sin técnico ni árbitro")
-        out.append(replace(source, matches=_append(source.matches, match_rows), goals=_append(source.goals, goal_rows),
+        out.append(replace(source, matches=_append(with_penalty_columns(source.matches), match_rows), goals=_append(source.goals, goal_rows),
                            lineups=_append(source.lineups, lineup_rows), cards=_append(source.cards, card_rows)))
     return out, warnings, inputs
