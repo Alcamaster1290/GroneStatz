@@ -118,6 +118,35 @@ def competitions_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     return TestClient(create_app(bundle_dir=bundle, images_dir=root / "images", competitions_dir=competitions))
 
 
+@pytest.fixture(scope="module")
+def reserve_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
+    """Zeta FC es una filial: su id de SofaScore (3, el de sus partidos) no tiene imagen y su `crest_id` apunta al escudo de Alfa (1), que sí."""
+    root = tmp_path_factory.mktemp("api_movements_reserve")
+    inputs = make_web_inputs(root / "inputs")
+    competitions = root / "competiciones"
+    write_competitions_bundle(competitions)
+    row = {"club_id": "3", "liga": "liga-2", "temporada": 2025, "tipo": "descenso", "momento": "fin_de_temporada", "fecha": "", "desde_liga": "liga-2", "hacia_liga": "liga-3",  # club_id 3: el id de SofaScore es su identidad
+           "motivo": "Último de la tabla acumulada", "partidos_afectados": "", "fuentes": "https://ejemplo.org (2026-12-16)", "confianza": "alta"}
+    pd.DataFrame([row], columns=list(CSV_COLUMNS)).to_csv(inputs.analytics_dir / "movimientos_clubes.csv", index=False, encoding="utf-8-sig")
+    bundle = root / "web"
+    build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, bundle, seasons=SEASONS, images_dir=inputs.images_dir, competitions_dir=competitions / "current")
+    images = root / "images"
+    (images / "teams").mkdir(parents=True)
+    (images / "teams" / "1.png").write_bytes(PNG)
+    return TestClient(create_app(bundle_dir=bundle, images_dir=images, competitions_dir=competitions))
+
+
+def test_a_reserve_team_shows_the_crest_of_its_first_team_in_the_movements(reserve_client: TestClient) -> None:
+    response = reserve_client.get("/v1/movimientos", params={"liga": "liga-2", "season": 2025})
+    item = response.json()["groups"]["descendieron"][0]
+
+    assert (item["club_key"], item["team_id"]) == ("zeta-fc", 3)  # el id real de sus partidos no tiene imagen
+    assert item["crest"] == "/assets/teams/1.png"  # el escudo es el de su club principal, como en las páginas de competiciones
+    assert reserve_client.get(item["crest"]).status_code == 200
+    competitions_release = reserve_client.get("/v1/competiciones").json()["release_id"]
+    assert competitions_release in response.headers["etag"]  # la caché también depende del release de competiciones, de donde sale ese escudo
+
+
 def test_a_club_of_liga_2_leaves_during_the_tournament_and_its_trajectory_shows_it(competitions_client: TestClient) -> None:
     page = competitions_client.get("/v1/movimientos", params={"liga": "liga-2", "season": 2025}).json()
     left = page["groups"]["salieron_en_torneo"]

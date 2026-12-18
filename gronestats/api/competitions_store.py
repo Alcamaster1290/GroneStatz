@@ -84,6 +84,14 @@ class CompetitionRelease:
         finally:
             cursor.close()
 
+    def reserve_crest(self, key: str | None) -> str | None:
+        """El escudo del club principal de una filial («B»): el de su ``crest_id``. ``None`` si el club no es una filial o ese escudo no tiene imagen (ahí vale el de su propio id)."""
+        crest_id = (self.teams.get(key) or {}).get("crest_id") if key else None
+        if crest_id is None or pd.isna(crest_id):
+            return None
+        name = self._crests.get(int(crest_id))
+        return f"/assets/teams/{name}" if name else None
+
     def club(self, key: str | None) -> dict[str, Any] | None:
         """El club como lo muestra la API: clave, nombre, color y escudo (``None`` si no hay clave).
 

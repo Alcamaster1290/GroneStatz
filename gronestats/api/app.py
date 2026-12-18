@@ -146,6 +146,8 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
             if release is None:
                 return await call_next(request)
             release_id = release.release_id
+        elif path == "/v1/movimientos" and competitions_store.release is not None:   # sus escudos de filial salen del paquete de competiciones: la caché vale por los dos releases
+            release_id = f"{store.release.release_id}+{competitions_store.release.release_id}"
         else:
             release_id = store.release.release_id
         etag = f'W/"{release_id}:{upcoming.version}:{hashlib.sha1(str(request.url).encode()).hexdigest()[:16]}"'   # los partidos programados cambian sin release nuevo
@@ -220,7 +222,13 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
 
     @app.get("/v1/movimientos")
     def movements(liga: str = Query(max_length=10), season: int = Query(ge=1900, le=2100)) -> dict[str, Any]:
-        return run(queries.movements, liga, season)
+        page = run(queries.movements, liga, season)
+        comp = competitions_store.release
+        if comp is not None:   # una filial («B») lleva el escudo de su club principal, que solo conoce el paquete de competiciones (su id de SofaScore, el de sus partidos, puede no tener imagen)
+            for items in page["groups"].values():
+                for item in items:
+                    item["crest"] = comp.reserve_crest(item.get("club_key")) or item["crest"]
+        return page
 
     @app.get("/v1/clubs/{club_id}/trayectoria")
     def club_trajectory(club_id: str) -> dict[str, Any]:
