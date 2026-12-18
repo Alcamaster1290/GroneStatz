@@ -8,6 +8,7 @@ import Crest from "@/components/Crest";
 import MatchStrip from "@/components/MatchStrip";
 import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
+import QuickLinks from "@/components/QuickLinks";
 import StatCard from "@/components/StatCard";
 import SeasonCompare from "@/components/SeasonCompare";
 import SeasonCompareForm from "@/components/SeasonCompareForm";
@@ -116,20 +117,16 @@ export default async function TeamPage({ params, searchParams }: Props) {
             {team.stadium ?? "sin estadio"}
             {strip.base_altitude_m !== null && strip.base_altitude_m !== undefined ? ` · local a ${meters(strip.base_altitude_m)}` : ""}
           </p>
-          <nav aria-label={`Más sobre ${team.name}`} className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-            <Link href={catalogHref({ season, equipo: team.team_id, torneo: tournament })} className="text-muted underline hover:text-ink">
-              Todos los partidos de {team.name}
-            </Link>
-            <Link href={`/jugadores?season=${season}&equipo=${team.team_id}`} className="text-muted underline hover:text-ink">
-              Jugadores de {team.name}
-            </Link>
-            <Link href={`/comparador/clubes?season=${season}&a=${team.team_id}`} className="text-muted underline hover:text-ink">
-              Comparar con otro club
-            </Link>
-            <Link href={simHref({ season, tournament, round: null, real: false, picks: {} })} className="text-muted underline hover:text-ink">
-              Simular el {tournament}
-            </Link>
-          </nav>
+          <QuickLinks
+            label={`Más sobre ${team.name}`}
+            className="mt-3"
+            items={[
+              { label: "Todos los partidos", title: `Todos los partidos de ${team.name}`, href: catalogHref({ season, equipo: team.team_id, torneo: tournament }), icon: "partidos" },
+              { label: "Jugadores", title: `Jugadores de ${team.name}`, href: `/jugadores?season=${season}&equipo=${team.team_id}`, icon: "jugadores" },
+              { label: "Comparar con otro club", href: `/comparador/clubes?season=${season}&a=${team.team_id}`, icon: "comparar" },
+              { label: `Simular el ${tournament}`, href: simHref({ season, tournament, round: null, real: false, picks: {} }), icon: "simulador" },
+            ]}
+          />
         </div>
       </header>
 

@@ -13,6 +13,7 @@ import MomentumChart from "@/components/MomentumChart";
 import MatchStretches from "@/components/MatchStretches";
 import StintsTimeline from "@/components/StintsTimeline";
 import PlayerPhoto from "@/components/PlayerPhoto";
+import QuickLinks from "@/components/QuickLinks";
 import ShotMap from "@/components/ShotMap";
 import { getJson, getJsonSafe } from "@/lib/api";
 import type { MatchStretches as MatchStretchesData } from "@/lib/matchStretchesTypes";
@@ -187,29 +188,28 @@ export default async function MatchPage({ params }: Props) {
       ) : null}
 
       {homeId !== undefined && awayId !== undefined ? (
-        <nav aria-label="Más partidos de estos equipos" className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link href={catalogHref({ season: match.season, equipo: homeId, rival: awayId })} className="text-muted underline hover:text-ink">
-            Los partidos entre ambos en {match.season}
-          </Link>
-          <Link href={catalogHref({ season: match.season, equipo: homeId })} className="text-muted underline hover:text-ink">
-            Todos los de {home.team?.name}
-          </Link>
-          <Link href={catalogHref({ season: match.season, equipo: awayId })} className="text-muted underline hover:text-ink">
-            Todos los de {away.team?.name}
-          </Link>
-          <Link href={`/comparador/clubes?season=${match.season}&a=${homeId}&b=${awayId}${tournamentParam}`} className="text-muted underline hover:text-ink">
-            Comparar a los dos clubes
-          </Link>
-          {knockout ? (
-            <Link href={`/simulador?season=${match.season}&torneo=Llaves`} className="text-muted underline hover:text-ink">
-              Ver las llaves finales
-            </Link>
-          ) : match.round_number !== null && match.round_number >= 1 ? (
-            <Link href={simHref({ season: match.season, tournament: match.tournament, round: match.round_number - 1, real: true, picks: {} })} className="text-muted underline hover:text-ink">
-              Simular el torneo desde antes de este partido
-            </Link>
-          ) : null}
-        </nav>
+        <QuickLinks
+          label="Más partidos de estos equipos"
+          className="mt-3"
+          items={[
+            { label: "Partidos entre ambos", title: `Los partidos entre ambos en ${match.season}`, href: catalogHref({ season: match.season, equipo: homeId, rival: awayId }), icon: "partidos" },
+            { label: `Partidos de ${home.team?.name}`, title: `Todos los de ${home.team?.name}`, href: catalogHref({ season: match.season, equipo: homeId }), icon: "partidos" },
+            { label: `Partidos de ${away.team?.name}`, title: `Todos los de ${away.team?.name}`, href: catalogHref({ season: match.season, equipo: awayId }), icon: "partidos" },
+            { label: "Comparar a los dos clubes", href: `/comparador/clubes?season=${match.season}&a=${homeId}&b=${awayId}${tournamentParam}`, icon: "comparar" },
+            ...(knockout
+              ? [{ label: "Ver las llaves finales", href: `/simulador?season=${match.season}&torneo=Llaves`, icon: "llaves" as const }]
+              : match.round_number !== null && match.round_number >= 1
+                ? [
+                    {
+                      label: "Simular desde este partido",
+                      title: "Simular el torneo desde antes de este partido",
+                      href: simHref({ season: match.season, tournament: match.tournament, round: match.round_number - 1, real: true, picks: {} }),
+                      icon: "simulador" as const,
+                    },
+                  ]
+                : []),
+          ]}
+        />
       ) : null}
 
       <section className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">

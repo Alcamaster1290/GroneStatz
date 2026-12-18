@@ -15,5 +15,5 @@ export interface LeagueTarget {
 export default function LeagueSelector({ targets }: { targets: LeagueTarget[] }) {
   const pathname = usePathname() ?? "/";
   const current = ligaOf(pathname) ?? "liga-1";
-  return <Pills label="Liga" items={targets.map((item) => ({ label: item.label, href: item.href, active: item.liga === current }))} />;
+  return <Pills label="Liga" emphasis="strong" items={targets.map((item) => ({ label: item.label, href: item.href, active: item.liga === current }))} />;
 }

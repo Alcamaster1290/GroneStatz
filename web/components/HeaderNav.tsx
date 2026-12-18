@@ -5,8 +5,10 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { ShortlistLink } from "@/components/Shortlist";
 import { type CompNavIndex, competitionNavItems, contextSeason, type NavSeason, navItems, sectionOf } from "@/lib/nav";
 
-const BASE = "hover:text-ink";
-const ACTIVE = "font-semibold text-ink underline decoration-accent decoration-2 underline-offset-8";
+// Con puntero táctil cada enlace mide 44 px de alto (objetivo táctil, en móvil y en tableta); el subrayado sigue pegado al texto porque `underline-offset` cuenta desde él.
+const TOUCH = "inline-flex min-h-6 items-center [@media(pointer:coarse)]:min-h-11";
+const BASE = `${TOUCH} transition-colors duration-150 hover:text-ink motion-reduce:transition-none`;
+const ACTIVE = `${TOUCH} transition-colors duration-150 motion-reduce:transition-none font-semibold text-ink underline decoration-accent decoration-2 underline-offset-8`;
 
 /** Menú principal: marca la sección donde estás y lleva la temporada que miras, no siempre la última. Bajo Liga 2 y Liga 3 es el reducido (Tabla, Partidos, Estado). */
 export default function HeaderNav({ seasons, competitions }: { seasons: NavSeason[]; competitions: CompNavIndex | null }) {
@@ -39,7 +41,7 @@ export default function HeaderNav({ seasons, competitions }: { seasons: NavSeaso
       <Link href="/lineas" aria-current={onLines ? "page" : undefined} className={onLines ? ACTIVE : BASE}>
         Líneas
       </Link>
-      <ShortlistLink season={contextSeason(pathname, query, seasons)} />
+      <ShortlistLink season={contextSeason(pathname, query, seasons)} className={BASE} />
       <Link href="/estado" aria-current={onStatus ? "page" : undefined} className={onStatus ? ACTIVE : BASE}>
         Estado de los datos
       </Link>

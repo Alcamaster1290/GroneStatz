@@ -38,16 +38,20 @@ def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], 
     match = next(row for row in rows if row["has_sheet"] and not row["walkover"])
     serie = next((p["phase"] for p in view["phases"] if any(g["kind"] == "serie" for g in p["groups"])), None)
     draft = ["Borrador: datos sin verificar"] if index["draft"] else []
+    # una serie empatada en el global que se decidió por penales dice quién pasa y la tanda («pasa X por penales (3–1)»)
+    shootout = next(((p["phase"], g["definition"]) for p in view["phases"] for g in p["groups"] if g["kind"] == "serie" and (g.get("definition") or "").startswith("por penales")), None)
     checks = [
         (f"/{liga}/{season}", ["PTS", "no incluye sanciones", "Tabla de", "Todos los partidos", "Liga 3"] + draft),
         (f"/{liga}/{season}?fase=inventada", ["PTS"]),  # una fase inválida cae a la de por defecto
         (f"/{liga}/{season}/partidos", ["Aplicar", "Siguiente →", "Partidos · "]),
         (f"/{liga}/{season}/partidos?pag=2&club={club['key']}", ["Partidos · "]),
         (f"/{liga}/{season}/partidos?fase=inventada", ["Los filtros no son válidos"]),  # la API responde 422 y la web lo explica
-        (f"/{liga}/{season}/partidos/{match['slug']}", ["Nota (0-20)", "Titulares", "Alineaciones", "min (est.)"]),
-        (f"/{liga}/{season}/clubes/{club['key']}", ["Plantel", "Técnicos", "Partido a partido", "Nota (0-20)"]),
+        (f"/{liga}/{season}/partidos/{match['slug']}", ["Goles", "Minutos en cancha", "Jugadores"]),
+        (f"/{liga}/{season}/clubes/{club['key']}", ["Plantel", "Técnicos", "Partido a partido"]),
         ("/estado", ["Liga 2 y Liga 3", "Cobertura de Liga 2 y Liga 3 por temporada"]),
     ]
+    if shootout:
+        checks.append((f"/{liga}/{season}?fase={shootout[0]}", [shootout[1], "pen."]))
     if serie:
         checks.append((f"/{liga}/{season}?fase={serie}", ["Global:"]))
     return checks, (f"/{liga}/partidos", f"/{liga}/9999", "/liga-4/2025", f"/{liga}/{season}/partidos/no-existe", f"/{liga}/{season}/clubes/no-existe")
@@ -112,8 +116,8 @@ def main() -> int:
         (f"/altura?season={season}", ["Partidos en altura", "Clubes de altura en el llano", "Clubes de llano en la altura", "G-E-D", "% de puntos", "Efecto", "sede habitual a"]),
         (f"/altura?season={season}&torneo=Apertura", ["Partidos en altura", "Clubes de altura en el llano"]),
         ("/altura?season=inventada&torneo=Verano", ["Partidos en altura", "Clubes de altura en el llano"]),  # parámetros inválidos caen al valor por defecto
-        (f"/liga/{season}/Clausura", ["Todos los partidos del Clausura", "Jugadores de", "Comparar a los dos primeros"]),
-        (f"/partidos/{first_match['match_id']}", ["Los partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
+        (f"/liga/{season}/Clausura", ["Todos los partidos", "Jugadores de", "Comparar a los dos primeros"]),
+        (f"/partidos/{first_match['match_id']}", ["Partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
         ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}", ["Comparador · Clubes", leader["name"], second["name"], "Posesión", "Liga:", "Precisión de pases", "Portería"]),
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&torneo=Clausura&cond=local&lado=contra", ["Lo que le hacen", "Lo que hacen los rivales", "menos es mejor"]),
@@ -141,8 +145,8 @@ def main() -> int:
         ("/simulador?season=2026&torneo=Llaves", ["Semifinal", "Ver el partido"]),  # la ida jugada enlaza a su ficha
         ("/partidos/17621354", ["Llaves finales 2026", "Ver las llaves finales", "Impulso", "Minutos en cancha", "En esta página"]),  # ficha de un partido de fase final: sin fecha ni importancia
         (f"/simulador?season={season}&torneo=Llaves&k_final_1=Z&k_semi1_3=L", ["Llaves finales"]),  # hipótesis inválidas no rompen la página
-        (f"/liga/{season}/Clausura", ["Simular lo que queda del Clausura"]),
-        (f"/partidos/{first_match['match_id']}", ["Simular el torneo desde antes de este partido"]),
+        (f"/liga/{season}/Clausura", ["Simular el Clausura"]),
+        (f"/partidos/{first_match['match_id']}", ["Simular desde este partido"]),
         (f"/liga/{season}/Clausura?altura=altura&valores=total", ["data-best", "data-worst", "Mejor de la columna", "Peor de la columna"]),  # verde y rojo también en altura y en totales
         (f"/liga/{season}/Clausura?cond=local&altura=llano", ["data-best", "data-worst"]),
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}&cond_a=local&cond_b=visita&altura_b=llano", ["Local contra visita", "Altura de la sede", "De local", "De visita · sedes de llano", "Cada club se mide en su propio contexto"]),

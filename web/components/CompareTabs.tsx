@@ -5,6 +5,7 @@ import { href } from "@/lib/query";
 export default function CompareTabs({ active, season }: { active: "clubes" | "jugadores"; season: number }) {
   return (
     <Pills
+      variant="tabs"
       label="Qué comparar"
       items={[
         { label: "Clubes", href: href("/comparador/clubes", { season }), active: active === "clubes" },

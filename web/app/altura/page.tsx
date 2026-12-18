@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
+import QuickLinks from "@/components/QuickLinks";
 import { ALTITUDE_CAUTION, effectText, pctText, recordText } from "@/lib/altitude";
 import { getJson } from "@/lib/api";
 import { formatDate, meters, number, slug } from "@/lib/format";
@@ -130,17 +131,15 @@ export default async function AlturaPage({ searchParams }: { searchParams: RawSe
     <div>
       <header className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight">Partidos en altura · {season}</h1>
-        <nav aria-label="Más sobre la altura" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link href={`/liga/${season}/${tournament}?altura=llano`} className="text-muted underline hover:text-ink">
-            Tabla de la liga solo con partidos de llano
-          </Link>
-          <Link href={`/liga/${season}/${tournament}?altura=altura`} className="text-muted underline hover:text-ink">
-            Tabla de la liga solo con partidos de altura
-          </Link>
-          <Link href={catalogHref(params({ altura: "altura" }))} className="text-muted underline hover:text-ink">
-            Lista de partidos en altura
-          </Link>
-        </nav>
+        <QuickLinks
+          label="Más sobre la altura"
+          className="mt-3"
+          items={[
+            { label: "Tabla de llano", title: "Tabla de la liga solo con partidos de llano", href: `/liga/${season}/${tournament}?altura=llano`, icon: "tabla" },
+            { label: "Tabla de altura", title: "Tabla de la liga solo con partidos de altura", href: `/liga/${season}/${tournament}?altura=altura`, icon: "tabla" },
+            { label: "Lista de partidos", title: "Lista de partidos en altura", href: catalogHref(params({ altura: "altura" })), icon: "lista" },
+          ]}
+        />
       </header>
 
       <div className="mb-6 flex flex-wrap gap-x-8 gap-y-4" aria-label="Filtros">

@@ -10,6 +10,7 @@ import PercentileBars from "@/components/PercentileBars";
 import Pills from "@/components/Pills";
 import PlayerPhoto from "@/components/PlayerPhoto";
 import PositionPitch from "@/components/PositionPitch";
+import QuickLinks from "@/components/QuickLinks";
 import ShotMap from "@/components/ShotMap";
 import SimilarPlayers from "@/components/SimilarPlayers";
 import { ShortlistToggle } from "@/components/Shortlist";
@@ -127,26 +128,20 @@ export default async function PlayerPage({ params, searchParams }: Props) {
             ) : null}
           </p>
           {selected !== null ? (
-            <nav aria-label={`Más sobre ${player.name}`} className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-              {scouting?.available ? (
-                <Link href={playerCompareHref([id], selected)} className="text-muted underline hover:text-ink">
-                  Comparar con otro jugador
-                </Link>
-              ) : null}
-              {club ? (
-                <Link href={catalogHref({ season: selected, equipo: club.team_id })} className="text-muted underline hover:text-ink">
-                  Partidos de {club.name}
-                </Link>
-              ) : null}
-              {club ? (
-                <Link href={`/jugadores?season=${selected}&equipo=${club.team_id}`} className="text-muted underline hover:text-ink">
-                  Compañeros de {club.name}
-                </Link>
-              ) : null}
-              <Link href={`/liga/${selected}/Acumulada`} className="text-muted underline hover:text-ink">
-                Tabla de {selected}
-              </Link>
-            </nav>
+            <QuickLinks
+              label={`Más sobre ${player.name}`}
+              className="mt-3"
+              items={[
+                ...(scouting?.available ? [{ label: "Comparar con otro jugador", href: playerCompareHref([id], selected), icon: "comparar" as const }] : []),
+                ...(club
+                  ? [
+                      { label: `Partidos de ${club.name}`, href: catalogHref({ season: selected, equipo: club.team_id }), icon: "partidos" as const },
+                      { label: `Compañeros de ${club.name}`, href: `/jugadores?season=${selected}&equipo=${club.team_id}`, icon: "jugadores" as const },
+                    ]
+                  : []),
+                { label: `Tabla de ${selected}`, href: `/liga/${selected}/Acumulada`, icon: "tabla" },
+              ]}
+            />
           ) : null}
         </div>
       </header>

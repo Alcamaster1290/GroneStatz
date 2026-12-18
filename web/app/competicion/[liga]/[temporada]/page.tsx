@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
 import MethodNote from "@/components/MethodNote";
 import MovementsBlock from "@/components/MovementsBlock";
 import Pills from "@/components/Pills";
+import QuickLinks from "@/components/QuickLinks";
 import StatCard from "@/components/StatCard";
 import GroupTable from "@/components/competitions/GroupTable";
 import SeriesCard from "@/components/competitions/SeriesCard";
@@ -49,29 +49,25 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
           {label} · {season}
         </h1>
         <p className="mt-1 text-sm text-muted">Datos hasta el {formatDate(view.data_as_of)}</p>
-        <nav aria-label="Más sobre la temporada" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link href={matchesHref(liga, season)} className="text-muted underline hover:text-ink">
-            Todos los partidos
-          </Link>
-          {phase ? (
-            <Link href={matchesHref(liga, season, { fase: phase.phase })} className="text-muted underline hover:text-ink">
-              Partidos de {phase.name}
-            </Link>
-          ) : null}
-          {last ? (
-            <Link href={matchHref(liga, season, last.slug)} className="text-muted underline hover:text-ink">
-              Último partido: {last.home?.name ?? NO_DATA} contra {last.away?.name ?? NO_DATA}
-            </Link>
-          ) : null}
-        </nav>
+        <QuickLinks
+          label="Más sobre la temporada"
+          className="mt-3"
+          items={[
+            { label: "Todos los partidos", href: matchesHref(liga, season), icon: "partidos" },
+            ...(phase ? [{ label: `Partidos de ${phase.name}`, href: matchesHref(liga, season, { fase: phase.phase }), icon: "partidos" as const }] : []),
+            ...(last
+              ? [{ label: "Último partido", title: `Último partido: ${last.home?.name ?? NO_DATA} contra ${last.away?.name ?? NO_DATA}`, href: matchHref(liga, season, last.slug), icon: "ficha" as const }]
+              : []),
+          ]}
+        />
       </header>
 
       <MovementsBlock data={movements} season={season} />
 
-      <div className="mb-5 space-y-3">
+      <div className="mb-5 space-y-4">
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: competitionHref(liga, item.season), active: item.season === season }))} />
         {view.phases.length > 1 ? (
-          <Pills label="Fase" items={view.phases.map((item) => ({ label: item.name, href: competitionHref(liga, season, item.phase === defaultPhase(view.phases) ? undefined : item.phase), active: item.phase === phaseKey }))} />
+          <Pills variant="tabs" label="Fase" items={view.phases.map((item) => ({ label: item.name, href: competitionHref(liga, season, item.phase === defaultPhase(view.phases) ? undefined : item.phase), active: item.phase === phaseKey }))} />
         ) : null}
       </div>
 

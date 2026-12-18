@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
@@ -7,6 +6,7 @@ import MovementLegend from "@/components/MovementLegend";
 import MovementsBlock from "@/components/MovementsBlock";
 import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
+import QuickLinks from "@/components/QuickLinks";
 import TitleOdds from "@/components/TitleOdds";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { canonicalName } from "@/lib/format";
@@ -73,26 +73,31 @@ export default async function LigaPage({ params, searchParams }: Props) {
           Liga 1 · {tournament === "Acumulada" ? "Tabla acumulada" : tournament} {season}
         </h1>
         {tournament === "Acumulada" ? null : <p className="mt-1 text-sm text-muted">{`Tabla tras la fecha ${standings.round_number} de ${rounds}`}</p>}
-        <nav aria-label="Más sobre la temporada" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link href={catalogHref({ season, torneo: tournament === "Acumulada" ? undefined : tournament, fecha: tournament === "Acumulada" || round === undefined ? undefined : round })} className="text-muted underline hover:text-ink">
-            {tournament !== "Acumulada" && round !== undefined ? `Partidos de la fecha ${round}` : `Todos los partidos${tournament === "Acumulada" ? "" : ` del ${tournament}`}`}
-          </Link>
-          <Link href={`/jugadores?season=${season}`} className="text-muted underline hover:text-ink">
-            Jugadores de {season}
-          </Link>
-          <Link href={href("/altura", { season, torneo: tournament === "Acumulada" ? undefined : tournament })} className="text-muted underline hover:text-ink">
-            Partidos en altura
-          </Link>
-          <Link
-            href={simHref({ season, tournament: tournament === "Acumulada" ? "Clausura" : tournament, round: tournament === "Acumulada" || round === undefined || !Number.isInteger(round) ? null : round, real: false, picks: {} })}
-            className="text-muted underline hover:text-ink"
-          >
-            {tournament === "Acumulada" ? "Simulador del torneo" : `Simular lo que queda del ${tournament}`}
-          </Link>
-          <Link href={`/comparador/clubes?season=${season}&a=${leader.team_id}&b=${standings.rows[1]?.team_id ?? ""}${tournament === "Acumulada" ? "" : `&torneo=${tournament}`}`} className="text-muted underline hover:text-ink">
-            Comparar a los dos primeros
-          </Link>
-        </nav>
+        <QuickLinks
+          label="Más sobre la temporada"
+          className="mt-3"
+          items={[
+            {
+              label: tournament !== "Acumulada" && round !== undefined ? `Partidos de la fecha ${round}` : "Todos los partidos",
+              title: tournament !== "Acumulada" && round !== undefined ? undefined : `Todos los partidos${tournament === "Acumulada" ? "" : ` del ${tournament}`}`,
+              href: catalogHref({ season, torneo: tournament === "Acumulada" ? undefined : tournament, fecha: tournament === "Acumulada" || round === undefined ? undefined : round }),
+              icon: "partidos",
+            },
+            { label: `Jugadores de ${season}`, href: `/jugadores?season=${season}`, icon: "jugadores" },
+            { label: "Partidos en altura", href: href("/altura", { season, torneo: tournament === "Acumulada" ? undefined : tournament }), icon: "altura" },
+            {
+              label: tournament === "Acumulada" ? "Simulador del torneo" : `Simular el ${tournament}`,
+              title: tournament === "Acumulada" ? undefined : `Simular lo que queda del ${tournament}`,
+              href: simHref({ season, tournament: tournament === "Acumulada" ? "Clausura" : tournament, round: tournament === "Acumulada" || round === undefined || !Number.isInteger(round) ? null : round, real: false, picks: {} }),
+              icon: "simulador",
+            },
+            {
+              label: "Comparar a los dos primeros",
+              href: `/comparador/clubes?season=${season}&a=${leader.team_id}&b=${standings.rows[1]?.team_id ?? ""}${tournament === "Acumulada" ? "" : `&torneo=${tournament}`}`,
+              icon: "comparar",
+            },
+          ]}
+        />
       </header>
 
       <MovementsBlock data={movements} season={season} />

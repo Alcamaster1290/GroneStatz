@@ -7,6 +7,7 @@ import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
 import PlayerCompareTable, { SWAPPED_TITLE, playerColors } from "@/components/PlayerCompareTable";
 import PlayerPhoto from "@/components/PlayerPhoto";
+import QuickLinks from "@/components/QuickLinks";
 import RadarChart from "@/components/RadarChart";
 import { CompareShortlistLink } from "@/components/Shortlist";
 import { getJson, getJsonSafe } from "@/lib/api";
@@ -48,17 +49,15 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
         <h1 className="text-2xl font-semibold tracking-tight">Comparador · Jugadores {view.season}</h1>
       </header>
 
-      <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
-          Todos los jugadores de {view.season}
-        </Link>
-        <Link href={`/jugadores/lista?season=${view.season}${view.ids.length ? `&ids=${view.ids.join(",")}` : ""}`} className="text-muted underline hover:text-ink">
-          Lista corta
-        </Link>
-        <Link href={`/liga/${view.season}/Acumulada`} className="text-muted underline hover:text-ink">
-          Tabla de {view.season}
-        </Link>
-      </nav>
+      <QuickLinks
+        label="Pantallas relacionadas"
+        className="mb-4"
+        items={[
+          { label: `Jugadores de ${view.season}`, title: `Todos los jugadores de ${view.season}`, href: `/jugadores?season=${view.season}`, icon: "jugadores" },
+          { label: "Lista corta", href: `/jugadores/lista?season=${view.season}${view.ids.length ? `&ids=${view.ids.join(",")}` : ""}`, icon: "lista" },
+          { label: `Tabla de ${view.season}`, href: `/liga/${view.season}/Acumulada`, icon: "tabla" },
+        ]}
+      />
 
       <div className="mb-6 space-y-3">
         <CompareTabs active="jugadores" season={view.season} />

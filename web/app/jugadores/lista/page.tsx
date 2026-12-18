@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import Pills from "@/components/Pills";
 import PlayersTable from "@/components/PlayersTable";
+import QuickLinks from "@/components/QuickLinks";
 import { getJson } from "@/lib/api";
 import { MAX_COMPARED, playerCompareHref } from "@/lib/compare";
 import { MAX_SHORTLIST, parsePlayerView, playerParams, type RawSearch } from "@/lib/players";
@@ -36,14 +37,14 @@ export default async function ListaPage({ searchParams }: { searchParams: RawSea
     <div>
       <header className="mb-5">
         <h1 className="text-2xl font-semibold tracking-tight">Lista corta · {view.season}</h1>
-        <nav aria-label="Pantallas relacionadas" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
-            Todos los jugadores de {view.season}
-          </Link>
-          <Link href={`/comparador/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
-            Comparador de jugadores
-          </Link>
-        </nav>
+        <QuickLinks
+          label="Pantallas relacionadas"
+          className="mt-3"
+          items={[
+            { label: `Jugadores de ${view.season}`, title: `Todos los jugadores de ${view.season}`, href: `/jugadores?season=${view.season}`, icon: "jugadores" },
+            { label: "Comparador de jugadores", href: `/comparador/jugadores?season=${view.season}`, icon: "comparar" },
+          ]}
+        />
       </header>
 
       {data === null ? (

@@ -5,6 +5,7 @@ import MethodNote from "@/components/MethodNote";
 import MatchFilters from "@/components/MatchFilters";
 import MatchesTable from "@/components/MatchesTable";
 import Pills from "@/components/Pills";
+import QuickLinks from "@/components/QuickLinks";
 import StatCard from "@/components/StatCard";
 import { getJson } from "@/lib/api";
 import { number, pct, slug } from "@/lib/format";
@@ -85,33 +86,27 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
 
       <div className="mb-6 space-y-3">
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: href(BASE, matchParams({ ...view, season: item.season, round: null, team: null, rival: null, cond: "general", res: null, page: 1 })), active: item.season === view.season }))} />
-        <nav aria-label="Pantallas relacionadas" className="flex flex-wrap gap-x-5 gap-y-1 text-sm">
-          <Link href={`/liga/${view.season}/${tournamentForLinks}`} className="text-muted underline hover:text-ink">
-            Tabla de {tournamentForLinks === "Acumulada" ? "la temporada" : tournamentForLinks} {view.season}
-          </Link>
-          {team ? (
-            <>
-              <Link href={`/equipos/${slug(team.team_id, team.name)}?season=${view.season}${view.tournament ? `&torneo=${view.tournament}` : ""}`} className="text-muted underline hover:text-ink">
-                Ir a {team.name}
-              </Link>
-              <Link href={`/jugadores?season=${view.season}&equipo=${team.team_id}`} className="text-muted underline hover:text-ink">
-                Jugadores de {team.name}
-              </Link>
-              <Link href={`/comparador/clubes?season=${view.season}&a=${team.team_id}${rival ? `&b=${rival.team_id}` : ""}`} className="text-muted underline hover:text-ink">
-                {rival ? `Comparar ${team.name} con ${rival.name}` : `Comparar ${team.name} con otro club`}
-              </Link>
-            </>
-          ) : (
-            <>
-              <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
-                Jugadores de {view.season}
-              </Link>
-              <Link href={`/comparador/clubes?season=${view.season}`} className="text-muted underline hover:text-ink">
-                Comparar clubes
-              </Link>
-            </>
-          )}
-        </nav>
+        <QuickLinks
+          label="Pantallas relacionadas"
+          items={[
+            { label: `Tabla de ${tournamentForLinks === "Acumulada" ? "la temporada" : tournamentForLinks} ${view.season}`, href: `/liga/${view.season}/${tournamentForLinks}`, icon: "tabla" },
+            ...(team
+              ? [
+                  { label: `Ir a ${team.name}`, href: `/equipos/${slug(team.team_id, team.name)}?season=${view.season}${view.tournament ? `&torneo=${view.tournament}` : ""}`, icon: "club" as const },
+                  { label: `Jugadores de ${team.name}`, href: `/jugadores?season=${view.season}&equipo=${team.team_id}`, icon: "jugadores" as const },
+                  {
+                    label: rival ? `Comparar con ${rival.name}` : "Comparar con otro club",
+                    title: rival ? `Comparar ${team.name} con ${rival.name}` : `Comparar ${team.name} con otro club`,
+                    href: `/comparador/clubes?season=${view.season}&a=${team.team_id}${rival ? `&b=${rival.team_id}` : ""}`,
+                    icon: "comparar" as const,
+                  },
+                ]
+              : [
+                  { label: `Jugadores de ${view.season}`, href: `/jugadores?season=${view.season}`, icon: "jugadores" as const },
+                  { label: "Comparar clubes", href: `/comparador/clubes?season=${view.season}`, icon: "comparar" as const },
+                ]),
+          ]}
+        />
       </div>
 
       <MatchFilters view={view} teams={teams} rounds={rounds} baseHref={BASE} />

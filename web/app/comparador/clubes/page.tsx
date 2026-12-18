@@ -6,6 +6,7 @@ import ClubDuel from "@/components/ClubDuel";
 import CompareTabs from "@/components/CompareTabs";
 import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
+import QuickLinks from "@/components/QuickLinks";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { ALTITUDES } from "@/lib/altitude";
 import { assignColors } from "@/lib/duelColors";
@@ -60,19 +61,17 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
         <h1 className="text-2xl font-semibold tracking-tight">Comparador · Clubes {cross ? `${view.season} y ${view.seasonB}` : view.season}</h1>
       </header>
 
-      <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Link href={`/liga/${view.season}/${view.tournament}`} className="text-muted underline hover:text-ink">
-          Tabla de {view.tournament === "Acumulada" ? "la temporada" : view.tournament} {view.season}
-        </Link>
-        {view.a !== null && view.b !== null && !cross && !sameClub ? (
-          <Link href={catalogHref({ season: view.season, equipo: view.a, rival: view.b })} className="text-muted underline hover:text-ink">
-            Los partidos entre ambos en {view.season}
-          </Link>
-        ) : null}
-        <Link href={`/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
-          Jugadores de {view.season}
-        </Link>
-      </nav>
+      <QuickLinks
+        label="Pantallas relacionadas"
+        className="mb-4"
+        items={[
+          { label: `Tabla de ${view.tournament === "Acumulada" ? "la temporada" : view.tournament} ${view.season}`, href: `/liga/${view.season}/${view.tournament}`, icon: "tabla" },
+          ...(view.a !== null && view.b !== null && !cross && !sameClub
+            ? [{ label: "Partidos entre ambos", title: `Los partidos entre ambos en ${view.season}`, href: catalogHref({ season: view.season, equipo: view.a, rival: view.b }), icon: "partidos" as const }]
+            : []),
+          { label: `Jugadores de ${view.season}`, href: `/jugadores?season=${view.season}`, icon: "jugadores" },
+        ]}
+      />
 
       <div className="mb-6 space-y-3">
         <CompareTabs active="clubes" season={view.season} />
@@ -147,21 +146,15 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
           </fieldset>
         ))}
       </div>
-      <p className="mb-6 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Link href={withContext({ condA: "local", condB: "visita" })} className="text-muted underline hover:text-ink">
-          Local contra visita
-        </Link>
-        {selfLink ? (
-          <Link href={selfLink} className="text-muted underline hover:text-ink">
-            {nameOf("a") ?? "El club A"} contra sí mismo en {previous}
-          </Link>
-        ) : null}
-        {differs ? (
-          <Link href={withContext({ condB: view.condA, altB: view.altA })} className="text-muted underline hover:text-ink">
-            Mismo contexto en los dos
-          </Link>
-        ) : null}
-      </p>
+      <QuickLinks
+        label="Atajos de la comparación"
+        className="mb-6"
+        items={[
+          { label: "Local contra visita", href: withContext({ condA: "local", condB: "visita" }), icon: "comparar" },
+          ...(selfLink ? [{ label: `Contra sí mismo en ${previous}`, title: `${nameOf("a") ?? "El club A"} contra sí mismo en ${previous}`, href: selfLink, icon: "comparar" as const }] : []),
+          ...(differs ? [{ label: "Mismo contexto en los dos", href: withContext({ condB: view.condA, altB: view.altA }), icon: "comparar" as const }] : []),
+        ]}
+      />
 
       {result === null ? (
         <p className="rounded-lg border border-dashed border-line p-6 text-muted">Elige dos clubes para compararlos.</p>

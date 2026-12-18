@@ -62,11 +62,11 @@ export function ShortlistToggle({ id, name }: { id: number; name: string }) {
   );
 }
 
-/** Enlace del encabezado a la página de la lista corta, con el número de jugadores marcados. */
-export function ShortlistLink({ season }: { season: number }) {
+/** Enlace del encabezado a la página de la lista corta, con el número de jugadores marcados. `className` es el de los demás enlaces del menú, para que midan lo mismo con el dedo. */
+export function ShortlistLink({ season, className = "hover:text-ink" }: { season: number; className?: string }) {
   const { ids } = useShortlist();
   return (
-    <Link href={shortlistHref(ids, season)} className="hover:text-ink">
+    <Link href={shortlistHref(ids, season)} className={className}>
       Lista corta{ids.length > 0 ? ` (${ids.length})` : ""}
     </Link>
   );

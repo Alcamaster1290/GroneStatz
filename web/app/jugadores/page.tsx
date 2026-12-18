@@ -6,6 +6,7 @@ import Leaders from "@/components/Leaders";
 import Pills from "@/components/Pills";
 import PlayerFilters from "@/components/PlayerFilters";
 import PlayersTable from "@/components/PlayersTable";
+import QuickLinks from "@/components/QuickLinks";
 import { getJson } from "@/lib/api";
 import { number, slug } from "@/lib/format";
 import { PAGE_SIZE, parsePlayerView, playerParams, type RawSearch } from "@/lib/players";
@@ -52,25 +53,17 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
         <h1 className="text-2xl font-semibold tracking-tight">Jugadores · {view.season}</h1>
       </header>
 
-      <nav aria-label="Pantallas relacionadas" className="mb-4 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Link href={`/comparador/jugadores?season=${view.season}`} className="text-muted underline hover:text-ink">
-          Comparar jugadores
-        </Link>
-        <Link href={`/liga/${view.season}/Acumulada`} className="text-muted underline hover:text-ink">
-          Tabla de {view.season}
-        </Link>
-        <Link href={`/partidos?season=${view.season}`} className="text-muted underline hover:text-ink">
-          Partidos de {view.season}
-        </Link>
-        <Link href={`/jugadores/lista?season=${view.season}`} className="text-muted underline hover:text-ink">
-          Lista corta
-        </Link>
-        {selectedTeam ? (
-          <Link href={`/equipos/${slug(selectedTeam.team_id, selectedTeam.name)}?season=${view.season}`} className="text-muted underline hover:text-ink">
-            Ir a {selectedTeam.name}
-          </Link>
-        ) : null}
-      </nav>
+      <QuickLinks
+        label="Pantallas relacionadas"
+        className="mb-4"
+        items={[
+          { label: "Comparar jugadores", href: `/comparador/jugadores?season=${view.season}`, icon: "comparar" },
+          { label: `Tabla de ${view.season}`, href: `/liga/${view.season}/Acumulada`, icon: "tabla" },
+          { label: `Partidos de ${view.season}`, href: `/partidos?season=${view.season}`, icon: "partidos" },
+          { label: "Lista corta", href: `/jugadores/lista?season=${view.season}`, icon: "lista" },
+          ...(selectedTeam ? [{ label: `Ir a ${selectedTeam.name}`, href: `/equipos/${slug(selectedTeam.team_id, selectedTeam.name)}?season=${view.season}`, icon: "club" as const }] : []),
+        ]}
+      />
 
       <div className="mb-6">
         <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: href(BASE, playerParams({ ...view, season: item.season, team: null, page: 1 })), active: item.season === view.season }))} />

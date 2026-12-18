@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import Breadcrumb from "@/components/Breadcrumb";
 import CompetitionStatus from "@/components/competitions/CompetitionStatus";
+import QuickLinks from "@/components/QuickLinks";
 import { getJson } from "@/lib/api";
 import type { CompStatus } from "@/lib/competitionTypes";
 import { getOptional, scrub } from "@/lib/competitions";
@@ -52,14 +52,14 @@ export default async function StatusPage() {
     <div>
       <Breadcrumb items={[{ label: "Liga 1", href: `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}` }, { label: "Estado de los datos" }]} />
       <h1 className="text-2xl font-semibold tracking-tight">Estado de los datos</h1>
-      <nav aria-label="Pantallas relacionadas" className="mt-2 flex flex-wrap gap-x-5 gap-y-1 text-sm">
-        <Link href={`/partidos?season=${latest.season}`} className="text-muted underline hover:text-ink">
-          Partidos de {latest.season}
-        </Link>
-        <Link href={`/jugadores?season=${latest.season}`} className="text-muted underline hover:text-ink">
-          Jugadores de {latest.season}
-        </Link>
-      </nav>
+      <QuickLinks
+        label="Pantallas relacionadas"
+        className="mt-3"
+        items={[
+          { label: `Partidos de ${latest.season}`, href: `/partidos?season=${latest.season}`, icon: "partidos" },
+          { label: `Jugadores de ${latest.season}`, href: `/jugadores?season=${latest.season}`, icon: "jugadores" },
+        ]}
+      />
 
       <section className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4" aria-label="Release">
         {[
