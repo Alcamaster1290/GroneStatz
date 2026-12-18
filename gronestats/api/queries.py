@@ -2192,6 +2192,9 @@ def movements(release: Release, liga: str, season: int) -> dict[str, Any]:
     for row in records(_whole_numbers(frame, "team_id")):
         key = movement_group(row["tipo"], row["liga"], row["season"], row["hacia_liga"], liga, season, row["momento"])
         if key is not None:
+            # el escudo y el color del club, para que la web no adivine rutas ni extensiones: el escudo vale para cualquier liga; el color solo existe en los equipos de Liga 1
+            row["crest"] = release.crest(row["team_id"])
+            row["color"] = (release.team(row["team_id"]) or {}).get("color")
             groups[key].append(row)
     return {"release_id": release.release_id, "liga": liga, "season": season, "count": sum(len(items) for items in groups.values()), "groups": groups}
 

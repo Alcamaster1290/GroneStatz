@@ -26,6 +26,7 @@ def client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     (images / "teams").mkdir(parents=True)
     (images / "players").mkdir()
     (images / "teams" / "1.png").write_bytes(PNG)
+    (images / "teams" / "3.webp").write_bytes(PNG)   # el escudo de Gama, el club del movimiento (la extensión no es siempre .png)
     return TestClient(create_app(bundle_dir=bundle, images_dir=images, competitions_dir=root / "sin-competiciones"))
 
 
@@ -36,6 +37,13 @@ def test_the_page_of_the_league_season_groups_the_movement(client: TestClient) -
     item = body["groups"]["descendieron"][0]
     assert item["name"] == "Gama" and item["motivo"] == "Último de la tabla acumulada" and item["hacia_liga"] == "liga-2"
     assert all(not body["groups"][key] for key in body["groups"] if key != "descendieron")
+
+
+def test_each_movement_carries_the_crest_and_the_color_of_its_club(client: TestClient) -> None:
+    item = client.get("/v1/movimientos", params={"liga": "liga-1", "season": SEASONS[0]}).json()["groups"]["descendieron"][0]
+
+    assert item["team_id"] == 3 and item["crest"] == "/assets/teams/3.webp" and item["color"] == "#007a33"  # la web no adivina la ruta ni la extensión
+    assert client.get(item["crest"]).status_code == 200  # y la ruta existe
 
 
 def test_the_next_league_sees_the_arrival(client: TestClient) -> None:
@@ -232,6 +240,15 @@ class _MemoryRelease:
     def q(self, sql: str, params: list | tuple = ()) -> pd.DataFrame:
         return self._con.execute(sql, list(params)).df()
 
+    crests: dict[int, str] = {}   # id de club -> URL del escudo; el color solo lo tienen los equipos de Liga 1 (``colors``)
+    colors: dict[int, str] = {}
+
+    def crest(self, team_id: int | None) -> str | None:
+        return self.crests.get(int(team_id)) if team_id is not None else None
+
+    def team(self, team_id: int | None) -> dict | None:
+        return {"color": self.colors[int(team_id)]} if team_id is not None and int(team_id) in self.colors else None
+
 
 def _s(liga: str, season: int, club: str, key: str | None, team: int | None, name: str | None) -> tuple:
     return (liga, season, club, key, team, name, 30, f"{season}-02-01", f"{season}-11-30")
@@ -287,6 +304,17 @@ def test_the_page_lists_by_date_with_the_undated_last_and_ties_by_name_then_id()
     items = queries.movements(_release(moves=moves), "liga-1", 2026)["groups"]["salieron_en_torneo"]
 
     assert [(item["club_id"], item["fecha"]) for item in items] == [("20", "2026-05-01"), ("30", "2026-05-01"), ("10", "2026-09-01"), ("41", None), ("42", None)]
+
+
+def test_a_club_without_a_crest_file_or_a_team_id_has_a_null_crest_and_only_liga_1_clubs_have_a_color() -> None:
+    release = _release(moves=[_m("10"), _m("20"), _m("30")])
+    release.crests, release.colors = {10: "/assets/teams/10.webp", 30: "/assets/teams/30.png"}, {10: "#112233"}  # 30 tiene escudo de Liga 2 pero no color; 20 no tiene team_id
+
+    items = {item["club_id"]: item for item in queries.movements(release, "liga-1", 2026)["groups"]["salieron_en_torneo"]}
+
+    assert (items["10"]["crest"], items["10"]["color"]) == ("/assets/teams/10.webp", "#112233")
+    assert (items["30"]["crest"], items["30"]["color"]) == ("/assets/teams/30.png", None)
+    assert (items["20"]["team_id"], items["20"]["crest"], items["20"]["color"]) == (None, None, None)
 
 
 RENAMED_ROWS = [

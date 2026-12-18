@@ -58,6 +58,13 @@ class Release:
             return {}
         return {int(path.stem): path.name for path in directory.iterdir() if path.is_file() and path.stem.isdigit()}
 
+    def crest(self, team_id: int | None) -> str | None:
+        """URL (de la API) del escudo de un club por su id de SofaScore, sea de la liga que sea: los de Liga 2 y 3 están en la misma carpeta que los de Liga 1. ``None`` si no hay archivo."""
+        if team_id is None or pd.isna(team_id):
+            return None
+        name = self._crests.get(int(team_id))
+        return f"/assets/teams/{name}" if name else None
+
     def team(self, team_id: int | None) -> dict[str, Any] | None:
         """Equipo con su escudo (URL de la API) o ``None`` si no existe."""
         if team_id is None or pd.isna(team_id) or int(team_id) not in self._teams:
