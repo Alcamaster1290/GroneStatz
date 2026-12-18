@@ -2181,7 +2181,7 @@ def movements(release: Release, liga: str, season: int) -> dict[str, Any]:
     shown = "COALESCE(NULLIF(cs.name, ''), n.name, CAST(mv.club_id AS VARCHAR))"
     frame = release.q(
         "SELECT mv.club_id, mv.liga, mv.season, mv.tipo, mv.momento, NULLIF(mv.fecha, '') AS fecha, mv.desde_liga, mv.hacia_liga, mv.motivo, NULLIF(mv.partidos_afectados, '') AS partidos_afectados, mv.confianza, "
-        f"{shown} AS name, cs.club_key AS club_key, CAST(n.team_id AS BIGINT) AS team_id FROM club_movements mv "
+        f"{shown} AS name, cs.club_key AS club_key, n.club_key AS latest_key, CAST(n.team_id AS BIGINT) AS team_id FROM club_movements mv "
         "LEFT JOIN club_seasons cs ON cs.club_id = mv.club_id AND cs.liga = ? AND cs.season = ? "
         f"LEFT JOIN ({CLUB_LATEST_SQL}) n ON n.club_id = mv.club_id "
         "WHERE (mv.liga = ? AND mv.season = ?) OR (mv.hacia_liga = ? AND mv.season IN (?, ?)) "

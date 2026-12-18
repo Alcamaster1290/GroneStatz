@@ -227,7 +227,11 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
         if comp is not None:   # una filial («B») lleva el escudo de su club principal, que solo conoce el paquete de competiciones (su id de SofaScore, el de sus partidos, puede no tener imagen)
             for items in page["groups"].values():
                 for item in items:
-                    item["crest"] = comp.reserve_crest(item.get("club_key")) or item["crest"]
+                    # `club_key` es el de la edición de la página (null si el club aún no juega en esa liga y entonces la web no enlaza); para el escudo vale su última clave conocida
+                    item["crest"] = comp.reserve_crest(item.get("club_key") or item.get("latest_key")) or item["crest"]
+        for items in page["groups"].values():
+            for item in items:
+                item.pop("latest_key", None)   # solo ayuda a resolver el escudo: no es parte de la respuesta
         return page
 
     @app.get("/v1/clubs/{club_id}/trayectoria")

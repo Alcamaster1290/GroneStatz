@@ -147,6 +147,16 @@ def test_a_reserve_team_shows_the_crest_of_its_first_team_in_the_movements(reser
     assert competitions_release in response.headers["etag"]  # la caché también depende del release de competiciones, de donde sale ese escudo
 
 
+def test_a_reserve_team_that_arrives_in_a_league_it_has_not_played_yet_still_shows_its_first_team_crest(reserve_client: TestClient) -> None:
+    """Zeta FC baja a la Liga 3 y no tiene fila en Liga 3 2026: en esa página no se le conoce la clave de la edición (no hay ficha a la que enlazar), pero su escudo es el del club principal."""
+    response = reserve_client.get("/v1/movimientos", params={"liga": "liga-3", "season": 2026})
+    item = response.json()["groups"]["llegaron_por_descenso"][0]
+
+    assert item["club_id"] == "3" and item["club_key"] is None  # sin clave de la edición: la web no enlaza
+    assert item["crest"] == "/assets/teams/1.png"  # y el escudo sigue siendo el del club principal
+    assert "latest_key" not in item  # el dato auxiliar no sale por la API
+
+
 def test_a_club_of_liga_2_leaves_during_the_tournament_and_its_trajectory_shows_it(competitions_client: TestClient) -> None:
     page = competitions_client.get("/v1/movimientos", params={"liga": "liga-2", "season": 2025}).json()
     left = page["groups"]["salieron_en_torneo"]
