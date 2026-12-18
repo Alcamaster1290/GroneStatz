@@ -331,8 +331,8 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                     <td className="num px-2 py-2 text-right">{number(item.assists)}</td>
                     <td className="num px-2 py-2 text-right">{number(item.xg, 2)}</td>
                     <td className={`num px-2 py-2 text-right font-medium ${TONE_CLASS[signTone(item.goals_minus_xg, 2) ?? "even"]}`}>{signedNumber(item.goals_minus_xg, 2)}</td>
-                    <td className="num px-2 py-2 text-right" title="Amarillas de las fichas de DeChalaca">{number(item.yellow_cards)}</td>
-                    <td className="num px-2 py-2 text-right" title="Rojas de las fichas de DeChalaca">{number(item.red_cards)}</td>
+                    <td className="num px-2 py-2 text-right" title="Amarillas de las fichas de los partidos">{number(item.yellow_cards)}</td>
+                    <td className="num px-2 py-2 text-right" title="Rojas de las fichas de los partidos">{number(item.red_cards)}</td>
                     {showClean ? <td className="num px-2 py-2 text-right">{cleanBySeason.has(item.season) ? cleanBySeason.get(item.season)!.clean_sheets : "—"}</td> : null}
                   </tr>
                 ))}

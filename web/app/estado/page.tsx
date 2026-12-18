@@ -4,7 +4,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import CompetitionStatus from "@/components/competitions/CompetitionStatus";
 import { getJson } from "@/lib/api";
 import type { CompStatus } from "@/lib/competitionTypes";
-import { getOptional } from "@/lib/competitions";
+import { getOptional, scrub } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
 import type { CoverageRow, ModelRun, SeasonInfo, Status } from "@/lib/types";
 
@@ -20,6 +20,9 @@ const KINDS: [string, string][] = [
   ["average_positions", "Posiciones medias"],
 ];
 const GAP_LABEL: Record<string, string> = { detail: "Detalle", matches: "Partidos", venue: "Estadio", lineups: "Alineaciones", momentum: "Momentum", cards: "Tarjetas", coach: "Entrenador" };
+
+/** Un texto de un hueco conocido, listo para mostrar: sin el nombre de la fuente (la web no la nombra) y sin la ruta interna de su archivo. */
+const publicText = (text: string) => scrub(text.replace(/\s*\([^)]*\.(?:parquet|csv)\)/gi, ""));
 
 function metricsOf(model: ModelRun): Record<string, unknown>[] {
   if (typeof model.metrics === "string") {
@@ -170,10 +173,10 @@ export default async function StatusPage() {
             <li key={index} className="rounded-lg border border-line bg-surface px-4 py-3 text-sm">
               <p>
                 <span className="mr-2 rounded bg-bg px-1.5 py-0.5 text-xs font-semibold uppercase tracking-wide text-muted">{GAP_LABEL[gap.kind] ?? gap.kind}</span>
-                <span className="num text-muted">{gap.season ?? "2022–2026"}</span> · <span className="font-medium">{gap.scope}</span>
+                <span className="num text-muted">{gap.season ?? "2022–2026"}</span> · <span className="font-medium">{publicText(gap.scope)}</span>
               </p>
-              <p className="mt-1 text-muted">{gap.reason}</p>
-              <p className="mt-1 text-xs text-muted">Fuente: {gap.source}</p>
+              <p className="mt-1 text-muted">{publicText(gap.reason)}</p>
+              <p className="mt-1 text-xs text-muted">Fuente: {publicText(gap.source)}</p>
             </li>
           ))}
         </ul>
