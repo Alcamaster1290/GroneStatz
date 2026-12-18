@@ -74,7 +74,7 @@ function MovementRow({ entry, liga, season }: { entry: MovementItem; liga: strin
         ) : (
           <span className="block truncate text-sm font-medium leading-5">{name}</span>
         )}
-        <p className="line-clamp-2 text-xs leading-4 text-muted" title={entry.motivo}>
+        <p className="line-clamp-3 text-xs leading-4 text-muted" title={entry.motivo}>
           {entry.motivo}
         </p>
       </div>
