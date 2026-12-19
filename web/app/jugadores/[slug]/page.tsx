@@ -315,7 +315,7 @@ export default async function PlayerPage({ params, searchParams }: Props) {
                 {seasons.map((item) => (
                   <tr key={item.season} className={`border-b border-line last:border-0 ${!all && item.season === selected ? "bg-accent/10" : ""}`}>
                     <td className="num px-3 py-2 font-medium">
-                      <Link href={`${playerHref}?season=${item.season}`} className="hover:underline">
+                      <Link href={`${playerHref}?season=${item.season}`} scroll={false} className="hover:underline">
                         {item.season}
                       </Link>
                     </td>

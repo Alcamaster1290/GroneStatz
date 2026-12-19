@@ -106,7 +106,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
           <button type="submit" className="btn btn-primary">
             Simular
           </button>
-          <Link href={finals ? finalHref(view.season) : simHref(clearScenario(view))} className="pb-1.5 text-sm text-muted underline hover:text-ink">
+          <Link href={finals ? finalHref(view.season) : simHref(clearScenario(view))} scroll={false} className="pb-1.5 text-sm text-muted underline hover:text-ink">
             Borrar el escenario
           </Link>
           <AutoSubmit action="/simulador" />
@@ -118,7 +118,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
           ) : (
             <p role="alert" className="rounded-lg border border-dashed border-loss p-5 text-sm">
               {finalResult.detail}{" "}
-              <Link href={finalHref(view.season)} className="underline">
+              <Link href={finalHref(view.season)} scroll={false} className="underline">
                 Quitar los resultados elegidos
               </Link>
             </p>
@@ -126,7 +126,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
         ) : result && !result.ok ? (
           <p role="alert" className="rounded-lg border border-dashed border-loss p-5 text-sm">
             {result.detail}{" "}
-            <Link href={simHref({ ...view, round: null, picks: {} })} className="underline">
+            <Link href={simHref({ ...view, round: null, picks: {} })} scroll={false} className="underline">
               Volver a la fecha por omisión
             </Link>
           </p>

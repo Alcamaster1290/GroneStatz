@@ -3,6 +3,7 @@ import { IBM_Plex_Sans } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import Header from "@/components/Header";
+import KeepScrollForms from "@/components/KeepScrollForms";
 import FooterNote from "@/components/competitions/FooterNote";
 import { getJson } from "@/lib/api";
 import type { CompetitionsIndex } from "@/lib/competitionTypes";
@@ -27,6 +28,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="es" className={sans.variable}>
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">
         <Header seasons={seasons.map((item) => ({ season: item.season, tournaments: item.tournaments }))} ligaHref={ligaHref} competitions={competitions ? { ligas: competitions.ligas.map((item) => ({ liga: item.liga, nombre: item.nombre, temporadas: item.temporadas.map((s) => ({ season: s.season })) })) } : null} />
+        <KeepScrollForms />
         <main className="mx-auto w-full max-w-7xl px-4 py-6">{children}</main>
         <footer className="mx-auto w-full max-w-7xl px-4 pb-10 pt-4 text-xs text-muted">
           <FooterNote

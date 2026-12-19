@@ -70,7 +70,7 @@ export default function PlayersTable({ data, view, baseHref, extra = {} }: { dat
         aria-sort={sorted ? (view.dir === "asc" ? "ascending" : "descending") : undefined}
         className={`py-2 ${align === "left" ? "text-left" : "text-right"} ${sticky ? "sticky left-0 z-10 bg-surface px-3" : "px-1.5"} ${divider ? "border-l border-line" : ""}`}
       >
-        <Link href={sortHref(column.key)} title={`${column.title}. Pulsa para ordenar.`} className={`inline-flex items-center gap-0.5 whitespace-nowrap hover:text-ink ${sorted ? "text-ink" : ""}`}>
+        <Link href={sortHref(column.key)} scroll={false} title={`${column.title}. Pulsa para ordenar.`} className={`inline-flex items-center gap-0.5 whitespace-nowrap hover:text-ink ${sorted ? "text-ink" : ""}`}>
           {column.label}
           {sorted ? <span aria-hidden>{view.dir === "asc" ? "▲" : "▼"}</span> : null}
         </Link>

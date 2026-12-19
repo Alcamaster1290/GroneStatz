@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import Leaders from "@/components/Leaders";
+import Pagination from "@/components/Pagination";
 import Pills from "@/components/Pills";
 import PlayerFilters from "@/components/PlayerFilters";
 import PlayersTable from "@/components/PlayersTable";
@@ -103,33 +104,13 @@ export default async function JugadoresPage({ searchParams }: { searchParams: Ra
         ) : (
           <p className="rounded-lg border border-dashed border-line p-6 text-muted">
             No hay jugadores con esos filtros. Prueba con menos minutos mínimos o quita la búsqueda.{" "}
-            <Link href={href(BASE, { season: view.season })} className="underline">
+            <Link href={href(BASE, { season: view.season })} scroll={false} className="underline">
               Limpiar filtros
             </Link>
           </p>
         )}
 
-        {pages > 1 ? (
-          <nav aria-label="Páginas" className="mt-3 flex items-center justify-between text-sm">
-            {view.page > 1 ? (
-              <Link href={pageHref(view.page - 1)} className="btn btn-secondary">
-                ← Anterior
-              </Link>
-            ) : (
-              <span />
-            )}
-            <span className="text-muted">
-              Página {view.page} de {pages}
-            </span>
-            {view.page < pages ? (
-              <Link href={pageHref(view.page + 1)} className="btn btn-secondary">
-                Siguiente →
-              </Link>
-            ) : (
-              <span />
-            )}
-          </nav>
-        ) : null}
+        <Pagination page={view.page} pages={pages} hrefFor={pageHref} />
 
         {players.note ? <p className="mt-3 text-xs text-muted">{players.note}</p> : null}
         <MethodNote>

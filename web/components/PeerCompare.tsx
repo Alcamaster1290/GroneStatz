@@ -35,7 +35,7 @@ function Candidate({ row, season, href, chosen, full }: { row: PlayersData["rows
       ) : full ? (
         <span className="text-xs text-muted">máximo</span>
       ) : (
-        <Link href={href} className="btn btn-secondary px-2 py-0.5 text-xs" aria-label={`Comparar con ${row.name}`}>
+        <Link href={href} scroll={false} className="btn btn-secondary px-2 py-0.5 text-xs" aria-label={`Comparar con ${row.name}`}>
           Comparar
         </Link>
       )}
@@ -70,7 +70,7 @@ function HeatCard({ player, color, season, removeHref }: { player: PeerPlayer; c
           )}
         </span>
         {removeHref ? (
-          <Link href={removeHref} className="text-muted underline hover:text-ink" aria-label={`Quitar a ${player.name} de la comparación`}>
+          <Link href={removeHref} scroll={false} className="text-muted underline hover:text-ink" aria-label={`Quitar a ${player.name} de la comparación`}>
             Quitar
           </Link>
         ) : null}
@@ -124,6 +124,7 @@ export default function PeerCompare({
                 <li key={item.player_id}>
                   <Link
                     href={next(item.player_id)}
+                    scroll={false}
                     aria-current={on ? "true" : undefined}
                     title={on ? "En la comparación: pulsa para quitarlo" : "Pulsa para agregarlo a la comparación"}
                     className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${on ? "border-accent bg-accent/10 font-semibold" : "border-line text-muted hover:text-ink"}`}
@@ -140,11 +141,11 @@ export default function PeerCompare({
           <p className="text-sm text-muted">Sin parecidos sugeridos. Puedes elegir a otros abajo.</p>
         )}
         <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <Link href={only(null)} className="text-muted underline hover:text-ink">
+          <Link href={only(null)} scroll={false} className="text-muted underline hover:text-ink">
             Volver a los sugeridos
           </Link>
           {comparedIds.length > 0 ? (
-            <Link href={only([])} className="text-muted underline hover:text-ink">
+            <Link href={only([])} scroll={false} className="text-muted underline hover:text-ink">
               Quitar a todos
             </Link>
           ) : null}

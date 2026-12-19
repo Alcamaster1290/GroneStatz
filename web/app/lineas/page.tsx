@@ -87,7 +87,7 @@ export default async function LineasPage({ searchParams }: { searchParams: RawSe
           <p>{emptyText(minimum, scope, view.line)}</p>
           {view.season !== 0 ? (
             <p className="mt-2">
-              <Link href={href(BASE, linesParams({ ...view, season: 0 }))} className="inline-flex min-h-[44px] items-center underline">
+              <Link href={href(BASE, linesParams({ ...view, season: 0 }))} scroll={false} className="inline-flex min-h-[44px] items-center underline">
                 Ver la carrera {scopeLabel(0, seasons).replace("Carrera ", "")}
               </Link>
             </p>

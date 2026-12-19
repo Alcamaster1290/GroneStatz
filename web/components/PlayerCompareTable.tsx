@@ -58,7 +58,7 @@ export default function PlayerCompareTable({ data, removeHref, colors }: { data:
                       {player.eligible ? "" : " · sin percentil"}
                     </span>
                     {(removeHref ? removeHref(player.player_id) : playerCompareHref(ids.filter((id) => id !== player.player_id), data.season)) ? (
-                      <Link href={(removeHref ? removeHref(player.player_id) : playerCompareHref(ids.filter((id) => id !== player.player_id), data.season))!} className="text-xs text-muted underline hover:text-ink" aria-label={`Quitar a ${player.name} de la comparación`}>
+                      <Link href={(removeHref ? removeHref(player.player_id) : playerCompareHref(ids.filter((id) => id !== player.player_id), data.season))!} scroll={false} className="text-xs text-muted underline hover:text-ink" aria-label={`Quitar a ${player.name} de la comparación`}>
                         Quitar
                       </Link>
                     ) : null}

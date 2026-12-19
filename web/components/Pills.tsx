@@ -30,11 +30,18 @@ const TAB = {
   active: "font-semibold text-ink after:bg-accent",
 } as const;
 
-/** Selector de enlaces (temporada, torneo, fecha, fase): se renderiza en el servidor, sin JavaScript. */
+/**
+ * Selector de enlaces (temporada, torneo, fecha, fase): se renderiza en el servidor, sin JavaScript.
+ *
+ * Regla de scroll de la app. Un enlace que CAMBIA LA VISTA de la misma página (pestaña, pastilla, filtro, orden, paginación, agregar o quitar en una comparación) conserva
+ * la posición (`scroll={false}`). Un enlace que LLEVA A OTRA ENTIDAD o página (ficha de un equipo, jugador o partido, menú, migas) empieza arriba, que es lo que hace `Link`
+ * por defecto. Todas las pastillas y pestañas son controles de la vista: `keepScroll` es `true` por omisión. `keepScroll={false}` es solo para un selector que cambia de
+ * entidad (hoy, el selector de liga del encabezado). `lib/scrollKeep.test.ts` vigila la regla.
+ */
 export default function Pills({
   items,
   label,
-  keepScroll = false,
+  keepScroll = true,
   variant = "segmented",
   emphasis = "soft",
 }: {

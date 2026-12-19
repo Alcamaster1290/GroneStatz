@@ -105,7 +105,7 @@ export default async function ComparadorClubesPage({ searchParams }: { searchPar
           Comparar
         </button>
         {swap ? (
-          <Link href={swap} className="text-sm text-muted underline hover:text-ink">
+          <Link href={swap} scroll={false} className="text-sm text-muted underline hover:text-ink">
             Intercambiar
           </Link>
         ) : null}

@@ -55,7 +55,7 @@ export default function CompetitionFilters({ liga, season, view, phases, clubs }
         <button type="submit" className="btn btn-primary">
           Aplicar
         </button>
-        <Link href={matchesHref(liga, season)} className="text-sm text-muted underline hover:text-ink">
+        <Link href={matchesHref(liga, season)} scroll={false} className="text-sm text-muted underline hover:text-ink">
           Limpiar
         </Link>
       </div>

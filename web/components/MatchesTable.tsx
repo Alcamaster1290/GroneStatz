@@ -29,7 +29,7 @@ export default function MatchesTable({ rows, view, baseHref, offset, movements }
     const sorted = view.sort === key;
     return (
       <th scope="col" aria-sort={sorted ? (view.dir === "asc" ? "ascending" : "descending") : undefined} className={`px-2 py-2 text-${align}`}>
-        <Link href={sortHref(key)} title={`${title}. Pulsa para ordenar.`} className={`inline-flex items-center gap-0.5 whitespace-nowrap hover:text-ink ${sorted ? "text-ink" : ""}`}>
+        <Link href={sortHref(key)} scroll={false} title={`${title}. Pulsa para ordenar.`} className={`inline-flex items-center gap-0.5 whitespace-nowrap hover:text-ink ${sorted ? "text-ink" : ""}`}>
           {label}
           {sorted ? <span aria-hidden>{view.dir === "asc" ? "▲" : "▼"}</span> : null}
         </Link>

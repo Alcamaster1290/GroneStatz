@@ -86,7 +86,7 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
                     </span>
                   </span>
                 </span>
-                <Link href={without(player.player_id)} aria-label={`Quitar a ${player.name}`} className="ml-1 rounded px-2 py-1 text-lg leading-none text-muted hover:text-ink">
+                <Link href={without(player.player_id)} scroll={false} aria-label={`Quitar a ${player.name}`} className="ml-1 rounded px-2 py-1 text-lg leading-none text-muted hover:text-ink">
                   ×
                 </Link>
               </li>
@@ -121,6 +121,7 @@ export default async function ComparadorJugadoresPage({ searchParams }: { search
                 <li key={player.player_id}>
                   <Link
                     href={playerCompareHref([...view.ids, player.player_id], view.season)}
+                    scroll={false}
                     className="flex items-center gap-2 rounded-lg border border-line bg-surface p-2 hover:border-accent"
                     aria-label={`Agregar a ${player.name} a la comparación`}
                   >

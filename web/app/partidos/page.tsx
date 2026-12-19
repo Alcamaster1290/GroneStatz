@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import MethodNote from "@/components/MethodNote";
 import MatchFilters from "@/components/MatchFilters";
 import MatchesTable from "@/components/MatchesTable";
+import Pagination from "@/components/Pagination";
 import Pills from "@/components/Pills";
 import QuickLinks from "@/components/QuickLinks";
 import StatCard from "@/components/StatCard";
@@ -121,34 +122,14 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
       ) : (
         <p className="rounded-lg border border-dashed border-line p-6 text-muted">
           No hay partidos con esos filtros. Quita alguno o{" "}
-          <Link href={href(BASE, { season: view.season })} className="underline">
+          <Link href={href(BASE, { season: view.season })} scroll={false} className="underline">
             limpia los filtros
           </Link>
           .
         </p>
       )}
 
-      {pages > 1 ? (
-        <nav aria-label="Páginas" className="mt-3 flex items-center justify-between text-sm">
-          {view.page > 1 ? (
-            <Link href={pageHref(view.page - 1)} className="btn btn-secondary">
-              ← Anterior
-            </Link>
-          ) : (
-            <span />
-          )}
-          <span className="text-muted">
-            Página {view.page} de {pages}
-          </span>
-          {view.page < pages ? (
-            <Link href={pageHref(view.page + 1)} className="btn btn-secondary">
-              Siguiente →
-            </Link>
-          ) : (
-            <span />
-          )}
-        </nav>
-      ) : null}
+      <Pagination page={view.page} pages={pages} hrefFor={pageHref} />
 
       <MethodNote>
         <p>El xG es de nuestro modelo (suma de los tiros de cada equipo). La posesión y los tiros vienen de las estadísticas de equipo de la fuente de datos; un guion es un partido que no las trae.</p>

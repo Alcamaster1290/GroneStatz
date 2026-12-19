@@ -34,7 +34,7 @@ export default function TeamHistory({ block, seasons, current, team, hrefFor }: 
               </th>
               {seasons.map((item) => (
                 <th key={item.season} scope="col" className="px-2 py-2 text-right">
-                  <Link href={hrefFor(item.season)} aria-current={item.season === current ? "page" : undefined} className={`hover:text-ink ${item.season === current ? "font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4" : ""}`}>
+                  <Link href={hrefFor(item.season)} scroll={false} aria-current={item.season === current ? "page" : undefined} className={`hover:text-ink ${item.season === current ? "font-semibold text-ink underline decoration-accent decoration-2 underline-offset-4" : ""}`}>
                     {item.season}
                   </Link>
                 </th>

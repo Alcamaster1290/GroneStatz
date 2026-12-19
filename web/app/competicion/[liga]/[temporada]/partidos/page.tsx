@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
+import Pagination from "@/components/Pagination";
 import Pills from "@/components/Pills";
 import CompetitionFilters from "@/components/competitions/CompetitionFilters";
 import CompetitionMatchList from "@/components/competitions/CompetitionMatchList";
@@ -67,7 +68,7 @@ export default async function CompetitionMatchesPage({ params, searchParams }: P
       {!result.ok ? (
         <p role="alert" className="rounded-lg border border-loss/40 bg-loss/10 px-4 py-3 text-sm">
           Los filtros no son válidos: {result.detail}.{" "}
-          <Link href={matchesHref(liga, season)} className="underline">
+          <Link href={matchesHref(liga, season)} scroll={false} className="underline">
             Limpiar los filtros
           </Link>
         </p>
@@ -83,33 +84,13 @@ export default async function CompetitionMatchesPage({ params, searchParams }: P
           ) : (
             <p className="rounded-lg border border-dashed border-line p-6 text-muted">
               No hay partidos con esos filtros. Quita alguno o{" "}
-              <Link href={matchesHref(liga, season)} className="underline">
+              <Link href={matchesHref(liga, season)} scroll={false} className="underline">
                 limpia los filtros
               </Link>
               .
             </p>
           )}
-          {result.data.paginas > 1 ? (
-            <nav aria-label="Páginas" className="mt-3 flex items-center justify-between text-sm">
-              {result.data.pag > 1 ? (
-                <Link href={pageHref(result.data.pag - 1)} className="btn btn-secondary">
-                  ← Anterior
-                </Link>
-              ) : (
-                <span />
-              )}
-              <span className="text-muted">
-                Página <span className="num">{result.data.pag}</span> de <span className="num">{result.data.paginas}</span>
-              </span>
-              {result.data.pag < result.data.paginas ? (
-                <Link href={pageHref(result.data.pag + 1)} className="btn btn-secondary">
-                  Siguiente →
-                </Link>
-              ) : (
-                <span />
-              )}
-            </nav>
-          ) : null}
+          <Pagination page={result.data.pag} pages={result.data.paginas} hrefFor={pageHref} />
         </>
       )}
     </div>

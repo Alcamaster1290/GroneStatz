@@ -107,7 +107,7 @@ export default function MatchFilters({ view, teams, rounds, baseHref }: { view: 
         <button type="submit" className="btn btn-primary">
           Aplicar
         </button>
-        <Link href={href(baseHref, { season: view.season })} className="text-sm text-muted underline hover:text-ink">
+        <Link href={href(baseHref, { season: view.season })} scroll={false} className="text-sm text-muted underline hover:text-ink">
           Limpiar
         </Link>
       </div>

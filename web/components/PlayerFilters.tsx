@@ -61,7 +61,7 @@ export default function PlayerFilters({ view, teams, baseHref }: { view: PlayerV
         <button type="submit" className="btn btn-primary">
           Aplicar
         </button>
-        <Link href={clear} className="text-sm text-muted underline hover:text-ink">
+        <Link href={clear} scroll={false} className="text-sm text-muted underline hover:text-ink">
           Limpiar
         </Link>
       </div>
