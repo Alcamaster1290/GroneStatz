@@ -9,6 +9,11 @@ Reglas de este módulo (2026-11-29):
 - El local de la ida es el peor ubicado de la acumulada (``final_stage.hosts_second_leg``) salvo que el partido ya esté en los datos, que manda con su local y su visita.
 - Un resultado elegido solo se admite en un partido cuyos dos equipos ya se conocen (las llaves posteriores se abren cuando la anterior queda decidida); si no, se ignora y se informa.
 - La altitud de un partido es la sede habitual del local menos la del visitante, como en el torneo.
+- El 1X2 de un partido (``odds``) sale de los ratings con que empieza la fase final, esté jugado o no: un partido jugado conserva la predicción que tenía antes de jugarse.
+- Cada partido consume siempre los mismos números al azar, jugado o no (números aleatorios comunes): con la misma semilla, fijar un resultado no cambia el azar de los demás
+  partidos, y el «antes» y el «después» de un partido se comparan sin ruido de muestreo.
+- La predicción previa a un partido jugado (``simulate_before_each_match``) se calcula con solo los partidos estrictamente anteriores (orden por fecha y ``match_id``) fijos:
+  los demás conservan su local y su visita de los datos pero pierden el marcador. No mira las hipótesis.
 """
 
 from __future__ import annotations
@@ -50,7 +55,7 @@ class LegResult:
     score: tuple[int, int] | None = None
     pens: tuple[int, int] | None = None
     source: str | None = None  # «real» (de los datos) o «hipotesis» (elegido)
-    odds: tuple[float, float, float] | None = None  # local, empate, visita según los ratings; solo en partidos por simular
+    odds: tuple[float, float, float] | None = None  # local, empate, visita según los ratings previos a la fase final (también en los jugados); solo si se saben local y visita
     pickable: bool = False
 
 
@@ -155,6 +160,8 @@ def simulate_final_stage(
         diff_a = np.zeros(n_sim, dtype=int)
         for number, (host, score) in enumerate(zip(host_of, fixed), start=1):
             visitor = np.where(host == a, b, a)
+            roll = rng.random(n_sim)  # se sortea aunque el partido esté fijo: así cada partido usa siempre los mismos números (ver el docstring del módulo)
+            margin = rng.choice([1, 2, 3], size=n_sim, p=MARGIN_PROBABILITIES)
             if score is not None:
                 diff = np.full(n_sim, score[0] - score[1])
             else:
@@ -163,13 +170,11 @@ def simulate_final_stage(
                 expected = expected_score(sim_ratings[rows, host], sim_ratings[rows, visitor], advantage)
                 draw = params.draw_max * 4 * expected * (1 - expected)
                 p_home = expected - draw / 2
-                roll = rng.random(n_sim)
                 home_win, away_win = roll < p_home, roll >= p_home + draw
-                margin = rng.choice([1, 2, 3], size=n_sim, p=MARGIN_PROBABILITIES)
                 diff = margin * (home_win.astype(int) - away_win.astype(int))
-                if bool((host == host[0]).all()) and bool((visitor == visitor[0]).all()):
-                    mean = float(expected_score(base_ratings[host[0]], base_ratings[visitor[0]], params.home + params.altitude * max(0.0, metres[host[0]] - metres[visitor[0]]) / 1000))
-                    legs[number - 1].odds = tuple(float(value) for value in outcome_probabilities(mean, params.draw_max))  # type: ignore[assignment]
+            if bool((host == host[0]).all()) and bool((visitor == visitor[0]).all()):  # el 1X2 previo, también en lo jugado: no depende del marcador
+                mean = float(expected_score(base_ratings[host[0]], base_ratings[visitor[0]], params.home + params.altitude * max(0.0, metres[host[0]] - metres[visitor[0]]) / 1000))
+                legs[number - 1].odds = tuple(float(value) for value in outcome_probabilities(mean, params.draw_max))  # type: ignore[assignment]
             host_is_a = host == a
             diff_a += np.where(host_is_a, diff, -diff)
 
@@ -212,3 +217,55 @@ def simulate_final_stage(
         final = next(tie for tie in results if tie.spec.tie_id == "final")
         finalist = dict(final.reach)
     return StageResult(results, champion, runner_up, finalist, sorted(ignored))
+
+
+@dataclass
+class BeforeResult:
+    """La fase final vista justo antes de cada partido jugado."""
+
+    advance: dict[int, dict[int, float]]  # match_id -> probabilidad de pasar su llave justo antes de ese partido (solo partidos jugados cuya llave se conocía)
+    start: StageResult  # antes del primer partido jugado de toda la fase final
+
+
+def _played(leg: RealLeg) -> bool:
+    return leg.home_goals is not None and leg.away_goals is not None
+
+
+def _order(leg: RealLeg) -> tuple[str, int]:
+    return (leg.date or "", leg.match_id)  # el mismo orden con que ``simulate_final_stage`` numera los partidos de una llave
+
+
+def simulate_before_each_match(
+    plan: Plan,
+    rank: dict[int, int],
+    ratings: dict[int, float],
+    altitude: dict[int, float],
+    params: EloParams,
+    sigma: float,
+    real_legs: dict[frozenset[int], list[RealLeg]],
+    *,
+    n_sim: int = DEFAULT_SIMULATIONS,
+    seed: int = 7,
+) -> BeforeResult:
+    """Lo que decía la simulación justo antes de cada partido jugado: se vuelve a correr ``simulate_final_stage`` (mismos ratings, ``n_sim`` y semilla) con solo los partidos
+    estrictamente anteriores fijos. Los partidos posteriores (y el propio) siguen en los datos con su local y su visita, sin marcador ni penales. Las corridas se memorizan por el
+    conjunto de partidos fijos: son tantas como partidos jugados, más una si no hay ninguno."""
+    played = sorted((leg for legs in real_legs.values() for leg in legs if _played(leg)), key=_order)
+    runs: dict[frozenset[int], StageResult] = {}
+
+    def run_with(fixed: frozenset[int]) -> StageResult:
+        if fixed not in runs:
+            truncated = {
+                pair: [leg if leg.match_id in fixed else RealLeg(leg.match_id, leg.home, leg.away, date=leg.date, status=leg.status) for leg in legs] for pair, legs in real_legs.items()
+            }
+            runs[fixed] = simulate_final_stage(plan, rank, ratings, altitude, params, sigma, truncated, None, n_sim=n_sim, seed=seed)
+        return runs[fixed]
+
+    advance: dict[int, dict[int, float]] = {}
+    for index, leg in enumerate(played):
+        result = run_with(frozenset(item.match_id for item in played[:index]))
+        pair = frozenset({leg.home, leg.away})
+        tie = next((item for item in result.ties if item.team_a is not None and item.team_b is not None and frozenset({item.team_a, item.team_b}) == pair), None)
+        if tie is not None:  # un partido que no es de ninguna llave conocida en ese momento (datos raros) no tiene «antes»
+            advance[leg.match_id] = dict(tie.advance)
+    return BeforeResult(advance, run_with(frozenset()))

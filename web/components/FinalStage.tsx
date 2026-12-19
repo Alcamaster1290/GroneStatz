@@ -1,7 +1,7 @@
 import Link from "next/link";
 import MethodNote from "@/components/MethodNote";
 import Crest from "@/components/Crest";
-import { aggregateGoals, aggregateSoFar, ignoredText, legGoals, legPick, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
+import { aggregateGoals, aggregateSoFar, beforeLegText, beforeTieText, championBeforeVisible, ignoredText, legGoals, legPick, oddsText, purposeLabel, reasonText, stateText } from "@/lib/finalStage";
 import { formatDate, formatKickoff, pct, slug } from "@/lib/format";
 import ScoreInputs from "@/components/ScoreInputs";
 import { PICKS, PICK_LABEL, type Outcome } from "@/lib/simulator";
@@ -42,6 +42,8 @@ function Leg({ tie, leg, season }: { tie: FinalTie; leg: FinalLeg; season: numbe
   const baseLabel = played ? "Real" : "Elo";
   const baseTitle = played ? `Resultado real (${leg.score!.home}–${leg.score!.away})` : "Simular con el Elo";
   const title = `${leg.number === 1 ? "Ida" : "Vuelta"}`;
+  const odds = oddsText(leg);
+  const before = played ? beforeLegText(leg) : null;
   return (
     <li className={`rounded-lg border px-3 py-2 ${pick || legGoals(leg) ? "border-accent bg-accent/5" : "border-line bg-surface"}`}>
       <p className="mb-1 flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-muted">
@@ -91,11 +93,12 @@ function Leg({ tie, leg, season }: { tie: FinalTie; leg: FinalLeg; season: numbe
         ) : (
           <p className="mt-1 text-center text-xs text-muted">Los equipos se conocen cuando termine la llave anterior.</p>
         )}
-        {leg.odds && !leg.score ? (
-          <p className="num mt-1 text-center text-xs text-muted">
-            Elo: 1 {pct(leg.odds.p_home, 0)} · X {pct(leg.odds.p_draw, 0)} · 2 {pct(leg.odds.p_away, 0)}
+        {odds ? (
+          <p className="num mt-1 text-center text-xs text-muted" title={played ? "Lo que daba el Elo antes de jugarse el partido" : undefined}>
+            {odds}
           </p>
         ) : null}
+        {before ? <p className="num mt-0.5 text-center text-xs text-muted">{before}</p> : null}
       </fieldset>
     </li>
   );
@@ -105,6 +108,7 @@ function Tie({ tie, season }: { tie: FinalTie; season: number }) {
   const total = aggregateGoals(tie);
   const sofar = aggregateSoFar(tie);
   const decided = tie.winner !== null;
+  const before = beforeTieText(tie);
   return (
     <article className="rounded-lg border border-line bg-surface p-4" aria-label={`${tie.stage} ${purposeLabel(tie)}`}>
       <header className="mb-3">
@@ -140,6 +144,11 @@ function Tie({ tie, season }: { tie: FinalTie; season: number }) {
             Probabilidad de pasar: {tie.advance.map((item) => `${item.team?.name ?? "—"} ${pct(item.p, 0)}`).join(" · ")}
           </p>
         ) : null}
+        {before ? (
+          <p className="num mt-1 text-center text-xs text-muted" title="Probabilidad previa de pasar, antes de la ida">
+            {before}
+          </p>
+        ) : null}
       </header>
       <ol className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         {tie.legs.map((leg) => (
@@ -161,7 +170,7 @@ function Bar({ value, label }: { value: number; label: string }) {
   );
 }
 
-function Probabilities({ teams, season, decided, champion }: { teams: FinalTeam[]; season: number; decided: boolean; champion: Team | null }) {
+function Probabilities({ teams, season, decided, champion, showBefore }: { teams: FinalTeam[]; season: number; decided: boolean; champion: Team | null; showBefore: boolean }) {
   const titleOpen = teams.some((row) => row.p_final > 0);
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -183,6 +192,11 @@ function Probabilities({ teams, season, decided, champion }: { teams: FinalTeam[
             <th scope="col" className="px-2 py-2">
               Campeón
             </th>
+            {showBefore ? (
+              <th scope="col" className="px-2 py-2" title="Probabilidad previa, antes del primer partido de las llaves">
+                Campeón antes de la fase final
+              </th>
+            ) : null}
             <th scope="col" className="px-2 py-2">
               Subcampeón
             </th>
@@ -214,6 +228,11 @@ function Probabilities({ teams, season, decided, champion }: { teams: FinalTeam[
               <td className="px-2 py-2">
                 <Bar value={row.p_champion} label="Campeón" />
               </td>
+              {showBefore ? (
+                <td className="px-2 py-2">
+                  <Bar value={row.p_champion_before ?? 0} label="Campeón, probabilidad antes de la fase final" />
+                </td>
+              ) : null}
               <td className="px-2 py-2">
                 <Bar value={row.p_runner_up} label="Subcampeón" />
               </td>
@@ -276,7 +295,7 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
           <h2 id="llaves-equipos" className="text-lg font-semibold">
             {data.outcome === "same_winner" ? "Campeón y subcampeón" : "Quién clasificó"}
           </h2>
-          <Probabilities teams={data.teams} season={data.season} decided={decided} champion={champion} />
+          <Probabilities teams={data.teams} season={data.season} decided={decided} champion={champion} showBefore={championBeforeVisible(data)} />
         </section>
       ) : null}
 
@@ -300,7 +319,8 @@ export default function FinalStage({ data }: { data: FinalStageData }) {
         {data.model ? (
           <p>
             Lo que falta se simula con el Elo con altitud de los torneos (K {data.model.k}, ventaja de local {data.model.home}, σ = {data.model.sigma}) y {data.model.n_sim.toLocaleString("es-PE")} simulaciones; un resultado elegido vale como un gol de diferencia. Es una
-            estimación: no ve lesiones ni suspensiones.
+            estimación: no ve lesiones ni suspensiones. En lo ya jugado se conserva la predicción previa: el «Elo previo» de cada partido y las probabilidades «antes» se calculan con los
+            ratings del final del Clausura y solo con los partidos anteriores, sin ver el resultado.
           </p>
         ) : null}
       </MethodNote>

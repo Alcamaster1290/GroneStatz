@@ -22,7 +22,7 @@ from gronestats.analysis.clean_sheets import CLEAN_SHEET_MIN_MINUTES, clean_shee
 from gronestats.analysis.contexts import BANDS, LEVELS, played_games, record, split
 from gronestats.analysis.club_movements import LIGAS, MOVEMENT_GROUPS, movement_group, normalize_calendar_status
 from gronestats.analysis.match_status import is_annulled, is_official_award
-from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
+from gronestats.analysis.final_simulation import RealLeg, simulate_before_each_match, simulate_final_stage
 from gronestats.api.upcoming import schedule_legs
 from gronestats.analysis.final_stage import plan_final_stage, rules_for
 from gronestats.analysis.player_metrics import METRICS, MIN_POOL_MINUTES, PROFILES, ROLES, per90_parts
@@ -2036,7 +2036,10 @@ def final_stage(release: Release, season: int, picks_text: str | None, n_sim: in
     last_round = int(mine[mine["tour"] == "Clausura"]["round_number"].max())
     state = tournament_state(frame, params, season, "Clausura", last_round)
     ratings = {team: float(rating) for team, rating in zip(state.teams, state.ratings)}
-    result = simulate_final_stage(plan, rank, ratings, _home_altitudes(release), params, sigma, legs_by_pair, picks, n_sim=n_sim)
+    altitudes = _home_altitudes(release)
+    result = simulate_final_stage(plan, rank, ratings, altitudes, params, sigma, legs_by_pair, picks, n_sim=n_sim)
+    # Lo que decía el modelo antes de cada partido jugado y antes del primero: mismos ratings (los del final del Clausura, que no ven las llaves), sin las hipótesis.
+    before = simulate_before_each_match(plan, rank, ratings, altitudes, params, sigma, legs_by_pair, n_sim=n_sim)
 
     seen = {frozenset({tie.team_a, tie.team_b}) for tie in result.ties if tie.team_a is not None and tie.team_b is not None}
     unassigned = sorted(leg.match_id for pair, legs in legs_by_pair.items() if pair not in seen for leg in legs)
@@ -2048,8 +2051,15 @@ def final_stage(release: Release, season: int, picks_text: str | None, n_sim: in
     def slot_text(slot: Any) -> str | None:
         return f"Ganador de la {stage_of[slot.winner_of].lower()}" if slot.winner_of else None
 
+    def shares(probabilities: dict[int, float]) -> list[dict[str, Any]]:
+        return [{"team": team_ref(team), "p": round(p, 4)} for team, p in sorted(probabilities.items(), key=lambda item: -item[1])]
+
+    def advance_before(leg: Any) -> list[dict[str, Any]]:  # solo lo jugado de verdad tiene un «antes»; una hipótesis no
+        return shares(before.advance[leg.match_id]) if leg.source == "real" and leg.match_id in before.advance else []
+
     ties = []
     for tie in result.ties:
+        legs_before = [advance_before(leg) for leg in tie.legs]
         ties.append(
             {
                 "id": tie.spec.tie_id, "stage": tie.spec.stage, "purpose": tie.spec.purpose,
@@ -2059,12 +2069,14 @@ def final_stage(release: Release, season: int, picks_text: str | None, n_sim: in
                         "number": leg.number, "match_id": leg.match_id, "date": leg.date, "status": leg.status, "home": team_ref(leg.home), "away": team_ref(leg.away),
                         "score": {"home": leg.score[0], "away": leg.score[1]} if leg.score else None, "pens": {"home": leg.pens[0], "away": leg.pens[1]} if leg.pens else None,
                         "source": leg.source, "pickable": leg.pickable,
-                        "odds": {"p_home": round(leg.odds[0], 4), "p_draw": round(leg.odds[1], 4), "p_away": round(leg.odds[2], 4)} if leg.odds and leg.score is None else None,
+                        "odds": {"p_home": round(leg.odds[0], 4), "p_draw": round(leg.odds[1], 4), "p_away": round(leg.odds[2], 4)} if leg.odds else None,  # en lo jugado, el 1X2 previo
+                        "advance_before": legs_before[index],
                     }
-                    for leg in tie.legs
+                    for index, leg in enumerate(tie.legs)
                 ],
                 "winner": team_ref(tie.winner), "reason": tie.reason,
-                "advance": [{"team": team_ref(team), "p": round(p, 4)} for team, p in sorted(tie.advance.items(), key=lambda item: -item[1])],
+                "advance": shares(tie.advance),
+                "advance_before_tie": legs_before[0] if legs_before else [],  # antes de la ida: se conserva aunque la llave ya esté decidida
             }
         )
     if upcoming is not None:   # fecha y hora de lo que aún no se juega (partidos programados de SofaScore, fuera del release)
@@ -2074,13 +2086,15 @@ def final_stage(release: Release, season: int, picks_text: str | None, n_sim: in
         {
             "team": team_ref(team), "reason": reason, "rank": rank.get(team), "points": points.get(team), "p_final": round(result.finalist.get(team, 0.0), 4),
             "p_champion": round(result.champion.get(team, 0.0), 4), "p_runner_up": round(result.runner_up.get(team, 0.0), 4),
+            "p_final_before": round(before.start.finalist.get(team, 0.0), 4), "p_champion_before": round(before.start.champion.get(team, 0.0), 4),  # antes del primer partido jugado
         }
         for team, reason in plan.qualified
     ]
     if plan.outcome == "same_winner":  # los que juegan la llave por el subcampeonato no «clasificaron» a la final del título
         extra = sorted({team for tie in result.ties for team in tie.reach if team not in listed}, key=lambda team: rank.get(team, 99))
         teams += [
-            {"team": team_ref(team), "reason": f"{rank.get(team)}.º de la acumulada", "rank": rank.get(team), "points": points.get(team), "p_final": 0.0, "p_champion": 0.0, "p_runner_up": round(result.runner_up.get(team, 0.0), 4)}
+            {"team": team_ref(team), "reason": f"{rank.get(team)}.º de la acumulada", "rank": rank.get(team), "points": points.get(team), "p_final": 0.0, "p_champion": 0.0, "p_runner_up": round(result.runner_up.get(team, 0.0), 4),
+             "p_final_before": 0.0, "p_champion_before": 0.0}
             for team in extra
         ]
     teams.sort(key=lambda row: (-row["p_champion"], -row["p_runner_up"], row["rank"] or 99))

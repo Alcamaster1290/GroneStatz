@@ -1,5 +1,5 @@
-import { aggregateGoals, aggregateSoFar, finalApiPath, finalHref, finalHypotheses, ignoredText, legGoals, legPick, parseFinalPicks, reasonText, stateText } from "./finalStage";
-import type { FinalLeg, FinalTie, Team } from "./types";
+import { aggregateGoals, aggregateSoFar, beforeLegText, beforeTieText, championBeforeVisible, finalApiPath, finalHref, finalHypotheses, ignoredText, legGoals, legPick, oddsText, parseFinalPicks, reasonText, stateText } from "./finalStage";
+import type { FinalLeg, FinalTeam, FinalTie, Team } from "./types";
 
 const team = (id: number, name: string): Team => ({ team_id: id, name, full_name: null, color: null, level: null, stadium: null, department: null, region: null, crest: null });
 const A = team(1, "Alfa");
@@ -123,5 +123,35 @@ describe("ignoredText", () => {
     expect(ignoredText([{ tie: "semi1", leg: 1 }, { tie: "final", leg: 1 }], [played, waiting])).toBe("Se ignoraron 2 resultados elegidos: 1 porque ese partido ya se jugó y lo jugado no se cambia, 1 porque aún no se saben los equipos.");
     expect(ignoredText([{ tie: "nada", leg: 9 }], [played])).toBe("Se ignoró 1 resultado elegido porque no corresponde a ningún partido de las llaves.");
     expect(ignoredText([], [played])).toBeNull();
+  });
+});
+
+describe("la predicción previa", () => {
+  const odds = { p_home: 0.4865, p_draw: 0.2967, p_away: 0.2168 };
+  it("un partido jugado muestra el 1X2 previo; uno por jugar, el Elo a secas; sin 1X2 no hay texto", () => {
+    expect(oddsText(leg(1, A, B, [2, 0], { odds }))).toBe("Elo previo: 1 49 % · X 30 % · 2 22 %");
+    expect(oddsText(leg(1, A, B, null, { odds }))).toBe("Elo: 1 49 % · X 30 % · 2 22 %");
+    expect(oddsText(leg(1, A, B, [1, 0], { odds, source: "hipotesis" }))).toBe("Elo: 1 49 % · X 30 % · 2 22 %");
+    expect(oddsText(leg(1, A, B, null))).toBeNull();
+  });
+  it("una llave conserva su probabilidad de antes de la ida, también si ya está decidida", () => {
+    const before = [{ team: A, p: 0.62 }, { team: B, p: 0.38 }];
+    expect(beforeTieText(tie([], { winner: A, advance: [{ team: A, p: 1 }], advance_before_tie: before }))).toBe("Antes de la llave: Alfa 62 % · Beta 38 %");
+    expect(beforeTieText(tie([], { advance_before_tie: [] }))).toBeNull();
+    expect(beforeTieText(tie([]))).toBeNull(); // una API anterior no lo trae
+  });
+  it("la vuelta jugada dice cómo estaba la llave antes de jugarse; la ida no lo repite", () => {
+    const before = [{ team: A, p: 0.81 }, { team: B, p: 0.19 }];
+    expect(beforeLegText(leg(2, A, B, [0, 2], { advance_before: before }))).toBe("Antes de este partido, prob. de pasar: Alfa 81 % · Beta 19 %");
+    expect(beforeLegText(leg(1, A, B, [2, 0], { advance_before: before }))).toBeNull();
+    expect(beforeLegText(leg(2, A, B, null, { advance_before: [] }))).toBeNull();
+  });
+  it("la columna de campeón previo solo sale con llaves por el título ya empezadas y con el dato", () => {
+    const row = (p_champion_before?: number): FinalTeam => ({ team: A, reason: "x", rank: 1, points: 1, p_final: 1, p_champion: 1, p_runner_up: 0, p_champion_before });
+    expect(championBeforeVisible({ outcome: "playoffs", state: "complete", teams: [row(0.46)] })).toBe(true);
+    expect(championBeforeVisible({ outcome: "playoffs", state: "in_progress", teams: [row(0.46)] })).toBe(true);
+    expect(championBeforeVisible({ outcome: "playoffs", state: "not_started", teams: [row(0.46)] })).toBe(false);
+    expect(championBeforeVisible({ outcome: "same_winner", state: "complete", teams: [row(1)] })).toBe(false);
+    expect(championBeforeVisible({ outcome: "playoffs", state: "complete", teams: [row()] })).toBe(false);
   });
 });

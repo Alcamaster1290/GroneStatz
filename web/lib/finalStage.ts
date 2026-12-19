@@ -1,6 +1,7 @@
 import { first, type RawSearch } from "@/lib/players";
 import { href, type Params } from "@/lib/query";
 import { customGoals, type Hypothesis, parseGoals, PICKS, pickScore, type Outcome } from "@/lib/simulator";
+import { pct } from "@/lib/format";
 import type { FinalLeg, FinalStageData, FinalTie } from "@/lib/types";
 
 /** Valor de `torneo` en la URL del simulador para las llaves de fin de año. */
@@ -131,4 +132,30 @@ export function ignoredText(ignored: { tie: string; leg: number }[], ties: Pick<
   const used = parts.filter(([count]) => count > 0);
   const subject = ignored.length === 1 ? "Se ignoró 1 resultado elegido" : `Se ignoraron ${ignored.length} resultados elegidos`;
   return used.length === 1 ? `${subject} porque ${used[0][1]}.` : `${subject}: ${used.map(([count, reason]) => `${count} porque ${reason}`).join(", ")}.`;
+}
+
+const sharesText = (items: { team: { name: string } | null; p: number }[]): string => items.map((item) => `${item.team?.name ?? "—"} ${pct(item.p, 0)}`).join(" · ");
+
+/** El 1X2 del Elo de un partido. En uno jugado es el previo: lo que daba el modelo antes de jugarse (los ratings no ven las llaves). `null` si no hay 1X2. */
+export function oddsText(leg: Pick<FinalLeg, "odds" | "score" | "source">): string | null {
+  if (!leg.odds) return null;
+  const label = leg.score && leg.source === "real" ? "Elo previo" : "Elo";
+  return `${label}: 1 ${pct(leg.odds.p_home, 0)} · X ${pct(leg.odds.p_draw, 0)} · 2 ${pct(leg.odds.p_away, 0)}`;
+}
+
+/** La probabilidad de pasar que tenía la llave antes de su primer partido; `null` si no empezó o la API no la trae. */
+export function beforeTieText(tie: Pick<FinalTie, "advance_before_tie">): string | null {
+  const items = tie.advance_before_tie ?? [];
+  return items.length > 0 ? `Antes de la llave: ${sharesText(items)}` : null;
+}
+
+/** Cómo estaba la llave justo antes de un partido jugado que no es el primero (el primero ya lo dice la llave). */
+export function beforeLegText(leg: Pick<FinalLeg, "number" | "advance_before">): string | null {
+  const items = leg.advance_before ?? [];
+  return leg.number > 1 && items.length > 0 ? `Antes de este partido, prob. de pasar: ${sharesText(items)}` : null;
+}
+
+/** ¿Se muestra la probabilidad de campeón previa? Solo si hay llaves por el título ya empezadas (antes de empezar es la misma) y la API la trae. */
+export function championBeforeVisible(data: Pick<FinalStageData, "outcome" | "state" | "teams">): boolean {
+  return data.outcome === "playoffs" && data.state !== undefined && data.state !== "not_started" && data.teams.some((row) => typeof row.p_champion_before === "number");
 }

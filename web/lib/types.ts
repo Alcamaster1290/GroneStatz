@@ -1147,7 +1147,10 @@ export interface FinalLeg {
   pens: { home: number; away: number } | null;
   source: "real" | "hipotesis" | null;
   pickable: boolean;
+  /** 1X2 del Elo con los ratings previos a la fase final; en un partido jugado es la predicción que tenía antes de jugarse. */
   odds: { p_home: number; p_draw: number; p_away: number } | null;
+  /** Probabilidad de pasar la llave justo antes de este partido (solo en los jugados; vacío si no). Ausente en una API anterior. */
+  advance_before?: { team: Team | null; p: number }[];
   /** Fecha y hora (de Lima) de un partido sin jugar que SofaScore ya programó; ausente si no hay dato. */
   kickoff?: string | null;
   /** Estado del partido programado (`notstarted`, `inprogress`, `postponed`). */
@@ -1169,6 +1172,8 @@ export interface FinalTie {
   winner: Team | null;
   reason: string | null;
   advance: { team: Team | null; p: number }[];
+  /** Probabilidad de pasar antes de la ida (la de su primer partido jugado); se conserva aunque la llave esté decidida. Vacío si no empezó. */
+  advance_before_tie?: { team: Team | null; p: number }[];
 }
 
 export interface FinalTeam {
@@ -1179,6 +1184,9 @@ export interface FinalTeam {
   p_final: number;
   p_champion: number;
   p_runner_up: number;
+  /** Probabilidades antes del primer partido jugado de la fase final. Ausentes en una API anterior. */
+  p_final_before?: number;
+  p_champion_before?: number;
 }
 
 export interface FinalStageData {

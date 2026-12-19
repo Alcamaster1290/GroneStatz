@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from gronestats.analysis.final_simulation import RealLeg, simulate_final_stage
+from gronestats.analysis.final_simulation import RealLeg, simulate_before_each_match, simulate_final_stage
 from gronestats.analysis.final_stage import plan_final_stage
 from gronestats.analysis.title_race import EloParams
 
@@ -156,3 +156,81 @@ def test_the_altitude_of_the_host_helps_it() -> None:
     high = simulate_final_stage(PLAN_2022, RANK_2022, RATINGS, {MELGAR: 3300.0, CRISTAL: 150.0}, EloParams(k=20, home=100, altitude=60, draw_max=0.3), 0.0, {}, n_sim=20000)
 
     assert tie(high, "semi1").advance[MELGAR] > tie(flat, "semi1").advance[MELGAR]
+
+
+# --- La predicción previa: lo que decía el modelo justo antes de cada partido (2026-12-19) ---
+
+SEMI_PAIR, FINAL_PAIR = frozenset({MELGAR, CRISTAL}), frozenset({MELGAR, ALIANZA})
+UNEVEN = {**RATINGS, CRISTAL: 1620.0, MELGAR: 1540.0, ALIANZA: 1580.0}
+HIGH = {MELGAR: 2335.0, CRISTAL: 150.0, ALIANZA: 150.0}
+HIGH_PARAMS = EloParams(k=20, home=100, altitude=40, draw_max=0.3)
+
+
+def before(real, plan=PLAN_2022, rank=RANK_2022, ratings=None, sigma=60.0, n_sim=2000):
+    return simulate_before_each_match(plan, rank, ratings or UNEVEN, HIGH, HIGH_PARAMS, sigma, real, n_sim=n_sim)
+
+
+def test_a_played_match_keeps_the_same_odds_it_had_before_it_was_played() -> None:
+    pending = {SEMI_PAIR: [leg(1, MELGAR, CRISTAL), leg(2, CRISTAL, MELGAR)]}
+    played = {SEMI_PAIR: [leg(1, MELGAR, CRISTAL, 3, 0), leg(2, CRISTAL, MELGAR, 0, 1)]}
+
+    open_semi = tie(simulate_final_stage(PLAN_2022, RANK_2022, UNEVEN, HIGH, HIGH_PARAMS, 60.0, pending, n_sim=500), "semi1")
+    done_semi = tie(simulate_final_stage(PLAN_2022, RANK_2022, UNEVEN, HIGH, HIGH_PARAMS, 60.0, played, n_sim=500), "semi1")
+
+    assert all(item.odds is not None for item in open_semi.legs + done_semi.legs)
+    assert [item.odds for item in done_semi.legs] == [item.odds for item in open_semi.legs]
+    assert done_semi.legs[0].odds[0] > done_semi.legs[0].odds[2]  # Melgar de local en la altura es favorito aunque tenga menos Elo
+
+
+def test_before_each_played_match_the_chance_of_going_through_adds_up_to_one_and_moves_with_the_results() -> None:
+    result = before(REAL_2022)
+
+    assert set(result.advance) == {1, 2, 3, 4}
+    assert all(sum(shares.values()) == pytest.approx(1.0) for shares in result.advance.values())
+    assert set(result.advance[1]) == {MELGAR, CRISTAL} and set(result.advance[3]) == {MELGAR, ALIANZA}  # antes de la final ya se sabe que llegó Melgar
+    assert 0 < result.advance[1][MELGAR] < 1 and result.advance[2][MELGAR] > result.advance[1][MELGAR]  # ganó la ida 2-0: antes de la vuelta era más probable que pase
+    assert result.advance[4][MELGAR] > result.advance[3][MELGAR]  # ganó 1-0 la ida de la final
+
+
+def test_the_prediction_before_a_match_does_not_see_that_match_or_any_later_one() -> None:
+    other = {
+        SEMI_PAIR: [leg(1, MELGAR, CRISTAL, 2, 0, "2022-11-02T15:00:00"), leg(2, CRISTAL, MELGAR, 4, 0, "2022-11-06T15:00:00")],  # ahora pasa Cristal
+        FINAL_PAIR: [leg(3, MELGAR, ALIANZA, 0, 5, "2022-11-09T15:00:00"), leg(4, ALIANZA, MELGAR, 0, 3, "2022-11-12T20:00:00")],
+    }
+    real, changed = before(REAL_2022), before(other)
+
+    assert changed.advance[2] == real.advance[2] and changed.advance[1] == real.advance[1]
+    main, main_changed = run(PLAN_2022, RANK_2022, REAL_2022), run(PLAN_2022, RANK_2022, other)
+    assert tie(main, "semi1").legs[1].odds == tie(main_changed, "semi1").legs[1].odds
+
+
+def test_the_state_before_the_first_match_is_an_open_title_race_even_if_the_final_is_decided() -> None:
+    result = before(REAL_2022)
+
+    assert run(PLAN_2022, RANK_2022, REAL_2022).champion == {ALIANZA: 1.0}
+    assert 0 < result.start.champion[ALIANZA] < 1 and sum(result.start.champion.values()) == pytest.approx(1.0)
+    assert result.start.finalist[ALIANZA] == 1.0 and 0 < result.start.finalist[MELGAR] < 1
+    assert result.advance[1] == tie(result.start, "semi1").advance
+
+
+def test_the_prediction_before_ignores_the_picks_and_needs_no_played_match() -> None:
+    result = before({SEMI_PAIR: [leg(1, MELGAR, CRISTAL), leg(2, CRISTAL, MELGAR)]})
+
+    assert result.advance == {} and 0 < result.start.champion[ALIANZA] < 1
+
+
+def test_a_tie_decided_on_penalties_still_resolves_and_opens_the_next_tie_before_its_first_match() -> None:
+    plan = plan_final_stage(2025, UNIVERSITARIO, UNIVERSITARIO, [UNIVERSITARIO, CUSCO, ALIANZA, CRISTAL])
+    rank = {UNIVERSITARIO: 1, CUSCO: 2, ALIANZA: 3, CRISTAL: 4}
+    real = {
+        frozenset({CRISTAL, ALIANZA}): [leg(1, CRISTAL, ALIANZA, 1, 1, "2025-12-02T20:00:00"), leg(2, ALIANZA, CRISTAL, 3, 3, "2025-12-06T20:00:00", pens_home=4, pens_away=5)],
+        frozenset({CRISTAL, CUSCO}): [leg(3, CRISTAL, CUSCO, 1, 0, "2025-12-10T20:00:00"), leg(4, CUSCO, CRISTAL, 2, 0, "2025-12-14T18:00:00")],
+    }
+
+    result = before(real, plan=plan, rank=rank, ratings=RATINGS)
+
+    assert set(result.advance[2]) == {CRISTAL, ALIANZA} and 0 < result.advance[2][CRISTAL] < 1  # antes de la vuelta 3-3 nadie había pasado
+    assert set(result.advance[3]) == {CRISTAL, CUSCO}  # la tanda de la vuelta decidió la fase 1: la fase 2 ya tiene rival
+    assert result.start.champion == {UNIVERSITARIO: 1.0} and 0 < result.start.runner_up[CUSCO] < 1
+    main = run(plan, rank, real)
+    assert tie(main, "fase1").winner == CRISTAL and all(item.odds is not None for item in tie(main, "fase1").legs)
