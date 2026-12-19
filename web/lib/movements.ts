@@ -24,19 +24,19 @@ export const GROUP_LABELS: Record<GroupKey, string> = {
   llegaron_por_descenso: "Llegaron por descenso",
   salieron_en_torneo: "Salieron antes o durante el torneo",
   repuestos: "Repuestos o admitidos",
-  suspendidos: "Suspendidos, a la espera de apelación",
+  suspendidos: "Suspendidos: su plaza está en disputa",
 };
 
 export const TYPE_LABELS: Record<MovementType, string> = {
   ascenso: "Ascenso", descenso: "Descenso", descenso_administrativo: "Descenso administrativo", reposicion: "Reposición", ingreso: "Ingreso",
-  retiro: "Retiro", expulsion: "Expulsión", descalificacion: "Descalificación", licencia_revocada: "Licencia revocada", suspendido: "Suspendido",
+  retiro: "Retiro", expulsion: "Expulsión", descalificacion: "Descalificación", licencia_revocada: "Licencia revocada", suspendido: "Suspendido: plaza en disputa",
 };
 
 const BADGES: Record<MovementType, { symbol: string; label: string }> = {
   ascenso: { symbol: "▲", label: "Ascendió" }, descenso: { symbol: "▼", label: "Descendió" }, descenso_administrativo: { symbol: "▼", label: "Descenso administrativo" },
   reposicion: { symbol: "↺", label: "Repuesto" }, ingreso: { symbol: "↺", label: "Ingresó" },
   retiro: { symbol: "✖", label: "Se retiró" }, expulsion: { symbol: "✖", label: "Fue expulsado" }, descalificacion: { symbol: "✖", label: "Fue descalificado" }, licencia_revocada: { symbol: "✖", label: "Perdió la licencia" },
-  suspendido: { symbol: "⏸", label: "Suspendido, a la espera de apelación" },
+  suspendido: { symbol: "⏸", label: "Suspendido: plaza en disputa" },
 };
 /** Un tipo que la API sirve antes de que la web lo conozca: símbolo neutro y el tipo tal cual, nunca `undefined`. */
 const UNKNOWN_SYMBOL = "•";
@@ -52,7 +52,7 @@ export const LEGEND: { symbol: string; text: string }[] = [
   { symbol: "▼", text: "descendió" },
   { symbol: "✖", text: "salió del torneo" },
   { symbol: "↺", text: "repuesto o admitido" },
-  { symbol: "⏸", text: "suspendido, a la espera de apelación" },
+  { symbol: "⏸", text: "suspendido: plaza en disputa" },
 ];
 
 export function badgeFor(tipo: MovementType): { symbol: string; label: string } {

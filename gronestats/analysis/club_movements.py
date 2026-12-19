@@ -34,6 +34,7 @@ LEVEL_TYPES = ("ascenso", "descenso", "descenso_administrativo")  # cambian de l
 ENTRY_TYPES = ("reposicion", "ingreso")  # entran a una liga que no ganaron en la cancha, o desde fuera de las tres (la Copa Perú incluida)
 MID_TOURNAMENT = ("retiro", "expulsion", "descalificacion", "licencia_revocada")  # salen con el torneo en marcha
 SUSPENDED = ("suspendido",)  # plaza en disputa: no mueve al club de ninguna liga
+REGISTRY_TYPES = ENTRY_TYPES + SUSPENDED  # los únicos que admite un club que solo está en clubes_registro.csv: no suponen haber jugado antes una edición
 EXIT_TYPES = LEVEL_TYPES + MID_TOURNAMENT
 MOVEMENT_TYPES = LEVEL_TYPES + ENTRY_TYPES + MID_TOURNAMENT + SUSPENDED
 MOMENTS = ("antes_del_torneo", "a_mitad_de_torneo", "fin_de_temporada")
@@ -324,6 +325,8 @@ def _row_errors(movements: pd.DataFrame, club_ids: set[str], registry: set[str] 
             errors.append(f"{_where(row)}: la fecha {row['fecha']} está a más de un año de la temporada {int(row['temporada'])}")
         if row["club_id"] not in club_ids and row["club_id"] not in (registry or set()):
             errors.append(f"{_where(row)}: el club no existe en club_seasons" + (" ni en clubes_registro.csv" if registry is not None else ""))
+        elif row["club_id"] not in club_ids and row["tipo"] not in REGISTRY_TYPES:  # solo en el registro: nunca jugó una edición de la que pueda salir
+            errors.append(f"{_where(row)}: el club no tiene temporadas en los datos (solo está en clubes_registro.csv); un {row['tipo']} supone haber jugado antes una edición")
     for _, row in movements[movements.duplicated(["club_id", "liga", "temporada", "tipo"], keep="first")].iterrows():
         errors.append(f"{_where(row)}: fila repetida")
     return errors
@@ -348,6 +351,7 @@ def _direction_errors(movements: pd.DataFrame, present: dict[tuple[str, int], se
     - Los tipos que entran (reposición, ingreso): ``liga`` es ``hacia_liga`` y el club está inscrito en ella en ``temporada`` (cuando esa edición tiene datos).
     ``present`` (quien jugó) vale para lo que el club deja; ``enrolled`` (los inscritos), para a lo que llega."""
     number = {liga: position for position, liga in enumerate(LIGAS, start=1)}
+    known = set().union(*enrolled.values()) if enrolled else set()  # los clubes con alguna temporada en los datos
     errors: list[str] = []
     for _, row in movements.iterrows():
         tipo, origin, target = row["tipo"], row["desde_liga"], row["hacia_liga"]
@@ -356,8 +360,11 @@ def _direction_errors(movements: pd.DataFrame, present: dict[tuple[str, int], se
                 errors.append(f"{_where(row)}: un suspendido se registra en la liga de la plaza en disputa: liga «{row['liga']}» y hacia_liga «{target}» deben ser la misma liga")
             if row["momento"] != "antes_del_torneo":
                 errors.append(f"{_where(row)}: un suspendido es antes_del_torneo (la plaza en disputa es la de esa edición), no «{row['momento']}»")
+            before = present.get((origin, int(row["temporada"]) - 1))
+            if origin in LIGAS and before is not None and row["club_id"] in known and row["club_id"] not in before:  # un club solo del registro no tiene con qué contrastarse
+                errors.append(f"{_where(row)}: un suspendido viene de la liga que jugó la edición anterior: no estaba en {origin} {int(row['temporada']) - 1}")
             continue
-        if origin == COPA_PERU and tipo not in ENTRY_TYPES:
+        if origin == COPA_PERU and tipo != "ingreso":
             errors.append(f"{_where(row)}: quien sube desde la Copa Perú se registra como ingreso (liga = hacia_liga, temporada = su primera edición), no como {tipo}")
             continue
         if tipo in ENTRY_TYPES:

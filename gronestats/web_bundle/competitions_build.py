@@ -643,7 +643,10 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 DATA_ROOT = REPO_ROOT / "gronestats" / "data"
 SUPPORT_DIR = REPO_ROOT / "docs" / "recursos-dashboard" / "datos-de-apoyo"
 OUT_DIR = DATA_ROOT / "competiciones" / "web"
-SUPPORT_FILES = ("competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv", "competiciones_escudos.csv")
+SUPPORT_FILES = (
+    "competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv", "competiciones_escudos.csv",
+    "movimientos_clubes.csv", "club_identidad.csv", "movimientos_excepciones.csv", "clubes_registro.csv",   # el cruce de movimientos con las series (known_gaps) depende de ellos
+)
 SOURCE = {"name": "DeChalaca", "url": "https://dechalaca.com"}
 KEEP_RELEASES_IN_LOG = 20
 

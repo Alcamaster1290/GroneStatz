@@ -146,7 +146,7 @@ describe("movements", () => {
       llegaron_por_descenso: "Llegaron por descenso",
       salieron_en_torneo: "Salieron antes o durante el torneo",
       repuestos: "Repuestos o admitidos",
-      suspendidos: "Suspendidos, a la espera de apelación",
+      suspendidos: "Suspendidos: su plaza está en disputa",
     });
     expect(GROUP_KEYS.every((key) => GROUP_LABELS[key].length > 0)).toBe(true);
   });
@@ -263,7 +263,7 @@ describe("movements", () => {
   it("la leyenda explica cada símbolo de las insignias, con texto visible", () => {
     const symbols = new Set((Object.keys(TYPE_LABELS) as (keyof typeof TYPE_LABELS)[]).map((tipo) => badgeFor(tipo).symbol));
     expect(new Set(LEGEND.map((entry) => entry.symbol))).toEqual(symbols);
-    expect(LEGEND.map((entry) => `${entry.symbol} ${entry.text}`).join(" · ")).toBe("▲ ascendió · ▼ descendió · ✖ salió del torneo · ↺ repuesto o admitido · ⏸ suspendido, a la espera de apelación");
+    expect(LEGEND.map((entry) => `${entry.symbol} ${entry.text}`).join(" · ")).toBe("▲ ascendió · ▼ descendió · ✖ salió del torneo · ↺ repuesto o admitido · ⏸ suspendido: plaza en disputa");
   });
 
   it("los partidos de la trayectoria son los del calendario: cuentan anulados y de oficio", () => {
@@ -348,8 +348,10 @@ describe("movements", () => {
 
 describe("suspendidos y tipos que la web aún no conoce", () => {
   it("«suspendido» tiene etiqueta, insignia ⏸ de tono neutro, grupo propio al final y entrada en la leyenda", () => {
-    expect(TYPE_LABELS.suspendido).toBe("Suspendido");
-    expect(badgeFor("suspendido")).toEqual({ symbol: "⏸", label: "Suspendido, a la espera de apelación" });
+    expect(TYPE_LABELS.suspendido).toBe("Suspendido: plaza en disputa");
+    expect(badgeFor("suspendido")).toEqual({ symbol: "⏸", label: "Suspendido: plaza en disputa" });
+    // neutro: Binacional no apela una sanción, tiene una orden judicial y una licencia negada
+    expect([GROUP_LABELS.suspendidos, TYPE_LABELS.suspendido, badgeFor("suspendido").label, ...LEGEND.map((entry) => entry.text)].some((text) => /apelaci/i.test(text))).toBe(false);
     expect(toneForSymbol(badgeFor("suspendido").symbol)).toBe("neutral");
     expect(GROUP_KEYS[GROUP_KEYS.length - 1]).toBe("suspendidos");
     expect(LEGEND.some((entry) => entry.symbol === "⏸")).toBe(true);

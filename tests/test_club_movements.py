@@ -867,3 +867,52 @@ def test_an_ascenso_from_copa_peru_is_rejected_with_a_message_that_says_how_to_f
     errors = validate_movements(_seasons(), _movements(_ada(tipo="ascenso")), registry={"ada-cajabamba"}).errors
 
     assert any("desde la Copa Perú" in error and "ingreso" in error for error in errors)
+
+
+# --- ronda 4: endurecer el registro, la Copa Perú y los suspendidos ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize("tipo", ["reposicion"])
+def test_copa_peru_as_origin_is_only_valid_for_an_ingreso(tipo) -> None:
+    seasons = _world({("liga-2", 2026): "4 5", ("liga-2", 2027): "4 5 6"})
+
+    errors = validate_movements(seasons, _movements(_ada(club_id="6", tipo=tipo))).errors
+
+    assert any("Copa Perú" in error and "ingreso" in error for error in errors)
+    assert validate_movements(seasons, _movements(_ada(club_id="6"))).errors == []
+
+
+@pytest.mark.parametrize("tipo, changes", [
+    ("ascenso", dict(liga="liga-2", desde_liga="liga-2", hacia_liga="liga-1", temporada=2026, momento="fin_de_temporada")),
+    ("descenso", dict(liga="liga-1", desde_liga="liga-1", hacia_liga="liga-2", temporada=2026, momento="fin_de_temporada")),
+    ("descenso_administrativo", dict(liga="liga-1", desde_liga="liga-1", hacia_liga="liga-2", temporada=2026, momento="antes_del_torneo")),
+    ("retiro", dict(liga="liga-1", desde_liga="liga-1", hacia_liga="fuera", temporada=2026, momento="antes_del_torneo")),
+    ("expulsion", dict(liga="liga-1", desde_liga="liga-1", hacia_liga="fuera", temporada=2026, momento="antes_del_torneo")),
+    ("descalificacion", dict(liga="liga-1", desde_liga="liga-1", hacia_liga="fuera", temporada=2026, momento="antes_del_torneo")),
+    ("licencia_revocada", dict(liga="liga-1", desde_liga="liga-1", hacia_liga="fuera", temporada=2026, momento="antes_del_torneo")),
+])
+def test_a_club_only_in_the_registry_cannot_leave_a_league_it_never_played(tipo, changes) -> None:
+    row = _movement(club_id="ada-cajabamba", tipo=tipo, **changes)
+
+    errors = validate_movements(_seasons(), _movements(row), registry={"ada-cajabamba"}).errors
+
+    assert any("ada-cajabamba" in error and "el club no tiene temporadas en los datos" in error for error in errors)
+
+
+@pytest.mark.parametrize("row", [
+    _ada(),
+    _ada(tipo="reposicion", desde_liga="fuera"),
+    _suspended(club_id="ada-cajabamba", desde_liga="liga-2", hacia_liga="liga-1", liga="liga-1"),
+])
+def test_a_club_only_in_the_registry_may_enter_or_be_suspended(row) -> None:
+    assert validate_movements(_seasons(), _movements(row), registry={"ada-cajabamba"}).errors == []
+
+
+def test_a_suspension_must_come_from_the_league_the_club_played_the_edition_before() -> None:
+    seasons = _world({("liga-1", 2026): "1 2", ("liga-2", 2026): "3 4"})
+
+    wrong = validate_movements(seasons, _movements(_suspended(desde_liga="liga-2"))).errors  # el club 1 jugó Liga 1 2026, no Liga 2
+    assert any("suspendido" in error and "no estaba en liga-2 2026" in error for error in wrong)
+    assert validate_movements(seasons, _movements(_suspended(club_id="3", desde_liga="liga-2"))).errors == []  # Binacional: jugó Liga 2 2026
+    no_data = _world({("liga-1", 2026): "1 2"})  # no hay datos de Liga 3 2026: no se puede contrastar
+    assert validate_movements(no_data, _movements(_suspended(club_id="1", desde_liga="liga-3"))).errors == []
+

@@ -159,3 +159,21 @@ def test_the_identity_map_gives_the_unified_club_id() -> None:
     identity = pd.DataFrame({"club_key": ["usm"], "club_id": ["usm-historico"], "nota": ["prueba"]})
 
     assert series_winners(tables, identity)["winner_id"].tolist() == ["usm-historico"]
+
+
+def test_the_competitions_manifest_hashes_every_csv_the_crosscheck_reads(tmp_path) -> None:
+    """`known_gaps` depende de los movimientos, la identidad, las excepciones y el registro: el manifiesto guarda su hash para saber con qué se construyó."""
+    from gronestats.web_bundle import competitions_build as cb
+    from tests.fixtures.competitions_inputs import SEASON, make_competition_inputs
+
+    inputs = make_competition_inputs(tmp_path)
+    names = ("movimientos_clubes.csv", "club_identidad.csv", "movimientos_excepciones.csv", "clubes_registro.csv")
+    for name in names:
+        (inputs.support_dir / name).write_bytes(b"\xef\xbb\xbfclub_id\r\n")
+
+    assembly = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons={"liga-2": (SEASON,)})
+
+    assert set(names) <= set(cb.SUPPORT_FILES)
+    assert all(len(assembly.inputs[name]) == 8 for name in names)
+    assert cb.SUPPORT_FILES[:6] == ("competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv", "competiciones_escudos.csv")  # los de antes, en su orden
+
