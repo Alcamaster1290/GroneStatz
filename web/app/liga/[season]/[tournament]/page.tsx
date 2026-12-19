@@ -73,6 +73,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
     dir: searchParams.dir === "asc" ? "asc" : "desc",
   };
 
+  const showPodium = tournament === "Acumulada" && round === undefined; // el campeón es el de la temporada: va con la tabla acumulada, no con la del Apertura o el Clausura ni con la de una fecha anterior
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
   const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movements, finalStage] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
@@ -83,11 +84,11 @@ export default async function LigaPage({ params, searchParams }: Props) {
     getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
     getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
     getMovements("liga-1", season), // sin movimientos o con la API caída, la página sigue igual
-    getOptional<FinalStageData>(`/v1/seasons/${season}/final-stage?n=500`), // solo para el podio: con la temporada cerrada el resultado es un hecho, así que basta la simulación mínima
+    showPodium ? getOptional<FinalStageData>(`/v1/seasons/${season}/final-stage?n=500`) : Promise.resolve(null), // solo para el podio: con la temporada cerrada el resultado es un hecho, así que basta la simulación mínima
   ]);
   const info = seasons.find((item) => item.season === season);
   const badges = badgesByClub(movements); // el movimiento más grave de cada club, junto a su nombre en la tabla
-  const podium = round === undefined ? podiumLiga1(finalStage) : null; // el campeón de la temporada terminada; con la tabla de una fecha anterior elegida no se muestra
+  const podium = showPodium ? podiumLiga1(finalStage) : null; // el campeón de la temporada terminada
   const leader = standings.rows[0];
   const defaultTournament = (item: SeasonInfo) => tournamentFor(item, tournament);
   const rounds = tournament === "Acumulada" ? 0 : standings.rounds;

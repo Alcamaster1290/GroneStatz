@@ -54,7 +54,7 @@ export function stintTitle(player: StintPlayer): string {
   if (events.length) parts.push(events.join(" y "));
   if (player.minutes !== null) parts.push(`${player.minutes} min`);
   if (approx) parts.push("minutos estimados");
-  if (player.review) parts.push(player.source === "sofascore" ? "revisar: los incidentes no cuadran con sus minutos" : "revisar: la ficha no cuadra con SofaScore");
+  if (player.review) parts.push(player.source === "sofascore" ? "revisar: los incidentes no cuadran con sus minutos" : "revisar: la ficha no cuadra con la otra fuente de datos");
   return parts.join(" · ");
 }
 

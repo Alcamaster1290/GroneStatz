@@ -208,15 +208,34 @@ describe("podiumCompetition", () => {
     ], 2025);
     const podium = podiumCompetition(view2025, moves("liga-2", ["fc-cajamarca", "deportivo-moquegua"], 2025))!;
     expect(podium.places.map((p) => [p.place, p.clubName, p.label])).toEqual([[1, "FC Cajamarca", "Campeón"], [2, "Deportivo Moquegua", "Ascendido"], [3, "Universidad César Vallejo", "Tercero"]]);
-    expect(podium.places[1].detail).toBe("Ganó el partido por el segundo ascenso; sube a la Liga 1");
-    expect(podium.places[2].detail).toBe("Perdió el partido por el segundo ascenso");
-    expect(podium.criterion).toBe("Lo decidió la final a ida y vuelta; el segundo puesto, el partido por el segundo ascenso.");
+    expect(podium.places[1].detail).toBe("Ganó la serie por el segundo ascenso; sube a la Liga 1"); // en 2025 fue a ida y vuelta: no es «el partido»
+    expect(podium.places[2].detail).toBe("Perdió la serie por el segundo ascenso");
+    expect(podium.criterion).toBe("Lo decidió la final a ida y vuelta; el segundo puesto, la serie por el segundo ascenso.");
+  });
+  it("si el segundo puesto se jugó a partido único se dice «el partido por el segundo ascenso»", () => {
+    const single = view("liga-2", [
+      series("Final", USM, ADA, [4, 2], USM),
+      series("Segundo ascenso", ADA, MANNUCCI, [0, 2], MANNUCCI, { legs: 1 }),
+    ], 2025);
+    expect(podiumCompetition(single, null)!.places[1].detail).toBe("Ganó el partido por el segundo ascenso");
+  });
+  it("la «Final» del reducido (Liga 2 2023 y 2024) decide el otro ascenso, no el título: sin podio (el campeón sale de la tabla y daría un campeón falso)", () => {
+    // forma real de Liga 2 2023: la «Final» del reducido la ganó Los Chankas por penales a Alianza Universidad; el campeón fue Comerciantes Unidos, por la tabla
+    const reducido: CompSeasonView = {
+      ...view("liga-2", [], 2023),
+      phases: [{ phase: "reducido", name: "Reducido", ordinal: 2, groups: [series("Final", USM, MANNUCCI, [4, 4], MANNUCCI, { definition: "por penales (3–2)" })] }],
+    };
+    expect(podiumCompetition(reducido, null)).toBeNull();
+    for (const phase of ["reducido", "regular", "general", "fase-final", "promocion"]) {
+      expect(podiumCompetition({ ...reducido, phases: [{ ...reducido.phases[0], phase }] }, null)).toBeNull();
+    }
+    expect(podiumCompetition({ ...reducido, phases: [{ ...reducido.phases[0], phase: "definiciones" }] }, null)!.places[0].clubName).toBe("Carlos A. Mannucci"); // la misma serie en la fase del título sí
   });
   it("una final por penales lleva la tanda en el hecho; sin serie por el segundo puesto el segundo es el finalista y los semifinalistas comparten el tercero", () => {
     const penalties = view("liga-2", [
       series("Semifinal 1", COMERCIO, MANNUCCI, [1, 4], MANNUCCI), series("Semifinal 2", ADA, USM, [3, 6], USM),
       series("Final", USM, MANNUCCI, [4, 4], MANNUCCI, { definition: "por penales (3–2)" }),
-    ], 2023);
+    ], 2025);
     const podium = podiumCompetition(penalties, null)!;
     expect(podium.facts).toEqual([{ term: "Final", detail: "Carlos A. Mannucci 4–4 Universidad San Martín (global) · por penales (3–2)" }]);
     expect(podium.places.map((p) => [p.place, p.clubName, p.label])).toEqual([
@@ -273,7 +292,7 @@ describe("podiumCompetition", () => {
     const final = series("Final", ECOSEM, ALB, [3, 4], ALB);
     expect(podiumCompetition(view("liga-3", [final]), null)!.places.map((p) => p.place)).toEqual([1, 2]);
     expect(podiumCompetition(view("liga-3", [series("Semifinal 1", SCB, ALB, [0, 2], ALB), final]), null)!.places.map((p) => p.place)).toEqual([1, 2]);
-    const withTable: CompSeasonView = { ...view("liga-3", [final]), phases: [{ phase: "regular", name: "Regular", ordinal: 1, groups: [{ group: "final", name: "Final", kind: "tabla", legs: null, n_expected: null, n_matches: null, gaps: 0, table: [] }, final] }] };
+    const withTable: CompSeasonView = { ...view("liga-3", [final]), phases: [{ phase: "definiciones", name: "Definiciones", ordinal: 1, groups: [{ group: "final", name: "Final", kind: "tabla", legs: null, n_expected: null, n_matches: null, gaps: 0, table: [] }, final] }] };
     expect(podiumCompetition(withTable, null)!.places[0].clubName).toBe("Alianza Lima B");
   });
   it("el nombre del grupo no distingue mayúsculas, tildes ni espacios de más", () => {

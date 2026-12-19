@@ -50,7 +50,8 @@ describe("stintTitle", () => {
     expect(stintTitle(player({ is_starter: false, minute_in: 70, minutes: 20, source: "estimado" }))).toBe("Álex Valera · suplente · entró hacia el 70' · 20 min · minutos estimados");
   });
   it("warns when the sheet does not add up with SofaScore", () => {
-    expect(stintTitle(player({ review: true }))).toContain("la ficha no cuadra con SofaScore");
+    expect(stintTitle(player({ review: true }))).toContain("la ficha no cuadra con la otra fuente de datos");
+    expect(stintTitle(player({ review: true }))).not.toMatch(/sofascore|dechalaca/i); // lo que llega al usuario no nombra las fuentes
   });
   it("says it was a red card", () => {
     expect(stintTitle(player({ minute_out: 88, minutes: 88, exit_reason: "expulsion" }))).toContain("expulsado al 88'");

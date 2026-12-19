@@ -109,7 +109,7 @@ const DATA: Record<PreviewLiga, PreviewSeason> = {
         before: "18",
         after: "18 previstos",
         status: "anunciado",
-        note: "Siguen 16 (entre ellos Sport Boys), suben Universidad San Martín y Carlos A. Mannucci, y bajan UTC y FC Cajamarca. Sport Boys, que cumple 100 años en 2027, sigue en suspenso: la Comisión de Licencias le negó la Licencia A, el Tribunal confirmó la negativa y el club recurrió al TAS, con plazo hasta el 23 de diciembre para pagar sus deudas. Binacional tiene una orden judicial para jugar la Liga 1, pero tampoco obtuvo la licencia; si se repusiera serían 19 clubes.",
+        note: "Siguen 16, uno de ellos en suspenso; suben Universidad San Martín y Carlos A. Mannucci, y bajan UTC y FC Cajamarca. El club en suspenso es Sport Boys, que cumple 100 años en 2027: la Comisión de Licencias le negó la Licencia A, el Tribunal confirmó la negativa y el club recurrió al TAS, con plazo hasta el 23 de diciembre para pagar sus deudas. Binacional tiene una orden judicial para jugar la Liga 1, pero tampoco obtuvo la licencia; si se repusiera serían 19 clubes.",
       },
       {
         label: "Formato",

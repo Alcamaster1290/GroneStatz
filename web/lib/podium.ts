@@ -158,6 +158,11 @@ export function podiumLiga1(data: FinalStageData | null | undefined): Podium | n
 // ---------- Liga 2 y Liga 3 ----------
 
 const isSeries = (group: CompGroup): group is SeriesGroup => group.kind === "serie";
+/**
+ * Las fases cuya «Final» decide el título (Liga 2 y Liga 3 de 2025 y 2026). En el «reducido» de la Liga 2 de 2023 y 2024 la «Final» decide el otro ascenso y el campeón sale de la tabla:
+ * tomarla por la del título daría un campeón falso. Lista cerrada a propósito: una fase con otro nombre no genera podio hasta que alguien revise qué decide su «Final».
+ */
+const TITLE_PHASES: readonly string[] = ["definiciones"];
 const decided = (series: SeriesGroup | undefined): SeriesGroup | undefined => (series && series.complete && series.leader ? series : undefined);
 
 /** El club de la serie que no pasó. */
@@ -174,10 +179,11 @@ function seriesGlobal(series: SeriesGroup): string | null {
   return `${one.club.name} ${one.goals}–${two.goals} ${two.club.name}${(series.legs ?? 1) > 1 ? " (global)" : ""}${series.definition ? ` · ${series.definition}` : ""}`;
 }
 
-/** Cómo se nombra la serie por el segundo puesto en una frase: «la final por el segundo ascenso» (2026) o «el partido por el segundo ascenso» (2025). */
+/** Cómo se nombra la serie por el segundo puesto en una frase: «la final por el segundo ascenso» (2026, a partido único), «la serie por el segundo ascenso» (2025, ida y vuelta) o «el partido por…» si fue uno solo. */
 function seriesPhrase(series: SeriesGroup): string {
-  const name = fold(series.name);
-  return name.startsWith("final") ? `la ${name}` : `el partido por el ${name}`;
+  const name = series.name.trim().replace(/\s+/g, " ").toLowerCase();
+  if (fold(series.name).startsWith("final")) return `la ${name}`;
+  return (series.legs ?? 1) > 1 ? `la serie por el ${name}` : `el partido por el ${name}`;
 }
 
 /**
@@ -188,7 +194,7 @@ function seriesPhrase(series: SeriesGroup): string {
 export function podiumCompetition(view: CompSeasonView | null | undefined, movements: MovementsData | null): Podium | null {
   if (!view) return null;
   const liga = view.liga;
-  const series = view.phases.flatMap((phase) => phase.groups.filter(isSeries));
+  const series = view.phases.filter((phase) => TITLE_PHASES.includes(phase.phase)).flatMap((phase) => phase.groups.filter(isSeries));
   const named = (test: (name: string) => boolean) => series.filter((group) => test(fold(group.name)));
   const finals = named((name) => name === "final");
   if (finals.length !== 1) return null; // sin final o con dos (formato desconocido)
