@@ -234,3 +234,33 @@ def test_a_tie_decided_on_penalties_still_resolves_and_opens_the_next_tie_before
     assert result.start.champion == {UNIVERSITARIO: 1.0} and 0 < result.start.runner_up[CUSCO] < 1
     main = run(plan, rank, real)
     assert tie(main, "fase1").winner == CRISTAL and all(item.odds is not None for item in tie(main, "fase1").legs)
+
+
+# --- orden estricto del «antes» (2026-12-19, revisión en frío) ---
+
+PLAN_SEMIS = plan_final_stage(2023, CRISTAL, MELGAR, [ALIANZA, UNIVERSITARIO, CRISTAL, MELGAR, HUANCAYO])  # semi1 Alianza-Melgar, semi2 Universitario-Cristal
+RANK_SEMIS = {ALIANZA: 1, UNIVERSITARIO: 2, CRISTAL: 3, MELGAR: 4, HUANCAYO: 5}
+
+
+def semis(first_score=(1, 0), *, first_date="2023-11-01T20:00:00", other_date="2023-11-01T20:00:00") -> dict:
+    return {
+        frozenset({ALIANZA, MELGAR}): [leg(1, MELGAR, ALIANZA, *first_score, first_date), leg(3, ALIANZA, MELGAR, 2, 2, "2023-11-05T20:00:00")],
+        frozenset({UNIVERSITARIO, CRISTAL}): [leg(2, CRISTAL, UNIVERSITARIO, 0, 1, other_date), leg(4, UNIVERSITARIO, CRISTAL, 1, 1, "2023-11-05T20:00:00")],
+    }
+
+
+def test_two_matches_at_the_same_time_in_different_ties_do_not_see_each_other() -> None:
+    real, changed = before(semis(), plan=PLAN_SEMIS, rank=RANK_SEMIS), before(semis((0, 4)), plan=PLAN_SEMIS, rank=RANK_SEMIS)
+
+    assert real.fixed[1] == frozenset() and real.fixed[2] == frozenset()  # a la misma hora: ninguno es «anterior» del otro
+    assert real.fixed[3] == real.fixed[4] == frozenset({1, 2})  # las vueltas, también simultáneas, ven solo las idas
+    assert changed.advance[2] == real.advance[2]
+
+
+def test_a_played_match_without_a_date_is_nobodys_before_and_has_no_before_itself() -> None:
+    undated = semis(first_date=None)
+    result = before(undated, plan=PLAN_SEMIS, rank=RANK_SEMIS)
+
+    assert 1 not in result.advance and all(1 not in fixed for fixed in result.fixed.values())
+    assert result.advance[3] == tie(result.start, "semi1").advance  # la ida sin fecha no se ve antes de la vuelta: la llave sigue como antes de empezar
+    assert tie(run(PLAN_SEMIS, RANK_SEMIS, undated), "semi1").winner == MELGAR  # en el estado actual sí cuenta: Melgar ganó 1-0 la ida y empató la vuelta

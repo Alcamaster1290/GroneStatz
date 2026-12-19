@@ -223,8 +223,9 @@ def simulate_final_stage(
 class BeforeResult:
     """La fase final vista justo antes de cada partido jugado."""
 
-    advance: dict[int, dict[int, float]]  # match_id -> probabilidad de pasar su llave justo antes de ese partido (solo partidos jugados cuya llave se conocía)
+    advance: dict[int, dict[int, float]]  # match_id -> probabilidad de pasar su llave justo antes de ese partido (solo partidos jugados con fecha cuya llave se conocía)
     start: StageResult  # antes del primer partido jugado de toda la fase final
+    fixed: dict[int, frozenset[int]] = field(default_factory=dict)  # match_id -> los partidos que estaban fijos en su «antes» (para auditar que son estrictamente anteriores)
 
 
 def _played(leg: RealLeg) -> bool:
@@ -232,7 +233,7 @@ def _played(leg: RealLeg) -> bool:
 
 
 def _order(leg: RealLeg) -> tuple[str, int]:
-    return (leg.date or "", leg.match_id)  # el mismo orden con que ``simulate_final_stage`` numera los partidos de una llave
+    return (leg.date or "", leg.match_id)  # solo para recorrer en un orden estable: lo que es «anterior» lo decide la fecha, no el ``match_id``
 
 
 def simulate_before_each_match(
@@ -249,7 +250,10 @@ def simulate_before_each_match(
 ) -> BeforeResult:
     """Lo que decía la simulación justo antes de cada partido jugado: se vuelve a correr ``simulate_final_stage`` (mismos ratings, ``n_sim`` y semilla) con solo los partidos
     estrictamente anteriores fijos. Los partidos posteriores (y el propio) siguen en los datos con su local y su visita, sin marcador ni penales. Las corridas se memorizan por el
-    conjunto de partidos fijos: son tantas como partidos jugados, más una si no hay ninguno."""
+    conjunto de partidos fijos (los simultáneos comparten corrida).
+
+    «Estrictamente anterior» compara la fecha ISO completa (con hora si la hay): dos partidos a la misma hora no se ven, y el ``match_id`` no desempata. Un partido jugado sin
+    fecha no es anterior de nadie y no tiene «antes» propio."""
     played = sorted((leg for legs in real_legs.values() for leg in legs if _played(leg)), key=_order)
     runs: dict[frozenset[int], StageResult] = {}
 
@@ -262,10 +266,14 @@ def simulate_before_each_match(
         return runs[fixed]
 
     advance: dict[int, dict[int, float]] = {}
-    for index, leg in enumerate(played):
-        result = run_with(frozenset(item.match_id for item in played[:index]))
+    fixed_by_match: dict[int, frozenset[int]] = {}
+    dated = [leg for leg in played if leg.date]
+    for leg in dated:
+        fixed = frozenset(item.match_id for item in dated if item.date < leg.date)  # type: ignore[operator]
+        fixed_by_match[leg.match_id] = fixed
+        result = run_with(fixed)
         pair = frozenset({leg.home, leg.away})
         tie = next((item for item in result.ties if item.team_a is not None and item.team_b is not None and frozenset({item.team_a, item.team_b}) == pair), None)
         if tie is not None:  # un partido que no es de ninguna llave conocida en ese momento (datos raros) no tiene «antes»
             advance[leg.match_id] = dict(tie.advance)
-    return BeforeResult(advance, run_with(frozenset()))
+    return BeforeResult(advance, run_with(frozenset()), fixed_by_match)
