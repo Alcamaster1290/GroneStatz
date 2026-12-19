@@ -12,7 +12,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from gronestats.analysis.scenario import simulate_scenario, tournament_state
+from gronestats.analysis.scenario import elo_start, kickoffs, simulate_scenario, state_as_of, tournament_state
 from gronestats.analysis.title_race import Elo, EloParams, _title_probabilities
 
 PARAMS = EloParams(k=20, home=70, altitude=60, regression=0.0, draw_max=0.32, initial=1450)
@@ -339,3 +339,69 @@ def test_the_elo_settings_come_from_the_saved_run_and_default_when_missing() -> 
     default_params, default_sigma = elo_settings(None)
     assert default_params == EloParams() and default_sigma == 120.0
     assert elo_settings({"k": 30})[0].k == 30 and elo_settings({"sigma": None})[1] == 120.0
+
+
+# --- estado «a una fecha y hora», estricto (2026-12-19) ------------------------------------------------------------------
+# En ``frame()`` cada partido del Apertura se juega un día distinto a medianoche (sin hora): 200 el 1/2, 201 el 2/2… 205 el 6/2.
+
+
+def test_the_state_as_of_a_date_counts_only_the_matches_of_earlier_days_when_there_is_no_time() -> None:
+    state = state_as_of(frame(), PARAMS, 2026, "Apertura", datetime(2026, 2, 3))  # el 202 se juega ese día: no cuenta
+
+    assert state.played.sum() == 4 and [fixture.match_id for fixture in state.fixtures] == [202, 203, 204, 205]
+    assert [fixture.real for fixture in state.fixtures][:1] == [(1, 0)]
+
+
+def test_the_state_as_of_the_first_match_and_after_the_last_match_are_those_of_the_tournament_by_round() -> None:
+    first = state_as_of(frame(), PARAMS, 2026, "Apertura", datetime(2026, 2, 1))
+    last = state_as_of(frame(), PARAMS, 2026, "Apertura", datetime(2026, 3, 1))
+
+    for strict, by_round in ((first, tournament_state(frame(), PARAMS, 2026, "Apertura", 0)), (last, tournament_state(frame(), PARAMS, 2026, "Apertura", 3))):
+        assert strict.teams == by_round.teams and strict.points.tolist() == by_round.points.tolist() and strict.ratings.tolist() == pytest.approx(by_round.ratings.tolist())
+        assert [fixture.match_id for fixture in strict.fixtures] == [fixture.match_id for fixture in by_round.fixtures]
+
+
+def test_with_a_time_a_match_earlier_that_same_day_counts_and_one_at_the_same_time_does_not() -> None:
+    base = frame()
+    timed = base.assign(date=base["date"].where(base["season"] != 2026, datetime(2026, 2, 1, 15)))  # todo el Apertura el mismo día a las 15:00
+    timed.loc[timed["match_id"] == 200, "date"] = datetime(2026, 2, 1, 13)
+
+    state = state_as_of(timed, PARAMS, 2026, "Apertura", datetime(2026, 2, 1, 15))
+
+    assert state.played.sum() == 2 and 200 not in [fixture.match_id for fixture in state.fixtures]
+    assert state_as_of(timed, PARAMS, 2026, "Apertura", datetime(2026, 2, 1)).played.sum() == 0  # sin hora en el corte: nada de ese día
+
+
+def test_a_postponed_match_played_late_counts_by_its_real_date_and_not_by_its_round() -> None:
+    late = frame()
+    late.loc[late["match_id"] == 201, "date"] = datetime(2026, 2, 10)  # de la fecha 1, jugado después de la fecha 3
+
+    by_round = tournament_state(late, PARAMS, 2026, "Apertura", 2)
+    strict = state_as_of(late, PARAMS, 2026, "Apertura", datetime(2026, 2, 5))  # ya pasaron las fechas 1 y 2, pero el 201 todavía no se jugaba
+
+    assert 201 not in [fixture.match_id for fixture in by_round.fixtures]  # el corte por fecha del torneo lo cuenta (la fuga que se evita)
+    assert 201 in [fixture.match_id for fixture in strict.fixtures] and strict.played.sum() == 6
+
+
+def test_an_annulled_match_is_left_out_and_a_match_without_a_date_takes_its_round_day_and_is_marked() -> None:
+    base = frame().assign(status=None)
+    base.loc[base["match_id"] == 205, "status"] = "annulled"
+    base.loc[base["match_id"] == 203, "date"] = pd.NaT
+
+    timed = kickoffs(base)
+
+    assert 205 not in set(timed["match_id"])
+    marked = timed.set_index("match_id")
+    assert bool(marked.loc[203, "kickoff_estimated"]) and not bool(marked.loc[204, "kickoff_estimated"])
+    assert marked.loc[203, "kickoff"] == pd.Timestamp(2026, 2, 3) and not bool(marked.loc[203, "timed"])  # el día de su fecha (la 2), sin hora
+
+
+def test_starting_from_the_elo_of_the_days_before_gives_the_same_state_and_a_start_that_is_too_late_is_rejected() -> None:
+    timed = kickoffs(frame())
+    start = elo_start(timed, PARAMS, datetime(2026, 2, 1))
+
+    for before in (datetime(2026, 2, 1), datetime(2026, 2, 4), datetime(2026, 2, 4, 18), datetime(2026, 3, 1)):
+        plain, fast = state_as_of(timed, PARAMS, 2026, "Apertura", before), state_as_of(timed, PARAMS, 2026, "Apertura", before, start=start)
+        assert fast.ratings.tolist() == plain.ratings.tolist() and fast.points.tolist() == plain.points.tolist()
+    with pytest.raises(ValueError):
+        state_as_of(timed, PARAMS, 2026, "Apertura", datetime(2026, 1, 15), start=start)  # el punto de partida ya vio partidos posteriores al corte

@@ -16,6 +16,13 @@ Reglas (2026-11-28):
   una sola y se desempata como la oficial: diferencia de gol y goles a favor. Las sanciones de puntos no se modelan hacia adelante (``title_race`` tampoco),
   pero las de un torneo terminado, que ya son un hecho, se suman al final (``sanctions``): con los resultados reales el simulador reproduce la tabla oficial.
 - Una hipótesis es un marcador fijo; la diferencia de gol del marcador cuenta para el desempate.
+
+``tournament_state`` corta por fecha del TORNEO (``round_number``): es lo que pide el simulador «tras la fecha F», pero un aplazado de la fecha 5 jugado después de la 9 cuenta
+desde el corte 5 (fuga) y uno adelantado no cuenta hasta su fecha. Para la predicción previa de un partido está ``state_as_of`` (2026-12-19), un corte por fecha y hora real:
+- Solo cuenta lo que se jugó ESTRICTAMENTE antes del corte. Si el partido y el corte tienen hora, se compara la hora; si a alguno le falta (medianoche), solo cuentan los días
+  anteriores (conservador: los del mismo día no se ven entre sí). Dos partidos a la misma hora nunca se ven.
+- Un aplazado cuenta por la fecha en que se jugó de verdad. Uno sin fecha toma el día de la última fecha conocida de su ronda, sin hora, y queda marcado (``kickoff_estimated``).
+- Los anulados no existen; los adjudicados suman en la tabla pero no mueven el Elo. El Elo usa todo lo jugado antes del corte, de cualquier torneo.
 """
 
 from __future__ import annotations
@@ -206,6 +213,122 @@ def simulate_scenario(
     )
 
 
+# --- estado «a una fecha y hora», estricto (sin fuga) --------------------------------------------------------------------
+
+
+def _has_time(when: pd.Series) -> pd.Series:
+    return when.notna() & ((when.dt.hour != 0) | (when.dt.minute != 0) | (when.dt.second != 0))
+
+
+def kickoffs(matches: pd.DataFrame) -> pd.DataFrame:
+    """Copia de ``matches`` sin anulados y con ``kickoff`` (la fecha real, o el día de su ronda si no tiene), ``timed`` (si se sabe la hora) y ``kickoff_estimated``.
+    Si no trae ``awarded``, se deduce de ``status``."""
+    frame = matches
+    if "status" in frame.columns:
+        frame = frame[~is_annulled(frame["status"])]
+    frame = frame.copy()
+    if "awarded" not in frame.columns:
+        frame["awarded"] = is_official_award(frame["status"]) if "status" in frame.columns else False
+    when = pd.to_datetime(frame["date"])
+    estimated = when.isna()
+    if estimated.any():
+        fallback = when.groupby([frame["season"], frame["tour"], frame["round_number"]]).transform("max").dt.normalize()
+        when = when.fillna(fallback)
+    frame["kickoff"] = when
+    frame["timed"] = _has_time(when) & ~estimated
+    frame["kickoff_estimated"] = estimated & when.notna()
+    return frame
+
+
+def known_before(frame: pd.DataFrame, before: pd.Timestamp, before_timed: bool) -> pd.Series:
+    """¿El partido ya se había jugado antes de ``before``? Con hora en los dos, por hora; si a alguno le falta, solo los días anteriores. Sin fecha: no."""
+    earlier_day = (frame["kickoff"].dt.normalize() < before.normalize()).fillna(False)
+    if not before_timed:
+        return earlier_day
+    return earlier_day | (frame["timed"] & (frame["kickoff"] < before)).fillna(False)
+
+
+@dataclass(frozen=True)
+class EloStart:
+    """El Elo tras todo lo jugado en días anteriores a ``until``: un atajo para muchos cortes de ``state_as_of`` desde ``until`` en adelante (no recorre la historia cada vez)."""
+
+    until: pd.Timestamp
+    ratings: dict[int, float]
+    season: int | None
+    applied: frozenset[int]
+
+
+def elo_start(matches: pd.DataFrame, params: EloParams, until) -> EloStart:
+    """El Elo con los partidos jugados en días anteriores a ``until`` (``matches`` ya pasado por ``kickoffs``), en orden. En ``(kickoff, match_id)`` son un prefijo de todo
+    lo que conoce un corte posterior, así que ``state_as_of`` puede seguir desde aquí sin cambiar el orden de las actualizaciones."""
+    until = pd.Timestamp(until).normalize()
+    ordered = matches.sort_values(["kickoff", "match_id"], kind="mergesort")
+    scored = ordered["home_score"].notna() & ordered["away_score"].notna()
+    applied = ordered[known_before(ordered, until, False) & scored]
+    elo = Elo(params)
+    for row in applied[~applied["awarded"].to_numpy(dtype=bool)].itertuples():
+        elo.new_season(row.season)
+        elo.update(int(row.home_id), int(row.away_id), row.home_score, row.away_score, _edge(row))
+    return EloStart(until, dict(elo.ratings), elo.season, frozenset(int(value) for value in applied["match_id"]))
+
+
+def state_as_of(
+    matches: pd.DataFrame, params: EloParams, season: int, tour: str, before, *, before_timed: bool | None = None, start: EloStart | None = None
+) -> TournamentState:
+    """Estado del torneo justo antes de ``before`` (fecha y hora): ver las reglas del docstring del módulo. ``matches`` es como el de ``tournament_state`` (puede traer
+    ``status``) o ya pasado por ``kickoffs``. ``before_timed`` dice si el corte tiene hora (por omisión, si no es medianoche). ``cut_round`` es la fecha más alta que cuenta.
+    ``start`` (de ``elo_start``, con los mismos ``matches``) evita recorrer otra vez la historia; tiene que ser de un día no posterior al del corte."""
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    before = pd.Timestamp(before)
+    if before_timed is None:
+        before_timed = bool(before.hour or before.minute or before.second)
+    ordered = frame.sort_values(["kickoff", "match_id"], kind="mergesort").reset_index(drop=True)
+    scored = (ordered["home_score"].notna() & ordered["away_score"].notna()).to_numpy()
+    known = known_before(ordered, before, before_timed).to_numpy() & scored
+    in_tour = ((ordered["season"] == season) & (ordered["tour"] == tour)).to_numpy()
+    if not in_tour.any():
+        raise ValueError(f"no hay partidos del {tour} {season}")
+
+    elo = Elo(params)
+    walk = known & ~ordered["awarded"].to_numpy(dtype=bool)
+    if start is not None:
+        if before.normalize() < start.until:
+            raise ValueError("el punto de partida del Elo es posterior al corte")
+        elo.ratings, elo.season = dict(start.ratings), start.season
+        walk &= ~ordered["match_id"].isin(start.applied).to_numpy()
+    for row in ordered[walk].itertuples():
+        elo.new_season(row.season)
+        elo.update(int(row.home_id), int(row.away_id), row.home_score, row.away_score, _edge(row))
+    elo.new_season(season)
+
+    mine = ordered[in_tour]
+    teams = sorted(set(mine["home_id"].astype(int)) | set(mine["away_id"].astype(int)))
+    index = {team: position for position, team in enumerate(teams)}
+    points, goal_diff, goals_for, played = np.zeros(len(teams)), np.zeros(len(teams)), np.zeros(len(teams)), np.zeros(len(teams), dtype=int)
+    fixtures: list[Fixture] = []
+    cut_round = 0
+    for position, row in zip(np.flatnonzero(in_tour), mine.itertuples()):
+        home, away = int(row.home_id), int(row.away_id)
+        if known[position]:
+            h, a = index[home], index[away]
+            won_home, won_away = _score_points(int(row.home_score), int(row.away_score))
+            points[h] += won_home
+            points[a] += won_away
+            goal_diff[h] += row.home_score - row.away_score
+            goal_diff[a] -= row.home_score - row.away_score
+            goals_for[h] += row.home_score
+            goals_for[a] += row.away_score
+            played[h] += 1
+            played[a] += 1
+            if not pd.isna(row.round_number):
+                cut_round = max(cut_round, int(row.round_number))
+        else:
+            real = (int(row.home_score), int(row.away_score)) if scored[position] else None
+            fixtures.append(Fixture(int(row.match_id), None if pd.isna(row.round_number) else int(row.round_number), home, away, _edge(row), real))
+    ratings = np.array([elo.rating(team) for team in teams])
+    return TournamentState(season, tour, cut_round, teams, ratings, points, goal_diff, goals_for, played, fixtures)
+
+
 # --- el estado de los partidos y del modelo, a partir de las tablas del bundle ---------------------------------------------
 
 
@@ -274,7 +397,11 @@ def title_odds(
 
     Una fila por (torneo, fecha, equipo) con ``p_title`` y ``points`` (los de los partidos; en la última fecha de un torneo terminado, con su sanción). Las fechas van de 0 (antes del primer partido) a la última con marcador; la acumulada
     cuenta las fechas del Apertura y después las del Clausura (con el Apertura ya terminado). Todas las fechas de un torneo usan la misma semilla, de modo que la curva no
-    tiembla por el azar de cada simulación. ``sanctions`` (torneo -> equipo -> puntos) se aplica solo en la última fecha de un torneo terminado, como en las tablas oficiales."""
+    tiembla por el azar de cada simulación. ``sanctions`` (torneo -> equipo -> puntos) se aplica solo en la última fecha de un torneo terminado, como en las tablas oficiales.
+
+    Ojo (2026-12-19): el corte es por fecha del torneo (``tournament_state``), así que un aplazado de la fecha 5 jugado después de la 9 ya cuenta en el punto de la fecha 5
+    de la curva. No se corrige aquí: el eje del gráfico es «tras la fecha F» y un corte por hora necesita decidir qué hora es «el final de la fecha F» (la de su último
+    partido sin aplazar), lo que cambia todas las curvas publicadas. La predicción previa por partido, sin esa fuga, es ``match_forecast`` (``state_as_of``)."""
     sanctions = sanctions or {}
     mine = matches[matches["season"] == season]
     groups = {tour: mine[mine["tour"] == tour] for tour in SHORT_TOURNAMENTS if not mine[mine["tour"] == tour].empty}

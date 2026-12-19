@@ -206,7 +206,11 @@ def simulate_title_probabilities(matches: pd.DataFrame, params: EloParams, *, n_
     """Probabilidad de campeonar de cada equipo al terminar cada uno de sus partidos (``k`` = partidos jugados).
 
     Por torneo: una fila ``k = 0`` por equipo antes del primer partido y, tras cada partido jugado, una fila para
-    cada uno de sus dos equipos con el estado del torneo en ese momento (puntos, rating y probabilidad)."""
+    cada uno de sus dos equipos con el estado del torneo en ese momento (puntos, rating y probabilidad).
+
+    Ojo (2026-12-19): el orden es ``(fecha, match_id)`` partido a partido, así que de dos partidos a la misma hora el de ``match_id`` mayor ya ve el resultado del otro, y el
+    «antes» que se arma con esta tabla (la fila del partido anterior del equipo) puede incluir partidos simultáneos. No se corrige aquí porque esta tabla es la publicada a mano;
+    la predicción previa sin esa fuga es ``match_forecast.build_match_forecasts``."""
     rng = np.random.default_rng(seed)
     ordered = chronological(matches)
     keys = sorted({(int(r.season), r.tour) for r in ordered.itertuples()}) if only is None else sorted(only)
