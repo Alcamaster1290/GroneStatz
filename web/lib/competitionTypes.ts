@@ -134,6 +134,21 @@ export interface CompSeasonView {
   phases: CompPhase[];
 }
 
+/** `/v1/competiciones/{liga}/{temporada}/goleadores`: los máximos goleadores de la temporada (sin autogoles), ya ordenados; `rank` es la posición 1..n. Liga 2 y 3 no registran asistencias. */
+export interface CompScorerRow {
+  rank: number;
+  player: string;
+  player_key: string;
+  club: CompClub;
+  goals: number;
+}
+
+export interface CompScorers {
+  liga: Liga;
+  season: number;
+  rows: CompScorerRow[];
+}
+
 export interface CompMatchList {
   total: number;
   pag: number;

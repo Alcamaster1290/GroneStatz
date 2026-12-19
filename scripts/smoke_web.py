@@ -125,6 +125,10 @@ def main() -> int:
         ("/liga-2", ["Por empezar", "Alianza Lima B"]),
         ("/liga-3", ["Por empezar", "frente a las de"]),
         (f"/liga/{season}/Clausura", ['href="/liga/2027/Acumulada"']),
+        # el bloque del campeón (trofeo, podio) con los 5 goleadores y 5 asistentes; en Liga 2 y 3 no se registran asistencias
+        (f"/liga/{season}/Acumulada", ["Podio de la Liga 1", "Goleadores", "Asistentes", "Máximos goleadores de la Liga 1"]),
+        ("/liga-2/2026", ["Podio de la Liga 2", "Goleadores", "Las asistencias no se registran en esta liga."]),
+        ("/liga-3/2026", ["Podio de la Liga 3", "Goleadores", "Las asistencias no se registran en esta liga."]),
         ("/liga-2/2026", ['href="/liga-2/2027"']),
         (f"/partidos/{first_match['match_id']}", ["Partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
         ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla

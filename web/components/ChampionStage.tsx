@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { asset } from "@/lib/api";
+import type { LeaderRow, PodiumLeaders } from "@/lib/leaders";
 import { LIGA_NAME, PROMOTES_TO, type Place, type Podium, type PodiumLiga, type PodiumPlace } from "@/lib/podium";
 
 const MEDAL: Record<Place, "gold" | "silver" | "bronze"> = { 1: "gold", 2: "silver", 3: "bronze" };
@@ -218,9 +219,128 @@ function Column({ place, clubs, liga, pointsNote }: { place: Place; clubs: Podiu
   );
 }
 
+/** Alto de una fila de las tablas de goleadores y asistentes (px): cinco filas = 120 px, que es también el alto mínimo de la nota «no se registran». Con título y marco, las dos tablas y el hueco entre ellas suman 294 px: caben en los 297,6 px que miden el trofeo con su pie y el podio, y la tarjeta no crece. */
+const LEADER_ROW = 24;
+const LEADER_ROWS = 5;
+
+/** Escudo de 16 px de lado fijo (sin saltos al cargar). Sin imagen, un círculo del lavado de la tarjeta en el mismo hueco: a ese tamaño un monograma no se lee. */
+function MiniCrest({ src }: { src: string | null }) {
+  const url = asset(src);
+  if (url) {
+    // eslint-disable-next-line @next/next/no-img-element
+    return <img src={url} alt="" width={16} height={16} loading="eager" className="block h-4 w-4 object-contain" />;
+  }
+  return <span className="block h-4 w-4 rounded-full bg-wash" />;
+}
+
+/** El nombre del jugador: enlace a su ficha si la hay (Liga 1), texto si no. Una sola línea; si no cabe, puntos suspensivos y el nombre completo en `title`. */
+function LeaderName({ row }: { row: LeaderRow }) {
+  // el nombre no se encoge por culpa del club: hasta el 70 % de la celda es suyo y lo que falta lo cede el club, que es lo que se trunca primero
+  const className = `shrink-0 truncate text-sm font-medium ${row.clubName ? "max-w-[70%]" : "max-w-full"}`;
+  return row.href ? (
+    <Link href={row.href} title={row.name} className={`${className} hover:underline`}>
+      {row.name}
+    </Link>
+  ) : (
+    <span title={row.name} className={className}>
+      {row.name}
+    </span>
+  );
+}
+
+/**
+ * Una de las dos tablas de la tercera columna: título visible, `<table>` de cinco filas (puesto, escudo, jugador y club, cifra) o, si no hay filas, una nota en el mismo marco y con el mismo alto.
+ * El escudo es decorativo (`aria-hidden` en toda su columna) y el club se lee junto al jugador, separado por una coma que solo oyen los lectores de pantalla.
+ */
+function LeaderBlock({ uid, title, caption, unit, rows, note }: { uid: string; title: string; caption: string; unit: string; rows: LeaderRow[]; note: string }) {
+  return (
+    <section aria-labelledby={`${uid}-h`} className="min-w-0 rounded-md border border-line">
+      <h3 id={`${uid}-h`} className="border-b border-line px-2.5 py-0.5 text-xs uppercase leading-4 tracking-wide text-muted">
+        {title}
+      </h3>
+      {rows.length === 0 ? (
+        <p className="flex items-center justify-center px-4 text-center text-sm text-muted" style={{ minHeight: LEADER_ROW * LEADER_ROWS }}>
+          {note}
+        </p>
+      ) : (
+        <div style={{ minHeight: LEADER_ROW * LEADER_ROWS }}>
+          <table className="w-full table-fixed">
+            <caption className="sr-only">{caption}</caption>
+            <colgroup>
+              <col className="w-7" />
+              <col className="w-5" />
+              <col />
+              <col className="w-10" />
+            </colgroup>
+            <thead className="sr-only">
+              <tr>
+                <th scope="col">Puesto</th>
+                <th scope="col" aria-hidden="true">
+                  Escudo
+                </th>
+                <th scope="col">Jugador y club</th>
+                <th scope="col">{unit}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.rank} className="border-t border-line first:border-t-0" style={{ height: LEADER_ROW }}>
+                  <td className="num pl-2.5 text-xs text-muted">{row.rank}</td>
+                  <td aria-hidden="true" className="p-0 align-middle">
+                    <MiniCrest src={row.clubCrest} />
+                  </td>
+                  <td className="overflow-hidden px-1.5 align-middle">
+                    <div className="flex min-w-0 items-baseline gap-1.5">
+                      <LeaderName row={row} />
+                      {row.clubName ? (
+                        <>
+                          <span className="sr-only">, </span>
+                          <span title={row.clubName} className="min-w-0 flex-1 truncate text-xs text-muted">
+                            {row.clubName}
+                          </span>
+                        </>
+                      ) : null}
+                    </div>
+                  </td>
+                  <td className="num pr-2.5 text-right text-sm font-semibold">{row.value}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** La tercera columna: goleadores arriba y asistentes abajo. `assists: null` (Liga 2 y 3) deja en su lugar la nota de que esa liga no registra asistencias. */
+function LeadersColumn({ uid, league, season, leaders }: { uid: string; league: string; season: number; leaders: PodiumLeaders }) {
+  return (
+    <div className="grid min-w-0 grid-cols-1 gap-2 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1 xl:self-center">
+      <LeaderBlock
+        uid={`${uid}-goles`}
+        title="Goleadores"
+        caption={`Máximos goleadores de la ${league} ${season}: puesto, jugador y club, y goles`}
+        unit="Goles"
+        rows={leaders.scorers}
+        note="Sin goles registrados en esta temporada."
+      />
+      <LeaderBlock
+        uid={`${uid}-asistencias`}
+        title="Asistentes"
+        caption={`Máximos asistentes de la ${league} ${season}: puesto, jugador y club, y asistencias`}
+        unit="Asistencias"
+        rows={leaders.assists ?? []}
+        note={leaders.assists === null ? "Las asistencias no se registran en esta liga." : "Sin asistencias registradas en esta temporada."}
+      />
+    </div>
+  );
+}
+
 /** Cabecera de una temporada terminada: el trofeo con el escudo del campeón y, al lado, el podio de tres escalones. Sin campeón no ocupa lugar.
+ * Con `leaders`, la tercera columna son las tablas de goleadores y asistentes y los datos de la final pasan a una línea bajo el criterio; sin ellos, siguen en la tercera columna.
  * Solo SVG y CSS (`.podium-*` en globals.css): sin JavaScript de cliente. Con «reducir movimiento» queda el estado final, quieto. */
-export default function ChampionStage({ podium }: { podium: Podium }) {
+export default function ChampionStage({ podium, leaders = null }: { podium: Podium; leaders?: PodiumLeaders | null }) {
   const champion = podium.places.find((item) => item.place === 1);
   if (!champion) return null;
   const uid = `podio-${podium.liga}-${podium.season}`;
@@ -232,6 +352,17 @@ export default function ChampionStage({ podium }: { podium: Podium }) {
           Campeón · {league} {podium.season}
         </h2>
         <p className="mt-0.5 text-sm text-muted">{podium.criterion}</p>
+        {leaders && podium.facts.length > 0 ? (
+          <p className="mt-0.5 text-sm">
+            {podium.facts.map((fact, index) => (
+              <span key={fact.term}>
+                {index > 0 ? <span className="text-muted"> · </span> : null}
+                <span className="text-muted">{fact.term}: </span>
+                <span className="num">{fact.detail}</span>
+              </span>
+            ))}
+          </p>
+        ) : null}
       </header>
       <div className="grid grid-cols-1 items-end gap-6 md:grid-cols-[13rem_minmax(0,34rem)] md:gap-10 xl:grid-cols-[13rem_minmax(0,34rem)_minmax(0,1fr)]">
         <figure className="mx-auto w-52 md:mx-0">
@@ -255,7 +386,9 @@ export default function ChampionStage({ podium }: { podium: Podium }) {
           ))}
         </ol>
 
-        {podium.facts.length > 0 ? (
+        {leaders ? (
+          <LeadersColumn uid={uid} league={league} season={podium.season} leaders={leaders} />
+        ) : podium.facts.length > 0 ? (
           <dl className="space-y-2 self-center text-sm md:col-span-2 xl:col-span-1">
             {podium.facts.map((fact) => (
               <div key={fact.term}>

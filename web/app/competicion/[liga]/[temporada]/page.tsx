@@ -11,11 +11,12 @@ import StatCard from "@/components/StatCard";
 import GroupTable from "@/components/competitions/GroupTable";
 import SeriesCard from "@/components/competitions/SeriesCard";
 import { getJson } from "@/lib/api";
-import type { CompetitionsIndex, CompMatchList, CompSeasonView, Liga } from "@/lib/competitionTypes";
+import type { CompetitionsIndex, CompMatchList, CompScorers, CompSeasonView, Liga } from "@/lib/competitionTypes";
 import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matchesHref, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
 import { badgesByClubKey } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { leadersCompetition } from "@/lib/leaders";
 import { podiumCompetition } from "@/lib/podium";
 import { PREVIEW_SEASON, previewFor, seasonTabs } from "@/lib/previewSeason";
 import { first, type RawSearch } from "@/lib/players";
@@ -60,6 +61,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
   const label = LIGA_LABEL[liga];
   const badges = badgesByClubKey(movements); // el movimiento más grave de cada club, junto a su nombre en las tablas
   const podium = podiumCompetition(view, movements); // solo con la final decidida; si no, nada
+  const leaders = podium ? leadersCompetition(await getOptional<CompScorers>(`/v1/competiciones/${liga}/${season}/goleadores?limit=5`)) : null; // solo con podio; sin respuesta, la página sigue igual
 
   return (
     <div>
@@ -82,7 +84,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
         />
       </header>
 
-      {podium ? <ChampionStage podium={podium} /> : null}
+      {podium ? <ChampionStage podium={podium} leaders={leaders} /> : null}
 
       <MovementsBlock data={movements} season={season} />
 

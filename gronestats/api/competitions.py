@@ -7,6 +7,8 @@ que no se toca). La nota de DeChalaca es de 0 a 20. Las fechas son solo día (la
 from __future__ import annotations
 
 import re
+import unicodedata
+from collections import Counter
 from datetime import date
 from enum import Enum
 from typing import Any
@@ -271,6 +273,50 @@ def matches_view(
     return {"total": total, "pag": pag, "paginas": max(1, -(-total // limit)), "limit": limit, "rows": [_match_row(release, m) for m in rows.itertuples()]}
 
 
+SCORERS_DEFAULT = 5
+
+
+def _folded(text: str) -> str:
+    """Sin tildes y en minúsculas: «Ángel» ordena donde «Angel», no después de la «z»."""
+    return unicodedata.normalize("NFD", text).encode("ascii", "ignore").decode("ascii").casefold()
+
+
+def top_scorers(release: CompetitionRelease, liga: str, season: int, limit: int = SCORERS_DEFAULT) -> dict[str, Any]:
+    """Los máximos goleadores de una temporada de Liga 2 o Liga 3 (todas sus fases), de la tabla ``goals``: ``{liga, season, rows: [{rank, player, player_key, club, goals}]}``.
+
+    - Los autogoles no cuentan (ni para quien los marca ni para el club al que se acreditan).
+    - Un jugador es la pareja ``(player_key, scorer_club_key)``: dos clubes con un jugador homónimo, o un traspaso a mitad de temporada, son dos filas y sus goles no se suman.
+    - Orden: más goles; a igual de goles, **menos partidos con gol** (quien los hizo en menos partidos); luego nombre sin tildes, ``player_key`` y clave del club. Es total, así que el
+      corte en el puesto ``limit`` es siempre el mismo aunque haya empate de goles (el que queda fuera es el que pierde ese desempate) y ``rank`` es la posición 1..n de esta lista, sin puestos compartidos.
+    - El nombre es la grafía más frecuente de esa pareja en la tabla (a igualdad, la primera por orden alfabético).
+    - Un gol sin ``player_key`` no se atribuye a nadie. Sin hojas de partido (o sin goles) no hay filas: ``rows == []``.
+    """
+    _require_season(release, liga, season)
+    if not 1 <= limit <= MAX_LIMIT:
+        raise Invalid(f"limit debe estar entre 1 y {MAX_LIMIT}")
+    scored = release.q(
+        "SELECT g.match_id, g.player_key, g.scorer_club_key, g.player FROM goals g JOIN matches m USING (match_id) "
+        "WHERE m.liga = ? AND m.season = ? AND NOT COALESCE(g.own_goal, FALSE) AND g.player_key IS NOT NULL AND g.scorer_club_key IS NOT NULL",
+        [liga, season],
+    )
+    spellings: dict[tuple[str, str], Counter[str]] = {}
+    matches: dict[tuple[str, str], set[int]] = {}
+    for goal in scored.itertuples():
+        pair = (goal.player_key, goal.scorer_club_key)
+        spellings.setdefault(pair, Counter())[goal.player if isinstance(goal.player, str) and goal.player else goal.player_key] += 1
+        matches.setdefault(pair, set()).add(int(goal.match_id))
+    players = []
+    for pair, names in spellings.items():
+        name = min(names, key=lambda spelling: (-names[spelling], spelling))
+        players.append({"player_key": pair[0], "club_key": pair[1], "player": name, "goals": sum(names.values()), "matches": len(matches[pair])})
+    players.sort(key=lambda p: (-p["goals"], p["matches"], _folded(p["player"]), p["player_key"], p["club_key"]))
+    rows = [
+        {"rank": rank, "player": p["player"], "player_key": p["player_key"], "club": release.club(p["club_key"]), "goals": p["goals"]}
+        for rank, p in enumerate(players[:limit], 1)
+    ]
+    return {"liga": liga, "season": season, "rows": rows}
+
+
 def _coach(release: CompetitionRelease, match_id: int, club: str) -> dict[str, Any] | None:
     found = release.q(
         "SELECT c.coach_key, c.name FROM coach_matches m JOIN coaches c USING (coach_key) WHERE m.match_id = ? AND m.club_key = ?", [match_id, club]
@@ -516,6 +562,10 @@ def router(store: CompetitionStore, upcoming: Any = None) -> APIRouter:
     @api.get("/{liga}/{temporada}/partidos/{slug}")
     def competitions_match(liga: Liga, temporada: int, slug: str) -> dict[str, Any]:
         return run(match_detail, liga.value, temporada, slug, upcoming)
+
+    @api.get("/{liga}/{temporada}/goleadores")
+    def competitions_scorers(liga: Liga, temporada: int, limit: int = Query(default=SCORERS_DEFAULT, ge=1, le=MAX_LIMIT)) -> dict[str, Any]:
+        return run(top_scorers, liga.value, temporada, limit)
 
     @api.get("/{liga}/{temporada}/clubes/{club}")
     def competitions_club(liga: Liga, temporada: int, club: str) -> dict[str, Any]:

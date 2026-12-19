@@ -17,11 +17,12 @@ import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
 import { badgesByClub } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { leadersLiga1 } from "@/lib/leaders";
 import { podiumLiga1 } from "@/lib/podium";
 import { PREVIEW_SEASON, previewFor, seasonTabs } from "@/lib/previewSeason";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
-import type { FinalStageData, LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
+import type { FinalStageData, LeagueCondition, LeagueTableData, LeagueValues, PlayerLeaders, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
 
 const TOURNAMENTS = ["Apertura", "Clausura", "Acumulada"];
 const CONDITIONS: [LeagueCondition, string][] = [["general", "General"], ["local", "Local"], ["visita", "Visitante"]];
@@ -75,7 +76,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
 
   const showPodium = tournament === "Acumulada" && round === undefined; // el campeón es el de la temporada: va con la tabla acumulada, no con la del Apertura o el Clausura ni con la de una fecha anterior
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
-  const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movements, finalStage] = await Promise.all([
+  const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movements, finalStage, playerLeaders] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
     // con totales, el verde y el rojo se deciden con el promedio por partido de la misma vista
@@ -85,10 +86,12 @@ export default async function LigaPage({ params, searchParams }: Props) {
     getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
     getMovements("liga-1", season), // sin movimientos o con la API caída, la página sigue igual
     showPodium ? getOptional<FinalStageData>(`/v1/seasons/${season}/final-stage?n=500`) : Promise.resolve(null), // solo para el podio: con la temporada cerrada el resultado es un hecho, así que basta la simulación mínima
+    showPodium ? getOptional<PlayerLeaders>(`/v1/seasons/${season}/player-leaders?limit=5`) : Promise.resolve(null), // solo para el podio: los 5 goleadores y los 5 asistentes de la temporada
   ]);
   const info = seasons.find((item) => item.season === season);
   const badges = badgesByClub(movements); // el movimiento más grave de cada club, junto a su nombre en la tabla
   const podium = showPodium ? podiumLiga1(finalStage) : null; // el campeón de la temporada terminada
+  const leaders = podium ? leadersLiga1(playerLeaders) : null;
   const leader = standings.rows[0];
   const defaultTournament = (item: SeasonInfo) => tournamentFor(item, tournament);
   const rounds = tournament === "Acumulada" ? 0 : standings.rounds;
@@ -129,7 +132,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
         />
       </header>
 
-      {podium ? <ChampionStage podium={podium} /> : null}
+      {podium ? <ChampionStage podium={podium} leaders={leaders} /> : null}
 
       <MovementsBlock data={movements} season={season} />
 
@@ -137,7 +140,6 @@ export default async function LigaPage({ params, searchParams }: Props) {
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Temporada</p>
             <Pills
-              keepScroll
               label="Temporada"
               items={seasonTabs("liga-1", seasons.map((item) => item.season)).map((tab) => {
                 const item = seasons.find((entry) => entry.season === tab.season);
@@ -150,14 +152,13 @@ export default async function LigaPage({ params, searchParams }: Props) {
           {info ? (
             <div>
               <p className="mb-1 text-xs uppercase tracking-wide text-muted">Torneo</p>
-              <Pills keepScroll label="Torneo" items={info.tournaments.map((name) => ({ label: name, href: href(`/liga/${season}/${name}`, leagueParams(keep)), active: name === tournament }))} />
+              <Pills label="Torneo" items={info.tournaments.map((name) => ({ label: name, href: href(`/liga/${season}/${name}`, leagueParams(keep)), active: name === tournament }))} />
             </div>
           ) : null}
           {rounds > 0 ? (
             <div className="w-full">
               <p className="mb-1 text-xs uppercase tracking-wide text-muted">Tabla tras la fecha</p>
               <Pills
-              keepScroll
                 label="Fecha"
                 items={Array.from({ length: rounds }, (_, index) => index + 1).map((value) => ({
                   label: `F${value}`,
@@ -169,17 +170,17 @@ export default async function LigaPage({ params, searchParams }: Props) {
           ) : null}
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Condición</p>
-            <Pills keepScroll label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
+            <Pills label="Condición" items={CONDITIONS.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, cond: key })), active: key === view.cond }))} />
           </div>
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted" title={ALTITUDE_HINT}>
               Altura de la sede
             </p>
-            <Pills keepScroll label="Altura de la sede" items={ALTITUDES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, altura: key })), active: key === view.altura }))} />
+            <Pills label="Altura de la sede" items={ALTITUDES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, altura: key })), active: key === view.altura }))} />
           </div>
           <div>
             <p className="mb-1 text-xs uppercase tracking-wide text-muted">Valores</p>
-            <Pills keepScroll label="Valores" items={VALUES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, valores: key })), active: key === view.valores }))} />
+            <Pills label="Valores" items={VALUES.map(([key, label]) => ({ label, href: href(base, leagueParams({ ...view, valores: key })), active: key === view.valores }))} />
           </div>
       </div>
 
