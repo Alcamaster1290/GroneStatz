@@ -1,6 +1,51 @@
-import { PREVIEW_AS_OF, PREVIEW_SEASON, STATUS_LABEL, isPreviewLiga, previewFor, previousSeason } from "./previewSeason";
+import { PREVIEW_AS_OF, PREVIEW_SEASON, STATUS_LABEL, defaultSeason, isPreviewLiga, previewFor, previousSeason, seasonTabs } from "./previewSeason";
 
 const LIGAS = ["liga-1", "liga-2", "liga-3"] as const;
+
+describe("defaultSeason", () => {
+  it("mientras hay vista previa, cada liga abre en 2027 aunque la API aún no lo liste", () => {
+    for (const liga of LIGAS) {
+      expect(defaultSeason(liga, [2026, 2025])).toBe(2027);
+      expect(defaultSeason(liga, [])).toBe(2027);
+    }
+  });
+  it("cuando la API ya lista 2027 es la última con datos (la vista previa se retiró sola)", () => {
+    for (const liga of LIGAS) {
+      expect(defaultSeason(liga, [2027, 2026])).toBe(2027);
+      expect(defaultSeason(liga, [2028, 2027, 2026])).toBe(2028);
+    }
+  });
+  it("una liga sin vista previa abre en su última temporada con datos, o en ninguna", () => {
+    expect(defaultSeason("liga-4", [2025, 2026])).toBe(2026);
+    expect(defaultSeason("liga-4", [])).toBeNull();
+    expect(defaultSeason(undefined, [2024])).toBe(2024);
+  });
+});
+
+describe("seasonTabs", () => {
+  it("2027 es una pestaña más: la primera, marcada como vista previa, y las demás de mayor a menor", () => {
+    expect(seasonTabs("liga-2", [2025, 2026])).toEqual([
+      { season: 2027, preview: true },
+      { season: 2026, preview: false },
+      { season: 2025, preview: false },
+    ]);
+  });
+  it("con 2027 en la API es una temporada real: sin marca de vista previa y sin duplicados", () => {
+    expect(seasonTabs("liga-1", [2026, 2027, 2026])).toEqual([
+      { season: 2027, preview: false },
+      { season: 2026, preview: false },
+    ]);
+  });
+  it("sin datos de la API la vista previa sigue siendo la única pestaña", () => {
+    expect(seasonTabs("liga-3", [])).toEqual([{ season: 2027, preview: true }]);
+  });
+  it("una liga sin vista previa solo trae las de la API", () => {
+    expect(seasonTabs("liga-4", [2025, 2026])).toEqual([
+      { season: 2026, preview: false },
+      { season: 2025, preview: false },
+    ]);
+  });
+});
 
 describe("previewFor", () => {
   it("hay vista previa de las tres ligas solo para 2027", () => {
@@ -104,6 +149,39 @@ describe("contenido de la vista previa", () => {
     expect(rule("liga-3", /Juveniles/).after).toMatch(/5 sub-20.*1 sub-17/);
   });
   it("la fecha de la investigación es la que se muestra", () => {
-    expect(PREVIEW_AS_OF).toBe("18 de diciembre de 2026");
+    expect(PREVIEW_AS_OF).toBe("19 de diciembre de 2026");
+  });
+  it("la Liga 1 confirma la suspensión por Fecha FIFA (10 días) y las reglas de la Copa de la Liga con documento oficial", () => {
+    const rules = previewFor("liga-1", 2027)!.rules;
+    const fifa = rules.find((rule) => /^Ventanas FIFA$/.test(rule.label))!;
+    expect(fifa.status).toBe("confirmado");
+    expect(fifa.after).toMatch(/10 días antes de una Fecha FIFA/);
+    expect(fifa.note ?? "").toMatch(/obligatoria/);
+    const cup = rules.find((rule) => /^Copa de la Liga$/.test(rule.label))!;
+    expect(cup.status).toBe("confirmado");
+    expect(cup.after).toMatch(/3 sub-23.*1 sub-20.*3 extranjeros/);
+  });
+  it("las licencias son de un reglamento oficial de la Liga: se confirman en Liga 1 y 2 y su PDF figura entre las fuentes; la Liga 3 dice que no figura", () => {
+    for (const liga of ["liga-1", "liga-2"] as const) {
+      const preview = previewFor(liga, 2027)!;
+      expect(preview.rules.find((rule) => /^Licencias$/.test(rule.label))?.status).toBe("confirmado");
+      expect(preview.sources.some((source) => /Nuevo-Reglamento-de-Licencias-2027\.pdf$/.test(source.href))).toBe(true);
+    }
+    const liga3 = previewFor("liga-3", 2027)!;
+    expect(liga3.rules.some((rule) => /^Licencias$/.test(rule.label))).toBe(false);
+    expect(liga3.pending.join(" ")).toMatch(/Liga 3 tendrá licencias/);
+  });
+  it("Sport Boys y Binacional: la nota de clubes dice que siguen en suspenso, sin presentarlo como hecho consumado, y no afirma que el reglamento prevea una reposición", () => {
+    const note = previewFor("liga-1", 2027)!.rules.find((rule) => /^Clubes$/.test(rule.label))!.note ?? "";
+    expect(note).toContain("Sport Boys");
+    expect(note).toMatch(/suspenso/);
+    expect(note).toContain("Binacional");
+    expect(note).toMatch(/19 clubes/);
+    expect(previewFor("liga-1", 2027)!.rules.find((rule) => /^Licencias$/.test(rule.label))!.note ?? "").toMatch(/no dice quién ocupa la plaza/);
+  });
+  it("cada liga enlaza también la página de la FPF del plan de competiciones y talento", () => {
+    for (const preview of all) {
+      expect(preview.sources.some((source) => /fpf\.org\.pe\/plan-de-competiciones-y-talento\/$/.test(source.href))).toBe(true);
+    }
   });
 });

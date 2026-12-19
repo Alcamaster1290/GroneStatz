@@ -79,7 +79,7 @@ def main() -> int:
     open_fixture = api.get(f"/v1/seasons/{season}/simulator", params={"tournament": "Apertura", "round": 0}).json()["remaining"][0]["match_id"]
 
     checks = [
-        ("/", ["Tabla tras la fecha", leader["name"]]),
+        ("/", ["Por empezar", "frente a las de"]),  # la portada abre 2027 (vista previa) mientras la API no lo liste; después, la última temporada
         (f"/liga/{season}/Clausura", ["Probabilidad de campeonar", "PTS", "Efec %", "Atajadas", "Evolución de los puntos", "Reproducir"]),
         (f"/liga/{season}/Apertura?fecha=5", ["Tabla tras la fecha 5"]),
         (f"/liga/{season}/Clausura?cond=local&valores=total&orden=shots", ["Totales acumulados", "Tiros", "Sin sanciones de puntos"]),
@@ -118,9 +118,14 @@ def main() -> int:
         ("/altura?season=inventada&torneo=Verano", ["Partidos en altura", "Clubes de altura en el llano"]),  # parámetros inválidos caen al valor por defecto
         (f"/liga/{season}/Clausura", ["Todos los partidos", "Jugadores de", "Comparar a los dos primeros"]),
         # la temporada que todavía no empieza: sin tabla ni partidos, con las reglas nuevas frente a las anteriores y cada dato con su estado
-        ("/liga/2027/Acumulada", ["Por empezar", "frente a las de", "Hasta 6", "2.200 minutos", "Confirmado por la FPF", "lo dice un documento oficial", "Todavía sin publicar"]),
-        ("/liga-2/2027", ["Por empezar", "frente a las de", "Hasta 3", "4 sub-23", "Alianza Lima B", "FC San Marcos", "lo dice un documento oficial", "Equipos filiales"]),
-        ("/liga-3/2027", ["Por empezar", "frente a las de", "5 sub-20", "Aún sin publicar", "lo dice un documento oficial", "Todavía sin publicar"]),
+        ("/liga/2027/Acumulada", ["Por empezar", "frente a las de", "Hasta 6", "2.200 minutos", "Ventanas FIFA", "Copa de la Liga", "Licencias", "Sport Boys", "Confirmado", "lo dice un documento oficial", "Todavía sin publicar", 'href="/liga/2026/Acumulada"']),
+        ("/liga-2/2027", ["Por empezar", "frente a las de", "Hasta 3", "4 sub-23", "Alianza Lima B", "FC San Marcos", "lo dice un documento oficial", "Equipos filiales", 'href="/liga-2/2026"']),
+        ("/liga-3/2027", ["Por empezar", "frente a las de", "5 sub-20", "Aún sin publicar", "lo dice un documento oficial", "Todavía sin publicar", 'href="/liga-3/2026"']),
+        # 2027 es la selección por defecto: las raíces de Liga 2 y 3 llevan a la vista previa y 2027 es una pestaña más en las temporadas con datos
+        ("/liga-2", ["Por empezar", "Alianza Lima B"]),
+        ("/liga-3", ["Por empezar", "frente a las de"]),
+        (f"/liga/{season}/Clausura", ['href="/liga/2027/Acumulada"']),
+        ("/liga-2/2026", ['href="/liga-2/2027"']),
         (f"/partidos/{first_match['match_id']}", ["Partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
         ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}", ["Comparador · Clubes", leader["name"], second["name"], "Posesión", "Liga:", "Precisión de pases", "Portería"]),
@@ -171,7 +176,7 @@ def main() -> int:
         ok = response.status_code == 200 and not missing
         failures += not ok
         print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
-    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1") + comp_404
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1", "/jugadores?season=2027", "/liga-2/2027/partidos") + comp_404  # 2027 no tiene jugadores ni partidos: no es una pestaña de esas páginas
     for path in not_found:
         status = web.get(path).status_code
         failures += status != 404

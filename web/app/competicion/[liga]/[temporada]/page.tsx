@@ -3,19 +3,19 @@ import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
 import MethodNote from "@/components/MethodNote";
 import MovementsBlock from "@/components/MovementsBlock";
-import Pills from "@/components/Pills";
+import Pills, { type PillItem } from "@/components/Pills";
 import PreviewSeason from "@/components/PreviewSeason";
 import QuickLinks from "@/components/QuickLinks";
 import StatCard from "@/components/StatCard";
 import GroupTable from "@/components/competitions/GroupTable";
 import SeriesCard from "@/components/competitions/SeriesCard";
 import { getJson } from "@/lib/api";
-import type { CompetitionsIndex, CompMatchList, CompSeasonView } from "@/lib/competitionTypes";
+import type { CompetitionsIndex, CompMatchList, CompSeasonView, Liga } from "@/lib/competitionTypes";
 import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matchesHref, matchHref, NO_DATA } from "@/lib/competitions";
 import { formatDate, number } from "@/lib/format";
 import { badgesByClubKey } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
-import { PREVIEW_SEASON, previewFor } from "@/lib/previewSeason";
+import { PREVIEW_SEASON, previewFor, seasonTabs } from "@/lib/previewSeason";
 import { first, type RawSearch } from "@/lib/players";
 
 type Props = { params: { liga: string; temporada: string }; searchParams: RawSearch };
@@ -30,13 +30,19 @@ async function seasonsWithData(liga: string): Promise<number[]> {
   return index?.ligas.find((item) => item.liga === liga)?.temporadas.map((item) => item.season) ?? [];
 }
 
+/** Las pestañas de año de una liga: las temporadas de la API y, mientras esta no la liste, 2027 como una más. */
+function seasonItems(liga: Liga, withData: number[], current: number): PillItem[] {
+  return seasonTabs(liga, withData).map((tab) => ({ label: String(tab.season), href: competitionHref(liga, tab.season), active: tab.season === current }));
+}
+
 export default async function CompetitionSeasonPage({ params, searchParams }: Props) {
   const season = Number(params.temporada);
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
   // la temporada que todavía no empieza no tiene datos en la API: se muestra lo que ya se sabe, hasta que la API la liste
-  const preview = season === PREVIEW_SEASON ? previewFor(liga, season, await seasonsWithData(liga)) : null;
-  if (preview) return <PreviewSeason preview={preview} />;
+  const withData = season === PREVIEW_SEASON ? await seasonsWithData(liga) : [];
+  const preview = season === PREVIEW_SEASON ? previewFor(liga, season, withData) : null;
+  if (preview) return <PreviewSeason preview={preview} tabs={seasonItems(liga, withData, season)} />;
   const [view, index, latest, movements] = await Promise.all([
     getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
     getJson<CompetitionsIndex>("/v1/competiciones"),
@@ -76,13 +82,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
       <MovementsBlock data={movements} season={season} />
 
       <div className="mb-5 space-y-4">
-        <Pills
-          label="Temporada"
-          items={[
-            ...(previewFor(liga, PREVIEW_SEASON, seasons.map((item) => item.season)) ? [{ label: String(PREVIEW_SEASON), href: competitionHref(liga, PREVIEW_SEASON), active: false }] : []),
-            ...seasons.map((item) => ({ label: String(item.season), href: competitionHref(liga, item.season), active: item.season === season })),
-          ]}
-        />
+        <Pills label="Temporada" items={seasonItems(liga, seasons.map((item) => item.season), season)} />
         {view.phases.length > 1 ? (
           <Pills variant="tabs" label="Fase" items={view.phases.map((item) => ({ label: item.name, href: competitionHref(liga, season, item.phase === defaultPhase(view.phases) ? undefined : item.phase), active: item.phase === phaseKey }))} />
         ) : null}

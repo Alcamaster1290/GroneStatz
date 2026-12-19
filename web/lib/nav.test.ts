@@ -1,4 +1,4 @@
-import { competitionNavItems, contextSeason, ligaOf, navItems, sectionOf } from "./nav";
+import { competitionNavItems, contextSeason, defaultLigaHref, ligaOf, navItems, sectionOf } from "./nav";
 
 const SEASONS = [
   { season: 2026, tournaments: ["Apertura", "Clausura"] },
@@ -58,6 +58,59 @@ describe("navItems", () => {
     expect(active("/equipos/x")).toEqual(["liga"]);
     expect(active("/jugadores/lista")).toEqual(["jugadores"]);
     expect(active("/estado")).toEqual([]);
+  });
+});
+
+describe("2027 por defecto (vista previa)", () => {
+  const WITH_2027 = [{ season: 2027, tournaments: ["Apertura", "Clausura"] }, ...SEASONS];
+
+  it("defaultLigaHref abre la vista previa de 2027 mientras la API no lo liste", () => {
+    expect(defaultLigaHref(SEASONS)).toBe("/liga/2027/Acumulada");
+  });
+  it("defaultLigaHref, con 2027 en la API, vuelve a la última temporada y su Clausura (o el primer torneo)", () => {
+    expect(defaultLigaHref(WITH_2027)).toBe("/liga/2027/Clausura");
+    expect(defaultLigaHref([{ season: 2027, tournaments: ["Apertura"] }, ...SEASONS])).toBe("/liga/2027/Apertura");
+  });
+  it("«Liga» sin temporada elegida lleva a 2027; con una temporada elegida respeta la que se mira", () => {
+    expect(navItems("/estado", query(), SEASONS)[0].href).toBe("/liga/2027/Acumulada");
+    expect(navItems("/partidos/55", query(), SEASONS)[0].href).toBe("/liga/2027/Acumulada");
+    expect(navItems("/partidos", query("season=2025"), SEASONS)[0].href).toBe("/liga/2025/Clausura");
+    expect(navItems("/liga/2026/Clausura", query(), SEASONS)[0].href).toBe("/liga/2026/Clausura");
+  });
+  it("mirando 2027, «Liga» queda activa en 2027 y las demás secciones siguen en la última temporada con datos", () => {
+    const items = navItems("/liga/2027/Acumulada", query(), SEASONS);
+    expect(items.map((item) => item.href)).toEqual(["/liga/2027/Acumulada", "/partidos?season=2026", "/jugadores?season=2026", "/comparador/clubes", "/simulador?season=2026"]);
+    expect(items.filter((item) => item.active).map((item) => item.section)).toEqual(["liga"]);
+  });
+  it("con 2027 en la API todo vuelve a lo de siempre", () => {
+    expect(navItems("/estado", query(), WITH_2027)[0].href).toBe("/liga/2027/Clausura");
+    expect(navItems("/liga/2026/Clausura", query(), WITH_2027)[0].href).toBe("/liga/2026/Clausura");
+  });
+
+  const info = (season: number) => ({ season, n_matches: 1, n_clubs: 1, n_with_sheet: 1, n_expected: 1, data_as_of: null, phases: [] });
+  const index = (...seasons: number[]) => ({
+    release_id: "r",
+    schema_version: "1.0.0",
+    draft: false,
+    data_as_of: null,
+    fuente: { nombre: "x", url: "https://example.org" },
+    ligas: [{ liga: "liga-2" as const, nombre: "Liga 2", temporadas: seasons.map(info) }],
+  });
+  it("en /liga-2/2027 «Tabla» lleva a 2027 y queda activa; «Partidos» sigue en la última temporada con datos", () => {
+    const items = competitionNavItems("/liga-2/2027", index(2026, 2025))!;
+    expect(items.map((item) => [item.label, item.href, item.active])).toEqual([
+      ["Tabla", "/liga-2/2027", true],
+      ["Partidos", "/liga-2/2026/partidos", false],
+      ["Estado de los datos", "/estado", false],
+    ]);
+  });
+  it("con 2027 en el índice es una temporada como cualquiera", () => {
+    const items = competitionNavItems("/liga-2/2027", index(2027, 2026))!;
+    expect(items[0]).toMatchObject({ href: "/liga-2/2027", active: true });
+    expect(items[1].href).toBe("/liga-2/2027/partidos");
+  });
+  it("otras temporadas inexistentes siguen cayendo a la última con datos", () => {
+    expect(competitionNavItems("/liga-2/2028", index(2026, 2025))![0].href).toBe("/liga-2/2026");
   });
 });
 

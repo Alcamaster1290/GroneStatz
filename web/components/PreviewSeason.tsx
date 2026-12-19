@@ -1,5 +1,6 @@
 import Breadcrumb from "@/components/Breadcrumb";
 import MovementsBlock from "@/components/MovementsBlock";
+import Pills, { type PillItem } from "@/components/Pills";
 import QuickLinks from "@/components/QuickLinks";
 import { competitionHref, LIGA_LABEL } from "@/lib/competitions";
 import { getMovements } from "@/lib/movementsApi";
@@ -19,8 +20,8 @@ function StatusChip({ status }: { status: RuleStatus }) {
 }
 
 /** Una temporada que todavía no empieza (hoy, 2027): sin tabla ni partidos, pero con quién llega y quién sale y con las reglas nuevas frente a las de la temporada anterior, cada dato con su estado
- * (confirmado, anunciado o sin publicar). Sirve a las tres ligas. */
-export default async function PreviewSeason({ preview }: { preview: PreviewData }) {
+ * (confirmado, anunciado o sin publicar). Sirve a las tres ligas. `tabs` son las pestañas de año de la liga (la página las arma con sus enlaces; esta, la de 2027, va activa). */
+export default async function PreviewSeason({ preview, tabs = [] }: { preview: PreviewData; tabs?: PillItem[] }) {
   const { liga, season } = preview;
   const label = LABEL[liga];
   const movements = await getMovements(liga, season); // sin movimientos o con la API caída, la página sigue igual
@@ -39,6 +40,12 @@ export default async function PreviewSeason({ preview }: { preview: PreviewData 
         <p className="mt-1 text-xs text-muted">Información al {PREVIEW_AS_OF}: lo anunciado puede cambiar hasta que se publique el reglamento.</p>
         <QuickLinks label="Más sobre la liga" className="mt-3" items={[{ label: `Temporada ${previous}`, href: previousHref, icon: "tabla" }]} />
       </header>
+
+      {tabs.length > 1 ? (
+        <div className="mb-5">
+          <Pills label="Temporada" items={tabs} />
+        </div>
+      ) : null}
 
       <MovementsBlock data={movements} season={season} linkClubs={false} />
 

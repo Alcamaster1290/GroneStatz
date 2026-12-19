@@ -1,6 +1,6 @@
 /** Lo que ya se sabe de una temporada que todavía no empieza (2027), liga por liga: reglas de extranjeros y de juveniles frente a las de 2026, quién llega y quién sale, y lo que aún no se publicó.
- * Investigado el 2026-12-18. Las reglas de extranjeros y de juveniles de 2027 son las del plan 2027-2030 de la FPF (oficial); los clubes salen de la prensa; el formato, las fechas y los criterios de ascenso y descenso
- * de 2027 NO están publicados y se dicen así, sin inventarlos. Cada fila lleva su estado para que nada anunciado pase por confirmado. */
+ * Investigado el 2026-12-18 y revisado el 2026-12-19. Las reglas de extranjeros y de juveniles, y la suspensión por Fecha FIFA, son las del plan 2027-2030 de la FPF (oficial); las licencias, las del Reglamento de Licencias de la Liga (oficial);
+ * los clubes salen de la prensa; el formato, las fechas y los criterios de ascenso y descenso de 2027 NO están publicados y se dicen así, sin inventarlos. Cada fila lleva su estado para que nada anunciado pase por confirmado. */
 
 export type PreviewLiga = "liga-1" | "liga-2" | "liga-3";
 /** `confirmado`: lo dice un documento oficial; `anunciado`: lo dice la prensa o un directivo y no hay norma; `sin_dato`: aún no se publicó. */
@@ -34,10 +34,10 @@ export interface PreviewSeason {
 /** La temporada de la que hay vista previa. */
 export const PREVIEW_SEASON = 2027;
 /** Fecha de la investigación, tal como se muestra. */
-export const PREVIEW_AS_OF = "18 de diciembre de 2026";
+export const PREVIEW_AS_OF = "19 de diciembre de 2026";
 
 export const STATUS_LABEL: Record<RuleStatus, string> = {
-  confirmado: "Confirmado por la FPF",
+  confirmado: "Confirmado",
   anunciado: "Anunciado",
   sin_dato: "Aún sin publicar",
 };
@@ -52,11 +52,15 @@ const PLAN_PDF: PreviewSource = {
   href: "https://fpf.org.pe/wp-content/uploads/2026/10/Plan-de-Fortalecimiento-de-Competiciones-y-Desarrollo-del-Talento-2027-2030-1.pdf",
 };
 
+const PLAN_PAGE: PreviewSource = { label: "FPF: plan de competiciones y talento", href: "https://fpf.org.pe/plan-de-competiciones-y-talento/" };
+/** Reglamento de la Liga (no de la FPF): cubre la Primera y la Segunda División; la Liga 3 no figura en él. */
+const LICENCIAS: PreviewSource = { label: "Reglamento de Licencias de clubes 2027 (PDF)", href: "https://liga1.pe/wp-content/uploads/2026/11/Nuevo-Reglamento-de-Licencias-2027.pdf" };
+
 const DATA: Record<PreviewLiga, PreviewSeason> = {
   "liga-1": {
     liga: "liga-1",
     season: PREVIEW_SEASON,
-    intro: "La Liga 1 2027 todavía no tiene reglamento ni bases publicados. Lo que sí es oficial son las reglas de extranjeros y de juveniles, que la FPF presentó en su plan 2027-2030.",
+    intro: "La Liga 1 2027 todavía no tiene reglamento ni bases publicados. Lo que sí es oficial son las reglas de extranjeros y de juveniles y la suspensión por Fecha FIFA, que la FPF presentó en su plan 2027-2030, y el reglamento de licencias de los clubes.",
     rules: [
       {
         label: "Extranjeros inscritos",
@@ -81,11 +85,31 @@ const DATA: Record<PreviewLiga, PreviewSeason> = {
         note: "Máximo 1.100 en el Apertura y 1.100 en el Clausura; cuentan hasta 120 minutos por partido y los sub-18 (2009 o después) suman un 25 % más. En 2028 serán 2.500 minutos con sub-20 de 2008 o después.",
       },
       {
+        label: "Ventanas FIFA",
+        before: "Sin dato de 2026",
+        after: "La Liga 1 se suspende hasta 10 días antes de una Fecha FIFA si la FPF lo pide a solicitud del comando técnico de la selección",
+        status: "confirmado",
+        note: "Una vez que la FPF lo pide, la suspensión es obligatoria. El plan no aclara si los 10 días son el plazo del pedido o el inicio de la suspensión. La Copa de la Liga puede jugarse en esas fechas.",
+      },
+      {
+        label: "Copa de la Liga",
+        before: "Sin dato de 2026",
+        after: "3 sub-23 (2004 o después) y 1 sub-20 (2007 o después) en cancha; hasta 3 extranjeros a la vez",
+        status: "confirmado",
+      },
+      {
+        label: "Licencias",
+        before: "Sin dato de 2026",
+        after: "Licencia A para jugar la Liga 1; un club que no la obtiene puede apelar al Tribunal de la Liga",
+        status: "confirmado",
+        note: "Lo dice el Reglamento de Licencias de la Liga. Su resolución es firme y solo cabe acudir al TAS. El reglamento no dice quién ocupa la plaza de un club sin licencia.",
+      },
+      {
         label: "Clubes",
         before: "18",
         after: "18 previstos",
         status: "anunciado",
-        note: "Siguen 16, suben Universidad San Martín y Carlos A. Mannucci, y bajan UTC y FC Cajamarca. Sport Boys no tiene la Licencia A y espera al TAS; el caso de Binacional sigue sin resolverse.",
+        note: "Siguen 16 (entre ellos Sport Boys), suben Universidad San Martín y Carlos A. Mannucci, y bajan UTC y FC Cajamarca. Sport Boys, que cumple 100 años en 2027, sigue en suspenso: la Comisión de Licencias le negó la Licencia A, el Tribunal confirmó la negativa y el club recurrió al TAS, con plazo hasta el 23 de diciembre para pagar sus deudas. Binacional tiene una orden judicial para jugar la Liga 1, pero tampoco obtuvo la licencia; si se repusiera serían 19 clubes.",
       },
       {
         label: "Formato",
@@ -100,9 +124,10 @@ const DATA: Record<PreviewLiga, PreviewSeason> = {
       "Fecha de inicio (tentativa: 22 o 23 de enero de 2027, sin aprobar) y de cierre, y la fase final.",
       "Criterio de descenso al terminar 2027: una nota de abril de 2026 dice que la FPF analiza 4 descensos para jugar con 16 clubes en 2028, pero no hay propuesta aprobada.",
       "Sanciones por incumplir las reglas de juveniles y si el sub-23 debe estar desde el inicio del partido.",
+      "Cuántos clubes juegan: depende de la licencia de Sport Boys (TAS) y del caso de Binacional (tribunales).",
     ],
     notes: [],
-    sources: [PLAN_PDF, PLAN, { label: "Reglamento Liga 1 2026", href: "https://liga1.pe/wp-content/uploads/2026/03/Reglamento-Liga1-Te-Apuesto-2026.pdf" }],
+    sources: [PLAN_PDF, PLAN_PAGE, PLAN, LICENCIAS, { label: "Reglamento Liga 1 2026", href: "https://liga1.pe/wp-content/uploads/2026/03/Reglamento-Liga1-Te-Apuesto-2026.pdf" }],
   },
   "liga-2": {
     liga: "liga-2",
@@ -117,6 +142,13 @@ const DATA: Record<PreviewLiga, PreviewSeason> = {
         after: "4 sub-23 (2004 o después), al menos 1 sub-21 (2006 o después)",
         status: "confirmado",
         note: "En 2026 incumplirlo costaba perder 3-0 y una multa de 1 UIT; el plan no dice qué sanción habrá en 2027.",
+      },
+      {
+        label: "Licencias",
+        before: "Sin dato de 2026",
+        after: "Licencia B para jugar la Liga 2; el club que sube por primera vez pide una licencia transitoria, por una sola vez",
+        status: "confirmado",
+        note: "Lo dice el Reglamento de Licencias de la Liga: quien pide la transitoria debe comprometer su personal clave y su estadio al menos 30 días antes del inicio del campeonato. Un club que baja de la Liga 1 puede pasar de Licencia A a B.",
       },
       {
         label: "Clubes",
@@ -144,7 +176,9 @@ const DATA: Record<PreviewLiga, PreviewSeason> = {
     ],
     sources: [
       PLAN_PDF,
+      PLAN_PAGE,
       PLAN,
+      LICENCIAS,
       { label: "Reglamento de la Liga 2 2026", href: "https://liga2.pe/wp-content/uploads/2026/07/Abrir-Reglamento-Liga2-Caliente-2026.pdf.pdf" },
     ],
   },
@@ -187,12 +221,14 @@ const DATA: Record<PreviewLiga, PreviewSeason> = {
       "Cuántos cupos de ascenso y descenso habrá y con qué criterio.",
       "Si habrá un tope de filiales o cupos para filiales nuevas.",
       "Sanciones por incumplir las reglas de juveniles.",
+      "Si la Liga 3 tendrá licencias de clubes: el Reglamento de Licencias 2027 no la menciona.",
     ],
     notes: [
       "Una filial de un club de la Liga 1 no puede jugar en la misma categoría que su club principal y su techo es la Liga 2. Alianza Lima B, campeón de la Liga 3 2026, sube a la Liga 2 2027, como hizo Sport Huancayo B en 2025. En 2027 se citan seis filiales en la Liga 3: Universitario B, Sporting Cristal B, Melgar B, Cienciano B, Sport Boys B y Universidad César Vallejo B.",
     ],
     sources: [
       PLAN_PDF,
+      PLAN_PAGE,
       PLAN,
       { label: "Reglamento de la Copa Perú 2026 (disposición sobre filiales)", href: "https://fpf.org.pe/wp-content/uploads/2026/06/REGLAMENTO-COPA-PERU-2026.pdf" },
     ],
@@ -207,6 +243,26 @@ export function isPreviewLiga(value: string | undefined | null): value is Previe
  * en ese momento la página real la reemplaza sola, sin tocar el código. */
 export function previewFor(liga: string | undefined | null, season: number, withData: readonly number[] = []): PreviewSeason | null {
   return season === PREVIEW_SEASON && isPreviewLiga(liga) && !withData.includes(season) ? DATA[liga] : null;
+}
+
+/** La temporada con la que abre una liga: la que está por empezar mientras tenga vista previa (la API aún no la lista); si no, la última con datos. `null` si no hay ninguna. */
+export function defaultSeason(liga: string | undefined | null, withData: readonly number[]): number | null {
+  if (previewFor(liga, PREVIEW_SEASON, withData)) return PREVIEW_SEASON;
+  return withData.length > 0 ? Math.max(...withData) : null;
+}
+
+export interface SeasonTab {
+  season: number;
+  /** Es la vista previa (la API aún no lista esa temporada), no una temporada con datos. */
+  preview: boolean;
+}
+
+/** Las pestañas de año de una liga, de mayor a menor y sin repetir: las temporadas que lista la API y, mientras haya vista previa, 2027 como una más. Cuando la API ya la lista, es una temporada real. */
+export function seasonTabs(liga: string | undefined | null, withData: readonly number[]): SeasonTab[] {
+  const seasons = Array.from(new Set(withData));
+  const preview = previewFor(liga, PREVIEW_SEASON, withData) !== null;
+  if (preview) seasons.push(PREVIEW_SEASON);
+  return seasons.sort((a, b) => b - a).map((season) => ({ season, preview: preview && season === PREVIEW_SEASON }));
 }
 
 /** El año de la última temporada que ya tiene datos, para el enlace «ver la temporada anterior» de la vista previa. */

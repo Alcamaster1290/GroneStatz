@@ -1,4 +1,5 @@
 import type { Liga } from "@/lib/competitionTypes";
+import { PREVIEW_SEASON, previewFor } from "@/lib/previewSeason";
 import { href } from "@/lib/query";
 
 export type Section = "liga" | "partidos" | "jugadores" | "comparador" | "simulador" | "estado";
@@ -30,6 +31,13 @@ export function contextSeason(pathname: string, search: { get(name: string): str
   return seasons.some((item) => item.season === value) ? value : seasons[0].season;
 }
 
+/** Adonde lleva «Liga 1» cuando no se ha elegido temporada: la vista previa de 2027 mientras la API no la liste; si no, la última temporada en su Clausura (o el primer torneo). */
+export function defaultLigaHref(seasons: NavSeason[]): string {
+  if (previewFor("liga-1", PREVIEW_SEASON, seasons.map((item) => item.season))) return `/liga/${PREVIEW_SEASON}/Acumulada`;
+  const latest = seasons[0];
+  return `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}`;
+}
+
 /** Torneo al que lleva «Liga»: el que se está mirando si la temporada lo tiene; si no, el Clausura (o el primero). */
 function ligaTournament(pathname: string, search: { get(name: string): string | null }, info: NavSeason): string {
   const fromPath = /^\/liga\/\d+\/([^/?]+)/.exec(pathname)?.[1];
@@ -44,8 +52,11 @@ export function navItems(pathname: string, search: { get(name: string): string |
   const info = seasons.find((item) => item.season === season) ?? seasons[0];
   const latest = seasons[0].season;
   const active = sectionOf(pathname);
+  // sin temporada elegida (o mirando la que está por empezar), «Liga» abre la vista previa de 2027 mientras la API no la liste; las demás secciones siguen en la última temporada con datos
+  const asked = /^\/liga\/(\d+)\//.exec(pathname)?.[1] ?? search.get("season");
+  const upcoming = (asked == null || Number(asked) === PREVIEW_SEASON) && previewFor("liga-1", PREVIEW_SEASON, seasons.map((item) => item.season)) !== null;
   const items: [Section, string, string][] = [
-    ["liga", "Liga", `/liga/${season}/${ligaTournament(pathname, search, info)}`],
+    ["liga", "Liga", upcoming ? defaultLigaHref(seasons) : `/liga/${season}/${ligaTournament(pathname, search, info)}`],
     ["partidos", "Partidos", href("/partidos", { season })],
     ["jugadores", "Jugadores", href("/jugadores", { season })],
     ["comparador", "Comparador", href("/comparador/clubes", { season: season === latest ? undefined : season })],
@@ -76,8 +87,9 @@ export function competitionNavItems(pathname: string, competitions: CompNavIndex
   const asked = Number(rest[2]);
   const season = info.temporadas.some((item) => item.season === asked) ? asked : info.temporadas[0].season;
   const inMatches = rest[3] === "partidos";
+  const upcoming = asked === PREVIEW_SEASON && previewFor(liga, asked, info.temporadas.map((item) => item.season)) !== null; // la vista previa de 2027: su tabla es ella misma; los partidos siguen en la última con datos
   return [
-    { key: "tabla", label: "Tabla", href: `/${liga}/${season}`, active: !inMatches },
+    { key: "tabla", label: "Tabla", href: `/${liga}/${upcoming ? asked : season}`, active: !inMatches },
     { key: "partidos", label: "Partidos", href: `/${liga}/${season}/partidos`, active: inMatches },
     { key: "estado", label: "Estado de los datos", href: "/estado", active: false },
   ];

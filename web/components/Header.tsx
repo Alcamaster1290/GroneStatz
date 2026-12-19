@@ -2,13 +2,16 @@ import Link from "next/link";
 import HeaderNav from "@/components/HeaderNav";
 import LeagueSelector, { type LeagueTarget } from "@/components/competitions/LeagueSelector";
 import type { CompNavIndex, NavSeason } from "@/lib/nav";
+import { defaultSeason } from "@/lib/previewSeason";
 
 /** Encabezado: el logo lleva a la liga más reciente y el menú (cliente) marca la sección activa y conserva la temporada que se mira. Con competiciones, un selector de liga y, bajo Liga 2 y 3, el menú reducido. */
 export default function Header({ seasons, ligaHref, competitions }: { seasons: NavSeason[]; ligaHref: string; competitions: CompNavIndex | null }) {
   const targets: LeagueTarget[] = competitions
     ? [
         { liga: "liga-1", label: "Liga 1", href: ligaHref },
-        ...competitions.ligas.filter((item) => item.temporadas.length > 0).map((item): LeagueTarget => ({ liga: item.liga, label: item.nombre, href: `/${item.liga}/${item.temporadas[0].season}` })),
+        ...competitions.ligas
+          .filter((item) => item.temporadas.length > 0)
+          .map((item): LeagueTarget => ({ liga: item.liga, label: item.nombre, href: `/${item.liga}/${defaultSeason(item.liga, item.temporadas.map((entry) => entry.season)) ?? item.temporadas[0].season}` })), // 2027 (por empezar) mientras la API no lo liste
       ]
     : [];
   return (

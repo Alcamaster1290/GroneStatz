@@ -8,6 +8,7 @@ import { getJson } from "@/lib/api";
 import type { CompetitionsIndex } from "@/lib/competitionTypes";
 import { getOptional } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
+import { defaultLigaHref } from "@/lib/nav";
 import type { ReleaseInfo, SeasonInfo } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -21,8 +22,7 @@ export const metadata: Metadata = {
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const [release, { seasons }, competitions] = await Promise.all([getJson<ReleaseInfo>("/v1/release"), getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"), getOptional<CompetitionsIndex>("/v1/competiciones")]); // sin competiciones, Liga 1 sigue igual
-  const latest = seasons[0];
-  const ligaHref = `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}`; // la portada es esta misma tabla
+  const ligaHref = defaultLigaHref(seasons); // la portada es esta misma página: 2027 mientras la API no lo liste, después la última temporada
   return (
     <html lang="es" className={sans.variable}>
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">

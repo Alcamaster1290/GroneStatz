@@ -16,7 +16,7 @@ import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
 import { badgesByClub } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
-import { PREVIEW_SEASON, previewFor } from "@/lib/previewSeason";
+import { PREVIEW_SEASON, previewFor, seasonTabs } from "@/lib/previewSeason";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
 import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
@@ -36,9 +36,14 @@ export function generateMetadata({ params }: Props): Metadata {
 }
 
 /** Las temporadas de Liga 1 que la API ya lista; sin respuesta, ninguna (la vista previa de 2027 no depende de la API). */
-async function seasonsWithData(): Promise<number[]> {
+async function listedSeasons(): Promise<SeasonInfo[]> {
   const listed = await getOptional<{ seasons: SeasonInfo[] }>("/v1/seasons");
-  return listed?.seasons.map((item) => item.season) ?? [];
+  return listed?.seasons ?? [];
+}
+
+/** El torneo con el que abre una temporada: el que se mira si lo tiene; si no, el Clausura (o el primero). */
+function tournamentFor(item: SeasonInfo, wanted: string): string {
+  return item.tournaments.includes(wanted) ? wanted : item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0];
 }
 
 export default async function LigaPage({ params, searchParams }: Props) {
@@ -46,8 +51,15 @@ export default async function LigaPage({ params, searchParams }: Props) {
   const tournament = canonicalName(decodeURIComponent(params.tournament), TOURNAMENTS); // «acumulada» en minúsculas también es la acumulada
   if (!Number.isInteger(season) || tournament === null) notFound();
   // 2027 todavía no empieza: sin tabla ni partidos, pero con quién llega y quién sale y las reglas nuevas, hasta que la API lo liste
-  const preview = season === PREVIEW_SEASON ? previewFor("liga-1", season, await seasonsWithData()) : null;
-  if (preview) return <PreviewSeason preview={preview} />;
+  const listed = season === PREVIEW_SEASON ? await listedSeasons() : [];
+  const preview = season === PREVIEW_SEASON ? previewFor("liga-1", season, listed.map((item) => item.season)) : null;
+  if (preview) {
+    const tabs = seasonTabs("liga-1", listed.map((item) => item.season)).map((tab) => {
+      const item = listed.find((entry) => entry.season === tab.season);
+      return { label: String(tab.season), href: `/liga/${tab.season}/${tab.preview || !item ? "Acumulada" : tournamentFor(item, tournament)}`, active: tab.preview };
+    });
+    return <PreviewSeason preview={preview} tabs={tabs} />;
+  }
   const asked = Number(searchParams.fecha);
   const round = searchParams.fecha !== undefined && Number.isInteger(asked) && asked >= 0 ? asked : undefined; // una fecha mal escrita se ignora: se muestra la tabla vigente
   const view: LeagueView = {
@@ -73,7 +85,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
   const info = seasons.find((item) => item.season === season);
   const badges = badgesByClub(movements); // el movimiento más grave de cada club, junto a su nombre en la tabla
   const leader = standings.rows[0];
-  const defaultTournament = (item: SeasonInfo) => (item.tournaments.includes(tournament) ? tournament : item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0]);
+  const defaultTournament = (item: SeasonInfo) => tournamentFor(item, tournament);
   const rounds = tournament === "Acumulada" ? 0 : standings.rounds;
   const base = `/liga/${season}/${tournament}`;
   const keep = { ...view, fecha: undefined }; // al cambiar de temporada o de torneo se conservan la condición, los valores y el orden
@@ -120,10 +132,12 @@ export default async function LigaPage({ params, searchParams }: Props) {
             <Pills
               keepScroll
               label="Temporada"
-              items={[
-                ...(previewFor("liga-1", PREVIEW_SEASON, seasons.map((item) => item.season)) ? [{ label: String(PREVIEW_SEASON), href: `/liga/${PREVIEW_SEASON}/Acumulada`, active: false }] : []),
-                ...seasons.map((item) => ({ label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season })),
-              ]}
+              items={seasonTabs("liga-1", seasons.map((item) => item.season)).map((tab) => {
+                const item = seasons.find((entry) => entry.season === tab.season);
+                return tab.preview || !item
+                  ? { label: String(tab.season), href: `/liga/${tab.season}/Acumulada`, active: false }
+                  : { label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season };
+              })}
             />
           </div>
           {info ? (
