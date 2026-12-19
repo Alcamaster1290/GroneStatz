@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import ChampionStage from "@/components/ChampionStage";
 import MethodNote from "@/components/MethodNote";
 import LeagueTable, { leagueParams, type LeagueView } from "@/components/LeagueTable";
 import MovementLegend from "@/components/MovementLegend";
@@ -16,10 +17,11 @@ import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
 import { badgesByClub } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { podiumLiga1 } from "@/lib/podium";
 import { PREVIEW_SEASON, previewFor, seasonTabs } from "@/lib/previewSeason";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
-import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
+import type { FinalStageData, LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
 
 const TOURNAMENTS = ["Apertura", "Clausura", "Acumulada"];
 const CONDITIONS: [LeagueCondition, string][] = [["general", "General"], ["local", "Local"], ["visita", "Visitante"]];
@@ -72,7 +74,7 @@ export default async function LigaPage({ params, searchParams }: Props) {
   };
 
   const tableQuery = `tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}&condition=${view.cond}${view.altura === "todas" ? "" : `&altitude=${view.altura}`}&values=${view.valores}&sort=${view.orden}&order=${view.dir}`;
-  const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movements] = await Promise.all([
+  const [standings, table, perMatchTable, { seasons }, pointsRace, odds, movements, finalStage] = await Promise.all([
     getJson<Standings>(`/v1/seasons/${season}/standings?tournament=${tournament}${round !== undefined ? `&round=${round}` : ""}`),
     getJson<LeagueTableData>(`/v1/seasons/${season}/league-table?${tableQuery}`),
     // con totales, el verde y el rojo se deciden con el promedio por partido de la misma vista
@@ -81,9 +83,11 @@ export default async function LigaPage({ params, searchParams }: Props) {
     getJson<PointsRaceData>(`/v1/seasons/${season}/points-race?tournament=${tournament}`),
     getJsonSafe<TitleOddsData>(`/v1/seasons/${season}/title-odds`),
     getMovements("liga-1", season), // sin movimientos o con la API caída, la página sigue igual
+    getOptional<FinalStageData>(`/v1/seasons/${season}/final-stage?n=500`), // solo para el podio: con la temporada cerrada el resultado es un hecho, así que basta la simulación mínima
   ]);
   const info = seasons.find((item) => item.season === season);
   const badges = badgesByClub(movements); // el movimiento más grave de cada club, junto a su nombre en la tabla
+  const podium = round === undefined ? podiumLiga1(finalStage) : null; // el campeón de la temporada terminada; con la tabla de una fecha anterior elegida no se muestra
   const leader = standings.rows[0];
   const defaultTournament = (item: SeasonInfo) => tournamentFor(item, tournament);
   const rounds = tournament === "Acumulada" ? 0 : standings.rounds;
@@ -123,6 +127,8 @@ export default async function LigaPage({ params, searchParams }: Props) {
           ]}
         />
       </header>
+
+      {podium ? <ChampionStage podium={podium} /> : null}
 
       <MovementsBlock data={movements} season={season} />
 

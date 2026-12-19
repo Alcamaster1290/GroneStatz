@@ -24,6 +24,15 @@
   --pitch: #eef2ec;
   --pitch-line: #b6c0b0;
   --pitch-stripe: rgba(20, 80, 30, 0.045);
+  /* Podio y trofeo: el contorno y el rótulo (--medal-*) se leen sobre la tarjeta, el fondo y el lavado (≥ 4,5:1, comprobado en tokens.test.ts); los rellenos son decorativos. */
+  --medal-gold: #8f6400;
+  --medal-gold-fill: #f2c94c;
+  --medal-gold-hi: #fff4c7;
+  --medal-gold-deep: #b8860b;
+  --medal-silver: #5f6b7a;
+  --medal-silver-fill: #d5dbe3;
+  --medal-bronze: #9a5424;
+  --medal-bronze-fill: #e7b48c;
 }
 
 @media (prefers-color-scheme: dark) {
@@ -47,6 +56,14 @@
     --pitch: #131a14;
     --pitch-line: #3a4a3c;
     --pitch-stripe: rgba(255, 255, 255, 0.03);
+    --medal-gold: #e3b341;
+    --medal-gold-fill: #c9952a;
+    --medal-gold-hi: #fff1c2;
+    --medal-gold-deep: #7c5b17;
+    --medal-silver: #b9c3cf;
+    --medal-silver-fill: #7d8896;
+    --medal-bronze: #d99260;
+    --medal-bronze-fill: #a4643a;
   }
 }
 
@@ -168,5 +185,90 @@ input:focus-visible {
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
+  }
+}
+
+/* Podio del campeón: solo transform y opacity (sin saltos de maquetación) y nada se repite sin fin: lo último termina a los 8,9 s.
+   El estado sin animar es el final. `backwards` aplica el primer fotograma durante la espera; al terminar vale el estilo base. */
+.podium-step {
+  transform-origin: 50% 100%;
+  animation: podium-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.podium-pop {
+  animation: podium-pop 380ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.podium-crown {
+  transform-origin: 50% 50%;
+  animation: podium-drop 760ms cubic-bezier(0.22, 1, 0.36, 1) 700ms backwards, podium-pulse 2400ms ease-in-out 1700ms 2;
+}
+.podium-halo {
+  opacity: 0.35;
+  animation: podium-glow 2400ms ease-in-out 1700ms 3;
+}
+.podium-sheen {
+  opacity: 0;
+  animation: podium-sheen 900ms cubic-bezier(0.4, 0, 0.2, 1) 1250ms;
+}
+.podium-spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: podium-spark 900ms ease-out;
+}
+.podium-confetti {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: podium-fall 1700ms cubic-bezier(0.3, 0.5, 0.6, 1);
+}
+
+@keyframes podium-rise {
+  from { transform: scaleY(0.15); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+@keyframes podium-pop {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes podium-drop {
+  0% { transform: translateY(-36px) scale(0.92); opacity: 0; }
+  55% { transform: translateY(4px) scale(1.02); opacity: 1; }
+  78% { transform: translateY(-1.5px) scale(0.995); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes podium-pulse {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.035); }
+}
+@keyframes podium-glow {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.7; }
+}
+@keyframes podium-sheen {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 1; transform: translateX(260px); }
+}
+@keyframes podium-spark {
+  0% { opacity: 0; transform: scale(0) rotate(0deg); }
+  35% { opacity: 1; transform: scale(1) rotate(30deg); }
+  100% { opacity: 0; transform: scale(0.4) rotate(90deg); }
+}
+@keyframes podium-fall {
+  0% { opacity: 0; transform: translateY(-10px) rotate(0deg); }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--fall, 150px)) rotate(var(--spin, 240deg)); }
+}
+
+/* La regla global de arriba acorta la duración pero no la espera: aquí se apaga del todo y queda el estado final (escudo en su sitio, sin brillo, chispas ni confeti). */
+@media (prefers-reduced-motion: reduce) {
+  .podium-step,
+  .podium-pop,
+  .podium-crown,
+  .podium-halo,
+  .podium-sheen,
+  .podium-spark,
+  .podium-confetti {
+    animation: none !important;
   }
 }

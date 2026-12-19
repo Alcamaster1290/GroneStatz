@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
+import ChampionStage from "@/components/ChampionStage";
 import MethodNote from "@/components/MethodNote";
 import MovementsBlock from "@/components/MovementsBlock";
 import Pills, { type PillItem } from "@/components/Pills";
@@ -15,6 +16,7 @@ import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matches
 import { formatDate, number } from "@/lib/format";
 import { badgesByClubKey } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { podiumCompetition } from "@/lib/podium";
 import { PREVIEW_SEASON, previewFor, seasonTabs } from "@/lib/previewSeason";
 import { first, type RawSearch } from "@/lib/players";
 
@@ -57,6 +59,7 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
   const phase = view.phases.find((item) => item.phase === phaseKey);
   const label = LIGA_LABEL[liga];
   const badges = badgesByClubKey(movements); // el movimiento más grave de cada club, junto a su nombre en las tablas
+  const podium = podiumCompetition(view, movements); // solo con la final decidida; si no, nada
 
   return (
     <div>
@@ -78,6 +81,8 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
           ]}
         />
       </header>
+
+      {podium ? <ChampionStage podium={podium} /> : null}
 
       <MovementsBlock data={movements} season={season} />
 
