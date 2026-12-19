@@ -6,14 +6,17 @@ import MovementLegend from "@/components/MovementLegend";
 import MovementsBlock from "@/components/MovementsBlock";
 import Pills from "@/components/Pills";
 import PointsRace from "@/components/PointsRace";
+import PreviewSeason from "@/components/PreviewSeason";
 import QuickLinks from "@/components/QuickLinks";
 import TitleOdds from "@/components/TitleOdds";
 import { getJson, getJsonSafe } from "@/lib/api";
+import { getOptional } from "@/lib/competitions";
 import { canonicalName } from "@/lib/format";
 import { ALTITUDES, ALTITUDE_HINT, parseAltitude } from "@/lib/altitude";
 import { catalogHref } from "@/lib/matches";
 import { badgesByClub } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { PREVIEW_SEASON, previewFor } from "@/lib/previewSeason";
 import { href } from "@/lib/query";
 import { simHref } from "@/lib/simulator";
 import type { LeagueCondition, LeagueTableData, LeagueValues, PointsRaceData, SeasonInfo, Standings, TitleOddsData } from "@/lib/types";
@@ -32,10 +35,19 @@ export function generateMetadata({ params }: Props): Metadata {
   return { title: `Liga 1 ${params.season} · ${canonicalName(decodeURIComponent(params.tournament), TOURNAMENTS) ?? params.tournament}` };
 }
 
+/** Las temporadas de Liga 1 que la API ya lista; sin respuesta, ninguna (la vista previa de 2027 no depende de la API). */
+async function seasonsWithData(): Promise<number[]> {
+  const listed = await getOptional<{ seasons: SeasonInfo[] }>("/v1/seasons");
+  return listed?.seasons.map((item) => item.season) ?? [];
+}
+
 export default async function LigaPage({ params, searchParams }: Props) {
   const season = Number(params.season);
   const tournament = canonicalName(decodeURIComponent(params.tournament), TOURNAMENTS); // «acumulada» en minúsculas también es la acumulada
   if (!Number.isInteger(season) || tournament === null) notFound();
+  // 2027 todavía no empieza: sin tabla ni partidos, pero con quién llega y quién sale y las reglas nuevas, hasta que la API lo liste
+  const preview = season === PREVIEW_SEASON ? previewFor("liga-1", season, await seasonsWithData()) : null;
+  if (preview) return <PreviewSeason preview={preview} />;
   const asked = Number(searchParams.fecha);
   const round = searchParams.fecha !== undefined && Number.isInteger(asked) && asked >= 0 ? asked : undefined; // una fecha mal escrita se ignora: se muestra la tabla vigente
   const view: LeagueView = {
@@ -108,7 +120,10 @@ export default async function LigaPage({ params, searchParams }: Props) {
             <Pills
               keepScroll
               label="Temporada"
-              items={seasons.map((item) => ({ label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season }))}
+              items={[
+                ...(previewFor("liga-1", PREVIEW_SEASON, seasons.map((item) => item.season)) ? [{ label: String(PREVIEW_SEASON), href: `/liga/${PREVIEW_SEASON}/Acumulada`, active: false }] : []),
+                ...seasons.map((item) => ({ label: String(item.season), href: href(`/liga/${item.season}/${defaultTournament(item)}`, leagueParams(keep)), active: item.season === season })),
+              ]}
             />
           </div>
           {info ? (

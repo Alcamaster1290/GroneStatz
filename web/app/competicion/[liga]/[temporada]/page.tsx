@@ -4,6 +4,7 @@ import Breadcrumb from "@/components/Breadcrumb";
 import MethodNote from "@/components/MethodNote";
 import MovementsBlock from "@/components/MovementsBlock";
 import Pills from "@/components/Pills";
+import PreviewSeason from "@/components/PreviewSeason";
 import QuickLinks from "@/components/QuickLinks";
 import StatCard from "@/components/StatCard";
 import GroupTable from "@/components/competitions/GroupTable";
@@ -14,6 +15,7 @@ import { competitionHref, defaultPhase, getOptional, isLiga, LIGA_LABEL, matches
 import { formatDate, number } from "@/lib/format";
 import { badgesByClubKey } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { PREVIEW_SEASON, previewFor } from "@/lib/previewSeason";
 import { first, type RawSearch } from "@/lib/players";
 
 type Props = { params: { liga: string; temporada: string }; searchParams: RawSearch };
@@ -22,10 +24,19 @@ export function generateMetadata({ params }: Props): Metadata {
   return { title: `${isLiga(params.liga) ? LIGA_LABEL[params.liga] : "Liga"} ${params.temporada}` };
 }
 
+/** Las temporadas de una liga que la API ya lista; sin respuesta, ninguna (la vista previa de 2027 no depende de la API). */
+async function seasonsWithData(liga: string): Promise<number[]> {
+  const index = await getOptional<CompetitionsIndex>("/v1/competiciones");
+  return index?.ligas.find((item) => item.liga === liga)?.temporadas.map((item) => item.season) ?? [];
+}
+
 export default async function CompetitionSeasonPage({ params, searchParams }: Props) {
   const season = Number(params.temporada);
   if (!isLiga(params.liga) || !Number.isInteger(season)) notFound();
   const liga = params.liga;
+  // la temporada que todavía no empieza no tiene datos en la API: se muestra lo que ya se sabe, hasta que la API la liste
+  const preview = season === PREVIEW_SEASON ? previewFor(liga, season, await seasonsWithData(liga)) : null;
+  if (preview) return <PreviewSeason preview={preview} />;
   const [view, index, latest, movements] = await Promise.all([
     getJson<CompSeasonView>(`/v1/competiciones/${liga}/${season}`),
     getJson<CompetitionsIndex>("/v1/competiciones"),
@@ -65,7 +76,13 @@ export default async function CompetitionSeasonPage({ params, searchParams }: Pr
       <MovementsBlock data={movements} season={season} />
 
       <div className="mb-5 space-y-4">
-        <Pills label="Temporada" items={seasons.map((item) => ({ label: String(item.season), href: competitionHref(liga, item.season), active: item.season === season }))} />
+        <Pills
+          label="Temporada"
+          items={[
+            ...(previewFor(liga, PREVIEW_SEASON, seasons.map((item) => item.season)) ? [{ label: String(PREVIEW_SEASON), href: competitionHref(liga, PREVIEW_SEASON), active: false }] : []),
+            ...seasons.map((item) => ({ label: String(item.season), href: competitionHref(liga, item.season), active: item.season === season })),
+          ]}
+        />
         {view.phases.length > 1 ? (
           <Pills variant="tabs" label="Fase" items={view.phases.map((item) => ({ label: item.name, href: competitionHref(liga, season, item.phase === defaultPhase(view.phases) ? undefined : item.phase), active: item.phase === phaseKey }))} />
         ) : null}

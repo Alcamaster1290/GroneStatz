@@ -6,8 +6,8 @@ import { clubHref, GROUP_LABELS, isLongGroup, presentGroups, type GroupKey, type
 
 /** Quién subió, bajó, llegó, fue repuesto o salió con el torneo en marcha; sin datos o sin movimientos no ocupa lugar.
  * Los grupos fluyen en columnas (2 desde `md`, 3 desde `xl`) sin partirse, así que un grupo corto no deja un hueco junto a uno largo. Cada club es una fila de dos líneas: escudo, nombre y motivo a
- * la izquierda; insignia y fecha a la derecha. */
-export default function MovementsBlock({ data, season }: { data: MovementsData | null; season: number }) {
+ * la izquierda; insignia y fecha a la derecha. `linkClubs` en false quita los enlaces a la ficha del club: la vista previa de una temporada que no empieza no tiene ficha a la que llevar. */
+export default function MovementsBlock({ data, season, linkClubs = true }: { data: MovementsData | null; season: number; linkClubs?: boolean }) {
   const groups = presentGroups(data); // un grupo que falta en la respuesta no tumba el bloque
   if (data === null || data.count === 0 || groups.length === 0) return null;
   return (
@@ -23,12 +23,12 @@ export default function MovementsBlock({ data, season }: { data: MovementsData |
                 <summary className="cursor-pointer list-none [&::-webkit-details-marker]:hidden">
                   <GroupHeading name={key} count={rows.length} expandable />
                 </summary>
-                <RowList rows={rows} liga={data.liga} season={season} />
+                <RowList rows={rows} liga={data.liga} season={season} linkClubs={linkClubs} />
               </details>
             ) : (
               <>
                 <GroupHeading name={key} count={rows.length} />
-                <RowList rows={rows} liga={data.liga} season={season} />
+                <RowList rows={rows} liga={data.liga} season={season} linkClubs={linkClubs} />
               </>
             )}
           </div>
@@ -50,18 +50,18 @@ function GroupHeading({ name, count, expandable = false }: { name: GroupKey; cou
   );
 }
 
-function RowList({ rows, liga, season }: { rows: MovementItem[]; liga: string; season: number }) {
+function RowList({ rows, liga, season, linkClubs }: { rows: MovementItem[]; liga: string; season: number; linkClubs: boolean }) {
   return (
     <ul className="divide-y divide-line">
       {rows.map((entry) => (
-        <MovementRow key={`${entry.club_id}-${entry.tipo}-${entry.fecha ?? ""}`} entry={entry} liga={liga} season={season} />
+        <MovementRow key={`${entry.club_id}-${entry.tipo}-${entry.fecha ?? ""}`} entry={entry} liga={liga} season={season} linkClubs={linkClubs} />
       ))}
     </ul>
   );
 }
 
-function MovementRow({ entry, liga, season }: { entry: MovementItem; liga: string; season: number }) {
-  const href = clubHref(entry, liga, season);
+function MovementRow({ entry, liga, season, linkClubs }: { entry: MovementItem; liga: string; season: number; linkClubs: boolean }) {
+  const href = linkClubs ? clubHref(entry, liga, season) : null;
   const name = entry.name ?? entry.club_id;
   return (
     <li className="grid grid-cols-[1.5rem_minmax(0,1fr)_auto] items-center gap-x-2.5 py-1.5">

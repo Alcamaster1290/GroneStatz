@@ -117,6 +117,10 @@ def main() -> int:
         (f"/altura?season={season}&torneo=Apertura", ["Partidos en altura", "Clubes de altura en el llano"]),
         ("/altura?season=inventada&torneo=Verano", ["Partidos en altura", "Clubes de altura en el llano"]),  # parámetros inválidos caen al valor por defecto
         (f"/liga/{season}/Clausura", ["Todos los partidos", "Jugadores de", "Comparar a los dos primeros"]),
+        # la temporada que todavía no empieza: sin tabla ni partidos, con las reglas nuevas frente a las anteriores y cada dato con su estado
+        ("/liga/2027/Acumulada", ["Por empezar", "frente a las de", "Hasta 6", "2.200 minutos", "Confirmado por la FPF", "lo dice un documento oficial", "Todavía sin publicar"]),
+        ("/liga-2/2027", ["Por empezar", "frente a las de", "Hasta 3", "4 sub-23", "Alianza Lima B", "FC San Marcos", "lo dice un documento oficial", "Equipos filiales"]),
+        ("/liga-3/2027", ["Por empezar", "frente a las de", "5 sub-20", "Aún sin publicar", "lo dice un documento oficial", "Todavía sin publicar"]),
         (f"/partidos/{first_match['match_id']}", ["Partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
         ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla
         (f"/comparador/clubes?season={season}&a={leader['team_id']}&b={second['team_id']}", ["Comparador · Clubes", leader["name"], second["name"], "Posesión", "Liga:", "Precisión de pases", "Portería"]),
