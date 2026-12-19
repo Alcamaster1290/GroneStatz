@@ -776,7 +776,7 @@ try:
 
     def movements():
         body = expect(client.get("/v1/movimientos", params={"liga": "liga-1", "season": ctx["season"]})).json()
-        expected = {"ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos"}
+        expected = {"ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos", "suspendidos"}
         assert set(body["groups"]) == expected, "grupos de movimientos inesperados: " + ", ".join(sorted(body["groups"]))
         return str(body["count"]) + " movimientos en liga-1 " + str(ctx["season"])
 

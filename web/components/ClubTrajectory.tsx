@@ -1,7 +1,7 @@
 import MovementBadge from "@/components/MovementBadge";
-import { seasonDetails, trajectoryRows, TYPE_LABELS, type ClubTrajectory as Trajectory, type TrajectoryMove } from "@/lib/movements";
+import { seasonDetails, trajectoryRows, typeLabel, type ClubTrajectory as Trajectory, type TrajectoryMove } from "@/lib/movements";
 
-const LIGA_NAMES: Record<string, string> = { "liga-1": "Liga 1", "liga-2": "Liga 2", "liga-3": "Liga 3", fuera: "fuera de las ligas" };
+const LIGA_NAMES: Record<string, string> = { "liga-1": "Liga 1", "liga-2": "Liga 2", "liga-3": "Liga 3", "copa-peru": "Copa Perú", fuera: "fuera de las ligas" };
 const ligaName = (liga: string) => LIGA_NAMES[liga] ?? liga;
 const ABSENCE = { no_jugo: "no jugó", sin_partidos: "sin partidos en los datos" } as const;
 
@@ -31,7 +31,7 @@ export default function ClubTrajectory({ data }: { data: Trajectory | null }) {
             </li>
           ) : (
             <li key={`${row.kind}-${row.liga}-${row.season}-${index}`}>
-              <span className="num font-medium">{row.season}</span> · {ligaName(row.liga)} · <MovementBadge tipo={row.move.tipo} /> {TYPE_LABELS[row.move.tipo]}: {moveText(row.move)}, <span className="text-muted">{ABSENCE[row.absence]}</span>
+              <span className="num font-medium">{row.season}</span> · {ligaName(row.liga)} · <MovementBadge tipo={row.move.tipo} /> {typeLabel(row.move.tipo)}: {moveText(row.move)}, <span className="text-muted">{ABSENCE[row.absence]}</span>
             </li>
           ),
         )}

@@ -711,3 +711,159 @@ def test_an_exit_during_the_tournament_still_needs_the_club_to_have_played_that_
     row = _movements(_movement(club_id="4", liga="liga-2", temporada=2025, tipo="retiro", momento="a_mitad_de_torneo", fecha="2025-06-01", desde_liga="liga-2", hacia_liga="fuera", partidos_afectados="10"))
 
     assert any("no estaba en liga-2 2025" in error for error in validate_movements(seasons, row, {"10"}).errors)
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Ronda 3: «suspendido» (plaza en disputa), registro de clubes sin plantilla y la Copa Perú como origen
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+from gronestats.analysis.club_movements import MOVEMENT_GROUPS, MOVEMENT_TYPES, ORIGINS, load_registry, public_registry
+
+
+def _suspended(**changes) -> dict:
+    """Sport Boys (aquí el club 1): jugó Liga 1 2026 y su plaza de Liga 1 2027 queda en suspenso mientras apela."""
+    return _movement(club_id="1", liga="liga-1", temporada=2027, tipo="suspendido", momento="antes_del_torneo", desde_liga="liga-1", hacia_liga="liga-1",
+                     motivo="Le negaron la licencia; apeló y su plaza queda en suspenso") | changes
+
+
+def test_suspendido_is_a_movement_type_with_its_own_group() -> None:
+    assert "suspendido" in MOVEMENT_TYPES and "suspendidos" in MOVEMENT_GROUPS
+    assert MOVEMENT_GROUPS[:6] == ("ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos")  # los seis de antes, en su orden
+
+
+@pytest.mark.parametrize(
+    "liga, season, expected",
+    [("liga-1", 2027, "suspendidos"), ("liga-1", 2026, None), ("liga-1", 2028, None), ("liga-2", 2027, None)],
+)
+def test_a_suspended_club_only_shows_up_in_the_league_and_season_of_the_disputed_place(liga, season, expected) -> None:
+    assert movement_group("suspendido", "liga-1", 2027, "liga-1", liga, season, "antes_del_torneo") == expected
+
+
+def test_a_suspended_club_from_another_league_is_still_only_in_the_disputed_league() -> None:
+    # Binacional: viene de Liga 2 y reclama una plaza de Liga 1 2027; en la página de Liga 2 no aparece como suspendido
+    assert movement_group("suspendido", "liga-1", 2027, "liga-1", "liga-2", 2027, "antes_del_torneo", "liga-2") is None
+    assert movement_group("suspendido", "liga-1", 2027, "liga-1", "liga-1", 2027, "antes_del_torneo", "liga-2") == "suspendidos"
+
+
+def test_a_suspension_explains_no_exit() -> None:
+    seasons = _world({("liga-1", 2026): "1 2", ("liga-1", 2027): "2"})  # el club 1 no figura en 2027: su salida sigue sin explicar
+
+    findings = validate_movements(seasons, _movements(_suspended()))
+
+    assert findings.errors == []
+    assert _scopes(findings) == ["liga-1:1"]
+
+
+def test_a_suspension_explains_no_entry_either() -> None:
+    seasons = _world({("liga-1", 2026): "2", ("liga-1", 2027): "1 2", ("liga-2", 2026): "1 9", ("liga-2", 2027): "9"})  # Binacional (1) termina jugando Liga 1 2027: hace falta otro movimiento que lo diga
+
+    findings = validate_movements(seasons, _movements(_suspended(desde_liga="liga-2")))
+
+    assert findings.errors == []
+    assert _scopes(findings) == ["liga-1:1", "liga-2:1"]
+
+
+def test_a_suspension_raises_no_direction_errors_from_the_same_or_another_league() -> None:
+    seasons = _world({("liga-1", 2026): "1 2", ("liga-2", 2026): "3"})
+
+    assert validate_movements(seasons, _movements(_suspended(), _suspended(club_id="3", desde_liga="liga-2"))).errors == []
+
+
+def test_a_suspension_is_filed_under_the_disputed_league_before_the_tournament() -> None:
+    seasons = _world({("liga-1", 2026): "1 2"})
+
+    assert any("suspendido" in error and "hacia_liga" in error for error in validate_movements(seasons, _movements(_suspended(liga="liga-2", hacia_liga="liga-1"))).errors)
+    assert any("suspendido" in error and "antes_del_torneo" in error for error in validate_movements(seasons, _movements(_suspended(momento="fin_de_temporada"))).errors)
+
+
+# --- registro de clubes sin plantilla ---------------------------------------------------------------------------------------------------------
+
+def _ada(**changes) -> dict:
+    """ADA Cajabamba: campeón de la Copa Perú 2026, sube a la Liga 2 2027 y aún no tiene ningún partido en los datos."""
+    return _movement(club_id="ada-cajabamba", liga="liga-2", temporada=2027, tipo="ingreso", momento="antes_del_torneo", desde_liga="copa-peru", hacia_liga="liga-2",
+                     motivo="Campeón de la Copa Perú 2026; sube a la Liga 2 2027") | changes
+
+
+def test_a_club_of_the_registry_without_any_season_passes_and_one_missing_from_it_is_still_an_error() -> None:
+    rows = _movements(_ada())
+
+    assert any("ada-cajabamba" in error and "no existe en club_seasons" in error for error in validate_movements(_seasons(), rows).errors)
+    assert validate_movements(_seasons(), rows, registry={"ada-cajabamba"}).errors == []
+    other = _movements(_ada(club_id="otro-club"))
+    assert any("otro-club" in error and "ni en clubes_registro" in error for error in validate_movements(_seasons(), other, registry={"ada-cajabamba"}).errors)
+
+
+def _registry_csv(path, text: str) -> None:
+    path.write_bytes(("﻿" + text).replace("\n", "\r\n").encode("utf-8"))
+
+
+def test_the_registry_loads_as_text_with_a_bom_and_crlf_and_publishes_only_id_name_and_crest(tmp_path) -> None:
+    path = tmp_path / "clubes_registro.csv"
+    _registry_csv(path, "club_id,nombre,crest_id,fuente,consultado\nada-cajabamba,ADA Cajabamba,,https://ejemplo.org,2026-12-19\notro,Otro FC,1234,https://ejemplo.org,2026-12-19\n")
+
+    frame = load_registry(path)
+
+    assert list(frame["club_id"]) == ["ada-cajabamba", "otro"] and list(frame["crest_id"]) == ["", "1234"]
+    published = public_registry(frame)
+    assert list(published.columns) == ["club_id", "nombre", "crest_id"]
+    assert published["crest_id"].iloc[0] is None and published["crest_id"].iloc[1] == "1234"  # sin escudo: nulo, la web pinta el monograma
+
+
+@pytest.mark.parametrize(
+    "line, message",
+    [
+        ("ada-cajabamba,,,https://ejemplo.org,2026-12-19", "falta nombre"),
+        (",ADA Cajabamba,,https://ejemplo.org,2026-12-19", "falta club_id"),
+        ("ada-cajabamba,ADA Cajabamba,abc,https://ejemplo.org,2026-12-19", "crest_id"),
+        ("ada-cajabamba,ADA Cajabamba,,sin enlace,2026-12-19", "fuente"),
+        ("ada-cajabamba,ADA Cajabamba,,https://ejemplo.org,19/12/2026", "consultado"),
+    ],
+)
+def test_a_bad_registry_row_stops_the_load_and_names_the_problem(tmp_path, line, message) -> None:
+    path = tmp_path / "clubes_registro.csv"
+    _registry_csv(path, f"club_id,nombre,crest_id,fuente,consultado\n{line}\n")
+
+    with pytest.raises(ValueError, match=message):
+        load_registry(path)
+
+
+def test_a_repeated_registry_id_stops_the_load(tmp_path) -> None:
+    path = tmp_path / "clubes_registro.csv"
+    _registry_csv(path, "club_id,nombre,crest_id,fuente,consultado\nx,X,,https://e.org,2026-12-19\nx,X bis,,https://e.org,2026-12-19\n")
+
+    with pytest.raises(ValueError, match="repetido"):
+        load_registry(path)
+
+
+# --- la Copa Perú como origen -----------------------------------------------------------------------------------------------------------------
+
+def test_copa_peru_is_a_valid_origin_but_not_a_destination() -> None:
+    assert "copa-peru" in ORIGINS
+    errors = validate_movements(_seasons(), _movements(_movement(hacia_liga="copa-peru"))).errors
+    assert any("hacia_liga «copa-peru» no es válido" in error for error in errors)
+
+
+@pytest.mark.parametrize("liga, season, expected", [("liga-2", 2027, "llegaron_por_ascenso"), ("liga-2", 2026, None), ("liga-1", 2027, None)])
+def test_an_arrival_from_copa_peru_falls_under_arrived_by_promotion(liga, season, expected) -> None:
+    assert movement_group("ingreso", "liga-2", 2027, "liga-2", liga, season, "antes_del_torneo", "copa-peru") == expected
+
+
+def test_an_arrival_from_outside_is_still_replaced_or_admitted() -> None:
+    assert movement_group("ingreso", "liga-2", 2027, "liga-2", "liga-2", 2027, "antes_del_torneo", "fuera") == "repuestos"
+    assert movement_group("ingreso", "liga-2", 2027, "liga-2", "liga-2", 2027, "antes_del_torneo") == "repuestos"  # sin origen: como antes
+
+
+def test_an_arrival_from_copa_peru_explains_the_entry_and_has_no_errors() -> None:
+    seasons = _world({("liga-2", 2026): "4 5", ("liga-2", 2027): "4 5 6"})
+    row = _movements(_ada(club_id="6"))
+
+    assert _scopes(validate_movements(seasons, _movements())) == ["liga-2:6"]
+    findings = validate_movements(seasons, row)
+    assert findings.errors == [] and findings.gaps == []
+
+
+def test_an_ascenso_from_copa_peru_is_rejected_with_a_message_that_says_how_to_file_it() -> None:
+    # (club_id, liga, season, tipo) es la llave: FC Cajamarca 2025 entró desde la Copa Perú y ascendió de Liga 2 el mismo año; como «ascenso» las dos filas chocarían
+    errors = validate_movements(_seasons(), _movements(_ada(tipo="ascenso")), registry={"ada-cajabamba"}).errors
+
+    assert any("desde la Copa Perú" in error and "ingreso" in error for error in errors)

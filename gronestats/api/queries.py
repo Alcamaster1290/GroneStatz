@@ -2189,25 +2189,28 @@ def movements(release: Release, liga: str, season: int) -> dict[str, Any]:
     """Los movimientos que tocan una liga y temporada, en los grupos de ``MOVEMENT_GROUPS`` (salen al terminar esa temporada, llegan para ella o se van con el torneo en marcha).
     ``fecha`` y ``partidos_afectados`` van como ``null`` cuando el CSV los dejó vacíos. Dentro de cada grupo: por fecha (sin fecha al final), luego por nombre y luego por id y tipo.
     ``name`` y ``club_key`` son los de la fila de ``club_seasons`` de la liga y la temporada DE LA PÁGINA (un club renombrado se llama y se enlaza como se llamaba entonces). Si el club no tiene
-    esa fila, ``name`` es el más reciente que se le conozca (o su ``club_id``) y ``club_key`` es ``null``: la web no enlaza a una ficha que no existe."""
+    esa fila, ``name`` es el más reciente que se le conozca, el de ``club_registry`` (un club sin ningún partido en los datos) o su ``club_id``, y ``club_key`` es ``null``: la web no enlaza
+    a una ficha que no existe. El escudo de un club sin ``team_id`` es el del ``crest_id`` del registro, si lo tiene."""
     if liga not in LIGAS:
         raise Invalid(f"liga desconocida: {liga}; disponibles: {', '.join(LIGAS)}")
-    shown = "COALESCE(NULLIF(cs.name, ''), n.name, CAST(mv.club_id AS VARCHAR))"
+    shown = "COALESCE(NULLIF(cs.name, ''), n.name, NULLIF(CAST(reg.nombre AS VARCHAR), ''), CAST(mv.club_id AS VARCHAR))"
     frame = release.q(
         "SELECT mv.club_id, mv.liga, mv.season, mv.tipo, mv.momento, NULLIF(mv.fecha, '') AS fecha, mv.desde_liga, mv.hacia_liga, mv.motivo, NULLIF(mv.partidos_afectados, '') AS partidos_afectados, mv.confianza, "
-        f"{shown} AS name, cs.club_key AS club_key, n.club_key AS latest_key, CAST(n.team_id AS BIGINT) AS team_id FROM club_movements mv "
+        f"{shown} AS name, cs.club_key AS club_key, n.club_key AS latest_key, CAST(n.team_id AS BIGINT) AS team_id, TRY_CAST(NULLIF(CAST(reg.crest_id AS VARCHAR), '') AS BIGINT) AS registry_crest FROM club_movements mv "
         "LEFT JOIN club_seasons cs ON cs.club_id = mv.club_id AND cs.liga = ? AND cs.season = ? "
         f"LEFT JOIN ({CLUB_LATEST_SQL}) n ON n.club_id = mv.club_id "
+        "LEFT JOIN club_registry reg ON CAST(reg.club_id AS VARCHAR) = CAST(mv.club_id AS VARCHAR) "
         "WHERE (mv.liga = ? AND mv.season = ?) OR (mv.hacia_liga = ? AND mv.season IN (?, ?)) "
         f"ORDER BY NULLIF(mv.fecha, '') NULLS LAST, {shown}, mv.club_id, mv.tipo",
         [liga, season, liga, season, liga, season - 1, season],
     )
     groups: dict[str, list[dict[str, Any]]] = {key: [] for key in MOVEMENT_GROUPS}
-    for row in records(_whole_numbers(frame, "team_id")):
-        key = movement_group(row["tipo"], row["liga"], row["season"], row["hacia_liga"], liga, season, row["momento"])
+    for row in records(_whole_numbers(frame, "team_id", "registry_crest")):
+        key = movement_group(row["tipo"], row["liga"], row["season"], row["hacia_liga"], liga, season, row["momento"], row["desde_liga"])
+        registry_crest = row.pop("registry_crest")  # solo ayuda a resolver el escudo: no es parte de la respuesta
         if key is not None:
             # el escudo y el color del club, para que la web no adivine rutas ni extensiones: el escudo vale para cualquier liga; el color solo existe en los equipos de Liga 1
-            row["crest"] = release.crest(row["team_id"])
+            row["crest"] = release.crest(row["team_id"] if row["team_id"] is not None else registry_crest)
             row["color"] = (release.team(row["team_id"]) or {}).get("color")
             groups[key].append(row)
     return {"release_id": release.release_id, "liga": liga, "season": season, "count": sum(len(items) for items in groups.values()), "groups": groups}
@@ -2215,19 +2218,26 @@ def movements(release: Release, liga: str, season: int) -> dict[str, Any]:
 
 def club_trajectory(release: Release, club_id: str) -> dict[str, Any]:
     """Los años de un club en cada liga y los movimientos entre ellos. ``name`` es el nombre más reciente que se le conozca (cada año conserva el suyo, también si es ``null``) o, si no tiene ninguno, el ``club_id``.
-    Acepta el ``club_id`` o, si ningún club tiene ese id, un ``club_key`` (la ficha de Liga 2 y 3 conoce la clave, no el id que unifica ``club_identidad.csv``): se usa el menor ``club_id`` con esa clave."""
+    Acepta el ``club_id`` o, si ningún club tiene ese id, un ``club_key`` (la ficha de Liga 2 y 3 conoce la clave, no el id que unifica ``club_identidad.csv``): se usa el menor ``club_id`` con esa clave.
+    Un club de ``club_registry`` sin ninguna fila en ``club_seasons`` (aún sin partidos en los datos) tiene trayectoria sin temporadas, con su nombre del registro y sus movimientos."""
     query = "SELECT liga, season, club_id, club_key, CAST(team_id AS BIGINT) AS team_id, name, n_matches, first_date, last_date FROM club_seasons WHERE club_id = ? ORDER BY season, liga"
     seasons = release.q(query, [club_id])
+    registered: str | None = None
     if seasons.empty:
         by_key = release.q("SELECT min(club_id) AS club_id FROM club_seasons WHERE CAST(club_key AS VARCHAR) = ?", [club_id])
-        if by_key.empty or pd.isna(by_key.iloc[0]["club_id"]):
-            raise NotFound(f"no existe el club {club_id}")
-        club_id = str(by_key.iloc[0]["club_id"])
-        seasons = release.q(query, [club_id])
+        if not by_key.empty and pd.notna(by_key.iloc[0]["club_id"]):
+            club_id = str(by_key.iloc[0]["club_id"])
+            seasons = release.q(query, [club_id])
+        else:
+            registry = release.q("SELECT NULLIF(CAST(nombre AS VARCHAR), '') AS nombre FROM club_registry WHERE CAST(club_id AS VARCHAR) = ?", [club_id])
+            if registry.empty:
+                raise NotFound(f"no existe el club {club_id}")
+            registered = registry.iloc[0]["nombre"] if pd.notna(registry.iloc[0]["nombre"]) else club_id
     moves = release.q(
         "SELECT liga, season, tipo, momento, NULLIF(fecha, '') AS fecha, desde_liga, hacia_liga, motivo, NULLIF(partidos_afectados, '') AS partidos_afectados FROM club_movements WHERE club_id = ? "
         "ORDER BY season, CASE momento WHEN 'antes_del_torneo' THEN 0 WHEN 'a_mitad_de_torneo' THEN 1 ELSE 2 END, NULLIF(fecha, '') NULLS LAST, tipo", [club_id],
     )
     named = seasons[seasons["name"].notna() & (seasons["name"] != "")]
     latest = named[named["season"] == named["season"].max()].sort_values(["liga", "name"]) if len(named) else named  # misma regla que ``CLUB_LATEST_SQL``
-    return {"release_id": release.release_id, "club_id": club_id, "name": str(latest.iloc[0]["name"]) if len(latest) else club_id, "seasons": records(_whole_numbers(seasons, "team_id")), "movements": records(moves)}
+    name = str(latest.iloc[0]["name"]) if len(latest) else registered or club_id
+    return {"release_id": release.release_id, "club_id": club_id, "name": name, "seasons": records(_whole_numbers(seasons, "team_id")), "movements": records(moves)}

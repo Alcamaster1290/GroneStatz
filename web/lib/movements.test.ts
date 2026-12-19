@@ -9,7 +9,7 @@ const item = (changes: Partial<MovementItem>): MovementItem => ({
 });
 const data = (items: MovementItem[]): MovementsData => ({
   liga: "liga-1", season: 2025, count: items.length,
-  groups: { ascendieron: [], descendieron: items, llegaron_por_ascenso: [], llegaron_por_descenso: [], salieron_en_torneo: [], repuestos: [] },
+  groups: { ascendieron: [], descendieron: items, llegaron_por_ascenso: [], llegaron_por_descenso: [], salieron_en_torneo: [], repuestos: [], suspendidos: [] },
 });
 
 describe("movements", () => {
@@ -32,7 +32,7 @@ describe("movements", () => {
     expect(tones(["ascenso"])).toEqual(["up"]);
     expect(tones(["descenso", "descenso_administrativo", "retiro", "expulsion", "descalificacion", "licencia_revocada"])).toEqual(Array(6).fill("down"));
     expect(tones(["reposicion", "ingreso"])).toEqual(["neutral", "neutral"]);
-    expect(LEGEND.map((entry) => toneForSymbol(entry.symbol))).toEqual(["up", "down", "down", "neutral"]);   // la leyenda se pinta igual que las insignias
+    expect(LEGEND.map((entry) => toneForSymbol(entry.symbol))).toEqual(["up", "down", "down", "neutral", "neutral"]);   // la leyenda se pinta igual que las insignias
   });
 
   it("si un club tiene varios movimientos, la insignia es el más grave", () => {
@@ -146,6 +146,7 @@ describe("movements", () => {
       llegaron_por_descenso: "Llegaron por descenso",
       salieron_en_torneo: "Salieron antes o durante el torneo",
       repuestos: "Repuestos o admitidos",
+      suspendidos: "Suspendidos, a la espera de apelación",
     });
     expect(GROUP_KEYS.every((key) => GROUP_LABELS[key].length > 0)).toBe(true);
   });
@@ -202,7 +203,7 @@ describe("movements", () => {
     // los datos reales de /v1/movimientos: la página de una liga trae también lo que le pasó al club en la edición anterior
     const club = (changes: Partial<MovementItem>) => item({ club_id: "275839", club_key: "deportivo-binacional", team_id: 275839, name: "Deportivo Binacional", ...changes });
     const edition = (liga: string, season: number, groups: Partial<MovementsData["groups"]>): MovementsData => ({
-      liga, season, count: 0, groups: { ascendieron: [], descendieron: [], llegaron_por_ascenso: [], llegaron_por_descenso: [], salieron_en_torneo: [], repuestos: [], ...groups },
+      liga, season, count: 0, groups: { ascendieron: [], descendieron: [], llegaron_por_ascenso: [], llegaron_por_descenso: [], salieron_en_torneo: [], repuestos: [], suspendidos: [], ...groups } as MovementsData["groups"],
     });
 
     it("Binacional en Liga 2 2026: su expulsión de Liga 1 2025 no cuenta; queda con el descenso de esa temporada", () => {
@@ -262,7 +263,7 @@ describe("movements", () => {
   it("la leyenda explica cada símbolo de las insignias, con texto visible", () => {
     const symbols = new Set((Object.keys(TYPE_LABELS) as (keyof typeof TYPE_LABELS)[]).map((tipo) => badgeFor(tipo).symbol));
     expect(new Set(LEGEND.map((entry) => entry.symbol))).toEqual(symbols);
-    expect(LEGEND.map((entry) => `${entry.symbol} ${entry.text}`).join(" · ")).toBe("▲ ascendió · ▼ descendió · ✖ salió del torneo · ↺ repuesto o admitido");
+    expect(LEGEND.map((entry) => `${entry.symbol} ${entry.text}`).join(" · ")).toBe("▲ ascendió · ▼ descendió · ✖ salió del torneo · ↺ repuesto o admitido · ⏸ suspendido, a la espera de apelación");
   });
 
   it("los partidos de la trayectoria son los del calendario: cuentan anulados y de oficio", () => {
@@ -342,5 +343,38 @@ describe("movements", () => {
 
   it("la clave del club se codifica en el enlace como en el resto de la web", () => {
     expect(clubHref(item({ club_key: "ñandú fc", team_id: null }), "liga-3", 2026)).toBe("/liga-3/2026/clubes/%C3%B1and%C3%BA%20fc");
+  });
+});
+
+describe("suspendidos y tipos que la web aún no conoce", () => {
+  it("«suspendido» tiene etiqueta, insignia ⏸ de tono neutro, grupo propio al final y entrada en la leyenda", () => {
+    expect(TYPE_LABELS.suspendido).toBe("Suspendido");
+    expect(badgeFor("suspendido")).toEqual({ symbol: "⏸", label: "Suspendido, a la espera de apelación" });
+    expect(toneForSymbol(badgeFor("suspendido").symbol)).toBe("neutral");
+    expect(GROUP_KEYS[GROUP_KEYS.length - 1]).toBe("suspendidos");
+    expect(LEGEND.some((entry) => entry.symbol === "⏸")).toBe(true);
+  });
+
+  it("un tipo nuevo que la API sirve antes que la web no tumba la insignia: símbolo neutro y el tipo tal cual", () => {
+    const unknown = "tipo_futuro" as MovementType;
+    expect(() => badgeFor(unknown)).not.toThrow();
+    expect(badgeFor(unknown)).toEqual({ symbol: "•", label: "tipo_futuro" });
+    expect(toneForSymbol(badgeFor(unknown).symbol)).toBe("neutral");
+  });
+
+  it("la nota de un partido con un tipo desconocido no escribe «undefined»", () => {
+    const moves = data([item({ tipo: "tipo_futuro" as MovementType, partidos_afectados: "x", motivo: "Algo pasó" })]);
+    expect(noteForMatch(moves, "x")).toBe("tipo_futuro: Gama. Algo pasó");
+  });
+
+  it("un tipo desconocido no gana la insignia a uno conocido, y solo no deja al club sin insignia", () => {
+    expect(badgesByClub(data([item({ tipo: "tipo_futuro" as MovementType }), item({ tipo: "descenso" })]))["3"]).toBe("descenso");
+    expect(badgesByClub(data([item({ tipo: "tipo_futuro" as MovementType })]))["3"]).toBe("tipo_futuro");
+  });
+
+  it("el suspendido se lista en su grupo y la página lo recorre después de los demás", () => {
+    const all = data([item({ club_id: "3" })]);
+    all.groups.suspendidos = [item({ club_id: "2312", tipo: "suspendido", liga: "liga-1", season: 2027 })];
+    expect(presentGroups(all).map((group) => group.key)).toEqual(["descendieron", "suspendidos"]);
   });
 });

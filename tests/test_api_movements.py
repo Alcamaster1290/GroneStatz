@@ -78,7 +78,9 @@ def test_the_contract_of_the_movements_page_is_stable_and_blanks_are_null(client
     item = body["groups"]["descendieron"][0]
 
     assert set(body) == {"release_id", "liga", "season", "count", "groups"} and body["liga"] == "liga-1" and body["season"] == SEASONS[0]
-    assert list(body["groups"]) == list(MOVEMENT_GROUPS)
+    assert list(body["groups"]) == list(MOVEMENT_GROUPS) == [
+        "ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos", "suspendidos",  # los seis de antes, en su orden, y el nuevo al final
+    ]
     assert item["fecha"] is None and item["partidos_afectados"] is None  # el CSV las dejó vacías: la web espera null, no ""
     assert {"club_id", "name", "club_key", "team_id", "liga", "season", "tipo", "momento", "desde_liga", "hacia_liga", "motivo", "confianza"} <= set(item)
     assert "fuentes" not in item  # las fuentes viven en el CSV, no salen por la API
@@ -94,7 +96,7 @@ def plain_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
     return TestClient(create_app(bundle_dir=bundle, images_dir=root / "images", competitions_dir=root / "sin-competiciones"))
 
 
-def test_without_a_csv_the_page_is_empty_but_keeps_its_six_groups(plain_client: TestClient) -> None:
+def test_without_a_csv_the_page_is_empty_but_keeps_all_its_groups(plain_client: TestClient) -> None:
     body = plain_client.get("/v1/movimientos", params={"liga": "liga-1", "season": SEASONS[0]})
 
     assert body.status_code == 200 and body.json()["count"] == 0 and list(body.json()["groups"]) == list(MOVEMENT_GROUPS)
@@ -263,18 +265,19 @@ def test_the_trajectory_opens_with_the_id_or_with_any_key_of_the_club(renamed_cl
 
 import duckdb
 
-from gronestats.analysis.club_movements import MOVEMENT_TABLE_COLUMNS, SEASON_COLUMNS
+from gronestats.analysis.club_movements import MOVEMENT_TABLE_COLUMNS, REGISTRY_TABLE_COLUMNS, SEASON_COLUMNS
 from gronestats.api import queries
 
 
 class _MemoryRelease:
     release_id = "memoria"
 
-    def __init__(self, seasons: list[tuple], moves: list[tuple]) -> None:
+    def __init__(self, seasons: list[tuple], moves: list[tuple], registry: list[tuple] | None = None) -> None:
         frame = pd.DataFrame(seasons, columns=list(SEASON_COLUMNS)).astype({"team_id": "Int64", "n_matches": "int64", "season": "int64"})
         self._con = duckdb.connect()
         self._con.register("club_seasons", frame)
         self._con.register("club_movements", pd.DataFrame(moves, columns=list(MOVEMENT_TABLE_COLUMNS)).astype({"season": "int64"}))
+        self._con.register("club_registry", pd.DataFrame(registry or [], columns=list(REGISTRY_TABLE_COLUMNS)).astype(object))
 
     def q(self, sql: str, params: list | tuple = ()) -> pd.DataFrame:
         return self._con.execute(sql, list(params)).df()
@@ -437,3 +440,95 @@ def test_the_trajectory_lists_the_moves_of_one_season_in_the_order_they_happen()
     trajectory = queries.club_trajectory(_release(moves=moves), "10")
 
     assert [move["tipo"] for move in trajectory["movements"]] == ["reposicion", "expulsion", "descenso"]
+
+
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+# Ronda 3: suspendidos, clubes del registro (sin plantilla) y llegadas desde la Copa Perú
+# ---------------------------------------------------------------------------------------------------------------------------------------------
+
+ADA = ("ada-cajabamba", "liga-2", 2027, "ingreso", "antes_del_torneo", "", "copa-peru", "liga-2", "Campeón de la Copa Perú 2026", "", "alta")
+SUSPENDED = ("10", "liga-1", 2027, "suspendido", "antes_del_torneo", "", "liga-1", "liga-1", "Licencia negada; apeló", "", "media")
+
+
+def test_a_club_of_the_registry_has_its_name_no_key_and_no_crest_and_arrives_by_promotion() -> None:
+    release = _MemoryRelease(SEASON_ROWS, [ADA], registry=[("ada-cajabamba", "ADA Cajabamba", None)])
+
+    groups = queries.movements(release, "liga-2", 2027)["groups"]
+
+    assert [item["club_id"] for item in groups["llegaron_por_ascenso"]] == ["ada-cajabamba"] and not groups["repuestos"]
+    item = groups["llegaron_por_ascenso"][0]
+    assert (item["name"], item["club_key"], item["team_id"], item["crest"], item["color"]) == ("ADA Cajabamba", None, None, None, None)
+    assert "registry_crest" not in item  # el dato auxiliar no sale por la API
+
+
+def test_a_club_of_the_registry_with_a_crest_id_shows_that_crest() -> None:
+    release = _MemoryRelease(SEASON_ROWS, [ADA], registry=[("ada-cajabamba", "ADA Cajabamba", "77")])
+    release.crests = {77: "/assets/teams/77.png"}
+
+    item = queries.movements(release, "liga-2", 2027)["groups"]["llegaron_por_ascenso"][0]
+
+    assert item["crest"] == "/assets/teams/77.png"
+
+
+def test_the_name_of_the_season_row_wins_over_the_registry() -> None:
+    moves = [_m("10", tipo="retiro")]
+    release = _MemoryRelease(SEASON_ROWS, moves, registry=[("10", "Nombre del registro", None)])
+
+    assert queries.movements(release, "liga-1", 2026)["groups"]["salieron_en_torneo"][0]["name"] == "Viejo FC"
+
+
+def test_the_trajectory_of_a_club_of_the_registry_is_empty_not_a_404() -> None:
+    release = _MemoryRelease(SEASON_ROWS, [ADA], registry=[("ada-cajabamba", "ADA Cajabamba", None)])
+
+    trajectory = queries.club_trajectory(release, "ada-cajabamba")
+
+    assert (trajectory["club_id"], trajectory["name"], trajectory["seasons"]) == ("ada-cajabamba", "ADA Cajabamba", [])
+    assert [move["tipo"] for move in trajectory["movements"]] == ["ingreso"]
+    with pytest.raises(queries.NotFound):
+        queries.club_trajectory(release, "no-existe")
+
+
+def test_a_suspended_club_is_listed_only_in_the_disputed_league_and_season() -> None:
+    release = _MemoryRelease(SEASON_ROWS, [SUSPENDED])
+
+    def present(liga: str, season: int) -> dict[str, list[str]]:
+        return {key: [item["club_id"] for item in items] for key, items in queries.movements(release, liga, season)["groups"].items() if items}
+
+    assert present("liga-1", 2027) == {"suspendidos": ["10"]}
+    assert present("liga-1", 2026) == {} and present("liga-2", 2027) == {}
+
+
+@pytest.fixture(scope="module")
+def registry_client(tmp_path_factory: pytest.TempPathFactory) -> TestClient:
+    """El bundle de verdad con `clubes_registro.csv`: ADA Cajabamba (sin escudo) sube desde la Copa Perú, Delta Copa (escudo 1) sube a Liga 1 y Gama queda suspendido."""
+    root = tmp_path_factory.mktemp("api_movements_registry")
+    inputs = make_web_inputs(root / "inputs")
+    base = {"fecha": "", "partidos_afectados": "", "fuentes": "https://ejemplo.org (2026-12-19)", "momento": "antes_del_torneo"}
+    rows = [
+        base | {"club_id": "ada-cajabamba", "liga": "liga-2", "temporada": 2027, "tipo": "ingreso", "desde_liga": "copa-peru", "hacia_liga": "liga-2", "motivo": "Campeón de la Copa Perú 2026", "confianza": "alta"},
+        base | {"club_id": "delta-copa", "liga": "liga-1", "temporada": 2027, "tipo": "ingreso", "desde_liga": "copa-peru", "hacia_liga": "liga-1", "motivo": "Campeón de la Copa Perú", "confianza": "alta"},
+        base | {"club_id": "3", "liga": "liga-1", "temporada": 2027, "tipo": "suspendido", "desde_liga": "liga-1", "hacia_liga": "liga-1", "motivo": "Licencia negada, apeló", "confianza": "media"},
+    ]
+    pd.DataFrame(rows, columns=list(CSV_COLUMNS)).to_csv(inputs.analytics_dir / "movimientos_clubes.csv", index=False, encoding="utf-8-sig")
+    (inputs.analytics_dir / "clubes_registro.csv").write_bytes(
+        "﻿club_id,nombre,crest_id,fuente,consultado\r\nada-cajabamba,ADA Cajabamba,,https://ejemplo.org,2026-12-19\r\ndelta-copa,Delta Copa,1,https://ejemplo.org,2026-12-19\r\n".encode("utf-8")
+    )
+    bundle = root / "web"
+    build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, bundle, seasons=SEASONS, images_dir=inputs.images_dir)
+    images = root / "images"
+    (images / "teams").mkdir(parents=True)
+    (images / "teams" / "1.png").write_bytes(PNG)
+    return TestClient(create_app(bundle_dir=bundle, images_dir=images, competitions_dir=root / "sin-competiciones"))
+
+
+def test_the_bundle_publishes_the_registry_and_the_api_names_its_clubs(registry_client: TestClient) -> None:
+    liga_2 = registry_client.get("/v1/movimientos", params={"liga": "liga-2", "season": 2027}).json()["groups"]
+    liga_1 = registry_client.get("/v1/movimientos", params={"liga": "liga-1", "season": 2027}).json()["groups"]
+
+    ada = liga_2["llegaron_por_ascenso"][0]
+    assert (ada["club_id"], ada["name"], ada["club_key"], ada["crest"]) == ("ada-cajabamba", "ADA Cajabamba", None, None)  # sin crest_id: la web pinta el monograma
+    delta = liga_1["llegaron_por_ascenso"][0]
+    assert (delta["name"], delta["crest"]) == ("Delta Copa", "/assets/teams/1.png")
+    assert [(item["club_id"], item["name"]) for item in liga_1["suspendidos"]] == [("3", "Gama")]
+    trajectory = registry_client.get("/v1/clubs/ada-cajabamba/trayectoria")
+    assert trajectory.status_code == 200 and trajectory.json()["seasons"] == [] and trajectory.json()["name"] == "ADA Cajabamba"

@@ -7,11 +7,18 @@ Convención de ``temporada`` y ``momento`` en ``movimientos_clubes.csv`` (la usa
 - ``antes_del_torneo``: ``E`` es la edición que el club NO juega. La fila explica su salida de ``desde_liga`` entre ``E - 1`` y ``E``; si el destino es una liga, el club debe
   figurar en ella en esa misma ``E`` (no en ``E + 1``). Ejemplo: Juan Aurich, ``descenso_administrativo``, ``antes_del_torneo``, 2024, de liga-2 a liga-3.
 - ``reposicion`` e ``ingreso``: ``E`` es la primera edición del club en ``hacia_liga``. Explican esa entrada y, si ``desde_liga`` es una liga, también su salida de ella entre ``E - 1`` y ``E``.
+  Quien sube desde la Copa Perú es un ``ingreso`` con ``desde_liga`` ``copa-peru`` (no un ``ascenso``: la llave ``(club_id, liga, temporada, tipo)`` chocaría con un ascenso de esa liga el mismo año,
+  como FC Cajamarca en 2025); la web lo pone en «Llegaron por ascenso». ``fuera`` queda para quien llega sin ganarlo en la cancha (filiales, reposiciones, cupos regionales).
+- ``suspendido``: la plaza de ``hacia_liga`` en ``E`` está en disputa (licencia negada y apelada, una orden judicial que la federación no acata). ``liga`` es ``hacia_liga``, el momento es
+  ``antes_del_torneo`` y ``desde_liga`` es la liga que el club jugó antes. No explica ninguna entrada ni salida: cuando se resuelva, otra fila dirá qué pasó.
+
+Un club que todavía no tiene ningún partido en los datos (recién llegado de la Copa Perú) no tiene fila en ``club_seasons``: su ``club_id`` y su nombre viven en ``clubes_registro.csv``.
 """
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 from datetime import date
 from numbers import Integral
@@ -21,11 +28,14 @@ import pandas as pd
 
 LIGAS = ("liga-1", "liga-2", "liga-3")
 DESTINOS = (*LIGAS, "fuera")
+COPA_PERU = "copa-peru"
+ORIGINS = (*DESTINOS, COPA_PERU)  # la Copa Perú solo es origen: quien baja a ella sale «fuera»
 LEVEL_TYPES = ("ascenso", "descenso", "descenso_administrativo")  # cambian de liga al terminar la temporada
-ENTRY_TYPES = ("reposicion", "ingreso")  # entran a una liga que no ganaron en la cancha, o desde fuera de las tres
+ENTRY_TYPES = ("reposicion", "ingreso")  # entran a una liga que no ganaron en la cancha, o desde fuera de las tres (la Copa Perú incluida)
 MID_TOURNAMENT = ("retiro", "expulsion", "descalificacion", "licencia_revocada")  # salen con el torneo en marcha
+SUSPENDED = ("suspendido",)  # plaza en disputa: no mueve al club de ninguna liga
 EXIT_TYPES = LEVEL_TYPES + MID_TOURNAMENT
-MOVEMENT_TYPES = LEVEL_TYPES + ENTRY_TYPES + MID_TOURNAMENT
+MOVEMENT_TYPES = LEVEL_TYPES + ENTRY_TYPES + MID_TOURNAMENT + SUSPENDED
 MOMENTS = ("antes_del_torneo", "a_mitad_de_torneo", "fin_de_temporada")
 CONFIDENCE = ("alta", "media", "baja")
 PUBLIC_CONFIDENCE = ("alta", "media")  # la web no muestra `baja`
@@ -38,6 +48,8 @@ SEASON_DTYPES = {"liga": "object", "season": "int64", "club_id": "object", "club
 IDENTITY_COLUMNS = ("club_key", "club_id")
 MIN_SEASON = 1900
 SOURCE_NAMES = ("sofascore", "dechalaca")  # el motivo se publica en la web, que no nombra la fuente de los datos
+REGISTRY_COLUMNS = ("club_id", "nombre", "crest_id", "fuente", "consultado")
+REGISTRY_TABLE_COLUMNS = ("club_id", "nombre", "crest_id")  # la fuente y la fecha de consulta viven en el CSV
 
 
 def normalize_calendar_status(status: object, home_score: object, away_score: object, walkover: bool = False) -> str:
@@ -145,7 +157,7 @@ def build_club_seasons(
     return result.sort_values(["liga", "season", "club_id"]).reset_index(drop=True)
 
 
-MOVEMENT_GROUPS = ("ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos")
+MOVEMENT_GROUPS = ("ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos", "suspendidos")
 
 
 @dataclass(frozen=True)
@@ -192,14 +204,57 @@ def public_movements(movements: pd.DataFrame) -> pd.DataFrame:
     return shown[list(MOVEMENT_TABLE_COLUMNS)].reset_index(drop=True)
 
 
+def load_registry(path: Path) -> pd.DataFrame:
+    """``clubes_registro.csv``: los clubes que el validador acepta sin plantilla (todavía no tienen partidos en los datos). Todo texto, con o sin BOM; una fila rota detiene la carga
+    con su línea: falta ``club_id`` o ``nombre``, ``crest_id`` que no es un id numérico, ``fuente`` sin URL, ``consultado`` que no es AAAA-MM-DD o un ``club_id`` repetido."""
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    missing = [column for column in REGISTRY_COLUMNS if column not in frame.columns]
+    if missing:
+        raise ValueError(f"{Path(path).name}: faltan columnas {missing}")
+    frame = frame[list(REGISTRY_COLUMNS)].apply(lambda column: column.str.strip())
+    errors: list[str] = []
+    for number, (_, row) in enumerate(frame.iterrows(), start=2):  # la línea 1 es el encabezado
+        where = f"línea {number} ({row['club_id'] or 'sin id'})"
+        for column in ("club_id", "nombre"):
+            if not row[column]:
+                errors.append(f"{where}: falta {column}")
+        if row["crest_id"] and not row["crest_id"].isdigit():
+            errors.append(f"{where}: crest_id «{row['crest_id']}» debe ser el id numérico del escudo o quedar vacío")
+        if not re.search(r"https?://\S+", row["fuente"]):
+            errors.append(f"{where}: la fuente debe incluir al menos una URL (http:// o https://)")
+        if not _valid_date(row["consultado"]):
+            errors.append(f"{where}: consultado «{row['consultado']}» no es AAAA-MM-DD")
+    for club in sorted(set(frame.loc[frame["club_id"].duplicated() & (frame["club_id"] != ""), "club_id"])):
+        errors.append(f"club_id «{club}» repetido")
+    if errors:
+        raise ValueError(f"{Path(path).name} no cumple las reglas:\n" + "\n".join(errors))
+    return frame.reset_index(drop=True)
+
+
+def empty_registry() -> pd.DataFrame:
+    return pd.DataFrame(columns=REGISTRY_COLUMNS)
+
+
+def public_registry(registry: pd.DataFrame) -> pd.DataFrame:
+    """Lo que publica el bundle (``club_registry``): id, nombre y el id del escudo (``None`` si no tiene: la web pinta el monograma)."""
+    shown = registry[list(REGISTRY_TABLE_COLUMNS)].copy()
+    shown["crest_id"] = [value if isinstance(value, str) and value else None for value in shown["crest_id"]]
+    return shown.astype(object).reset_index(drop=True)
+
+
 def _edition_after(tipo: str, momento: str, season: int) -> int:
     """La primera edición en la que la fila ya cuenta al club fuera de ``desde_liga`` y dentro de ``hacia_liga``: ``temporada`` si es ``antes_del_torneo`` o una entrada, ``temporada + 1`` si no."""
     return season if momento == "antes_del_torneo" or tipo in ENTRY_TYPES else season + 1
 
 
-def movement_group(tipo: str, row_liga: str, row_season: int, hacia_liga: str, liga: str, season: int, momento: str = "fin_de_temporada") -> str | None:
+def movement_group(
+    tipo: str, row_liga: str, row_season: int, hacia_liga: str, liga: str, season: int, momento: str = "fin_de_temporada", desde_liga: str | None = None,
+) -> str | None:
     """En qué grupo de la página de ``liga`` y ``season`` cae un movimiento (``None`` si no la toca). Las llegadas por ascenso o descenso caen en la edición en que el club ya está
-    en ``hacia_liga`` (``temporada + 1``, o ``temporada`` si el movimiento es ``antes_del_torneo``)."""
+    en ``hacia_liga`` (``temporada + 1``, o ``temporada`` si el movimiento es ``antes_del_torneo``). Una entrada desde la Copa Perú es una llegada por ascenso; un suspendido solo
+    aparece en la liga y la edición de la plaza en disputa."""
+    if tipo in SUSPENDED:
+        return "suspendidos" if row_liga == liga and row_season == season else None
     if row_liga == liga and row_season == season:
         if tipo == "ascenso":
             return "ascendieron"
@@ -209,7 +264,7 @@ def movement_group(tipo: str, row_liga: str, row_season: int, hacia_liga: str, l
             return "salieron_en_torneo"
     if hacia_liga == liga:
         if tipo in ENTRY_TYPES and row_season == season:
-            return "repuestos"
+            return "llegaron_por_ascenso" if desde_liga == COPA_PERU else "repuestos"
         if tipo in EXIT_TYPES and _edition_after(tipo, momento, row_season) == season:  # incluye al que sale con el torneo en marcha hacia otra liga (licencia revocada, expulsión...)
             rises = tipo == "ascenso" or (tipo in MID_TOURNAMENT and row_liga in LIGAS and LIGAS.index(hacia_liga) < LIGAS.index(row_liga))  # en los demás, el destino de número menor que el origen
             return "llegaron_por_ascenso" if rises else "llegaron_por_descenso"
@@ -245,9 +300,9 @@ def _valid_date(text: object) -> bool:
     return True
 
 
-def _row_errors(movements: pd.DataFrame, club_ids: set[str]) -> list[str]:
+def _row_errors(movements: pd.DataFrame, club_ids: set[str], registry: set[str] | None = None) -> list[str]:
     errors: list[str] = []
-    allowed = {"tipo": MOVEMENT_TYPES, "liga": LIGAS, "momento": MOMENTS, "desde_liga": DESTINOS, "hacia_liga": DESTINOS, "confianza": CONFIDENCE}
+    allowed = {"tipo": MOVEMENT_TYPES, "liga": LIGAS, "momento": MOMENTS, "desde_liga": ORIGINS, "hacia_liga": DESTINOS, "confianza": CONFIDENCE}
     for _, row in movements.iterrows():
         for column, values in allowed.items():
             if row[column] not in values:
@@ -267,8 +322,8 @@ def _row_errors(movements: pd.DataFrame, club_ids: set[str]) -> list[str]:
             errors.append(f"{_where(row)}: temporada «{row['temporada']}» no es un año entero desde {MIN_SEASON}")
         elif _valid_date(row["fecha"]) and not int(row["temporada"]) - 1 <= int(row["fecha"][:4]) <= int(row["temporada"]) + 1:
             errors.append(f"{_where(row)}: la fecha {row['fecha']} está a más de un año de la temporada {int(row['temporada'])}")
-        if row["club_id"] not in club_ids:
-            errors.append(f"{_where(row)}: el club no existe en club_seasons")
+        if row["club_id"] not in club_ids and row["club_id"] not in (registry or set()):
+            errors.append(f"{_where(row)}: el club no existe en club_seasons" + (" ni en clubes_registro.csv" if registry is not None else ""))
     for _, row in movements[movements.duplicated(["club_id", "liga", "temporada", "tipo"], keep="first")].iterrows():
         errors.append(f"{_where(row)}: fila repetida")
     return errors
@@ -296,6 +351,15 @@ def _direction_errors(movements: pd.DataFrame, present: dict[tuple[str, int], se
     errors: list[str] = []
     for _, row in movements.iterrows():
         tipo, origin, target = row["tipo"], row["desde_liga"], row["hacia_liga"]
+        if tipo in SUSPENDED:
+            if row["liga"] != target or target not in LIGAS:
+                errors.append(f"{_where(row)}: un suspendido se registra en la liga de la plaza en disputa: liga «{row['liga']}» y hacia_liga «{target}» deben ser la misma liga")
+            if row["momento"] != "antes_del_torneo":
+                errors.append(f"{_where(row)}: un suspendido es antes_del_torneo (la plaza en disputa es la de esa edición), no «{row['momento']}»")
+            continue
+        if origin == COPA_PERU and tipo not in ENTRY_TYPES:
+            errors.append(f"{_where(row)}: quien sube desde la Copa Perú se registra como ingreso (liga = hacia_liga, temporada = su primera edición), no como {tipo}")
+            continue
         if tipo in ENTRY_TYPES:
             if row["liga"] != target:
                 errors.append(f"{_where(row)}: liga «{row['liga']}» y hacia_liga «{target}» deben ser la misma en una {tipo}")
@@ -373,6 +437,8 @@ def _unexplained(present: dict[tuple[str, int], set[str]], movements: pd.DataFra
     exits: set[tuple[str, str, int]] = set()  # (club, liga que deja, primera edición ya fuera de ella)
     entries: set[tuple[str, str, int]] = set()  # (club, liga a la que llega, primera edición ya en ella)
     for _, row in movements.iterrows():
+        if row["tipo"] in SUSPENDED:  # la plaza está en disputa: no explica que el club esté ni que falte
+            continue
         after = _edition_after(row["tipo"], row["momento"], int(row["temporada"]))
         if row["tipo"] in MOVEMENT_TYPES:
             exits.add((row["club_id"], row["desde_liga"], after))
@@ -394,11 +460,129 @@ def _unexplained(present: dict[tuple[str, int], set[str]], movements: pd.DataFra
     return gaps
 
 
-def validate_movements(seasons: pd.DataFrame, movements: pd.DataFrame, known_refs: set[str] | None = None) -> Findings:
+# --- cruce con las series del paquete de competiciones -------------------------------------------------------------------------------------------
+
+DECIDING_SERIES = ("final", "segundo-ascenso", "final-por-el-segundo-ascenso")  # las series cuyo ganador sube de Liga 2 o 3 (``group_key`` del paquete)
+CROSSCHECK_KIND = "movimiento_vs_serie"
+CROSSCHECK_CATEGORY = "cruce_movimientos"  # no es ``sin_explicar``: avisa en el informe de huecos sin bloquear el modo estricto
+EXCEPTION_COLUMNS = ("club_id", "liga", "season", "tipo", "motivo")
+
+
+def load_movement_exceptions(path: Path) -> pd.DataFrame:
+    """``movimientos_excepciones.csv``: desacuerdos aceptados entre un movimiento y su serie (``club_id, liga, season, tipo, motivo``), cada uno con su motivo. Sin archivo, vacío."""
+    if not Path(path).exists():
+        return pd.DataFrame(columns=EXCEPTION_COLUMNS).astype({"season": "int64"})
+    frame = pd.read_csv(path, dtype=str, keep_default_na=False, encoding="utf-8-sig")
+    missing = [column for column in EXCEPTION_COLUMNS if column not in frame.columns]
+    if missing:
+        raise ValueError(f"{Path(path).name}: faltan columnas {missing}")
+    frame = frame[list(EXCEPTION_COLUMNS)].apply(lambda column: column.str.strip())
+    bad = [f"línea {number}: falta {column}" for number, (_, row) in enumerate(frame.iterrows(), start=2) for column in EXCEPTION_COLUMNS if not row[column]]
+    bad += [f"línea {number}: season «{row['season']}» no es un año" for number, (_, row) in enumerate(frame.iterrows(), start=2) if row["season"] and not row["season"].isdigit()]
+    if bad:
+        raise ValueError(f"{Path(path).name} no cumple las reglas (cada excepción dice su motivo):\n" + "\n".join(bad))
+    return frame.astype({"season": "int64"}).reset_index(drop=True)
+
+
+class _Keys:
+    """Lo único que ``api.competitions._series`` pide del release: cómo mostrar un club. Aquí, su clave tal cual."""
+
+    @staticmethod
+    def club(key: object) -> object:
+        return key
+
+
+def series_winners(tables: dict[str, pd.DataFrame], identity: pd.DataFrame | None = None) -> pd.DataFrame:
+    """El ganador de cada serie del paquete de competiciones (``groups`` de ``kind`` «serie»), con la MISMA regla que la API (``gronestats.api.competitions._series``: global de goles y,
+    si empata, la tanda de penales; sin ganador si la serie está incompleta o no hay con qué decidir). ``winner_id`` es el ``club_id`` de los movimientos: el de ``club_identidad.csv``
+    si la clave está allí, si no el ``team_id`` y si no la clave."""
+    from gronestats.api.competitions import _series  # import tardío: la regla vive en la API y no se duplica; la API no importa este módulo de vuelta
+
+    columns = ["liga", "season", "phase", "group_key", "name", "winner_id", "definition"]
+    groups = tables["groups"]
+    series = groups[groups["kind"] == "serie"] if "kind" in groups.columns else groups.iloc[0:0]
+    if series.empty:
+        return pd.DataFrame(columns=columns)
+    teams = tables.get("teams", pd.DataFrame(columns=["club_key", "team_id"]))
+    ids = {str(key): str(int(team)) for key, team in zip(teams["club_key"], teams["team_id"]) if pd.notna(team)}
+    if identity is not None and len(identity):
+        ids |= {str(key).strip(): str(club).strip() for key, club in zip(identity["club_key"], identity["club_id"]) if str(key).strip() and str(club).strip()}
+    matches, members = tables["matches"], tables["group_teams"]
+    for column in ("home_pens", "away_pens"):
+        if column not in matches.columns:
+            matches = matches.assign(**{column: None})
+    rows = []
+    for group in series.itertuples():
+        where = lambda frame: (frame["liga"] == group.liga) & (frame["season"] == group.season) & (frame["phase"] == group.phase) & (frame["group_key"] == group.group_key)  # noqa: E731
+        legs = matches[where(matches)].sort_values("date", kind="stable")
+        clubs = [str(key) for key in members[where(members)]["club_key"]]
+        result = _series(_Keys, group, clubs, list(legs.itertuples()))
+        leader = result["leader"]
+        rows.append({"liga": group.liga, "season": int(group.season), "phase": group.phase, "group_key": group.group_key, "name": getattr(group, "name", group.group_key),
+                     "winner_id": None if leader is None else ids.get(str(leader), str(leader)), "definition": result["definition"]})
+    return pd.DataFrame(rows, columns=columns)
+
+
+def _crosscheck_gap(liga: str, season: int, phase: object, group_key: object, scope: str, reason: str) -> dict[str, object]:
+    return {"liga": liga, "season": season, "phase": phase, "group_key": group_key, "kind": CROSSCHECK_KIND, "category": CROSSCHECK_CATEGORY, "home_key": None, "away_key": None,
+            "match_id": None, "scope": scope, "reason": reason, "source": None}
+
+
+def crosscheck_movements(movements: pd.DataFrame, winners: pd.DataFrame, exceptions: pd.DataFrame | None = None) -> list[dict[str, object]]:
+    """Contrasta los ascensos públicos de Liga 2 y 3 con el ganador de las series que los deciden (``DECIDING_SERIES``) en cada liga y temporada que el paquete trae. Devuelve huecos
+    (filas de ``known_gaps`` del paquete de competiciones; avisan, no bloquean):
+
+    - un ascenso de un club que no ganó ninguna de esas series;
+    - el ganador de una de esas series sin un ascenso que lo registre;
+    - una de esas series sin ganador (incompleta o empatada sin penales) cuando hay ascensos que dependen de ella.
+
+    Una temporada sin esas series en el paquete no se contrasta. ``exceptions`` (``club_id, liga, season, tipo, motivo``) calla el hueco de ese club, liga, temporada y tipo."""
+    accepted = set() if exceptions is None or exceptions.empty else {(str(r.club_id), r.liga, int(r.season), r.tipo) for r in exceptions.itertuples()}
+    deciding = winners[winners["group_key"].isin(DECIDING_SERIES) & winners["liga"].isin(LIGAS[1:])] if len(winners) else winners
+    public = movements[movements["confianza"].isin(PUBLIC_CONFIDENCE)] if len(movements) else movements
+    ascents = public[(public["tipo"] == "ascenso") & public["liga"].isin(LIGAS[1:])] if len(public) else public
+    gaps: list[dict[str, object]] = []
+    for (liga, season), mine in deciding.groupby(["liga", "season"], sort=True):
+        season = int(season)
+        rows = ascents[(ascents["liga"] == liga) & (ascents["temporada"].astype(int) == season)]
+        promoted = {str(club) for club in rows["club_id"]}
+        won = {str(r.winner_id): r for r in mine.itertuples() if r.winner_id is not None and not pd.isna(r.winner_id)}
+        first = mine.iloc[0]
+        for r in mine.itertuples():
+            if (r.winner_id is None or pd.isna(r.winner_id)) and promoted:
+                gaps.append(_crosscheck_gap(liga, season, r.phase, r.group_key, "serie", f"la serie «{r.name}» está sin ganador en el paquete ({r.definition or 'incompleta'}): no se pueden contrastar los ascensos de {liga} {season}"))
+        for club in sorted(promoted - set(won)):
+            if (club, liga, season, "ascenso") not in accepted:
+                gaps.append(_crosscheck_gap(liga, season, first["phase"], first["group_key"], "movimiento",
+                                            f"{club} ascendió de {liga} {season} según movimientos_clubes.csv pero no ganó ninguna serie decisiva del paquete ({', '.join(mine['name'])})"))
+        for club, r in sorted(won.items()):
+            if club not in promoted and (club, liga, season, "ascenso") not in accepted:
+                gaps.append(_crosscheck_gap(liga, season, r.phase, r.group_key, "movimiento", f"{club} ganó la serie «{r.name}» de {liga} {season} y ningún ascenso de movimientos_clubes.csv lo registra"))
+    return gaps
+
+
+def movement_crosscheck_gaps(tables: dict[str, pd.DataFrame], support_dir: Path) -> list[dict[str, object]]:
+    """Lo que llama el constructor de competiciones: lee ``movimientos_clubes.csv``, ``club_identidad.csv`` y ``movimientos_excepciones.csv`` de ``support_dir`` y cruza con las series de
+    ``tables`` (``groups``, ``group_teams``, ``matches``, ``teams``). Nunca detiene la publicación: sin CSV de movimientos no hay cruce y un CSV ilegible es un solo hueco que lo dice."""
+    support_dir = Path(support_dir)
+    path = support_dir / "movimientos_clubes.csv"
+    if not path.exists():
+        return []
+    try:
+        identity_path = support_dir / "club_identidad.csv"
+        identity = load_identity(identity_path) if identity_path.exists() else None
+        return crosscheck_movements(load_movements(path), series_winners(tables, identity), load_movement_exceptions(support_dir / "movimientos_excepciones.csv"))
+    except (ValueError, KeyError) as problem:
+        season = int(tables["groups"]["season"].max()) if len(tables.get("groups", [])) else 0
+        return [_crosscheck_gap("liga-2", season, None, None, "movimiento", f"no se pudo cruzar los movimientos con las series: {problem}")]
+
+
+def validate_movements(seasons: pd.DataFrame, movements: pd.DataFrame, known_refs: set[str] | None = None, registry: Iterable[str] | None = None) -> Findings:
     """Cruza los movimientos con las plantillas. Errores (bloquean): valores inválidos, destino que no se cumple, retiros sin partidos o fuera de fecha, partidos que no existen.
-    Huecos (avisan): entradas y salidas sin movimiento, y movimientos de confianza baja. Lo que significa ``temporada`` según el ``momento`` está en el docstring del módulo."""
+    Huecos (avisan): entradas y salidas sin movimiento, y movimientos de confianza baja. Lo que significa ``temporada`` según el ``momento`` está en el docstring del módulo.
+    ``registry`` son los ``club_id`` de ``clubes_registro.csv``: clubes que existen aunque aún no tengan ninguna fila en ``club_seasons``."""
     present, enrolled = _presence(seasons), _enrolled(seasons)
-    errors = _row_errors(movements, set(seasons["club_id"]))
+    errors = _row_errors(movements, set(seasons["club_id"]), None if registry is None else {str(club) for club in registry})
     usable = movements[movements["temporada"].map(_valid_season).astype(bool)]  # una temporada ilegible ya está informada; el resto de las reglas necesita un año
     errors += _destination_errors(usable, enrolled) + _direction_errors(usable, present, enrolled) + _mid_tournament_errors(usable, seasons)
     if known_refs is not None:

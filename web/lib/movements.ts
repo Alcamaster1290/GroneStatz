@@ -1,6 +1,7 @@
 import { formatDate, slug } from "./format"; // relativo: los tests de lib/ no dependen del alias `@/`
 
-export type MovementType = "ascenso" | "descenso" | "descenso_administrativo" | "reposicion" | "retiro" | "expulsion" | "descalificacion" | "licencia_revocada" | "ingreso";
+/** `suspendido`: la plaza del club en esa liga y edición está en disputa (licencia negada y apelada, una orden judicial que la federación no acata). */
+export type MovementType = "ascenso" | "descenso" | "descenso_administrativo" | "reposicion" | "retiro" | "expulsion" | "descalificacion" | "licencia_revocada" | "ingreso" | "suspendido";
 /** `pending`: sin marcador y sin que la fuente diga aplazado (aún sin jugar o sin dato); no muestra ningún texto, como `played`. `postponed` es solo lo que la fuente marca. */
 export type CalendarStatusValue = "played" | "awarded" | "annulled" | "postponed" | "pending";
 
@@ -11,7 +12,8 @@ export type MovementItem = {
   crest?: string | null; color?: string | null;
 };
 
-export const GROUP_KEYS = ["ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos"] as const;
+/** Una llegada desde la Copa Perú (`desde_liga` «copa-peru») la agrupa la API en `llegaron_por_ascenso`. */
+export const GROUP_KEYS = ["ascendieron", "descendieron", "llegaron_por_ascenso", "llegaron_por_descenso", "salieron_en_torneo", "repuestos", "suspendidos"] as const;
 export type GroupKey = (typeof GROUP_KEYS)[number];
 export type MovementsData = { liga: string; season: number; count: number; groups: Record<GroupKey, MovementItem[]> };
 
@@ -22,19 +24,25 @@ export const GROUP_LABELS: Record<GroupKey, string> = {
   llegaron_por_descenso: "Llegaron por descenso",
   salieron_en_torneo: "Salieron antes o durante el torneo",
   repuestos: "Repuestos o admitidos",
+  suspendidos: "Suspendidos, a la espera de apelación",
 };
 
 export const TYPE_LABELS: Record<MovementType, string> = {
   ascenso: "Ascenso", descenso: "Descenso", descenso_administrativo: "Descenso administrativo", reposicion: "Reposición", ingreso: "Ingreso",
-  retiro: "Retiro", expulsion: "Expulsión", descalificacion: "Descalificación", licencia_revocada: "Licencia revocada",
+  retiro: "Retiro", expulsion: "Expulsión", descalificacion: "Descalificación", licencia_revocada: "Licencia revocada", suspendido: "Suspendido",
 };
 
 const BADGES: Record<MovementType, { symbol: string; label: string }> = {
   ascenso: { symbol: "▲", label: "Ascendió" }, descenso: { symbol: "▼", label: "Descendió" }, descenso_administrativo: { symbol: "▼", label: "Descenso administrativo" },
   reposicion: { symbol: "↺", label: "Repuesto" }, ingreso: { symbol: "↺", label: "Ingresó" },
   retiro: { symbol: "✖", label: "Se retiró" }, expulsion: { symbol: "✖", label: "Fue expulsado" }, descalificacion: { symbol: "✖", label: "Fue descalificado" }, licencia_revocada: { symbol: "✖", label: "Perdió la licencia" },
+  suspendido: { symbol: "⏸", label: "Suspendido, a la espera de apelación" },
 };
-const PRIORITY: MovementType[] = ["retiro", "expulsion", "descalificacion", "licencia_revocada", "descenso_administrativo", "descenso", "ascenso", "reposicion", "ingreso"];
+/** Un tipo que la API sirve antes de que la web lo conozca: símbolo neutro y el tipo tal cual, nunca `undefined`. */
+const UNKNOWN_SYMBOL = "•";
+const PRIORITY: MovementType[] = ["retiro", "expulsion", "descalificacion", "licencia_revocada", "suspendido", "descenso_administrativo", "descenso", "ascenso", "reposicion", "ingreso"];
+/** El puesto de un tipo en `PRIORITY`; uno desconocido va detrás de todos los conocidos. */
+const rank = (tipo: MovementType): number => (PRIORITY.includes(tipo) ? PRIORITY.indexOf(tipo) : PRIORITY.length);
 /** Las salidas del torneo: un club repuesto a mitad de torneo ya no está fuera, así que no cuentan para su insignia. */
 const EXITS: MovementType[] = ["retiro", "expulsion", "descalificacion", "licencia_revocada"];
 
@@ -44,13 +52,19 @@ export const LEGEND: { symbol: string; text: string }[] = [
   { symbol: "▼", text: "descendió" },
   { symbol: "✖", text: "salió del torneo" },
   { symbol: "↺", text: "repuesto o admitido" },
+  { symbol: "⏸", text: "suspendido, a la espera de apelación" },
 ];
 
 export function badgeFor(tipo: MovementType): { symbol: string; label: string } {
-  return BADGES[tipo];
+  return Object.prototype.hasOwnProperty.call(BADGES, tipo) ? BADGES[tipo] : { symbol: UNKNOWN_SYMBOL, label: String(tipo) };
 }
 
-/** Si el símbolo de un movimiento es una subida (▲), una bajada o una salida del torneo (▼, ✖) o ninguna de las dos (↺: un club repuesto no sube ni baja).
+/** El nombre de un tipo para un texto; uno desconocido sale tal cual. */
+export function typeLabel(tipo: MovementType): string {
+  return Object.prototype.hasOwnProperty.call(TYPE_LABELS, tipo) ? TYPE_LABELS[tipo] : String(tipo);
+}
+
+/** Si el símbolo de un movimiento es una subida (▲), una bajada o una salida del torneo (▼, ✖) o ninguna de las dos (↺: un club repuesto no sube ni baja; ⏸: un suspendido; • un tipo desconocido).
  * El color solo acompaña: la forma y el texto accesible siguen diciendo lo mismo. Las clases van en los componentes porque Tailwind no escanea `lib/`. */
 export type MovementTone = "up" | "down" | "neutral";
 export function toneForSymbol(symbol: string): MovementTone {
@@ -88,7 +102,7 @@ function bestBadges(data: MovementsData | null, keyOf: (entry: MovementItem) => 
     const key = keyOf(entry);
     if (key === null || (EXITS.includes(entry.tipo) && (!here(entry) || replaced.has(key)))) continue;
     const current = best[key];
-    if (current === undefined || PRIORITY.indexOf(entry.tipo) < PRIORITY.indexOf(current)) best[key] = entry.tipo;
+    if (current === undefined || rank(entry.tipo) < rank(current)) best[key] = entry.tipo;
   }
   return best;
 }
@@ -113,7 +127,7 @@ export function isLongGroup(count: number): boolean {
 export function noteForMatch(data: MovementsData | null, ref: string): string | null {
   for (const entry of flattenMovements(data)) {
     if ((entry.partidos_afectados ?? "").split(";").map((part) => part.trim()).includes(ref)) {
-      return `${TYPE_LABELS[entry.tipo]}${entry.name ? `: ${entry.name}` : ""}${entry.fecha ? ` (${formatDate(entry.fecha)})` : ""}. ${entry.motivo}`;
+      return `${typeLabel(entry.tipo)}${entry.name ? `: ${entry.name}` : ""}${entry.fecha ? ` (${formatDate(entry.fecha)})` : ""}. ${entry.motivo}`;
     }
   }
   return null;

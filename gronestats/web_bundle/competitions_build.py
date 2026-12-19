@@ -764,6 +764,10 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
         "standings": parts.standings.sort_values(["liga", "season", "phase", "group_key", "pos"], kind="stable").reset_index(drop=True),
         "known_gaps": gaps,
     }
+    from gronestats.analysis.club_movements import movement_crosscheck_gaps   # ascensos de movimientos_clubes.csv contra el ganador de cada final: huecos que avisan, nunca bloquean
+    crosscheck = movement_crosscheck_gaps(tables, support_dir)
+    if crosscheck:
+        tables["known_gaps"] = _typed(pd.concat([gaps, pd.DataFrame(crosscheck)], ignore_index=True), "known_gaps")
     flat = matches.assign(local=matches["home_key"], visitante=matches["away_key"])
     contrast = structure_contrast(groups, flat)
     adjustment_flags = adjustments["fuente"].str.casefold().str.startswith("sin verificar") if len(adjustments) else pd.Series(dtype=bool)

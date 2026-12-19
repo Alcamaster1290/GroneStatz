@@ -35,7 +35,8 @@ from gronestats.analysis.lines import COLUMNS as LINE_COLUMNS, SUMMARY_COLUMNS a
 # 1.18.0: se añaden line_combos (las mejores duplas de centrales y duplas de delanteros: partidos juntos como titulares, la métrica que ordena con su intervalo, el contraste con el equipo sin ellos y el puesto encogido) y line_coverage (qué partidos entran y cuáles quedan fuera por línea). ``season`` 0 es la carrera. Cambios compatibles: solo añaden.
 # 1.19.0: line_combos gana la evidencia graduada (z, p_better) y el contraste por minutos en cancha (on_*/off_*, diferencias por 90 con su intervalo), las líneas medios (duplas) y trios, y se añade line_summary (el resultado agregado de cada línea y alcance). Cambios compatibles: solo añaden.
 # 1.20.0: se añaden club_seasons (la plantilla de cada liga por temporada) y club_movements (ascensos, descensos, reposiciones, retiros y expulsiones entre Liga 1, 2 y 3). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.20.0"
+# 1.21.0: se añade club_registry (clubes sin partidos en los datos, de ``clubes_registro.csv``: id, nombre y escudo) y club_movements admite el tipo ``suspendido`` y el origen ``copa-peru``. Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.21.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -196,6 +197,8 @@ TABLES: dict[str, TableSpec] = {
     # ``club_id`` es el team_id como texto o, si el club no lo tiene, su club_key. Solo entran los de confianza alta o media.
     "club_seasons": TableSpec(("liga", "season", "club_id", "club_key", "team_id", "name", "n_matches", "first_date", "last_date"), ("liga", "season", "club_id")),
     "club_movements": TableSpec(("club_id", "liga", "season", "tipo", "momento", "fecha", "desde_liga", "hacia_liga", "motivo", "partidos_afectados", "confianza"), ("club_id", "liga", "season", "tipo")),
+    # Clubes que el validador acepta sin plantilla (recién llegados de la Copa Perú): ``crest_id`` es el id numérico del escudo como texto o nulo (la web pinta el monograma).
+    "club_registry": TableSpec(("club_id", "nombre", "crest_id"), ("club_id",)),
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
 }

@@ -48,8 +48,8 @@ Las 101 `temporada` cumplen la convención; no hay error. Fechas que no son la d
 `partidos_afectados` está vacío en las filas `a_mitad_de_torneo` (14, 21, 30, 41, 47, 48, 49, 51). El validador (V3) lo exige. En `_unexplained`, la entrada de Municipal a Liga 3 2025 tampoco queda explicada por `licencia_revocada`. No ejecuté el validador.
 
 ## No verificable
-- El estado de la apelación de Carlos Stein en 2026 (Res. 013-LINFA-CD-2026).
-- La resolución de la LINFA sobre Corazón de León.
-- Por qué Wikipedia rotula «descalificado» a Juventus FC.
-- El destino real de San Marcos en 2027.
-- Si el Tribunal Constitucional cambia el destino de Binacional.
+- ~~El estado de la apelación de Carlos Stein en 2026 (Res. 013-LINFA-CD-2026).~~ Cerrado el 2026-12-19: la apelación prosperó y bajó por posición; falta solo el texto de la resolución.
+- La resolución de la LINFA sobre Corazón de León (pendiente al 2026-12-19; los hechos del 2-ago están confirmados).
+- ~~Por qué Wikipedia rotula «descalificado» a Juventus FC.~~ Revisado el 2026-12-19: no hay resolución de la LINFA; descendió por posición y luego perdió dos partidos por walkover. El rótulo solo está en Wikipedia.
+- El destino real de San Marcos en 2027 (sigue sin poder verificarse al 2026-12-19).
+- Si el Tribunal Constitucional cambia el destino de Binacional (al 2026-12-19 su plaza de la Liga 1 2027 va como `suspendido`).
