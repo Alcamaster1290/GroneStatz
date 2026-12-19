@@ -1,6 +1,7 @@
 import { metricText, sideShare, winner } from "./compare";
-import { number } from "./format";
-import type { MatchPlayer, MatchStatCell, MatchStatMetric, MatchStatsData, MomentumPoint } from "./types";
+import { number, pct } from "./format";
+import { simHref } from "./simulator";
+import type { MatchForecast, MatchPlayer, MatchStatCell, MatchStatMetric, MatchStatsData, MomentumPoint, StripMatch } from "./types";
 
 /** Las estadísticas de la capa de transmisión (las que se ven en la tele), en el orden en que se muestran. El resto vive en los grupos. */
 export const TV_KEYS = ["ballPossession", "xgOwn", "totalShotsOnGoal", "shotsOnGoal", "cornerKicks", "goalkeeperSaves", "fouls", "yellowCards"] as const;
@@ -171,4 +172,33 @@ export function inkOn(color: string): string {
   const luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b;
   const DARK = 0.0097; // luminancia de #111827
   return (luminance + 0.05) / (DARK + 0.05) > 1.05 / (luminance + 0.05) ? "#111827" : "#ffffff"; // el de mayor contraste, no un umbral fijo
+}
+
+/** El 1X2 que daba el modelo antes del partido, rotulado como tal para no confundirlo con el resultado; `null` sin predicción. */
+export function forecastOddsText(forecast: MatchForecast | null | undefined): string | null {
+  if (!forecast) return null;
+  return `Antes del partido: 1 ${pct(forecast.p_home, 0)} · X ${pct(forecast.p_draw, 0)} · 2 ${pct(forecast.p_away, 0)}`;
+}
+
+/** Probabilidad de ganar el torneo de un lado antes y después del partido; `null` sin predicción (la página muestra entonces solo el «después» de siempre). */
+export function titleBeforeAfter(forecast: MatchForecast | null | undefined, side: "home" | "away"): { before: number; after: number | null } | null {
+  if (!forecast) return null;
+  return side === "home" ? { before: forecast.p_title_home_before, after: forecast.p_title_home_after } : { before: forecast.p_title_away_before, after: forecast.p_title_away_after };
+}
+
+/** «62,0 % → 100,0 %»; sin «después» (partido por jugar), solo lo de antes. */
+export function titleChangeText(pair: { before: number; after: number | null }): string {
+  return pair.after === null ? `${pct(pair.before)} antes del partido` : `${pct(pair.before)} → ${pct(pair.after)}`;
+}
+
+/** El simulador desde justo antes de la fecha del partido: la fecha anterior y lo que faltaba simulado (no fijado al resultado real, que ya decide el torneo). `null` sin fecha. */
+export function simulateFromMatchHref(match: { season: number; tournament: string; round_number: number | null }): string | null {
+  if (match.round_number === null || match.round_number < 1) return null;
+  return simHref({ season: match.season, tournament: match.tournament, round: match.round_number - 1, real: false, picks: {} });
+}
+
+/** La probabilidad de título que tenía el equipo justo antes de su último partido jugado (sin anulados), por fecha; `null` si no hay. */
+export function lastMatchTitleBefore(matches: Pick<StripMatch, "match_id" | "date" | "result" | "status" | "p_title_before">[]): number | null {
+  const played = matches.filter((match) => match.result !== null && match.status !== "annulled").sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.match_id - b.match_id);
+  return played.at(-1)?.p_title_before ?? null;
 }

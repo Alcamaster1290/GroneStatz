@@ -29,6 +29,7 @@ from gronestats.analysis.club_movements import (
 )
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity
+from gronestats.analysis.match_forecast import build_match_forecasts
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
 from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
@@ -586,6 +587,50 @@ def build_title_odds(matches: pd.DataFrame, venues: pd.DataFrame, standings: pd.
     return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=list(TABLES["title_odds"].columns))
 
 
+FORECAST_SEED = 7  # fija: dos builds de los mismos datos dan la misma tabla (la misma semilla que ``title_odds``)
+
+
+def build_match_forecast(matches: pd.DataFrame, venues: pd.DataFrame, analytics_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
+    """Predicción previa de cada partido de los torneos cortos (``analysis.match_forecast``), con los mismos parámetros del Elo, σ y número de simulaciones que ``title_odds``."""
+    path = analytics_dir / "title-race" / "parametros_elo.json"
+    saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    params, sigma = elo_settings({**saved.get("params", {}), "sigma": saved.get("sigma")})
+    frame = scenario_frame(matches, venues)
+    frames = [
+        build_match_forecasts(frame, params, season, sigma=sigma, n_sim=int(saved.get("n_sim") or 3000), seed=FORECAST_SEED)
+        for season in seasons if not frame[frame["season"] == season].empty
+    ]
+    frames = [item for item in frames if not item.empty]
+    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=list(TABLES["match_forecast"].columns))
+
+
+def match_forecast_errors(forecast: pd.DataFrame, matches: pd.DataFrame, tolerance: float = 1e-6) -> list[str]:
+    """Lo que la predicción previa tiene que cumplir para publicarse: una fila por cada partido jugado que cuenta (con marcador y no anulado), un 1X2 que suma 1, probabilidades de
+    título entre 0 y 1, y las de un mismo corte (los partidos que comparten ``as_of``) que no pasan de 1 entre equipos distintos."""
+    errors: list[str] = []
+    counted = matches[matches["home_score"].notna() & matches["away_score"].notna() & ~is_annulled(matches["status"])]
+    missing = sorted(set(int(value) for value in counted["match_id"]) - set(int(value) for value in forecast["match_id"]))
+    if missing:
+        errors.append(f"{len(missing)} partidos jugados sin fila en match_forecast: {missing[:10]}")
+    sums = forecast[["p_home", "p_draw", "p_away"]].sum(axis=1)
+    bad = forecast.loc[(sums - 1).abs() > tolerance, "match_id"]
+    if len(bad):
+        errors.append(f"el 1X2 no suma 1 en {len(bad)} partidos: {sorted(int(value) for value in bad)[:10]}")
+    titles = ["p_title_home_before", "p_title_away_before", "p_title_home_after", "p_title_away_after"]
+    outside = forecast.loc[forecast[titles].apply(lambda column: column.notna() & ~column.between(-tolerance, 1 + tolerance)).any(axis=1), "match_id"]
+    if len(outside):
+        errors.append(f"probabilidad de título fuera de [0, 1] en {len(outside)} partidos: {sorted(int(value) for value in outside)[:10]}")
+    sides = pd.concat(
+        [forecast[["season", "tournament", "as_of", key, value]].set_axis(["season", "tournament", "as_of", "team_id", "p"], axis=1) for key, value in (("home_id", "p_title_home_before"), ("away_id", "p_title_away_before"))],
+        ignore_index=True,
+    ).drop_duplicates(["season", "tournament", "as_of", "team_id"])
+    over = sides.groupby(["season", "tournament", "as_of"])["p"].sum()
+    over = over[over > 1 + tolerance]
+    if len(over):
+        errors.append(f"la probabilidad de título de un mismo corte suma más de 1 en {len(over)} cortes: {[str(key) for key in over.index[:5]]}")
+    return errors
+
+
 def build_player_pairs(matches: pd.DataFrame, venues: pd.DataFrame, tables: dict[str, pd.DataFrame], analytics_dir: Path) -> pd.DataFrame:
     """Parejas de compañeros de equipo (``analysis.teammates``): minutos juntos, resultados con y sin sobre lo que el Elo esperaba, sinergia y zona compartida. Usa el Elo del release."""
     path = analytics_dir / "title-race" / "parametros_elo.json"
@@ -820,6 +865,10 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_season"] = _typed(team_season_table(tables["team_match"]), "team_season")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
+    tables["match_forecast"] = _typed(build_match_forecast(matches, tables["venues"], analytics_dir, seasons), "match_forecast")
+    forecast_problems = match_forecast_errors(tables["match_forecast"], matches)
+    if forecast_problems:
+        raise ValueError("match_forecast no cumple las reglas:\n" + "\n".join(forecast_problems))
     tables["final_matches"] = final_matches
     registry_path = analytics_dir / REGISTRY_FILE
     registry = load_registry(registry_path) if registry_path.exists() else empty_registry()

@@ -514,6 +514,16 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
                 after[int(row.match_id)] = float(row.p_title)
                 before[int(row.match_id)] = previous if previous is not None else float(row.p_title)
             previous = float(row.p_title)
+    # La predicción previa de verdad (``match_forecast``: el estado justo antes del partido, sin ver partidos simultáneos ni posteriores) manda; lo de arriba queda solo para el
+    # partido que no tenga fila (un release viejo o un partido sin fecha).
+    for row in release.q(
+        "SELECT match_id, home_id, p_title_home_before, p_title_away_before, p_title_home_after, p_title_away_after FROM match_forecast WHERE season = ? AND (home_id = ? OR away_id = ?)", [season, team_id, team_id]
+    ).itertuples():
+        home = int(row.home_id) == team_id
+        before[int(row.match_id)] = float(row.p_title_home_before if home else row.p_title_away_before)
+        later = row.p_title_home_after if home else row.p_title_away_after
+        if pd.notna(later):
+            after[int(row.match_id)] = float(later)
 
     grouped: dict[str, list[dict[str, Any]]] = {}
     for row in matches.itertuples():
@@ -852,6 +862,17 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
     lineups = {str(item.side): item for item in release.q("SELECT side, formation, defenders_ok FROM lineups WHERE match_id = ?", [match_id]).itertuples()}
     importance = {int(item["team_id"]): item for item in records(release.q("SELECT team_id, band, band_name, lives, threshold_used, matches_before, matches_remaining, points_before, points_needed FROM match_importance WHERE match_id = ?", [match_id]))}
     after = {int(item.team_id): float(item.p_title) for item in release.q("SELECT team_id, p_title FROM title_probability WHERE match_id = ? AND tournament = ?", [match_id, tournament]).itertuples()}
+    predicted = records(
+        release.q(
+            "SELECT p_home, p_draw, p_away, p_title_home_before, p_title_away_before, p_title_home_after, p_title_away_after, as_of, as_of_estimated, model_version FROM match_forecast WHERE match_id = ?",
+            [match_id],
+        )
+    )
+    forecast = None
+    if predicted:  # lo que decía el modelo antes del partido (sin verlo); un partido sin fila (anulado, de la fase final o sin fecha) no tiene
+        item = predicted[0]
+        forecast = {**{key: (None if item[key] is None else round(float(item[key]), 4)) for key in ("p_home", "p_draw", "p_away", "p_title_home_before", "p_title_away_before", "p_title_home_after", "p_title_away_after")},
+                    "as_of": item["as_of"], "as_of_estimated": bool(item["as_of_estimated"]), "model_version": _py(item["model_version"])}
 
     def side(name: str) -> dict[str, Any]:
         team_id = int(row["home_id" if name == "home" else "away_id"])
@@ -871,6 +892,7 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
         "match_id": match_id, "season": season, "tournament": tournament, "round_number": _int(row["round_number"]), "date": _iso(row["date"]), "status": _py(row["status"]),
         "calendar_status": normalize_calendar_status(row["status"], row["home_score"], row["away_score"]),
         "estadio": _py(row["estadio"]), "ciudad": _py(row["ciudad"]), "arbitro": _py(row["arbitro"]), "altitude_m": _py(row["altitude_m"]), "home": side("home"), "away": side("away"),
+        "forecast": forecast,
     }
     if pd.notna(row["pens_home"]) and pd.notna(row["pens_away"]):  # solo la fase final se define por penales
         match["penalties"] = {"home": int(row["pens_home"]), "away": int(row["pens_away"])}

@@ -26,6 +26,7 @@ import { catalogHref } from "@/lib/matches";
 import { getClubTrajectory, getMovements } from "@/lib/movementsApi";
 import { href } from "@/lib/query";
 import { compareSelection } from "@/lib/seasonCompare";
+import { lastMatchTitleBefore } from "@/lib/matchView";
 import { simHref } from "@/lib/simulator";
 import type { SeasonCompare as SeasonCompareData, SeasonInfo, TeamCoaches as TeamCoachesData, TeamHistoryData, TeamKeepers as TeamKeepersData, TeamMatches, TeamPlayers, TeamStyle as TeamStyleData, TitleRace } from "@/lib/types";
 
@@ -98,6 +99,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const yellows = withCards.reduce((sum, match) => sum + (match.yellow_for ?? 0), 0);
   const reds = withCards.reduce((sum, match) => sum + (match.red_for ?? 0), 0);
   const last = race?.teams.find((item) => item.team_id === id)?.series.at(-1);
+  const lastBefore = lastMatchTitleBefore(matches); // en un torneo terminado el «tras» es 100 % o 0 %: lo de antes del último partido dice cuánto estaba en juego
   const query = (value: string) => `?season=${season}&torneo=${value}`;
   const split = tournament ? strip.altitude?.tournaments[tournament] : undefined;
   const contexts = tournament ? strip.contexts?.tournaments[tournament] : undefined;
@@ -147,7 +149,11 @@ export default async function TeamPage({ params, searchParams }: Props) {
             <StatCard label="Goles" value={`${goalsFor}–${goalsAgainst}`} hint="a favor – en contra" />
             <StatCard label="xG" value={withXg.length ? `${number(xgFor, 1)}–${number(xgAgainst, 1)}` : "—"} hint={withXg.length ? `en ${withXg.length} partidos` : "sin mapa de tiros"} />
             <StatCard label="Tarjetas" value={withCards.length ? `${yellows} · ${reds}` : "—"} hint={withCards.length ? `amarillas · rojas, en ${withCards.length} partidos` : "sin estadísticas de equipo"} />
-            <StatCard label="Prob. título" value={pct(last?.p_title)} hint="tras su último partido" />
+            <StatCard
+              label="Prob. título"
+              value={pct(last?.p_title)}
+              hint={tournament !== "Acumulada" && lastBefore !== null ? `tras su último partido · antes de él: ${pct(lastBefore)}` : "tras su último partido"}
+            />
             <StatCard label="Puntos" value={String(wins * 3 + draws)} hint="sin sanciones" />
           </section>
 

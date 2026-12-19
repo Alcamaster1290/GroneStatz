@@ -23,8 +23,7 @@ import { catalogHref, matchHref } from "@/lib/matches";
 import { calendarNotice, noteForMatch } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
 import { assignColors } from "@/lib/duelColors";
-import { colorOutline, type DuelColors, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, tvMetrics } from "@/lib/matchView";
-import { simHref } from "@/lib/simulator";
+import { colorOutline, type DuelColors, forecastOddsText, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, simulateFromMatchHref, titleBeforeAfter, titleChangeText, tvMetrics } from "@/lib/matchView";
 import { markersFrom, stintText, stintTitle } from "@/lib/stints";
 import type { MatchCatalog, MatchDetail, MatchMomentumData, MatchPositionsData, MatchSide, MatchStatsData, MatchStintsData, StintPlayer } from "@/lib/types";
 
@@ -42,7 +41,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 /** El torneo con que la API rotula los partidos de las llaves de fin de año (semifinales y final): no tienen fecha, tabla ni importancia. */
 const KNOCKOUT = "Fase final";
 
-function SideSummary({ side, label, knockout }: { side: MatchSide; label: string; knockout: boolean }) {
+function SideSummary({ side, label, knockout, title }: { side: MatchSide; label: string; knockout: boolean; title: { before: number; after: number | null } | null }) {
   return (
     <div className="rounded-lg border border-line bg-surface p-4">
       <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
@@ -68,8 +67,19 @@ function SideSummary({ side, label, knockout }: { side: MatchSide; label: string
             <dd>
               <ImportanceChip importance={side.importance} />
             </dd>
-            <dt className="text-muted">Prob. de título después</dt>
-            <dd className="num">{pct(side.p_title_after)}</dd>
+            {title ? (
+              <>
+                <dt className="text-muted" title="Probabilidad de ganar el torneo justo antes del partido y justo después">
+                  Prob. de título antes → después
+                </dt>
+                <dd className="num">{titleChangeText(title)}</dd>
+              </>
+            ) : (
+              <>
+                <dt className="text-muted">Prob. de título después</dt>
+                <dd className="num">{pct(side.p_title_after)}</dd>
+              </>
+            )}
           </>
         )}
       </dl>
@@ -137,6 +147,8 @@ export default async function MatchPage({ params }: Props) {
   const homeName = home.team?.name ?? "Local";
   const awayName = away.team?.name ?? "Visita";
   const headline = stats ? tvMetrics(stats.groups) : [];
+  const odds = knockout ? null : forecastOddsText(match.forecast); // lo que decía el modelo antes del partido; sin predicción (o con una API anterior) no se muestra nada
+  const simulateHref = knockout ? null : simulateFromMatchHref(match);
 
   return (
     <div>
@@ -176,6 +188,12 @@ export default async function MatchPage({ params }: Props) {
           <span className="min-w-0 break-words">{away.team?.name}</span>
         </Link>
       </div>
+      {odds ? (
+        <p className="num mb-2 text-center text-sm text-muted" title="Probabilidades del Elo con lo jugado hasta justo antes del partido: 1 gana el local, X empate, 2 gana la visita. No es el resultado.">
+          {odds}
+          {match.forecast?.as_of_estimated ? " · fecha estimada" : ""}
+        </p>
+      ) : null}
       <p className="text-sm text-muted">
         {match.estadio ?? "Estadio sin dato"}
         {match.ciudad ? `, ${match.ciudad}` : ""} · {match.altitude_m !== null ? `a ${meters(match.altitude_m)}` : "altitud sin dato"} · árbitro: {match.arbitro ?? "sin dato"}
@@ -198,12 +216,12 @@ export default async function MatchPage({ params }: Props) {
             { label: "Comparar a los dos clubes", href: `/comparador/clubes?season=${match.season}&a=${homeId}&b=${awayId}${tournamentParam}`, icon: "comparar" },
             ...(knockout
               ? [{ label: "Ver las llaves finales", href: `/simulador?season=${match.season}&torneo=Llaves`, icon: "llaves" as const }]
-              : match.round_number !== null && match.round_number >= 1
+              : simulateHref
                 ? [
                     {
                       label: "Simular desde este partido",
-                      title: "Simular el torneo desde antes de este partido",
-                      href: simHref({ season: match.season, tournament: match.tournament, round: match.round_number - 1, real: true, picks: {} }),
+                      title: "Simular el torneo desde la fecha anterior a este partido, sin fijar los resultados reales",
+                      href: simulateHref,
                       icon: "simulador" as const,
                     },
                   ]
@@ -213,8 +231,8 @@ export default async function MatchPage({ params }: Props) {
       ) : null}
 
       <section className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-        <SideSummary side={home} label="Local" knockout={knockout} />
-        <SideSummary side={away} label="Visita" knockout={knockout} />
+        <SideSummary side={home} label="Local" knockout={knockout} title={titleBeforeAfter(match.forecast, "home")} />
+        <SideSummary side={away} label="Visita" knockout={knockout} title={titleBeforeAfter(match.forecast, "away")} />
       </section>
 
       <nav aria-label="En esta página" className="mt-6 flex flex-wrap gap-x-4 gap-y-1 border-y border-line py-2 text-sm">

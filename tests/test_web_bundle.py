@@ -71,7 +71,8 @@ def test_a_missing_manifest_is_reported(tmp_path: Path) -> None:
 
 import pytest
 
-from gronestats.web_bundle.build import build_web_bundle
+from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
+from gronestats.web_bundle.build import build_web_bundle, match_forecast_errors
 from tests.fixtures.web_inputs import SEASONS, make_web_inputs
 
 
@@ -471,3 +472,44 @@ def test_player_pairs_are_teammates_in_both_directions_with_a_career_row(built) 
     mirror = pairs.merge(pairs, left_on=["season", "player_id", "mate_id"], right_on=["season", "mate_id", "player_id"], suffixes=("", "_r"))
     assert len(mirror) == len(pairs) and (mirror["n_with"] == mirror["n_with_r"]).all()  # cada pareja existe en las dos direcciones, con los mismos partidos
     assert pairs["share_of_player"].dropna().between(0, 1).all() and pairs["heat_overlap"].dropna().between(0, 1).all()
+
+
+# --- predicción previa por partido (match_forecast, 2026-12-19) ---
+
+
+def test_match_forecast_has_a_row_for_every_played_match_that_counts_and_its_probabilities_add_up(built) -> None:
+    _, _, release = built
+    forecast, matches = _table(release, "match_forecast"), _table(release, "matches")
+    played = matches[matches["home_score"].notna() & matches["away_score"].notna() & (matches["status"].fillna("") != "annulled")]
+    annulled = matches[matches["status"].fillna("") == "annulled"]
+
+    assert list(forecast.columns) == FORECAST_COLUMNS and not forecast.empty
+    assert set(played["match_id"]) <= set(forecast["match_id"]) and not set(annulled["match_id"]) & set(forecast["match_id"])
+    assert (forecast[["p_home", "p_draw", "p_away"]].sum(axis=1) - 1).abs().max() < 1e-9
+    assert forecast[["p_title_home_before", "p_title_away_before"]].stack().between(0, 1).all()
+    assert forecast.loc[forecast["match_id"].isin(played["match_id"]), ["p_title_home_after", "p_title_away_after"]].notna().all().all()
+    assert match_forecast_errors(forecast, matches) == []
+    manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["tables"]["match_forecast"] == len(forecast)
+
+
+def test_two_builds_of_the_same_data_give_the_same_forecast(built, tmp_path: Path) -> None:
+    inputs, _, release = built
+    again = build_web_bundle(inputs.data_dir, inputs.analytics_dir, inputs.analytics_dir, tmp_path / "web2", seasons=SEASONS, images_dir=inputs.images_dir)
+
+    pd.testing.assert_frame_equal(_table(release, "match_forecast"), _table(again, "match_forecast"))
+
+
+def test_the_forecast_check_names_the_played_match_without_a_row_and_the_rows_that_do_not_add_up(built) -> None:
+    _, _, release = built
+    forecast, matches = _table(release, "match_forecast"), _table(release, "matches")
+    played = matches[matches["home_score"].notna() & matches["away_score"].notna() & (matches["status"].fillna("") != "annulled")]
+    missing = int(played["match_id"].iloc[0])
+    broken = forecast[forecast["match_id"] != missing].copy()
+    broken.loc[broken.index[0], "p_draw"] += 0.2
+    broken.loc[broken.index[1], "p_title_home_before"] = 1.5
+
+    errors = match_forecast_errors(broken, matches)
+
+    assert any(str(missing) in error and "sin fila" in error for error in errors)
+    assert any("1X2" in error for error in errors) and any("título" in error for error in errors)

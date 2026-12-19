@@ -5,6 +5,7 @@ import shutil
 from pathlib import Path
 
 import pytest
+import pandas as pd
 from fastapi.testclient import TestClient
 
 from gronestats.analysis import altitude
@@ -70,7 +71,15 @@ def test_standings_after_an_earlier_round_and_error_cases(client: TestClient) ->
     assert client.get("/v1/seasons/2026/standings", params={"tournament": "Verano"}).status_code == 422
 
 
-def test_team_strip_has_result_rival_altitude_formation_importance_and_probabilities(client: TestClient) -> None:
+def _current(world, name: str) -> pd.DataFrame:
+    return pd.read_parquet(world["out"] / "current" / f"{name}.parquet")
+
+
+def _forecast(world, match_id: int) -> pd.Series:
+    return _current(world, "match_forecast").set_index("match_id").loc[match_id]
+
+
+def test_team_strip_has_result_rival_altitude_formation_importance_and_probabilities(client: TestClient, world) -> None:
     body = client.get("/v1/teams/1/seasons/2026/matches").json()
     apertura = body["tournaments"]["Apertura"]
     first = apertura[0]
@@ -81,7 +90,8 @@ def test_team_strip_has_result_rival_altitude_formation_importance_and_probabili
     assert first["result"] in {"G", "E", "P"} and first["goals_for"] is not None
     assert first["formation"] == "4-3-3" and first["defenders_ok"] is True
     assert first["importance"]["threshold_used"] == 40 and first["importance"]["band_name"] == "Baja"
-    assert first["p_title_before"] == pytest.approx(0.1) and first["p_title_after"] == pytest.approx(0.2)
+    forecast = _forecast(world, first["match_id"])
+    assert first["p_title_before"] == pytest.approx(forecast["p_title_home_before"]) and first["p_title_after"] == pytest.approx(forecast["p_title_home_after"])  # Alfa es local: lo previo de verdad, no lo posterior al partido anterior
     assert first["xg_for"] > 0 and first["xg_against"] > 0
     assert first["altitude_m"] == 100  # juega en su estadio
     away = apertura[1]
@@ -404,3 +414,27 @@ def test_league_table_shots_against_can_be_sorted_and_follow_the_condition(clien
     assert ordered.status_code == 200 and ordered.json()["rows"][0]["team_id"] == 1  # el que menos tiros recibe
     home = _by_team(client.get("/v1/seasons/2026/league-table", params={"tournament": "Apertura", "condition": "local"}))
     assert home[1]["shots_against"] == 8 and home[3]["shots_against"] == 8  # de local: el 1 recibe 8 y 8; el 3, solo los 8 del 4
+
+
+# --- predicción previa por partido (match_forecast, 2026-12-19) ---
+
+FORECAST_KEYS = {"p_home", "p_draw", "p_away", "p_title_home_before", "p_title_away_before", "p_title_home_after", "p_title_away_after", "as_of", "as_of_estimated", "model_version"}
+
+
+def test_match_detail_carries_the_forecast_from_before_the_match(client: TestClient, world) -> None:
+    match = client.get("/v1/matches/2026010").json()["match"]
+    forecast, row = match["forecast"], _forecast(world, 2026010)
+
+    assert set(forecast) == FORECAST_KEYS
+    assert forecast["p_home"] + forecast["p_draw"] + forecast["p_away"] == pytest.approx(1.0, abs=1e-3)  # la API redondea a 4 decimales
+    assert forecast["p_title_home_before"] == pytest.approx(row["p_title_home_before"], abs=1e-4) and forecast["p_title_away_after"] == pytest.approx(row["p_title_away_after"], abs=1e-4)
+    assert forecast["as_of"].startswith(str(row["as_of"].date())) and forecast["as_of_estimated"] is False and forecast["model_version"] == row["model_version"]
+    assert {"p_title_after", "importance"} <= set(match["home"])  # lo de antes sigue: el campo es aditivo
+
+
+def test_an_annulled_match_has_no_forecast(client: TestClient, world) -> None:
+    matches = _current(world, "matches")
+    annulled = matches[matches["status"].fillna("") == "annulled"]
+    assert not annulled.empty
+
+    assert client.get(f"/v1/matches/{int(annulled['match_id'].iloc[0])}").json()["match"]["forecast"] is None

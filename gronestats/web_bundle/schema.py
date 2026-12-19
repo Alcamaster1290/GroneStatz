@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from gronestats.analysis.lines import COLUMNS as LINE_COLUMNS, SUMMARY_COLUMNS as LINE_SUMMARY_COLUMNS
+from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
 
 # 1.1.0: data_coverage clasifica cada hueco con el registro de scrapeo y se añade team_cards.
 # 1.2.0: se añade team_match_stats (estadísticas de equipo por partido para las tablas de liga). Cambios compatibles: solo añaden.
@@ -36,7 +37,8 @@ from gronestats.analysis.lines import COLUMNS as LINE_COLUMNS, SUMMARY_COLUMNS a
 # 1.19.0: line_combos gana la evidencia graduada (z, p_better) y el contraste por minutos en cancha (on_*/off_*, diferencias por 90 con su intervalo), las líneas medios (duplas) y trios, y se añade line_summary (el resultado agregado de cada línea y alcance). Cambios compatibles: solo añaden.
 # 1.20.0: se añaden club_seasons (la plantilla de cada liga por temporada) y club_movements (ascensos, descensos, reposiciones, retiros y expulsiones entre Liga 1, 2 y 3). Cambios compatibles: solo añaden.
 # 1.21.0: se añade club_registry (clubes sin partidos en los datos, de ``clubes_registro.csv``: id, nombre y escudo) y club_movements admite el tipo ``suspendido`` y el origen ``copa-peru``. Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.21.0"
+# 1.22.0: se añade match_forecast (la predicción previa de cada partido de los torneos cortos: 1X2 y probabilidad de título antes y después, sin ver ese partido ni los posteriores). Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.22.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -146,6 +148,10 @@ TABLES: dict[str, TableSpec] = {
     # Apertura, Clausura o Acumulada (terminar primero entre los dos torneos; sus fechas cuentan las del Apertura y luego las del Clausura); ``round`` 0 es antes del primer
     # partido y ``points`` son los de los partidos (sin sanciones). Las sanciones oficiales solo cuentan en la última fecha de un torneo terminado.
     "title_odds": TableSpec(("season", "tournament", "round", "team_id", "p_title", "points"), ("season", "tournament", "round", "team_id")),
+    # Predicción previa de cada partido del Apertura y el Clausura (``analysis.match_forecast``), jugado o con fecha: el estado del torneo estrictamente antes de ``as_of`` (la fecha y
+    # hora del partido; los aplazados cuentan por su fecha real y dos partidos a la misma hora no se ven), los ratings y el 1X2 de ese estado, y la probabilidad de ganar el torneo
+    # antes y después (después = antes más ese partido; nulo si no se jugó). ``as_of_estimated`` marca el partido jugado sin fecha (se usa el día de su ronda). Los anulados no tienen fila.
+    "match_forecast": TableSpec(tuple(FORECAST_COLUMNS), ("match_id",)),  # las columnas viven en analysis/match_forecast.py
     # Partidos «Grand Final» de la fuente: las llaves de fin de año (semifinales y final por el título o, desde 2025, la llave por el subcampeonato). No son parte de ``matches``
     # (no son de ningún torneo corto). El marcador es el del tiempo reglamentario; ``pens_*`` son los penales de la tanda, si la hubo. ``round_number`` es el de la fuente y no ordena nada.
     "final_matches": TableSpec(

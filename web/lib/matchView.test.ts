@@ -1,5 +1,6 @@
-import { COLOR_OUTLINE, cellDetail, colorOutline, isDarkFill, cellText, dominanceText, duelShare, duelWinner, inkOn, keepersOf, momentumLayout, penaltiesText, strategyText, tvMetrics } from "./matchView";
-import type { MatchPlayer, MatchStatMetric } from "./types";
+import { COLOR_OUTLINE, cellDetail, colorOutline, isDarkFill, cellText, dominanceText, duelShare, duelWinner, forecastOddsText, inkOn, keepersOf, lastMatchTitleBefore, momentumLayout, penaltiesText, simulateFromMatchHref, strategyText, titleBeforeAfter, titleChangeText, tvMetrics } from "./matchView";
+import { parseSimView } from "./simulator";
+import type { MatchForecast, MatchPlayer, MatchStatMetric, StripMatch } from "./types";
 
 const metric = (patch: Partial<MatchStatMetric> & { key: string }): MatchStatMetric => ({
   label: patch.key,
@@ -189,5 +190,40 @@ describe("penaltiesText", () => {
   it("says nothing when there was no shootout", () => {
     expect(penaltiesText(undefined)).toBeNull();
     expect(penaltiesText(null)).toBeNull();
+  });
+});
+
+describe("la predicción previa del partido", () => {
+  const forecast: MatchForecast = {
+    p_home: 0.4865, p_draw: 0.2967, p_away: 0.2168, p_title_home_before: 0.62, p_title_away_before: 0.05, p_title_home_after: 1, p_title_away_after: 0,
+    as_of: "2026-11-22T15:00:00", as_of_estimated: false, model_version: "elo-asof-1",
+  };
+  it("el 1X2 se rotula como lo de antes del partido; sin predicción (o con una API anterior) no hay texto", () => {
+    expect(forecastOddsText(forecast)).toBe("Antes del partido: 1 49 % · X 30 % · 2 22 %");
+    expect(forecastOddsText(null)).toBeNull();
+    expect(forecastOddsText(undefined)).toBeNull();
+  });
+  it("la probabilidad de título de cada lado, antes y después, y el texto de su recorrido", () => {
+    expect(titleBeforeAfter(forecast, "home")).toEqual({ before: 0.62, after: 1 });
+    expect(titleBeforeAfter(forecast, "away")).toEqual({ before: 0.05, after: 0 });
+    expect(titleBeforeAfter(null, "home")).toBeNull();
+    expect(titleChangeText({ before: 0.62, after: 1 })).toBe("62,0 % → 100,0 %");
+    expect(titleChangeText({ before: 0.62, after: null })).toBe("62,0 % antes del partido"); // aún no se juega: no hay después
+  });
+  it("simular desde un partido parte de la fecha anterior SIN fijar los resultados reales (con ellos el torneo ya está decidido)", () => {
+    const url = simulateFromMatchHref({ season: 2026, tournament: "Clausura", round_number: 17 });
+    expect(url).toBe("/simulador?season=2026&torneo=Clausura&fecha=16");
+    const view = parseSimView(Object.fromEntries(new URL(url!, "http://x").searchParams.entries()), 2026, "Apertura");
+    expect(view).toEqual({ season: 2026, tournament: "Clausura", round: 16, real: false, picks: {} });
+    expect(simulateFromMatchHref({ season: 2026, tournament: "Clausura", round_number: 1 })).toBe("/simulador?season=2026&torneo=Clausura&fecha=0");
+    expect(simulateFromMatchHref({ season: 2026, tournament: "Clausura", round_number: null })).toBeNull();
+    expect(simulateFromMatchHref({ season: 2026, tournament: "Clausura", round_number: 0 })).toBeNull();
+  });
+  it("la ficha del equipo saca la probabilidad de antes de su último partido jugado (sin anulados), en orden de fecha", () => {
+    const game = (match_id: number, date: string, result: StripMatch["result"], p_title_before: number | null, status: string | null = null) => ({ match_id, date, result, p_title_before, status }) as StripMatch;
+    const games = [game(3, "2026-11-22T15:00:00", "G", 0.62), game(2, "2026-11-30T15:00:00", null, 0.7), game(1, "2026-11-15T15:00:00", "E", 0.4), game(4, "2026-11-25T15:00:00", "P", 0.9, "annulled")];
+    expect(lastMatchTitleBefore(games)).toBe(0.62);
+    expect(lastMatchTitleBefore([])).toBeNull();
+    expect(lastMatchTitleBefore([game(1, "2026-11-15T15:00:00", "E", null)])).toBeNull();
   });
 });

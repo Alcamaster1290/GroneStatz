@@ -550,6 +550,20 @@ export interface SimulatorData {
   ignored: number[];
 }
 
+/** Predicción previa de un partido de los torneos cortos (`match_forecast`): 1X2 y probabilidad de título antes y después; `*_after` es nulo si aún no se jugó. */
+export interface MatchForecast {
+  p_home: number;
+  p_draw: number;
+  p_away: number;
+  p_title_home_before: number;
+  p_title_away_before: number;
+  p_title_home_after: number | null;
+  p_title_away_after: number | null;
+  as_of: string;
+  as_of_estimated: boolean;
+  model_version: string;
+}
+
 export interface MatchDetail {
   release_id: string;
   match: {
@@ -568,6 +582,8 @@ export interface MatchDetail {
     penalties?: { home: number; away: number };
     home: MatchSide;
     away: MatchSide;
+    /** Lo que decía el modelo justo antes del partido (sin verlo); nulo sin predicción (anulado, fase final) y ausente con una API anterior. */
+    forecast?: MatchForecast | null;
   };
   shots: Shot[];
   players: MatchPlayer[];
