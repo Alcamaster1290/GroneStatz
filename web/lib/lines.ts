@@ -1,5 +1,5 @@
-import { number, pct } from "@/lib/format";
-import type { LineCoverage, LineKey, LinePlayer, LineRow, LineSummary } from "@/lib/linesTypes";
+import { number, pct, shownPercentile } from "@/lib/format";
+import type { LineFeature, LineKey, LineModel, LinePlayer, LineRow, LineWeight } from "@/lib/linesTypes";
 
 const DASH = "—";
 const MINUS = "−";
@@ -14,31 +14,19 @@ export const LINE_LABEL: Record<LineKey, string> = {
   trios: "Tríos de medios",
   delanteros: "Delanteros",
 };
-/** Título de la página por línea. */
+/** Título de la sección por línea. */
 export const LINE_TITLE: Record<LineKey, string> = {
-  centrales: "Mejores duplas de centrales",
-  medios: "Mejores duplas de mediocampistas",
-  trios: "Mejores tríos de mediocampistas",
-  delanteros: "Mejores duplas de delanteros",
-};
-/** Métrica que ordena cada línea, en palabras. */
-export const METRIC_LABEL: Record<LineKey, string> = {
-  centrales: "goles recibidos por partido",
-  medios: "puntos por partido",
-  trios: "puntos por partido",
-  delanteros: "goles a favor por partido",
-};
-/** Rótulo corto de la casilla de la métrica en cada fila. */
-export const BOX_LABEL: Record<LineKey, string> = {
-  centrales: "goles recibidos por partido",
-  medios: "pts por partido",
-  trios: "pts por partido",
-  delanteros: "goles a favor por partido",
+  centrales: "Duplas de centrales",
+  medios: "Duplas de mediocampistas",
+  trios: "Tríos de mediocampistas",
+  delanteros: "Duplas de delanteros",
 };
 /** Jugadores de cada combinación. */
 export const LINE_SIZE: Record<LineKey, number> = { centrales: 2, medios: 2, trios: 3, delanteros: 2 };
-/** Mínimo de partidos juntos de cada línea si la API no lo trae. */
-export const DEFAULT_MINIMUM: Record<LineKey, number> = { centrales: 8, medios: 8, trios: 8, delanteros: 8 };
+/** Mínimo de partidos juntos como titulares si la API no lo trae (Alvaro, 2026-12-19: 3, fijo). */
+export const DEFAULT_MINIMUM: Record<LineKey, number> = { centrales: 3, medios: 3, trios: 3, delanteros: 3 };
+/** Mínimos que ofrecía la página antigua: solo se leen de la URL para no romper los enlaces viejos (ya no hay pastillas para elegirlos). */
+export const MIN_CHOICES = [15, 20, 30] as const;
 
 interface Noun {
   one: string;
@@ -53,29 +41,12 @@ export const LINE_NOUN: Record<LineKey, Noun> = {
   trios: { one: "trío", many: "tríos", fem: false },
   delanteros: DUPLA,
 };
-/** Qué hizo una combinación favorable frente a su equipo sin ella. */
-const FAVORABLE_VERB: Record<LineKey, string> = {
-  centrales: "concedieron menos goles",
-  medios: "sumaron más puntos",
-  trios: "sumaron más puntos",
-  delanteros: "marcaron más goles",
-};
-
-/** Por debajo de estos partidos sin la combinación, el contraste con el equipo se marca como corto. */
-/** Umbrales de la evidencia graduada de cada fila (fracción de remuestreos en que sale mejor que su equipo sin ellos). */
-export const TREND_HIGH = 0.8;
-export const TREND_LOW = 0.2;
-/** Con menos combinaciones comparadas, el resultado agregado no permite concluir. */
-export const FEW_COMPARED = 20;
-
-/** Mínimos de partidos juntos que la página ofrece además del de la tabla: sirven para subir el umbral y ver solo muestras más largas. */
-export const MIN_CHOICES = [15, 20, 30] as const;
 
 export interface LinesView {
   line: LineKey;
-  /** 0 = toda la carrera 2022-2026. */
+  /** 0 = toda la carrera. */
   season: number;
-  /** Mínimo de partidos juntos elegido en la URL; `null` = el de la línea. */
+  /** Mínimo de partidos juntos de un enlace antiguo; `null` = el de la línea. */
   min: number | null;
 }
 
@@ -87,9 +58,9 @@ function isNum(value: number | null | undefined): value is number {
   return typeof value === "number" && Number.isFinite(value);
 }
 
-/** Filtros de la URL (`?linea=&season=&min=`). Lo que no es una línea publicada, una temporada que existe o un mínimo que se ofrece cae al valor por omisión: centrales, la carrera y el mínimo de la línea. */
+/** Filtros de la URL (`?linea=&season=&min=`; `line` es un alias de `linea`). Lo que no es una línea, una temporada que existe o un mínimo que se ofrecía cae al valor por omisión. */
 export function parseLinesView(search: RawSearch, seasons: number[]): LinesView {
-  const asked = (first(search.linea) || first(search.line)).toLowerCase(); // `linea` manda; `line` es un alias por si se escribe en inglés
+  const asked = (first(search.linea) || first(search.line)).toLowerCase();
   const line = (LINE_KEYS as string[]).includes(asked) ? (asked as LineKey) : "centrales";
   const raw = first(search.season).trim();
   const value = /^\d+$/.test(raw) ? Number(raw) : 0;
@@ -149,223 +120,315 @@ function joinList(parts: string[]): string {
   return `${parts.slice(0, -1).join(", ")} y ${parts[parts.length - 1]}`;
 }
 
-/** «Galeano & Deneumostier» para una dupla; «A, B y C» para un trío. Con otro número de jugadores, `null`. */
+/** «Míguez & Vílchez» para una dupla; «A, B y C» para un trío. Con otro número de jugadores, `null`. */
 export function comboName(players: Pick<LinePlayer, "name" | "short_name">[]): string | null {
   if (players.length === 2) return `${surname(players[0])} & ${surname(players[1])}`;
   if (players.length === 3) return joinList(players.map(surname));
   return null;
 }
 
-/** Solo las filas con el número de jugadores de la línea (2 o 3). */
+/** Las filas con el número de jugadores de la línea, por puesto; a igual puesto, por `order` (posición única de la API) o, sin ella, por puntaje encogido (sin puntaje, al final). */
 export function comboRows(rows: LineRow[], line: LineKey): LineRow[] {
-  return rows.filter((item) => item.players.length === LINE_SIZE[line]);
-}
-
-/** La métrica con coma decimal y dos cifras. */
-export function metricText(value: number | null | undefined): string {
-  return number(value, 2);
-}
-
-/** «IC 0,35 a 1,00»; sin un extremo, `null`. */
-export function ciText(low: number | null | undefined, high: number | null | undefined): string | null {
-  if (low === null || low === undefined || high === null || high === undefined) return null;
-  return `IC ${number(low, 2)} a ${number(high, 2)}`;
+  const score = (item: LineRow) => (isNum(item.score_shrunk) ? item.score_shrunk : -Infinity);
+  const order = (item: LineRow) => (isNum(item.order) ? item.order : Infinity);
+  const rank = (item: LineRow) => (isNum(item.rank) ? item.rank : Infinity);
+  const fits = rows.filter((item) => item.players.length === LINE_SIZE[line]);
+  const cmp = (x: number, y: number) => (x === y ? 0 : x < y ? -1 : 1); // sin restas: dos nulos (Infinity) no dan NaN
+  if (fits.every((item) => isNum(item.order))) return fits.sort((a, b) => cmp(order(a), order(b))); // `order` es único: manda aunque el puesto sea nulo
+  return fits.sort((a, b) => cmp(rank(a), rank(b)) || cmp(order(a), order(b)) || cmp(score(b), score(a)));
 }
 
 /** Diferencia con signo y el menos tipográfico: «−0,30», «+0,10»; lo que se ve como cero va sin signo. */
 export function signedDiff(value: number | null | undefined): string {
-  if (value === null || value === undefined || Number.isNaN(value)) return DASH;
+  if (!isNum(value)) return DASH;
   const shown = Number(value.toFixed(2));
   if (shown === 0) return "0,00";
   return `${shown > 0 ? "+" : MINUS}${number(Math.abs(value), 2)}`;
+}
+
+/** El puntaje (puntos por partido sobre el promedio de las combinaciones del alcance) con signo: «+0,21». */
+export function scoreText(value: number | null | undefined): string {
+  return signedDiff(value);
+}
+
+/** El puesto como entero; sin puesto (sin puntaje), un guion. */
+export function rankText(rank: number | null | undefined): string {
+  return isNum(rank) ? String(Math.round(rank)) : DASH;
+}
+
+/** El «% de mejora» de la fila si la API lo publica (en esa línea); `null` si no: no se muestra ni se inventa un 50 %. */
+export function improveShown(item: Pick<LineRow, "p_improves">): string | null {
+  return isNum(item.p_improves) ? improveText(item.p_improves) : null;
+}
+
+/** El aviso breve de la línea: el `notice` de la API (solo viene si la línea no tiene señal). */
+export function lineNotice(data: { notice?: string | null }): string | null {
+  return data.notice?.trim() || null;
+}
+
+/** «85 %»; los extremos no se redondean a 100 % ni a 0 %. */
+export function improveText(p: number | null | undefined): string {
+  if (!isNum(p)) return DASH;
+  if (p >= 0.995) return "más de 99 %";
+  if (p < 0.005) return "menos de 1 %";
+  return pct(p, 0);
+}
+
+/** Rótulo de cada variable, como encabezado. */
+export const FEATURE_LABEL: Record<LineFeature, string> = {
+  ga_pg: "Goles recibidos por partido",
+  gf_pg: "Goles a favor por partido",
+  points_pg: "Puntos por partido",
+  clean_sheet_share: "Porterías imbatidas",
+  ga90: "Goles recibidos por 90 min",
+  xga90: "xG en contra por 90 min",
+  sa90: "Tiros en contra por 90 min",
+  gf90: "Goles a favor por 90 min",
+  xgf90: "xG a favor por 90 min",
+  sf90: "Tiros a favor por 90 min",
+  xgd90: "Diferencia de xG por 90 min",
+  member_goals90: "Goles de sus integrantes",
+  member_assists90: "Asistencias de sus integrantes",
+  member_shots90: "Tiros de sus integrantes por 90 min",
+  member_xg90: "xG de sus integrantes por 90 min",
+};
+/** La variable dentro de una frase, con su artículo. */
+const FEATURE_SPOKEN: Record<LineFeature, string> = {
+  ga_pg: "los goles recibidos por partido",
+  gf_pg: "los goles a favor por partido",
+  points_pg: "los puntos por partido",
+  clean_sheet_share: "el porcentaje de porterías imbatidas",
+  ga90: "los goles recibidos por 90 min",
+  xga90: "el xG en contra por 90 min",
+  sa90: "los tiros en contra por 90 min",
+  gf90: "los goles a favor por 90 min",
+  xgf90: "el xG a favor por 90 min",
+  sf90: "los tiros a favor por 90 min",
+  xgd90: "la diferencia de xG por 90 min",
+  member_goals90: "los goles de sus integrantes por 90 min",
+  member_assists90: "las asistencias de sus integrantes por 90 min",
+  member_shots90: "los tiros de sus integrantes por 90 min",
+  member_xg90: "el xG de sus integrantes por 90 min",
+};
+
+function isFeature(value: string | null | undefined): value is LineFeature {
+  return typeof value === "string" && value in FEATURE_LABEL;
+}
+
+/** Rótulo de una variable de la API; una que la web no conoce se muestra con su nombre. */
+export function featureLabel(variable: string | null | undefined): string {
+  return isFeature(variable) ? FEATURE_LABEL[variable] : (variable ?? DASH);
+}
+
+function spoken(variable: string | null | undefined): string {
+  return isFeature(variable) ? FEATURE_SPOKEN[variable] : (variable ?? DASH);
+}
+
+function plain(variable: string | null | undefined): string {
+  const label = featureLabel(variable);
+  return label.startsWith("xG") ? label : `${label.charAt(0).toLowerCase()}${label.slice(1)}`;
+}
+
+/** Variables que se muestran en cada línea: las que pidió Alvaro (centrales: imbatidas y lo que concede; medios: oportunidades creadas, asistencias y puntos; delanteros: goles, tiros y xG de los dos). */
+export const LINE_STATS: Record<LineKey, LineFeature[]> = {
+  centrales: ["clean_sheet_share", "ga_pg", "xga90", "sa90"],
+  medios: ["sf90", "xgf90", "member_assists90", "points_pg"],
+  trios: ["sf90", "xgf90", "member_assists90", "points_pg"],
+  delanteros: ["member_goals90", "member_shots90", "member_xg90", "gf_pg"],
+};
+
+export interface StatView {
+  key: LineFeature;
+  label: string;
+  /** La cifra con la combinación. */
+  value: string;
+  /** Contexto: la misma cifra sin ellos, o su parte de lo del equipo. */
+  detail: string | null;
+  /** Percentil 1-99 frente a las demás combinaciones del alcance (más es mejor); `null` sin dato. */
+  pct: number | null;
+}
+
+type Pair = [number | null | undefined, number | null | undefined];
+
+/** La cifra con y sin la combinación de cada variable de equipo. */
+function withWithout(item: LineRow, key: LineFeature): Pair | null {
+  switch (key) {
+    case "ga_pg":
+      return [item.ga_pg, item.without_ga_pg];
+    case "gf_pg":
+      return [item.gf_pg, item.without_gf_pg];
+    case "points_pg":
+      return [item.points_pg, item.without_points_pg];
+    case "ga90":
+      return [item.on_ga90, item.off_ga90];
+    case "xga90":
+      return [item.on_xga90, item.off_xga90];
+    case "sa90":
+      return [item.on_sa90, item.off_sa90];
+    case "gf90":
+      return [item.on_gf90, item.off_gf90];
+    case "xgf90":
+      return [item.on_xgf90, item.off_xgf90];
+    case "sf90":
+      return [item.on_sf90, item.off_sf90];
+    case "xgd90":
+      return [item.on_xgd90, item.off_xgd90];
+    default:
+      return null;
+  }
 }
 
 function share(value: number | null | undefined): string {
   return pct(value, 0);
 }
 
-function thousands(n: number): string {
-  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+function count(value: number | null | undefined, digits = 0): string {
+  return isNum(value) ? number(value, digits) : DASH;
 }
 
-/** Datos de contexto de la fila: PJ juntos y, según la línea, % sin recibir gol (centrales), xG por partido (delanteros) o goles a favor y en contra (medios), y % de victorias. */
-export function contextFacts(item: LineRow): string[] {
-  const together = `${item.matches} PJ juntos`;
-  const wins = `${share(item.win_share)} victorias`;
-  if (item.line === "delanteros") {
-    const partial = item.xg_pg !== null && item.xg_matches !== null && item.xg_matches < item.matches ? ` (en ${item.xg_matches} PJ)` : "";
-    return [together, `xG ${metricText(item.xg_pg)} por partido${partial}`, wins];
+function stat(item: LineRow, key: LineFeature): StatView {
+  const raw = item[`pct_${key}`];
+  const base = { key, label: FEATURE_LABEL[key], pct: isNum(raw) ? shownPercentile(raw) : null };
+  if (key === "clean_sheet_share") {
+    const value = isNum(item.clean_sheets) ? `${count(item.clean_sheets)} de ${item.matches} (${share(item.clean_sheet_share)})` : DASH;
+    return { ...base, value, detail: isNum(item.without_clean_sheet_share) ? `sin ellos ${share(item.without_clean_sheet_share)}` : null };
   }
-  if (item.line === "centrales") return [together, `${share(item.clean_sheet_share)} sin recibir gol`, wins];
-  return [together, wins, `${metricText(item.gf_pg)} goles a favor y ${metricText(item.ga_pg)} en contra por partido`];
-}
-
-/** «Sin ellos: 1,43 · diferencia −0,55 (IC −0,90 a −0,20)»: la misma métrica del equipo en los partidos sin la combinación. */
-export function contrastText(item: LineRow): string {
-  if (item.without_value === null || item.without_value === undefined) return "Sin ellos: no hay partidos para comparar";
-  const base = `Sin ellos: ${metricText(item.without_value)}`; // sin el n: no se muestra
-  if (item.diff === null || item.diff === undefined) return base;
-  const range = item.diff_low !== null && item.diff_high !== null ? ` (IC ${signedDiff(item.diff_low)} a ${signedDiff(item.diff_high)})` : "";
-  return `${base} · diferencia ${signedDiff(item.diff)}${range}`;
-}
-
-export interface RowTag {
-  key: "distingue" | "tendencia-favorable" | "tendencia-desfavorable" | "sin-tendencia" | "sin-contraste";
-  text: string;
-  tone: "win" | "loss" | "neutral" | "warn";
-}
-
-/** «91 %», sin redondear los extremos a 100 % o 0 %. */
-function probabilityText(p: number): string {
-  if (p >= 0.995) return "más de 99 %";
-  if (p < 0.005) return "menos de 1 %";
-  return pct(p, 0);
-}
-
-/** «el 91 % de los remuestreos», «más del 99 % de los remuestreos»: la fracción de remuestreos (bootstrap) en que la combinación sale mejor; NO es la probabilidad de que lo sea. */
-function resamplesText(p: number): string {
-  if (p >= 0.995) return "más del 99 % de los remuestreos";
-  if (p < 0.005) return "menos del 1 % de los remuestreos";
-  return `el ${pct(p, 0)} de los remuestreos`;
-}
-
-/** Evidencia graduada de la fila desde `p_better` (el sentido ya viene resuelto por línea): tendencia favorable desde 0,80, desfavorable hasta 0,20 y sin tendencia clara entre medias. Sin probabilidad, `null`. */
-export function evidenceTag(item: LineRow): RowTag | null {
-  const p = item.p_better;
-  if (!isNum(p)) return null;
-  const detail = `mejor en ${resamplesText(p)}`;
-  if (p >= TREND_HIGH) return { key: "tendencia-favorable", text: `tendencia favorable (${detail})`, tone: "win" };
-  if (p <= TREND_LOW) return { key: "tendencia-desfavorable", text: `tendencia desfavorable (${detail})`, tone: "loss" };
-  return { key: "sin-tendencia", text: `sin tendencia clara (${detail})`, tone: "neutral" };
-}
-
-/** Etiquetas de texto de la fila (no dependen del color): si se distingue de su equipo sin ellos (IC95), su tendencia, si la muestra es corta y si el «sin ellos» es corto. */
-export function rowTags(item: LineRow): RowTag[] {
-  const tags: RowTag[] = [];
-  const comparable = item.without_value !== null && item.without_value !== undefined;
-  if (!comparable) tags.push({ key: "sin-contraste", text: "sin partidos sin ellos para comparar", tone: "neutral" });
-  else {
-    if (item.distinguishable) tags.push({ key: "distingue", text: "se distingue de su equipo sin ellos", tone: "win" });
-    const evidence = evidenceTag(item);
-    if (evidence) tags.push(evidence);
+  if (key === "member_goals90") {
+    const value = isNum(item.member_goals) ? `${count(item.member_goals)} (${number(item.member_goals90, 2)} por 90 min)` : DASH;
+    const fair = isNum(item.fair_share) ? share(item.fair_share) : null;
+    const detail = isNum(item.member_goal_share)
+      ? `${share(item.member_goal_share)} de los del equipo con ellos${fair ? `; les tocaría ${fair}` : ""}`
+      : fair
+        ? `les tocaría ${fair} de los goles del equipo`
+        : null;
+    return { ...base, value, detail };
   }
-  return tags;
-}
-
-function count(n: number, one: string, many: string): string {
-  return `${n} ${n === 1 ? one : many}`;
-}
-
-/** Contraste por minutos en cancha: «Juntos 3.664 min · xGD/90 +0,12 con ellos, −0,05 sin ellos (diferencia +0,17, IC −0,03 a +0,38) · goles a favor 48 y en contra 47 en esos minutos · tarjetas: 7 amarillas y 1 roja propias».
- * Sin `minutes_ok`, sin minutos o sin xGD, `null` (nunca un 0 inventado). */
-export function minutesText(item: LineRow): string | null {
-  const minutes = item.minutes_together;
-  if (item.minutes_ok !== true || !isNum(minutes) || minutes <= 0) return null;
-  if (!isNum(item.on_xgd90) || !isNum(item.off_xgd90) || !isNum(item.diff_xgd90)) return null;
-  const range = isNum(item.diff_xgd90_low) && isNum(item.diff_xgd90_high) ? `, IC ${signedDiff(item.diff_xgd90_low)} a ${signedDiff(item.diff_xgd90_high)}` : "";
-  const parts = [
-    `Juntos ${thousands(Math.round(minutes))} min`,
-    `xGD/90 ${signedDiff(item.on_xgd90)} con ellos, ${signedDiff(item.off_xgd90)} sin ellos (diferencia ${signedDiff(item.diff_xgd90)}${range})`,
-  ];
-  if (isNum(item.on_gf) && isNum(item.on_ga)) parts.push(`goles a favor ${Math.round(item.on_gf)} y en contra ${Math.round(item.on_ga)} en esos minutos`);
-  const cards: string[] = [];
-  if (isNum(item.on_yellows_own)) cards.push(count(Math.round(item.on_yellows_own), "amarilla", "amarillas"));
-  if (isNum(item.on_reds_own)) cards.push(count(Math.round(item.on_reds_own), "roja", "rojas"));
-  if (cards.length) parts.push(`tarjetas del equipo: ${joinList(cards)}`);
-  return parts.join(" · ");
-}
-
-/** «p = 0,002», «p = 0,15» o «p < 0,001». Sin dato, `null`. */
-export function pValueText(p: number | null | undefined): string | null {
-  if (!isNum(p)) return null;
-  if (p < 0.001) return "p < 0,001";
-  return `p = ${number(p, p < 0.01 ? 3 : 2)}`;
-}
-
-export interface Verdict {
-  key: "senal" | "borde" | "sin-senal" | "pocas";
-  text: string;
-}
-
-/** El p-valor que decide el veredicto: la permutación (que respeta que las combinaciones comparten jugadores) y, si falta, la binomial. */
-export function summaryP(summary: LineSummary): { value: number | null | undefined; method: "permutación" | "binomial" } {
-  return isNum(summary.p_value_perm) ? { value: summary.p_value_perm, method: "permutación" } : { value: summary.p_value_favorable, method: "binomial" };
-}
-
-/** Franja de p en torno a 0,05 en que el veredicto es «en el borde» (por debajo, señal; por encima, sin señal clara). */
-const EDGE_LOW = 0.04;
-const EDGE_HIGH = 0.06;
-
-/** Máximo p por minutos para no contradecir la señal por partidos (el contraste por minutos es el más cercano a la exposición real de la combinación). */
-const MINUTES_AGREE_P = 0.1;
-
-/** Veredicto en texto del resultado agregado: pocas combinaciones (menos de 20 comparadas), señal (por partidos p < 0,05 con más de la mitad favorable, y que el contraste por minutos no la contradiga) o sin señal clara. */
-export function summaryVerdict(summary: LineSummary | null | undefined): Verdict | null {
-  if (!summary) return null;
-  if (!(summary.n_compared >= FEW_COMPARED)) return { key: "pocas", text: "Pocas combinaciones para concluir" };
-  const p = summaryP(summary).value;
-  const favorable = summary.share_favorable;
-  const minutesAgree = !isNum(summary.p_value_favorable_min) || !isNum(summary.share_favorable_min) || (summary.share_favorable_min > 0.5 && summary.p_value_favorable_min < MINUTES_AGREE_P);
-  if (isNum(p) && isNum(favorable) && favorable > 0.5 && minutesAgree) {
-    if (p < EDGE_LOW) return { key: "senal", text: "Hay señal en conjunto" };
-    if (p < EDGE_HIGH) return { key: "borde", text: "Señal en el borde (p cerca de 0,05)" }; // la permutación tiene error de Monte Carlo (±0,005 con 2000): ahí no se afirma ni se niega
+  if (key === "member_assists90") {
+    const value = isNum(item.member_assists) ? `${count(item.member_assists)} (${number(item.member_assists90, 2)} por 90 min)` : DASH;
+    return { ...base, value, detail: isNum(item.member_assist_share) ? `${share(item.member_assist_share)} de los goles del equipo con ellos` : null };
   }
-  return { key: "sin-senal", text: "Sin señal clara en conjunto" };
+  if (key === "member_shots90") {
+    const parts = [isNum(item.member_shots) ? `${count(item.member_shots)} tiros` : null, isNum(item.member_shot_share) ? `${share(item.member_shot_share)} de los del equipo` : null].filter(Boolean);
+    return { ...base, value: count(item.member_shots90, 2), detail: parts.length ? parts.join(", ") : null };
+  }
+  if (key === "member_xg90") {
+    const parts = [isNum(item.member_xg) ? `${number(item.member_xg, 2)} en total` : null, isNum(item.member_xg_share) ? `${share(item.member_xg_share)} del xG del equipo` : null].filter(Boolean);
+    return { ...base, value: count(item.member_xg90, 2), detail: parts.length ? parts.join(", ") : null };
+  }
+  const pair = withWithout(item, key);
+  const show = key === "xgd90" ? signedDiff : (value: number | null | undefined) => count(value, 2);
+  if (!pair || !isNum(pair[0])) return { ...base, value: DASH, detail: null };
+  return { ...base, value: show(pair[0]), detail: isNum(pair[1]) ? `sin ellos ${show(pair[1])}` : null };
 }
 
-export interface SummaryTexts {
-  /** Cuántas combinaciones mejoraron a su equipo sin ellas, frente al 50 % que daría el azar. */
-  favorable: string | null;
-  /** Cuántas tienen tendencia favorable (probabilidad ≥ 80 %), frente al 20 % que daría el azar. */
-  trend: string | null;
-  /** Lo mismo mirando solo los minutos en que estuvieron juntos en cancha. */
-  minutes: string | null;
+/** Las variables con peso en el puntaje, de mayor a menor peso. */
+export function supportVariables(weights: LineWeight[] | null | undefined): string[] {
+  return (weights ?? [])
+    .filter((item) => isNum(item.weight) && item.weight > 0)
+    .sort((a, b) => b.weight - a.weight)
+    .map((item) => item.variable);
 }
 
-/** Frases del bloque «En conjunto». Sin resumen o sin combinaciones comparadas, `null`. */
-export function summaryTexts(summary: LineSummary | null | undefined, line: LineKey, minimum: number): SummaryTexts | null {
-  if (!summary || !(summary.n_compared > 0)) return null;
-  const noun = LINE_NOUN[line];
-  const them = noun.fem ? "ellas" : "ellos";
-  const it = noun.fem ? "ella" : "él";
+/** Las variables de la fila: las de la línea y, al final, las que sostienen el puntaje si no estaban ya (así el puntaje nunca se apoya en algo que no se ve). */
+export function lineStats(item: LineRow, line: LineKey, weights?: LineWeight[] | null): StatView[] {
+  const keys = [...LINE_STATS[line]];
+  for (const variable of supportVariables(weights)) if (isFeature(variable) && !keys.includes(variable)) keys.push(variable);
+  return keys.map((key) => stat(item, key));
+}
 
-  let favorable: string | null = null;
-  if (isNum(summary.share_favorable)) {
-    const test = summaryP(summary);
-    const p = pValueText(test.value);
-    favorable =
-      `De ${count(summary.n_compared, noun.one, noun.many)} con al menos ${minimum} partidos juntos, el ${share(summary.share_favorable)} ${FAVORABLE_VERB[line]} que su equipo sin ${them}; ` +
-      `sin ningún efecto serían alrededor del 50 %${p ? ` (${test.method === "permutación" ? "prueba por permutación" : "prueba binomial"}: ${p})` : ""}.`;
+export interface WeightRow {
+  variable: string;
+  label: string;
+  direction: "más es mejor" | "menos es mejor";
+  /** Puntos por partido por cada desviación por encima del promedio, con tres decimales; «0» si no pesa. */
+  weight: string;
+  /** Es la métrica con que se ordenaba antes la línea (`LinesData.metric`). */
+  previous: boolean;
+  active: boolean;
+}
+
+/** La tabla de pesos tal como la publica la API, en palabras. La métrica anterior es `is_current_metric`; `previousMetric` solo sirve si la API no lo trae. */
+export function weightRows(weights: LineWeight[] | null | undefined, previousMetric?: string | null): WeightRow[] {
+  return (weights ?? []).map((item) => {
+    const active = isNum(item.weight) && item.weight > 0;
+    return {
+      variable: item.variable,
+      label: featureLabel(item.variable),
+      direction: item.higher_is_better ? "más es mejor" : "menos es mejor",
+      weight: active ? number(item.weight, 3) : "0",
+      previous: typeof item.is_current_metric === "boolean" ? item.is_current_metric : Boolean(previousMetric) && item.variable === previousMetric,
+      active,
+    };
+  });
+}
+
+export interface CvSeason {
+  season: number;
+  model: number;
+  baseline: number;
+  xgd: number;
+}
+
+/** «2022: modelo 0.401, base 0.378, xGD 0.397; …» → una fila por temporada de prueba. Lo que no entiende, fuera. */
+export function parseCvDetail(text: string | null | undefined): CvSeason[] {
+  if (!text) return [];
+  const found: CvSeason[] = [];
+  for (const match of text.matchAll(/(\d{4}):\s*modelo\s*(-?[\d.]+),\s*base\s*(-?[\d.]+),\s*xGD\s*(-?[\d.]+)/g)) {
+    const [model, baseline, xgd] = [match[2], match[3], match[4]].map(Number);
+    if ([model, baseline, xgd].every(Number.isFinite)) found.push({ season: Number(match[1]), model, baseline, xgd });
   }
+  return found;
+}
 
-  let trend: string | null = null;
-  const k = summary.n_trend_favorable;
-  if (isNum(k) && isNum(summary.share_trend_favorable)) {
-    const chance = share(isNum(summary.expected_trend_by_chance) ? summary.expected_trend_by_chance : TREND_LOW);
-    const threshold = share(TREND_HIGH);
-    const head =
-      k === 1
-        ? `1 ${noun.one} (${share(summary.share_trend_favorable)}) sale mejor que su equipo sin ${it}`
-        : k === 0
-          ? `${noun.fem ? "Ninguna" : "Ningún"} ${noun.one} sale mejor que su equipo sin ${it}`
-          : `${k} ${noun.many} (${share(summary.share_trend_favorable)}) salen mejores que su equipo sin ${them}`;
-    trend = `${head} en al menos el ${threshold} de los remuestreos; por puro azar se esperaría alrededor del ${chance}.`;
-    const against = summary.n_trend_unfavorable;
-    if (isNum(against)) trend += ` En sentido contrario (${share(TREND_LOW)} o menos) ${against === 0 ? `no hay ${noun.fem ? "ninguna" : "ninguno"}` : `hay ${against}`}.`;
+function capital(text: string): string {
+  return `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+}
+
+const NO_SIGNAL = "En esta línea el puntaje no predijo los puntos de las temporadas no vistas mejor que el promedio: el orden describe lo que pasó, no anticipa lo que pasará.";
+
+const NO_IMPROVES = "No se publica un porcentaje de mejora por combinación: con temporadas no vistas, la diferencia entre jugar con ellos y sin ellos no se repitió de una mitad de los partidos a la otra.";
+
+/** La validación del puntaje en frases, solo con lo que trae la API (`model` y `weights`): en qué se apoya, contra qué se comparó y cuánto acercan los pocos partidos.
+ * `previousMetric` es la métrica con que se ordenaba antes la línea (`metric` de la API). */
+export function methodTexts(model: LineModel | null | undefined, weights: LineWeight[] | null | undefined, previousMetric?: string | null): string[] {
+  if (!model) return ["La validación del puntaje no está disponible para esta línea."];
+  const support = supportVariables(weights);
+  const texts: string[] = [];
+  const main = support[0] ?? model.prior_variable;
+  if (model.fallback) texts.push(`Hubo pocos datos para ajustar el modelo: el puntaje es ${spoken(main)}.`);
+  else if (support.length === 0) texts.push("Ninguna variable tiene peso en el puntaje de esta línea.");
+  else if (support.length === 1 && (model.alpha_infinite ?? model.alpha === null))
+    texts.push(
+      `En la prueba con temporadas no vistas, combinar más variables no predijo mejor que usar solo ${spoken(main)}; por eso el puntaje se apoya en esa variable y las demás variables se muestran como contexto.`,
+    );
+  else if (support.length === 1) texts.push(`El puntaje se apoya en ${spoken(main)}.`);
+  else texts.push(`El puntaje combina ${joinList(support.map(spoken))} con los pesos de la tabla: en la prueba con temporadas no vistas, esa combinación predijo mejor que una sola variable.`);
+
+  const previous = (weights ?? []).find((item) => item.is_current_metric)?.variable ?? previousMetric ?? model.baseline_variable;
+  const compared = typeof model.beats_current_metric === "boolean" || (isNum(model.cv_spearman_model) && isNum(model.cv_spearman_baseline));
+  if (previous && main && previous !== main && support.length === 1 && compared) {
+    const better = typeof model.beats_current_metric === "boolean" ? model.beats_current_metric : (model.cv_spearman_model as number) > (model.cv_spearman_baseline as number);
+    texts.push(`Antes esta línea se ordenaba por ${spoken(previous)}; con temporadas no vistas, ${spoken(main)} ordenó ${better ? "mejor" : "igual o peor"} a las combinaciones.`);
   }
-
-  let minutes: string | null = null;
-  const nMin = summary.n_combos_min;
-  if (isNum(nMin) && nMin > 0 && isNum(summary.share_favorable_min) && isNum(summary.mean_diff_xgd90)) {
-    const shown = Number(summary.mean_diff_xgd90.toFixed(2));
-    const delta = shown > 0 ? `mejor en ${signedDiff(summary.mean_diff_xgd90)}` : shown < 0 ? `peor en ${signedDiff(summary.mean_diff_xgd90)}` : "sin diferencia (0,00)";
-    const p = pValueText(summary.p_value_favorable_min);
-    minutes =
-      `Mirando solo los minutos en que estuvieron juntos en cancha (${count(nMin, noun.one, noun.many)}): ${share(summary.share_favorable_min)} favorables, ` +
-      `xGD por 90 ${delta}${p ? ` (prueba binomial: ${p})` : ""}.`;
-  }
-
-  return { favorable, trend, minutes };
+  const comparators = (values: [number | null | undefined, number | null | undefined, number | null | undefined], digits: number) =>
+    `puntaje ${number(values[0], digits)}; ${plain(previous)} ${number(values[1], digits)}; ${plain("xgd90")} ${number(values[2], digits)}`;
+  if (isNum(model.cv_spearman_model))
+    texts.push(
+      `Parecido entre el orden que predice cada cifra y el de los puntos reales en la temporada no vista (1 = el mismo orden; 0 = ninguna relación): ${comparators([model.cv_spearman_model, model.cv_spearman_baseline, model.cv_spearman_xgd], 2)}.`,
+    );
+  if (isNum(model.cv_rmse_model))
+    texts.push(
+      `Error al predecir los puntos por partido (menos es mejor): ${comparators([model.cv_rmse_model, model.cv_rmse_baseline, model.cv_rmse_xgd], 3)}; el promedio, sin ninguna variable, ${number(model.cv_rmse_null, 3)}.`,
+    );
+  const flags = [model.beats_null, model.signal_score].filter((value): value is boolean => typeof value === "boolean");
+  const noSignal = flags.length ? flags.includes(false) : isNum(model.cv_rmse_model) && isNum(model.cv_rmse_null) && model.cv_rmse_model >= model.cv_rmse_null; // sin los campos nuevos, se deduce del error
+  if (noSignal) texts.push(NO_SIGNAL);
+  if (model.signal_improves === false) texts.push(NO_IMPROVES);
+  if (isNum(model.shrink_k))
+    texts.push(`Con pocos partidos juntos el puntaje se acerca al promedio: con ${number(model.shrink_k, 0)} partidos juntos queda a mitad de camino entre lo medido y el promedio.`);
+  if (isNum(model.n_obs) && isNum(model.n_combos))
+    texts.push(`El ajuste usa ${model.n_obs} mitades de ${model.n_combos} combinaciones${model.train_seasons ? ` de ${seasonsText(model.train_seasons)}` : ""}.`);
+  return texts.map(capital);
 }
 
 /** Estado vacío: ninguna combinación llega al mínimo en el alcance. */

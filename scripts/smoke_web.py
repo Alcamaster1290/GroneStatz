@@ -25,6 +25,37 @@ def visible_text(page: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", " ", page))
 
 
+# Estadísticas de Torneo (Alvaro, 2026-12-19): sin etiquetas de evidencia por fila ni en las notas
+FORBIDDEN_STATS = re.compile(r"muestra corta|falta evidencia|distingu|tendencia|suficiente", re.I)
+STATS_PATHS = {"/estadisticas", "/estadisticas?linea=medios", "/estadisticas?linea=trios&season=2026", "/estadisticas?linea=delanteros", "/liga-2/2026/estadisticas", "/liga-3/2026/estadisticas", "/liga-2/2027/estadisticas"}
+
+
+STATS_ABSENT: dict[str, list[str]] = {}  # lo que una página de estadísticas NO debe traer (aviso de línea sin señal, «% de mejora» que la API no publica)
+
+
+def stats_checks(api: httpx.Client) -> list[tuple[str, list[str]]]:
+    """La pestaña «Estadísticas de Torneo»: Liga 1 con las líneas (una combinación conocida: la primera de centrales en la carrera), Liga 2 y 3 con goleadores y porterías a cero, y 2027 sin romperse.
+    El aviso de la línea (`notice` de la API) aparece solo en las líneas que lo traen; «Mejora a su equipo» solo si alguna fila trae `p_improves`."""
+    top = api.get("/v1/lines", params={"line": "centrales", "season": 0, "limit": 1}).json()["rows"][0]
+    extra: dict[str, list[str]] = {}
+    for line, path in (("centrales", "/estadisticas"), ("medios", "/estadisticas?linea=medios"), ("trios", "/estadisticas?linea=trios&season=2026"), ("delanteros", "/estadisticas?linea=delanteros")):
+        params = {"line": line, "season": 2026 if line == "trios" else 0, "limit": 20}
+        body = api.get("/v1/lines", params=params).json()
+        notice = (body.get("notice") or "").strip()
+        extra[path] = ["data-line-notice", html.escape(notice, quote=False)] if notice else []
+        STATS_ABSENT[path] = ([] if notice else ["data-line-notice"]) + ([] if any(row.get("p_improves") is not None for row in body["rows"]) else ["Mejora a su equipo"])
+    surname = top["players"][0]["short_name"].split()[-1] if top["players"][0]["short_name"] else top["players"][0]["name"].split()[-1]
+    return [
+        ("/estadisticas", ["Estadísticas de Torneo", "Duplas de centrales", "Porterías imbatidas", "Percentil", "Nota metodológica", "Cómo se calcula", "Pesos del puntaje", surname, top["team"]["name"]] + extra["/estadisticas"]),
+        ("/estadisticas?linea=medios", ["Duplas de mediocampistas", "Tiros a favor por 90 min", "Asistencias de sus integrantes"] + extra["/estadisticas?linea=medios"]),
+        ("/estadisticas?linea=trios&season=2026", ["Tríos de mediocampistas"] + extra["/estadisticas?linea=trios&season=2026"]),
+        ("/estadisticas?linea=delanteros", ["Duplas de delanteros", "Goles de sus integrantes", "les tocaría"] + extra["/estadisticas?linea=delanteros"]),
+        ("/liga-2/2026/estadisticas", ["Estadísticas de Torneo · Liga 2 2026", "Goleadores", "Porterías a cero y goles por club", "Solo cuentan los partidos jugados", "solo existen en la Liga 1"]),
+        ("/liga-3/2026/estadisticas", ["Estadísticas de Torneo · Liga 3 2026", "Goleadores", "Porterías a cero y goles por club"]),
+        ("/liga-2/2027/estadisticas", ["Todavía no hay estadísticas de Liga 2 2027"]),
+    ]
+
+
 def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], tuple[str, ...], list[str]]:
     """Liga 2 y Liga 3: temporada (tabla, método), partidos, ficha, club, una serie y /estado. Se salta si la API no tiene competiciones (404).
     Devuelve también los fallos que no son de una página (el walkover con motivo que la API debe traer): el smoke se corre contra el release nuevo y ahí no se omite nada."""
@@ -181,6 +212,7 @@ def main() -> int:
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Por temporada · altitud de la sede", "Por temporada · nivel del rival", "Por temporada · importancia del partido", "Total"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
+    checks += stats_checks(api)
     comp_checks, comp_404, comp_problems = competition_checks(api)
     comp_paths = {path for path, _ in comp_checks}
     checks += comp_checks
@@ -190,18 +222,28 @@ def main() -> int:
     for path, needles in checks:
         response = web.get(path)
         missing = [needle for needle in needles if needle not in response.text]
+        if path in STATS_PATHS:  # ni etiquetas de evidencia ni fuentes de datos
+            text = visible_text(response.text)
+            missing += [f"(etiqueta prohibida: {found})" for found in sorted(set(FORBIDDEN_STATS.findall(text)))]
+            missing += [f"(nombra la fuente: {found})" for found in sorted(set(re.findall(r"dechalaca|sofascore", text, re.I)))]
+            missing += [f"(no debería traer: {needle})" for needle in STATS_ABSENT.get(path, []) if needle in response.text]
         if path in comp_paths:  # la web de competiciones no nombra ninguna fuente de datos
             named = re.findall(r"dechalaca|sofascore", visible_text(response.text), re.I)
             missing += [f"(nombra la fuente: {named[0]})"] if named else []
         ok = response.status_code == 200 and not missing
         failures += not ok
         print(f"{'OK ' if ok else 'FALLA'} {response.status_code} {path}" + (f"  -> falta: {missing}" if missing else ""))
-    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1", "/jugadores?season=2027", "/liga-2/2027/partidos") + comp_404  # 2027 no tiene jugadores ni partidos: no es una pestaña de esas páginas
+    not_found = ("/equipos/abc", "/liga/2026/Verano", "/partidos/1", "/jugadores?season=1999", "/comparador/clubes?season=1999", "/comparador/jugadores?season=1999", "/simulador?season=1999", "/partidos/1", "/jugadores?season=2027", "/liga-2/2027/partidos", "/liga-2/9999/estadisticas", "/liga-4/2026/estadisticas") + comp_404  # 2027 no tiene jugadores ni partidos: no es una pestaña de esas páginas
     for path in not_found:
         status = web.get(path).status_code
         failures += status != 404
         print(f"{'OK ' if status == 404 else 'FALLA'} {status} {path} (debe ser 404)")
-    total = len(checks) + len(not_found) + len(comp_problems)
+    # la antigua pestaña «Líneas» redirige (permanente) a «Estadísticas de Torneo» conservando la línea, el alcance y el mínimo
+    old = httpx.get(f"{WEB}/lineas?linea=delanteros&season=2025&min=20", timeout=60, follow_redirects=False)
+    moved = old.status_code == 308 and old.headers.get("location", "").endswith("/estadisticas?linea=delanteros&season=2025&min=20")
+    failures += not moved
+    print(f"{'OK ' if moved else 'FALLA'} {old.status_code} /lineas?linea=delanteros&season=2025&min=20 -> {old.headers.get('location')}")
+    total = len(checks) + len(not_found) + len(comp_problems) + 1
     print(f"\n{total - failures} de {total} comprobaciones correctas")
     return 1 if failures else 0
 

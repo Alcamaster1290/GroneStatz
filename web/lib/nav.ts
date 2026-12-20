@@ -71,14 +71,23 @@ export function ligaOf(pathname: string): Liga | null {
   return found ? (found[1] as Liga) : null;
 }
 
+/** Nombre de la pestaña de estadísticas en las tres ligas (Alvaro, 2026-12-19: reemplaza a «Líneas»). */
+export const STATS_LABEL = "Estadísticas de Torneo";
+
+/** «Estadísticas de Torneo» de Liga 1: abre en la carrera (no en la temporada que se mira) y queda activa también en la ruta antigua `/lineas`, que redirige. */
+export function statsNavItem(pathname: string): { label: string; href: string; active: boolean } {
+  const active = /^\/(estadisticas|lineas)(\/|$)/.test(pathname);
+  return { label: STATS_LABEL, href: "/estadisticas", active };
+}
+
 export interface CompNavItem {
-  key: "tabla" | "partidos" | "estado";
+  key: "tabla" | "partidos" | "estadisticas" | "estado";
   label: string;
   href: string;
   active: boolean;
 }
 
-/** Menú reducido bajo Liga 2 y Liga 3 (D7): Tabla, Partidos y Estado de los datos. `null` fuera de ellas o si la liga no está en el índice. */
+/** Menú reducido bajo Liga 2 y Liga 3 (D7): Tabla, Partidos, Estadísticas de Torneo y Estado de los datos. `null` fuera de ellas o si la liga no está en el índice. */
 export function competitionNavItems(pathname: string, competitions: CompNavIndex): CompNavItem[] | null {
   const liga = ligaOf(pathname);
   const info = liga ? competitions.ligas.find((item) => item.liga === liga) : undefined;
@@ -87,10 +96,12 @@ export function competitionNavItems(pathname: string, competitions: CompNavIndex
   const asked = Number(rest[2]);
   const season = info.temporadas.some((item) => item.season === asked) ? asked : info.temporadas[0].season;
   const inMatches = rest[3] === "partidos";
+  const inStats = rest[3] === "estadisticas";
   const upcoming = asked === PREVIEW_SEASON && previewFor(liga, asked, info.temporadas.map((item) => item.season)) !== null; // la vista previa de 2027: su tabla es ella misma; los partidos siguen en la última con datos
   return [
-    { key: "tabla", label: "Tabla", href: `/${liga}/${upcoming ? asked : season}`, active: !inMatches },
+    { key: "tabla", label: "Tabla", href: `/${liga}/${upcoming ? asked : season}`, active: !inMatches && !inStats },
     { key: "partidos", label: "Partidos", href: `/${liga}/${season}/partidos`, active: inMatches },
+    { key: "estadisticas", label: STATS_LABEL, href: `/${liga}/${season}/estadisticas`, active: inStats },
     { key: "estado", label: "Estado de los datos", href: "/estado", active: false },
   ];
 }

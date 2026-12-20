@@ -1,4 +1,4 @@
-import { competitionNavItems, contextSeason, defaultLigaHref, ligaOf, navItems, sectionOf } from "./nav";
+import { competitionNavItems, contextSeason, defaultLigaHref, ligaOf, navItems, sectionOf, statsNavItem } from "./nav";
 
 const SEASONS = [
   { season: 2026, tournaments: ["Apertura", "Clausura"] },
@@ -101,6 +101,7 @@ describe("2027 por defecto (vista previa)", () => {
     expect(items.map((item) => [item.label, item.href, item.active])).toEqual([
       ["Tabla", "/liga-2/2027", true],
       ["Partidos", "/liga-2/2026/partidos", false],
+      ["Estadísticas de Torneo", "/liga-2/2026/estadisticas", false],
       ["Estado de los datos", "/estado", false],
     ]);
   });
@@ -150,13 +151,18 @@ describe("competitionNavItems", () => {
     expect(competitionNavItems("/liga/2025/Clausura", index)).toBeNull();
     expect(competitionNavItems("/estado", index)).toBeNull();
   });
-  it("menú reducido: Tabla, Partidos y Estado, con la temporada que se mira", () => {
+  it("menú reducido: Tabla, Partidos, Estadísticas de Torneo y Estado, con la temporada que se mira", () => {
     const items = competitionNavItems("/liga-2/2025", index)!;
     expect(items.map((i) => [i.label, i.href, i.active])).toEqual([
       ["Tabla", "/liga-2/2025", true],
       ["Partidos", "/liga-2/2025/partidos", false],
+      ["Estadísticas de Torneo", "/liga-2/2025/estadisticas", false],
       ["Estado de los datos", "/estado", false],
     ]);
+  });
+  it("las Estadísticas de Torneo marcan solo su pestaña, en la ruta pública y en la reescrita", () => {
+    expect(competitionNavItems("/liga-3/2026/estadisticas", index)!.filter((i) => i.active).map((i) => i.label)).toEqual(["Estadísticas de Torneo"]);
+    expect(competitionNavItems("/competicion/liga-2/2025/estadisticas", index)!.filter((i) => i.active).map((i) => [i.label, i.href])).toEqual([["Estadísticas de Torneo", "/liga-2/2025/estadisticas"]]);
   });
   it("la ficha de un partido y la lista marcan Partidos; el club marca Tabla", () => {
     expect(competitionNavItems("/liga-2/2025/partidos", index)!.find((i) => i.active)!.label).toBe("Partidos");
@@ -168,5 +174,14 @@ describe("competitionNavItems", () => {
   });
   it("sin la liga en el índice, sin menú", () => {
     expect(competitionNavItems("/liga-2/2025", { ...index, ligas: [index.ligas[1]] })).toBeNull();
+  });
+});
+
+describe("statsNavItem (Liga 1)", () => {
+  it("«Estadísticas de Torneo» lleva a /estadisticas y queda activa ahí y en la ruta antigua /lineas", () => {
+    expect(statsNavItem("/estadisticas")).toEqual({ label: "Estadísticas de Torneo", href: "/estadisticas", active: true });
+    expect(statsNavItem("/lineas").active).toBe(true);
+    expect(statsNavItem("/liga/2026/Clausura").active).toBe(false);
+    expect(statsNavItem("/estadisticas-x").active).toBe(false);
   });
 });

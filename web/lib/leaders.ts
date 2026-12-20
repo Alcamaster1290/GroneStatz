@@ -54,11 +54,12 @@ export function leadersLiga1(data: PlayerLeaders | null | undefined): PodiumLead
   return scorers.length === 0 && assists.length === 0 ? null : { scorers, assists };
 }
 
-/** Goleadores de una temporada de Liga 2 o 3 (sin autogoles, ya ordenados por la API). Las asistencias no se registran: `assists` es `null`. `null` si no hay un solo gol. */
-export function leadersCompetition(data: CompScorers | null | undefined): PodiumLeaders | null {
+/** Goleadores de una temporada de Liga 2 o 3 (sin autogoles, ya ordenados por la API): los `size` primeros (5 en el podio, 20 en Estadísticas de Torneo).
+ * Las asistencias no se registran: `assists` es `null`. `null` si no hay un solo gol. */
+export function leadersCompetition(data: CompScorers | null | undefined, size: number = LEADERS_SIZE): PodiumLeaders | null {
   const scorers: LeaderRow[] = (data?.rows ?? [])
     .filter((row) => counts(row.goals))
-    .slice(0, LEADERS_SIZE)
+    .slice(0, size)
     .map((row, index) => ({ rank: index + 1, name: row.player, clubName: row.club.name, clubCrest: row.club.crest, value: row.goals, href: null }));
   return scorers.length === 0 ? null : { scorers, assists: null };
 }

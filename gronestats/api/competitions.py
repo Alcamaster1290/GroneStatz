@@ -317,6 +317,42 @@ def top_scorers(release: CompetitionRelease, liga: str, season: int, limit: int 
     return {"liga": liga, "season": season, "rows": rows}
 
 
+def tournament_stats(release: CompetitionRelease, liga: str, season: int) -> dict[str, Any]:
+    """Estadísticas de Torneo por club de una temporada de Liga 2 o Liga 3 (todas sus fases), de la tabla ``matches``:
+    ``{liga, season, clubs: [{club, played, gf, ga, clean_sheets, clean_sheet_share, gf_pg, ga_pg}], excluded: {walkovers, sin_marcador}}``.
+
+    - Solo cuentan los partidos jugados: los walkovers (adjudicados de oficio, con su 3-0 de mesa) y los partidos sin marcador quedan fuera y se cuentan en ``excluded``.
+    - El marcador es solo de goles (la tanda de penales no suma). Una portería a cero es un partido jugado en que el club no recibió gol.
+    - Orden: más porterías a cero; luego menos goles en contra por partido, más partidos jugados y nombre sin tildes. Sin partidos jugados, ``clubs == []``.
+    """
+    _require_season(release, liga, season)
+    games = release.q("SELECT home_key, away_key, home_score, away_score, walkover FROM matches WHERE liga = ? AND season = ?", [liga, season])
+    walkovers = sin_marcador = 0
+    tally: dict[str, dict[str, int]] = {}
+    for game in games.itertuples():
+        if bool(game.walkover):
+            walkovers += 1
+            continue
+        home, away = _num(game.home_score), _num(game.away_score)
+        if home is None or away is None:
+            sin_marcador += 1
+            continue
+        for club, scored, conceded in ((game.home_key, home, away), (game.away_key, away, home)):
+            row = tally.setdefault(club, {"played": 0, "gf": 0, "ga": 0, "clean_sheets": 0})
+            row["played"] += 1
+            row["gf"] += scored
+            row["ga"] += conceded
+            row["clean_sheets"] += int(conceded == 0)
+    clubs = []
+    for key, row in tally.items():
+        club = release.club(key)
+        clubs.append({
+            "club": club, **row, "clean_sheet_share": row["clean_sheets"] / row["played"], "gf_pg": row["gf"] / row["played"], "ga_pg": row["ga"] / row["played"],
+        })
+    clubs.sort(key=lambda item: (-item["clean_sheets"], item["ga_pg"], -item["played"], _folded(item["club"]["name"]), item["club"]["key"]))
+    return {"liga": liga, "season": season, "clubs": clubs, "excluded": {"walkovers": walkovers, "sin_marcador": sin_marcador}}
+
+
 def _coach(release: CompetitionRelease, match_id: int, club: str) -> dict[str, Any] | None:
     found = release.q(
         "SELECT c.coach_key, c.name FROM coach_matches m JOIN coaches c USING (coach_key) WHERE m.match_id = ? AND m.club_key = ?", [match_id, club]
@@ -566,6 +602,10 @@ def router(store: CompetitionStore, upcoming: Any = None) -> APIRouter:
     @api.get("/{liga}/{temporada}/goleadores")
     def competitions_scorers(liga: Liga, temporada: int, limit: int = Query(default=SCORERS_DEFAULT, ge=1, le=MAX_LIMIT)) -> dict[str, Any]:
         return run(top_scorers, liga.value, temporada, limit)
+
+    @api.get("/{liga}/{temporada}/estadisticas")
+    def competitions_stats(liga: Liga, temporada: int) -> dict[str, Any]:
+        return run(tournament_stats, liga.value, temporada)
 
     @api.get("/{liga}/{temporada}/clubes/{club}")
     def competitions_club(liga: Liga, temporada: int, club: str) -> dict[str, Any]:

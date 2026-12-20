@@ -149,6 +149,31 @@ export interface CompScorers {
   rows: CompScorerRow[];
 }
 
+/** `/v1/competiciones/{liga}/{temporada}/estadisticas`: un club por fila con sus partidos jugados (sin walkovers ni partidos sin marcador), ordenados por porterías a cero. */
+export interface CompClubStats {
+  club: CompClub;
+  played: number;
+  gf: number;
+  ga: number;
+  clean_sheets: number;
+  /** Fracción 0-1 de sus partidos jugados. */
+  clean_sheet_share: number;
+  gf_pg: number;
+  ga_pg: number;
+}
+
+export interface CompStatsExcluded {
+  walkovers: number;
+  sin_marcador: number;
+}
+
+export interface CompTournamentStats {
+  liga: Liga;
+  season: number;
+  clubs: CompClubStats[];
+  excluded: CompStatsExcluded;
+}
+
 export interface CompMatchList {
   total: number;
   pag: number;
