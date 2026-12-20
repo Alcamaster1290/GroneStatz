@@ -20,6 +20,7 @@ import pandas as pd
 import pyarrow.parquet as pq
 
 from .competitions_schema import COMPETITION_TABLES, COMPETITIONS_SCHEMA_VERSION
+from .match_notes import override_problems
 from .schema import major
 
 GROUP = ["liga", "season", "phase", "group_key"]
@@ -177,6 +178,7 @@ def _content(t: dict[str, pd.DataFrame], manifest: dict, out: list[str]) -> None
     tied = int((home == away).fillna(False).sum())
     if tied:
         out.append(f"{tied} partidos con la tanda de penales empatada")
+    out.extend(override_problems(matches))   # el resultado oficial de un partido: las cuatro columnas juntas, sin negativos y distintas entre sí
     unexplained = int((t["known_gaps"]["category"] == "sin_explicar").sum())
     if unexplained:
         out.append(f"{unexplained} partidos o errores de calidad sin explicar (falta su motivo en el CSV de huecos)")

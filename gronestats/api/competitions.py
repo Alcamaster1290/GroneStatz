@@ -22,6 +22,7 @@ from gronestats.analysis.managers import stints, without_manager
 from gronestats.api.competitions_store import CompetitionRelease, CompetitionStore
 from gronestats.api.queries import Invalid, NotFound
 from gronestats.web_bundle.competitions_schema import LIGA_NAMES
+from gronestats.web_bundle.match_notes import result_override
 
 UNAVAILABLE = "competiciones no disponibles"
 TABLE_NOTE = "orden por puntos, diferencia de gol y goles a favor; no incluye sanciones ni desempates oficiales salvo los ajustes marcados"
@@ -58,12 +59,25 @@ def _require_season(release: CompetitionRelease, liga: str, season: int) -> pd.S
     return found.iloc[0]
 
 
+def _played(row: Any) -> tuple[Any, Any, dict[str, dict[str, int]] | None]:
+    """El marcador JUGADO en cancha de un partido (local, visitante) y su ``result_override``.
+
+    Si una resolución cambió el resultado en mesa, lo jugado es ``field_*`` y ``result_override`` trae cancha y oficial; si no, es el guardado y el override es ``None``.
+    El guardado de un walkover ya es el oficial (el que cuenta la tabla), por eso no sirve para mostrar el marcador cuando hay override. Esto es solo de las listas partido a partido:
+    la tabla, los balances del club y las series siguen con el guardado."""
+    override = result_override(row.field_home_score, row.field_away_score, row.official_home_score, row.official_away_score)
+    if override is None:
+        return row.home_score, row.away_score, None
+    return override["field"]["home"], override["field"]["away"], override
+
+
 def _match_row(release: CompetitionRelease, row: Any) -> dict[str, Any]:
-    """Un partido como lo lista la API (sin detalle de ficha)."""
+    """Un partido como lo lista la API (sin detalle de ficha): con el marcador jugado en cancha y, si una resolución lo cambió, el ``result_override`` (cancha y oficial)."""
+    home, away, override = _played(row)
     return {
         "slug": row.slug, "date": _py(row.date), "phase": row.phase, "group": row.group_key, "home": release.club(row.home_key), "away": release.club(row.away_key),
-        "home_score": _py(row.home_score), "away_score": _py(row.away_score), "home_pens": _py(row.home_pens), "away_pens": _py(row.away_pens), "walkover": bool(row.walkover),
-        "calendar_status": normalize_calendar_status(None, row.home_score, row.away_score, bool(row.walkover)), "has_sheet": bool(row.has_sheet),
+        "home_score": _py(home), "away_score": _py(away), "home_pens": _py(row.home_pens), "away_pens": _py(row.away_pens), "walkover": bool(row.walkover),
+        "calendar_status": normalize_calendar_status(None, row.home_score, row.away_score, bool(row.walkover)), "has_sheet": bool(row.has_sheet), "result_override": override,
     }
 
 
@@ -396,6 +410,8 @@ def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str,
         "date": _py(m.date), "date_ok": _py(m.date_ok), "venue": _py(m.venue), "referee": _py(m.referee), "walkover": bool(m.walkover), "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet),
         "source_url": _py(m.source_url), "home": side(m.home_key, m.home_score), "away": side(m.away_key, m.away_score),
         "home_pens": _py(m.home_pens), "away_pens": _py(m.away_pens), "result_note": _py(m.result_note),   # el motivo y la fuente de un walkover; nulo si el partido no tiene nota
+        # el resultado cambiado por una resolución: lo jugado en cancha (anulado) y el oficial; nulo si no cambió. `home.score`/`away.score` siguen siendo `home_score`/`away_score` (los de cancha)
+        "result_override": result_override(m.field_home_score, m.field_away_score, m.official_home_score, m.official_away_score),
         "goals": [
             {"seq": _py(g.seq), "club": release.club(g.club_key), "scorer_club": release.club(g.scorer_club_key), "player_key": _py(g.player_key), "player": _py(g.player),
              "minute": _py(g.minute), "own_goal": bool(g.own_goal)}
@@ -512,17 +528,21 @@ def club_view(release: CompetitionRelease, liga: str, season: int, club: str) ->
     won = drawn = lost = gf_total = gc_total = 0
     for m in mine.itertuples():
         home = m.home_key == club
-        gf, gc = (m.home_score, m.away_score) if home else (m.away_score, m.home_score)
+        gf, gc = (m.home_score, m.away_score) if home else (m.away_score, m.home_score)   # lo guardado: el balance y los tramos de técnico salen de aquí (no llevan los ajustes de competiciones_ajustes_tabla.csv; solo el walkover de Unión Huaral difiere del jugado)
         scored = not (pd.isna(gf) or pd.isna(gc))
-        result = None
         if scored:
-            result = "G" if gf > gc else "E" if gf == gc else "P"
-            won, drawn, lost = won + (result == "G"), drawn + (result == "E"), lost + (result == "P")
+            outcome = "G" if gf > gc else "E" if gf == gc else "P"
+            won, drawn, lost = won + (outcome == "G"), drawn + (outcome == "E"), lost + (outcome == "P")
             gf_total, gc_total = gf_total + int(gf), gc_total + int(gc)
             games.append({"match": int(m.match_id), "team": club, "date": _py(m.date), "gf": int(gf), "gc": int(gc)})
+        # la fila muestra lo jugado en cancha (con result_override si una resolución lo cambió): su marcador y su G/E/P no son los del balance cuando hay override
+        played_home, played_away, override = _played(m)
+        shown_gf, shown_gc = (played_home, played_away) if home else (played_away, played_home)
+        result = None if pd.isna(shown_gf) or pd.isna(shown_gc) else "G" if shown_gf > shown_gc else "E" if shown_gf == shown_gc else "P"
         rows.append({
             "slug": m.slug, "date": _py(m.date), "phase": m.phase, "group": m.group_key, "condition": "local" if home else "visita",
-            "rival": release.club(m.away_key if home else m.home_key), "gf": _py(gf), "gc": _py(gc), "home_pens": _py(m.home_pens), "away_pens": _py(m.away_pens), "result": result, "walkover": bool(m.walkover), "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet),
+            "rival": release.club(m.away_key if home else m.home_key), "gf": _py(shown_gf), "gc": _py(shown_gc), "home_pens": _py(m.home_pens), "away_pens": _py(m.away_pens), "result": result, "walkover": bool(m.walkover),
+            "calendar_status": normalize_calendar_status(None, m.home_score, m.away_score, bool(m.walkover)), "has_sheet": bool(m.has_sheet), "result_override": override,
         })
     squad = _squad(release, liga, season, club)
     coaches, unknown = _coaches(release, club, pd.DataFrame(games, columns=["match", "team", "date", "gf", "gc"]), [int(x) for x in mine["match_id"]])

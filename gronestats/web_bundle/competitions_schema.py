@@ -20,7 +20,8 @@ from .schema import TableSpec
 # 1.2.0: teams gana ``crest_id`` (id del escudo cuando no es el del propio club: una filial «B» usa el del club principal; ``team_id`` queda como el id real de sus partidos).
 # 1.3.0: matches gana ``home_pens`` y ``away_pens`` (penales de la tanda que decidió el partido, local primero; nulos si no hubo tanda; el marcador sigue siendo solo de goles). Solo añade, pero el código nuevo exige esas columnas: un release 1.2.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
 # 1.4.0: matches gana ``result_note`` (el motivo y la fuente de un walkover, de «<motivo> Fuente: <fuente>.», hasta 300 caracteres; nulo si el partido no tiene nota). Solo añade, pero el código nuevo exige la columna: un release 1.3.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
-COMPETITIONS_SCHEMA_VERSION = "1.4.0"
+# 1.5.0: matches gana ``field_home_score``, ``field_away_score`` (el resultado jugado en cancha, anulado por una resolución) y ``official_home_score``, ``official_away_score`` (el resultado oficial), enteros anulables que van siempre juntos y quedan nulos salvo en los partidos cuyo resultado cambió una resolución (columnas ``cancha`` y ``oficial`` de ``partidos_motivos.csv``). ``home_score``/``away_score`` siguen siendo el de cancha: la tabla usa el oficial con ``competiciones_ajustes_tabla.csv``. Solo añade, pero el código nuevo exige las columnas: un release 1.4.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
+COMPETITIONS_SCHEMA_VERSION = "1.5.0"
 
 LIGAS = {"liga-2": "Liga 2 Peru", "liga-3": "Liga 3 Peru"}   # slug público -> carpeta de datos
 LIGA_NAMES = {"liga-2": "Liga 2", "liga-3": "Liga 3"}
@@ -79,7 +80,7 @@ _TABLES: tuple[tuple[str, tuple[str, ...], dict[str, str]], ...] = (
         {
             "match_id": _I, "slug": _S, "liga": _S, "season": _I, "phase": _S, "group_key": _S, "match_key": _S, "date": _S, "home_key": _S, "away_key": _S,
             "home_score": _I, "away_score": _I, "home_pens": _I, "away_pens": _I, "walkover": _B, "has_sheet": _B, "date_ok": _B, "venue": _S, "referee": _S, "source_id": _S, "source_url": _S,
-            "result_note": _S,
+            "result_note": _S, "field_home_score": _I, "field_away_score": _I, "official_home_score": _I, "official_away_score": _I,
         },
     ),
     (

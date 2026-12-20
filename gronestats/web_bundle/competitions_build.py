@@ -832,6 +832,7 @@ def write_release(assembly: Assembly, out_dir: Path, *, release_id: str | None =
             "seasons": assembly.seasons, "tables": {name: int(len(frame)) for name, frame in tables.items()}, "inputs": assembly.inputs,
             "gaps": {str(k): int(v) for k, v in tables["known_gaps"]["category"].value_counts().sort_index().items()}, "unverified": assembly.unverified, "match_actions": assembly.match_actions,
             "result_notes": {"with_note": int(tables["matches"].get("result_note", pd.Series(dtype="string")).notna().sum()), "undocumented": len(assembly.undocumented_results)},   # si falta la columna lo dice el validador
+            "result_overrides": int(tables["matches"].get("official_home_score", pd.Series(dtype="Int64")).notna().sum()),   # partidos cuyo resultado cambió una resolución (cancha y oficial)
             "warnings": [], "source": SOURCE,
         }
         (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -57,7 +57,7 @@ STINTS_REPORT_FILE = "stints_pendientes.csv"  # lo que no cruzó al emparejar la
 NOTES_REPORT_FILE = "resultados_sin_motivo.csv"  # anulados, adjudicados y 3-0 administrativos sin fila en partidos_motivos.csv: junto al release; informan, no detienen la publicación
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
-INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "opp_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together", "n_matches"}
+INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "opp_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together", "n_matches", "field_home_score", "field_away_score", "official_home_score", "official_away_score"}
 DECIMAL_COLUMNS = {("match_momentum", "minute")}  # el minuto del impulso es decimal (45,5 y 90,5 son los descuentos), no un entero como en los tiros
 
 
@@ -94,6 +94,8 @@ def build_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
         if "status" not in matches.columns:
             matches["status"] = pd.NA
         matches["result_note"] = pd.NA  # el motivo y la fuente del resultado administrativo: lo llena build_web_bundle con partidos_motivos.csv
+        for column in ("field_home_score", "field_away_score", "official_home_score", "official_away_score"):
+            matches[column] = pd.NA  # el resultado en mesa (cancha y oficial), nulo salvo en los partidos con fila `cancha`/`oficial` en partidos_motivos.csv
         frames.append(matches)
     result = _typed(pd.concat(frames, ignore_index=True), "matches")
     for column in ("status", "estadio", "ciudad", "arbitro", "result_note"):
@@ -148,7 +150,9 @@ def with_final_matches(matches: pd.DataFrame, final_matches: pd.DataFrame) -> pd
     y minutos). Lo agregado (tablas de posiciones, probabilidades, cobertura) sigue usando solo ``matches``: una llave no es un torneo corto. Sin torneo en la fuente, «Fase final»."""
     if final_matches.empty:
         return matches
-    finals = final_matches[~final_matches["match_id"].isin(matches["match_id"])].assign(tournament="Fase final", arbitro=pd.NA, result_note=pd.NA)  # sin nota: la llena build_web_bundle solo en los partidos de liga
+    finals = final_matches[~final_matches["match_id"].isin(matches["match_id"])].assign(  # sin nota ni resultado en mesa: los llena build_web_bundle solo en los partidos de liga
+        tournament="Fase final", arbitro=pd.NA, result_note=pd.NA, field_home_score=pd.NA, field_away_score=pd.NA, official_home_score=pd.NA, official_away_score=pd.NA
+    )
     finals = _typed(finals, "matches")
     for column in ("status", "estadio", "ciudad", "arbitro", "result_note"):
         finals[column] = finals[column].astype("string")
@@ -927,6 +931,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         "models": models,
         "ledger": ledger_summary(data_dir, seasons),
         "result_notes": {"with_note": int(matches["result_note"].notna().sum()), "undocumented": len(undocumented)},  # resultados administrativos con y sin motivo guardado (partidos_motivos.csv)
+        "result_overrides": int(matches["official_home_score"].notna().sum()),  # partidos cuyo resultado cambió una resolución (cancha y oficial), con las cuatro columnas de marcador llenas
         "stints": {  # calidad de los minutos: cuántas filas son exactas, cuántas estimadas, cuántas se marcan para revisar y cuántos jugadores o fichas no cruzaron
             "exactas": int((tables["player_stints"]["source"] == "dechalaca").sum()), "estimadas": int((tables["player_stints"]["source"] == "estimado").sum()),
             "sofascore": int((tables["player_stints"]["source"] == "sofascore").sum()), "partidos_con_incidentes": int(tables["match_incidents"]["match_id"].nunique()),

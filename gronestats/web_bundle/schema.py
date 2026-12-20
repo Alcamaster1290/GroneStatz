@@ -45,7 +45,10 @@ from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
 # Se añade line_weights (los pesos del puntaje de cada línea, su penalización, la validación dejando una temporada fuera y si hay señal). Añade columnas y una tabla, pero NO es
 # compatible hacia atrás: la API abre todas las tablas del esquema y un release 1.23.0 no trae line_weights (hay que reconstruir antes de reiniciar la API). ``rank`` puede ser nulo
 # (combinación sin datos para su puntaje) y ``order`` es la posición única que usa la API.
-SCHEMA_VERSION = "1.24.0"
+# 1.25.0: matches gana ``field_home_score``, ``field_away_score`` (el resultado jugado en cancha, anulado por una resolución) y ``official_home_score``, ``official_away_score`` (el resultado oficial),
+# enteros anulables que van siempre juntos y quedan nulos salvo en los partidos cuyo resultado cambió una resolución (columnas ``cancha`` y ``oficial`` de ``partidos_motivos.csv``). En Liga 1
+# ``home_score``/``away_score`` siguen siendo el oficial. Solo añade, pero el código nuevo exige las columnas: un release 1.24.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
+SCHEMA_VERSION = "1.25.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -57,7 +60,8 @@ class TableSpec:
 
 TABLES: dict[str, TableSpec] = {
     "matches": TableSpec(
-        ("season", "tournament", "round_number", "match_id", "status", "home_id", "away_id", "home_score", "away_score", "date", "estadio", "ciudad", "arbitro", "result_note"),
+        ("season", "tournament", "round_number", "match_id", "status", "home_id", "away_id", "home_score", "away_score", "date", "estadio", "ciudad", "arbitro", "result_note",
+         "field_home_score", "field_away_score", "official_home_score", "official_away_score"),
         ("match_id",),
     ),
     "teams": TableSpec(("team_id", "name", "full_name", "color", "level", "stadium", "department", "region"), ("team_id",)),

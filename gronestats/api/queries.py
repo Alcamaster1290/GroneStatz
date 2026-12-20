@@ -39,6 +39,7 @@ from gronestats.analysis.style import BLOCK_SIZE, blocks, figure, per_match
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, simulate_scenario, tournament_state
 from gronestats.analysis.title_race import EloParams
 from gronestats.api.store import Release, records
+from gronestats.web_bundle.match_notes import result_override
 
 STALE_AFTER_HOURS = 48
 TOURNAMENT_ORDER = ("Apertura", "Clausura", "Acumulada")
@@ -224,6 +225,18 @@ def _match_result(goals_for: pd.Series, goals_against: pd.Series) -> pd.Series:
     return pd.Series("E", index=goals_for.index).mask(goals_for > goals_against, "G").mask(goals_for < goals_against, "P")
 
 
+OVERRIDE_COLUMNS = ("field_home_score", "field_away_score", "official_home_score", "official_away_score")
+
+
+def _played_scores(frame: pd.DataFrame) -> tuple[pd.Series, pd.Series]:
+    """El marcador JUGADO en cancha de cada partido (local, visitante): ``field_*`` donde una resolución cambió el resultado en mesa y el guardado en los demás.
+
+    En Liga 1 el guardado (``home_score``/``away_score``) ya es el oficial, el que cuenta la tabla; esto es solo para mostrar las listas partido a partido."""
+    overridden = frame[list(OVERRIDE_COLUMNS)].notna().all(axis=1)   # las cuatro columnas van juntas: todas llenas o todas nulas
+    home, away = frame["home_score"].astype("float64"), frame["away_score"].astype("float64")   # float con NaN: sin mezclar enteros y nulos al elegir (``where`` avisa del cambio de tipo)
+    return home.where(~overridden, frame["field_home_score"].astype("float64")), away.where(~overridden, frame["field_away_score"].astype("float64"))
+
+
 def matches_catalog(
     release: Release, season: int, tournament: str | None, round_number: int | None, team_id: int | None, opponent_id: int | None, condition: str, result: str | None,
     state: str, q: str | None, date_from: str | None, date_to: str | None, sort: str, order: str, limit: int, offset: int, altitude: str = "todas",
@@ -238,7 +251,8 @@ def matches_catalog(
     except (ValueError, TypeError) as exc:
         raise Invalid("las fechas van como AAAA-MM-DD") from exc
     frame = release.q(
-        "SELECT m.match_id, m.season, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.estadio, m.ciudad, m.arbitro, "
+        "SELECT m.match_id, m.season, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, "
+        "m.field_home_score, m.field_away_score, m.official_home_score, m.official_away_score, m.estadio, m.ciudad, m.arbitro, "
         "hx.value AS home_xg, ax.value AS away_xg, hs.possession AS home_possession, a_s.possession AS away_possession, hs.shots AS home_shots, a_s.shots AS away_shots, "
         "hs.shots_on_target AS home_sot, a_s.shots_on_target AS away_sot, v.altitud_msnm AS altitude_m "
         "FROM matches m "
@@ -282,17 +296,20 @@ def matches_catalog(
         names = frame["home_id"].map(lambda value: (release.team(int(value)) or {}).get("name", "")) + " " + frame["away_id"].map(lambda value: (release.team(int(value)) or {}).get("name", ""))
         text = (names + " " + frame["estadio"].fillna("") + " " + frame["ciudad"].fillna("") + " " + frame["arbitro"].fillna("")).map(_fold)
         mask &= text.str.contains(needle, regex=False)
-    frame = frame.assign(counted=counted)
+    # Las filas muestran lo JUGADO en cancha (``shown_*``, con ``result_override`` si una resolución lo cambió): de ahí salen su resultado G/E/P, el filtro por resultado y el orden por goles.
+    # El resumen y todo lo que se compara con la tabla sigue con el marcador guardado, que en Liga 1 es el oficial.
+    shown_home, shown_away = _played_scores(frame)
+    frame = frame.assign(counted=counted, shown_home=shown_home, shown_away=shown_away)
     if team_id is not None:
         mine = frame["home_id"] == team_id
-        goals_for, goals_against = frame["home_score"].where(mine, frame["away_score"]), frame["away_score"].where(mine, frame["home_score"])
+        goals_for, goals_against = frame["shown_home"].where(mine, frame["shown_away"]), frame["shown_away"].where(mine, frame["shown_home"])
         frame["result"] = _match_result(goals_for, goals_against).where(counted)
         frame["gf"], frame["ga"] = goals_for, goals_against
         if result:
             mask &= frame["result"] == {"win": "G", "draw": "E", "loss": "P"}[result]
     filtered = frame[mask]
     summary = _catalog_summary(filtered[filtered["counted"]], team_id)
-    filtered = filtered.assign(goals=filtered["home_score"] + filtered["away_score"], xg=filtered["home_xg"] + filtered["away_xg"])
+    filtered = filtered.assign(goals=filtered["shown_home"] + filtered["shown_away"], xg=filtered["home_xg"] + filtered["away_xg"])
     key = {"date": "date", "goals": "goals", "xg": "xg"}[sort]
     ascending = order == "asc"
     filtered = filtered.sort_values([key, "match_id"], ascending=[ascending, ascending], na_position="last")
@@ -305,10 +322,12 @@ def matches_catalog(
     rows = []
     for row in records(page):
         both = lambda name: {"home": row[f"home_{name}"], "away": row[f"away_{name}"]}  # noqa: E731
+        override = result_override(*(row[name] for name in OVERRIDE_COLUMNS))
+        shown = (override["field"]["home"], override["field"]["away"]) if override else (row["home_score"], row["away_score"])
         rows.append(
             {
                 "match_id": row["match_id"], "season": row["season"], "tournament": row["tournament"], "round_number": row["round_number"], "date": row["date"], "status": row["status"], "calendar_status": normalize_calendar_status(row["status"], row["home_score"], row["away_score"]),
-                "home": ref(row["home_id"]), "away": ref(row["away_id"]), "home_score": row["home_score"], "away_score": row["away_score"],
+                "home": ref(row["home_id"]), "away": ref(row["away_id"]), "home_score": shown[0], "away_score": shown[1], "result_override": override,
                 "estadio": row["estadio"], "ciudad": row["ciudad"], "altitude_m": row["altitude_m"], "arbitro": row["arbitro"], "xg": both("xg"), "possession": both("possession"), "shots": both("shots"), "shots_on_target": both("sot"),
                 "result": row.get("result"),
             }
@@ -483,12 +502,25 @@ def _season_levels(release: Release, season: int) -> dict[int, str]:
     return {int(row.team_id): row.level for row in release.q("SELECT team_id, level FROM team_level WHERE season = ?", [season]).itertuples()}
 
 
+def _as_played(game: dict[str, Any], override: dict[str, dict[str, int]] | None) -> dict[str, Any]:
+    """La fila de la tira de un equipo con el marcador JUGADO en cancha (``goals_for``, ``goals_against`` y ``result`` del lado del equipo) y su ``result_override``.
+
+    ``game`` trae el marcador guardado (en Liga 1, el oficial); si una resolución lo cambió, ``override`` trae cancha y oficial y la fila pasa a mostrar la cancha. Sin override, la fila
+    queda igual y solo gana ``result_override: None``."""
+    if override is None:
+        return {**game, "result_override": None}
+    own, other = ("home", "away") if game["is_home"] else ("away", "home")
+    scored, conceded = override["field"][own], override["field"][other]
+    return {**game, "goals_for": scored, "goals_against": conceded, "result": "G" if scored > conceded else "E" if scored == conceded else "P", "result_override": override}
+
+
 def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
     team = release.team(team_id)
     if team is None:
         raise NotFound(f"no existe el equipo {team_id}")
     matches = release.q(
-        "SELECT m.match_id, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, m.estadio, m.ciudad, v.altitud_msnm AS altitude_m "
+        "SELECT m.match_id, m.tournament, m.round_number, m.date, m.status, m.home_id, m.away_id, m.home_score, m.away_score, "
+        "m.field_home_score, m.field_away_score, m.official_home_score, m.official_away_score, m.estadio, m.ciudad, v.altitud_msnm AS altitude_m "
         "FROM matches m LEFT JOIN venues v ON v.estadio = m.estadio AND v.ciudad = m.ciudad "
         "WHERE m.season = ? AND (m.home_id = ? OR m.away_id = ?) ORDER BY m.date, m.match_id",
         [season, team_id, team_id],
@@ -564,8 +596,12 @@ def team_matches(release: Release, team_id: int, season: int) -> dict[str, Any]:
                 "p_title_after": after.get(match_id),
             }
         )
+    # ``grouped`` lleva el marcador guardado (el oficial) y de ahí salen los récords por altitud, nivel del rival e importancia, que se comparan con la tabla (y ``team_history``, que los
+    # reutiliza). Las filas que se muestran (``tournaments``) pasan a lo jugado en cancha, con su ``result_override``.
+    overrides = {int(row.match_id): result_override(row.field_home_score, row.field_away_score, row.official_home_score, row.official_away_score) for row in matches.itertuples()}
+    shown = {name: [_as_played(game, overrides[game["match_id"]]) for game in games] for name, games in grouped.items()}
     return {
-        "release_id": release.release_id, "team": team, "season": season, "team_level": season_levels.get(team_id), "base_altitude_m": base_altitude, "tournaments": grouped,
+        "release_id": release.release_id, "team": team, "season": season, "team_level": season_levels.get(team_id), "base_altitude_m": base_altitude, "tournaments": shown,
         "altitude": {"cuts": {"llano_max_m": elevation.LLANO_MAX_M, "altura_min_m": elevation.ALTURA_MIN_M}, "base_band": elevation.band(base_altitude), "tournaments": _altitude_splits(grouped)},
         "contexts": {"tournaments": _context_splits(grouped)},
     }
@@ -936,13 +972,16 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
         }
 
     players = release.q("SELECT pm.player_id, p.name, p.photo, pm.team_id, pm.position, pm.minutesplayed, pm.goals, pm.assists, pm.saves, pm.rating FROM player_match pm JOIN players p ON p.player_id = pm.player_id WHERE pm.match_id = ? ORDER BY pm.team_id, pm.minutesplayed DESC", [match_id])
-    noted = release.q("SELECT result_note FROM matches WHERE match_id = ?", [match_id])
+    noted = release.q("SELECT result_note, field_home_score, field_away_score, official_home_score, official_away_score FROM matches WHERE match_id = ?", [match_id])
+    overridden = noted.iloc[0] if len(noted) else None
     match = {
         "match_id": match_id, "season": season, "tournament": tournament, "round_number": _int(row["round_number"]), "date": _iso(row["date"]), "status": _py(row["status"]),
         "calendar_status": normalize_calendar_status(row["status"], row["home_score"], row["away_score"]),
         "estadio": _py(row["estadio"]), "ciudad": _py(row["ciudad"]), "arbitro": _py(row["arbitro"]), "altitude_m": _py(row["altitude_m"]), "home": side("home"), "away": side("away"),
         "forecast": forecast,
         "result_note": _py(noted.iloc[0]["result_note"]) if len(noted) else None,  # el motivo y la fuente de un resultado administrativo; nulo si no hay (la fase final tampoco trae)
+        # el resultado cambiado por una resolución: lo jugado en cancha (anulado) y el oficial; nulo si no cambió (la fase final tampoco trae). `home.score`/`away.score` siguen siendo el oficial
+        "result_override": None if overridden is None else result_override(overridden["field_home_score"], overridden["field_away_score"], overridden["official_home_score"], overridden["official_away_score"]),
     }
     if pd.notna(row["pens_home"]) and pd.notna(row["pens_away"]):  # solo la fase final se define por penales
         match["penalties"] = {"home": int(row["pens_home"]), "away": int(row["pens_away"])}
@@ -1302,12 +1341,15 @@ def player_heatmap(release: Release, player_id: int, season: int | None) -> dict
 
 
 def _position_games(release: Release, played_as: dict[str, list[tuple[int, int, float, bool]]]) -> dict[str, list[dict[str, Any]]]:
-    """Los partidos de cada posición, del más reciente al más antiguo: rival, marcador desde el punto de vista del jugador, minutos y si fue titular."""
+    """Los partidos de cada posición, del más reciente al más antiguo: rival, marcador desde el punto de vista del jugador, minutos y si fue titular.
+
+    El marcador es el JUGADO: si una resolución cambió el resultado en mesa se muestra el de cancha y la fila lleva ``result_override`` (el partido, local primero) para que la web lo marque."""
     match_ids = sorted({match_id for rows in played_as.values() for match_id, *_ in rows})
     info: dict[int, dict[str, Any]] = {}
     if match_ids:
         frame = release.q(
-            "SELECT match_id, season, tournament, round_number, date, status, home_id, away_id, home_score, away_score FROM matches "
+            "SELECT match_id, season, tournament, round_number, date, status, home_id, away_id, home_score, away_score, "
+            "field_home_score, field_away_score, official_home_score, official_away_score FROM matches "
             f"WHERE match_id IN ({','.join('?' * len(match_ids))})",
             match_ids,
         )
@@ -1320,13 +1362,15 @@ def _position_games(release: Release, played_as: dict[str, list[tuple[int, int, 
             if match is None:
                 continue
             home = _int(match["home_id"]) == team_id
-            goals_for, goals_against = (match["home_score"], match["away_score"]) if home else (match["away_score"], match["home_score"])
+            override = result_override(match["field_home_score"], match["field_away_score"], match["official_home_score"], match["official_away_score"])
+            shown_home, shown_away = (override["field"]["home"], override["field"]["away"]) if override else (match["home_score"], match["away_score"])
+            goals_for, goals_against = (shown_home, shown_away) if home else (shown_away, shown_home)
             counted = goals_for is not None and goals_against is not None and str(match.get("status") or "").lower() != "annulled"
             items.append({
                 "match_id": match_id, "season": _int(match["season"]), "date": _iso(match["date"]), "tournament": match["tournament"], "round_number": _int(match["round_number"]),
                 "rival": (release.team(_int(match["away_id"] if home else match["home_id"])) or {}).get("name"), "home": home,
                 "goals_for": int(goals_for) if counted else None, "goals_against": int(goals_against) if counted else None,
-                "minutes": int(minutes), "starter": starter,
+                "minutes": int(minutes), "starter": starter, "result_override": override,
             })
         items.sort(key=lambda item: (item["date"] or "", item["match_id"]), reverse=True)
         games[code] = items

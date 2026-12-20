@@ -55,7 +55,7 @@ def bare(world) -> TestClient:
 def test_index_lists_the_leagues_and_seasons_newest_first(client: TestClient) -> None:
     body = client.get("/v1/competiciones").json()
 
-    assert body["schema_version"] == "1.4.0" and body["release_id"] and body["draft"] is False
+    assert body["schema_version"] == "1.5.0" and body["release_id"] and body["draft"] is False
     assert body["fuente"] == {"nombre": "DeChalaca", "url": "https://dechalaca.com"}
     assert [liga["liga"] for liga in body["ligas"]] == ["liga-2", "liga-3"]
     liga2 = body["ligas"][0]
@@ -405,7 +405,9 @@ def test_matches_filters_combine(client: TestClient) -> None:
     assert both["total"] == 4
     assert [r["date"] for r in ranged["rows"]] == ["2025-04-26", "2025-04-19", "2025-04-12"]
     walkover = next(r for r in by_group["rows"] if r["walkover"])
-    assert (walkover["home"]["name"], walkover["home_score"], walkover["away_score"], walkover["has_sheet"]) == ("Gamma FC", 0, 3, False)
+    # el walkover del fixture lleva un resultado en mesa (se jugó 1-1, oficial 0-3): la lista muestra lo jugado y el result_override trae el oficial
+    assert (walkover["home"]["name"], walkover["home_score"], walkover["away_score"], walkover["has_sheet"]) == ("Gamma FC", 1, 1, False)
+    assert walkover["result_override"] == {"field": {"home": 1, "away": 1}, "official": {"home": 0, "away": 3}}
 
 
 @pytest.mark.parametrize(
@@ -512,10 +514,13 @@ def test_club_matches_are_listed_one_by_one_with_result_and_condition(client: Te
 
 
 def test_club_walkover_counts_and_is_marked(client: TestClient) -> None:
-    rows = client.get(f"{BASE}/clubes/gamma-fc").json()["matches"]
-    walkover = next(r for r in rows if r["walkover"])
+    body = client.get(f"{BASE}/clubes/gamma-fc").json()
+    walkover = next(r for r in body["matches"] if r["walkover"])
 
-    assert (walkover["condition"], walkover["gf"], walkover["gc"], walkover["result"], walkover["has_sheet"]) == ("local", 0, 3, "P", False)
+    # la fila muestra lo jugado (1-1) con su result_override; el balance del club sigue contando el 0-3 oficial del walkover (es lo que cuenta la tabla)
+    assert (walkover["condition"], walkover["gf"], walkover["gc"], walkover["result"], walkover["has_sheet"]) == ("local", 1, 1, "E", False)
+    assert walkover["result_override"] == {"field": {"home": 1, "away": 1}, "official": {"home": 0, "away": 3}}
+    assert body["record"]["p"] >= 1 and body["record"]["gc"] >= 3
 
 
 def test_squad_has_only_players_who_played_goals_without_own_goals_and_rating_n(client: TestClient) -> None:

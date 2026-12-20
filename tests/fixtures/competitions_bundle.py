@@ -45,6 +45,12 @@ ADJUSTMENTS = {("liga-2", 2025, "campeonato-a", "alfa-fc"): (2, "bonificación p
 NO_SHEET_ORIGIN = "no_disponible_en_origen"
 # ``matches.result_note`` (motivo y fuente de un walkover) del único partido de oficio con fecha del fixture
 RESULT_NOTES = {"2025-05-10-gamma-fc-beta-fc": "Gamma FC perdió por walkover (partido de prueba). Fuente: prueba, 2026-12-19."}
+# ``matches.field_*`` y ``official_*`` (el resultado cambiado en mesa) de dos partidos del fixture, ``slug: (cancha, oficial)``, local primero:
+# el walkover con fecha, cuyo guardado ya es el oficial 0-3 (se jugó 1-1), y el primer partido de la fase regional, cuyo guardado es el de cancha 2-1 (la resolución lo pasó a 0-3).
+# Solo prueban la forma de la API: las tablas y la tabla de posiciones del fixture no descuentan la resolución.
+OVERRIDE_WALKOVER = "2025-05-10-gamma-fc-beta-fc"
+OVERRIDE_PLAYED = f"{L2_FIRST_DAY.isoformat()}-alfa-fc-beta-fc"
+RESULT_OVERRIDES = {OVERRIDE_WALKOVER: ((1, 1), (0, 3)), OVERRIDE_PLAYED: ((2, 1), (0, 3))}
 
 
 def club_key(name: str) -> str:
@@ -65,6 +71,11 @@ def _frame(name: str, rows: list[dict]) -> pd.DataFrame:
     columns = list(COLUMN_TYPES[name])
     frame = pd.DataFrame(rows, columns=columns)
     return frame.astype({column: kind for column, kind in COLUMN_TYPES[name].items()})
+
+
+def _override_scores(slug: str) -> dict[str, int | None]:
+    (field_home, field_away), (official_home, official_away) = RESULT_OVERRIDES.get(slug, ((None, None), (None, None)))
+    return {"field_home_score": field_home, "field_away_score": field_away, "official_home_score": official_home, "official_away_score": official_away}
 
 
 def _group_of(structure: tuple[tuple, ...], liga: str, season: int, phase: str, home: str, away: str) -> tuple:
@@ -105,7 +116,7 @@ def _build(penalties: bool = False) -> dict[str, list[dict]]:
             "date": day.isoformat(), "home_key": hk, "away_key": ak, "home_score": hg, "away_score": ag, "home_pens": pens_home, "away_pens": pens_away,
             "walkover": bool(opts.get("walkover")), "has_sheet": sheet, "date_ok": True,
             "venue": f"Estadio {_tag(home).capitalize()}", "referee": "Uno, Árbitro", "source_id": slug, "source_url": f"https://dechalaca.com/fichas/{liga}-{season}-{phase}/{slug}",
-            "result_note": RESULT_NOTES.get(slug),
+            "result_note": RESULT_NOTES.get(slug), **_override_scores(slug),
         })
         coach = {}
         for club in (home, away):

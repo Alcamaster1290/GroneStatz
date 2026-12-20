@@ -263,6 +263,29 @@ def test_cada_regla_de_penales_cuenta_solo_los_partidos_que_la_incumplen(bundle:
     assert errors == ["1 partidos con la tanda de penales empatada"]
 
 
+@pytest.mark.parametrize(
+    ("columns", "text"),
+    [
+        ({"field_home_score": 1, "field_away_score": 1, "official_home_score": 0, "official_away_score": pd.NA}, "a medias"),      # una de las cuatro nula
+        ({"field_home_score": 1, "field_away_score": pd.NA, "official_home_score": pd.NA, "official_away_score": pd.NA}, "a medias"),
+        ({"field_home_score": 1, "field_away_score": 1, "official_home_score": 0, "official_away_score": -3}, "negativo"),
+        ({"field_home_score": 0, "field_away_score": 3, "official_home_score": 0, "official_away_score": 3}, "igual al oficial"),   # no hay nada que anular
+    ],
+)
+def test_un_resultado_oficial_a_medias_negativo_o_igual_al_de_cancha_bloquea_el_estricto_y_es_aviso_en_borrador(bundle: Path, columns: dict, text: str) -> None:
+    _edit(bundle, "matches", lambda f: f.assign(**{name: pd.array([value], dtype="Int64") for name, value in columns.items()}))
+    strict = cv.check_competitions(bundle, strict=True).errors
+    draft = cv.check_competitions(bundle, strict=False)
+    assert [e for e in strict if text in e] and not [e for e in draft.errors if text in e]
+    assert [w for w in draft.warnings if text in w]
+
+
+def test_un_resultado_oficial_completo_y_distinto_no_es_un_problema(bundle: Path) -> None:
+    _edit(bundle, "matches", lambda f: f.assign(field_home_score=pd.array([1], dtype="Int64"), field_away_score=pd.array([1], dtype="Int64"), official_home_score=pd.array([0], dtype="Int64"), official_away_score=pd.array([3], dtype="Int64")))
+    errors = cv.check_competitions(bundle, strict=True).errors
+    assert not [e for e in errors if "oficial" in e or "cancha" in e]
+
+
 def test_huecos_sin_explicar(bundle: Path) -> None:
     _edit(bundle, "known_gaps", lambda f: f.assign(category="sin_explicar"))
     _both(bundle, "sin explicar")

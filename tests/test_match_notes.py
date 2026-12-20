@@ -241,3 +241,211 @@ def test_sin_archivo_y_con_required_es_un_error_claro_y_sin_required_sigue_vacio
     assert mn.load_match_notes(missing) == ([], [])
     _write(missing, [])                                                       # solo la cabecera: vale, no hay notas
     assert mn.load_match_notes(missing, required=True) == ([], [])
+
+
+# --- resultado en mesa: ``cancha`` y ``oficial`` (marcador de cancha anulado y marcador oficial) -----------------------------
+
+HEADER_MESA = [*HEADER, "cancha", "oficial"]
+SCORES = ("field_home_score", "field_away_score", "official_home_score", "official_away_score")
+
+
+def test_un_csv_de_siete_columnas_sigue_valiendo_y_sus_notas_no_traen_resultado_en_mesa(tmp_path: Path) -> None:
+    notes, errors = mn.load_match_notes(_write(tmp_path / "n.csv", [_row()]))
+    assert errors == [] and notes[0].cancha == "" and notes[0].oficial == "" and notes[0].has_override is False
+    assert notes[0].field_score is None and notes[0].official_score is None
+
+
+def test_las_columnas_cancha_y_oficial_vacias_son_una_fila_sin_resultado_en_mesa(tmp_path: Path) -> None:
+    notes, errors = mn.load_match_notes(_write(tmp_path / "n.csv", [_row(cancha="", oficial="")], header=HEADER_MESA))
+    assert errors == [] and notes[0].has_override is False and notes[0].field_score is None
+
+
+def test_una_fila_con_cancha_y_oficial_trae_los_dos_marcadores_local_primero(tmp_path: Path) -> None:
+    notes, errors = mn.load_match_notes(_write(tmp_path / "n.csv", [_row(cancha=" 1-1 ", oficial="0-3")], header=HEADER_MESA))
+    assert errors == []
+    (note,) = notes
+    assert note.has_override and note.cancha == "1-1" and note.oficial == "0-3"
+    assert note.field_score == (1, 1) and note.official_score == (0, 3)
+
+
+@pytest.mark.parametrize(
+    ("cancha", "oficial", "needle"),
+    [
+        ("1-1", "", "oficial"),                   # van las dos o ninguna
+        ("", "0-3", "cancha"),
+        ("1:1", "0-3", "cancha"),                 # formato G-G
+        ("1-1", "0 - 3", "oficial"),
+        ("uno-1", "0-3", "cancha"),
+        ("1-", "0-3", "cancha"),
+        ("1-1", "-3", "oficial"),
+        ("1-1", "0-3-1", "oficial"),
+        ("١-١", "0-3", "cancha"),                 # dígitos que no son ASCII
+        ("1-1", "1-1", "iguales"),                # una resolución cambia el resultado: deben diferir
+        ("01-1", "1-1", "cancha"),                # canónico: sin ceros a la izquierda
+        ("1-1", "00-3", "oficial"),
+        ("1-1", "0-03", "oficial"),
+        ("1-1", "0-1000", "oficial"),             # hasta tres cifras: «99999999999999999999-3» no es un marcador
+        ("99999999999999999999-3", "0-3", "cancha"),
+        ("1 -1", "0-3", "cancha"),                # sin espacios dentro (los de los bordes el cargador los recorta)
+    ],
+)
+def test_cancha_y_oficial_se_rechazan_si_falta_una_tienen_otro_formato_o_son_iguales(tmp_path: Path, cancha: str, oficial: str, needle: str) -> None:
+    notes, errors = mn.load_match_notes(_write(tmp_path / "n.csv", [_row(cancha=cancha, oficial=oficial)], header=HEADER_MESA))
+    assert notes == [] and len(errors) == 1
+    assert needle in errors[0] and "partidos_motivos.csv fila 2" in errors[0]
+
+
+def test_un_encabezado_con_solo_una_de_las_dos_columnas_es_error(tmp_path: Path) -> None:
+    _, errors = mn.load_match_notes(_write(tmp_path / "n.csv", [_row(cancha="1-1")], header=[*HEADER, "cancha"]))
+    assert len(errors) == 1 and "oficial" in errors[0] and "cancha" in errors[0]
+
+
+def test_una_fila_con_resultado_en_mesa_sigue_sujeta_a_las_reglas_de_la_nota(tmp_path: Path) -> None:
+    rows = [_row(cancha="1-1", oficial="0-3", motivo="Según DeChalaca se cambió."), _row(partido="otro", cancha="1-1", oficial="0-3", motivo="x" * 231)]
+    notes, errors = mn.load_match_notes(_write(tmp_path / "n.csv", rows, header=HEADER_MESA))
+    assert notes == [] and len(errors) == 2
+
+
+def test_el_helper_de_la_api_arma_el_objeto_o_devuelve_null() -> None:
+    assert mn.result_override(1, 1, 0, 3) == {"field": {"home": 1, "away": 1}, "official": {"home": 0, "away": 3}}
+    assert mn.result_override(None, None, None, None) is None
+    assert mn.result_override(1, 1, None, None) is None           # las cuatro juntas o ninguna
+    assert mn.result_override(float("nan"), 1, 0, 3) is None
+    assert mn.result_override(pd.NA, 1, 0, 3) is None
+
+
+# --- resultado en mesa: Liga 2 y 3 ----------------------------------------------------------------------------------------
+
+SCOPE_MESA = {("liga-3", 2025)}
+
+
+def _mesa_matches() -> pd.DataFrame:
+    return pd.DataFrame({
+        "liga": ["liga-3"] * 5, "season": [2025] * 5,
+        "slug": ["cancha-2-2", "walkover-3-0", "walkover-sin-fila", "jugado-1-0", "sin-marcador"],
+        "walkover": [False, True, True, False, False],
+        "home_score": pd.array([2, 3, 0, 1, pd.NA], dtype="Int64"), "away_score": pd.array([2, 0, 3, 0, pd.NA], dtype="Int64"),
+    })
+
+
+def _mesa(match: str, cancha: str, oficial: str, **over: str) -> mn.MatchNote:
+    return mn.MatchNote("liga-3", 2025, match, over.get("motivo", "Resolución de la Comisión Disciplinaria."), over.get("fuente", "Fuente corta"), "", "", cancha, oficial)
+
+
+def test_modo_cancha_el_guardado_es_el_de_cancha_en_un_partido_que_no_es_walkover() -> None:
+    frame = _mesa_matches()
+    out, errors, _ = mn.attach_competition_notes(frame, [_mesa("cancha-2-2", "2-2", "0-3")], SCOPE_MESA)
+    assert errors == []
+    row = out.set_index("slug").loc["cancha-2-2"]
+    assert [int(row[column]) for column in SCORES] == [2, 2, 0, 3]
+    assert row["result_note"] == "Resolución de la Comisión Disciplinaria. Fuente: Fuente corta."   # la nota entra aunque el partido no sea walkover
+    assert list(out["home_score"]) == list(frame["home_score"]) and list(out["away_score"]) == list(frame["away_score"])   # home_score/away_score siguen siendo los de cancha
+
+
+def test_modo_guardado_oficial_el_guardado_es_el_oficial_en_un_walkover() -> None:
+    out, errors, undocumented = mn.attach_competition_notes(_mesa_matches(), [_mesa("walkover-3-0", "3-2", "3-0")], SCOPE_MESA)
+    assert errors == []
+    row = out.set_index("slug").loc["walkover-3-0"]
+    assert [int(row[column]) for column in SCORES] == [3, 2, 3, 0]
+    assert undocumented == ["liga-3 2025 walkover-sin-fila"]        # el otro walkover sigue sin motivo; este ya tiene
+    assert (out["home_score"].iloc[1], out["away_score"].iloc[1]) == (3, 0)
+
+
+def test_los_partidos_sin_resultado_en_mesa_quedan_con_las_cuatro_columnas_nulas_y_dtype_int64() -> None:
+    out, errors, _ = mn.attach_competition_notes(_mesa_matches(), [_mesa("cancha-2-2", "2-2", "0-3")], SCOPE_MESA)
+    assert errors == []
+    assert all(str(out[column].dtype) == "Int64" for column in SCORES)
+    assert int(out[list(SCORES)].notna().all(axis=1).sum()) == 1 and int(out[list(SCORES)].notna().any(axis=1).sum()) == 1   # las cuatro juntas, solo en ese partido
+    plain, errors, _ = mn.attach_competition_notes(_mesa_matches(), [], SCOPE_MESA)
+    assert errors == [] and all(str(plain[column].dtype) == "Int64" and plain[column].isna().all() for column in SCORES)
+
+
+def test_si_la_tabla_ya_traia_las_columnas_se_reemplazan_sin_duplicarlas() -> None:
+    frame = _mesa_matches().assign(**{column: pd.array([pd.NA] * 5, dtype="Int64") for column in SCORES}, result_note=pd.array([pd.NA] * 5, dtype="string"))
+    out, errors, _ = mn.attach_competition_notes(frame, [_mesa("walkover-3-0", "3-2", "3-0")], SCOPE_MESA)
+    assert errors == [] and list(out.columns) == list(frame.columns) and int(out["official_home_score"].notna().sum()) == 1
+
+
+@pytest.mark.parametrize(
+    ("match", "cancha", "oficial", "needle"),
+    [
+        ("cancha-2-2", "1-1", "0-3", "ni con cancha"),            # el guardado (2-2) no es ninguno de los dos
+        ("walkover-3-0", "3-2", "0-3", "ni con cancha"),          # el guardado (3-0) no es ninguno de los dos
+        ("cancha-2-2", "0-3", "2-2", "partido no es un walkover"),   # el guardado es el oficial, pero el partido no es walkover
+        ("jugado-1-0", "0-0", "1-0", "partido no es un walkover"),
+        ("walkover-3-0", "3-0", "0-3", "partido es un walkover"),     # el guardado es el de cancha, pero en un walkover el guardado ya es el oficial
+        ("sin-marcador", "1-1", "0-3", "sin marcador"),           # no hay marcador guardado que comparar
+    ],
+)
+def test_un_resultado_en_mesa_que_no_cuadra_con_el_marcador_guardado_es_error_claro_y_no_se_adjunta_nada(match: str, cancha: str, oficial: str, needle: str) -> None:
+    out, errors, _ = mn.attach_competition_notes(_mesa_matches(), [_mesa(match, cancha, oficial)], SCOPE_MESA)
+    assert len(errors) == 1
+    assert "liga-3" in errors[0] and "2025" in errors[0] and match in errors[0] and needle in errors[0]
+    assert out["result_note"].isna().all() and out[list(SCORES)].isna().all().all()
+
+
+def test_un_partido_que_no_existe_con_resultado_en_mesa_es_el_mismo_error_de_siempre() -> None:
+    _, errors, _ = mn.attach_competition_notes(_mesa_matches(), [_mesa("no-existe", "1-1", "0-3")], SCOPE_MESA)
+    assert len(errors) == 1 and "no-existe" in errors[0] and "no existe" in errors[0]
+
+
+def test_sin_resultado_en_mesa_una_nota_sobre_un_partido_normal_sigue_siendo_error() -> None:
+    plain = mn.MatchNote("liga-3", 2025, "jugado-1-0", "Motivo.", "Fuente", "", "")
+    _, errors, _ = mn.attach_competition_notes(_mesa_matches(), [plain], SCOPE_MESA)
+    assert len(errors) == 1 and "no es un walkover" in errors[0]
+
+
+def test_las_reglas_de_la_nota_valen_tambien_con_resultado_en_mesa() -> None:
+    out, errors, _ = mn.attach_competition_notes(_mesa_matches(), [_mesa("cancha-2-2", "2-2", "0-3", motivo="m" * 280)], SCOPE_MESA)
+    assert any("300" in error for error in errors) and out[list(SCORES)].isna().all().all()
+
+
+# --- resultado en mesa: Liga 1 -----------------------------------------------------------------------------------------------
+
+def _awards() -> pd.DataFrame:
+    return pd.DataFrame({
+        "season": [2025] * 5, "match_id": [10, 11, 12, 13, 14],
+        "status": ["awarded", "awarded", "annulled", "finished", "awarded"],
+        "home_score": [0, 0, 0, 2, 3], "away_score": [3, 3, 0, 1, 0],
+    })
+
+
+def _liga1_mesa(match: int, cancha: str, oficial: str) -> mn.MatchNote:
+    return mn.MatchNote("liga-1", 2025, str(match), "La FPF lo adjudicó.", "Wikipedia", "", "", cancha, oficial)
+
+
+def test_liga_1_un_adjudicado_cuyo_guardado_es_el_oficial_trae_cancha_y_oficial() -> None:
+    frame = _awards()
+    out, errors, _ = mn.attach_liga1_notes(frame, [_liga1_mesa(10, "1-0", "0-3")], {2025})
+    assert errors == []
+    row = out.set_index("match_id").loc[10]
+    assert [int(row[column]) for column in SCORES] == [1, 0, 0, 3]             # official_* es la copia del marcador guardado (0-3)
+    assert row["result_note"] == "La FPF lo adjudicó. Fuente: Wikipedia."
+    assert list(out["home_score"]) == list(frame["home_score"]) and list(out["away_score"]) == list(frame["away_score"])   # el guardado sigue siendo el oficial
+    assert all(str(out[column].dtype) == "Int64" for column in SCORES)
+    assert int(out[list(SCORES)].notna().any(axis=1).sum()) == 1
+
+
+@pytest.mark.parametrize(
+    ("match", "cancha", "oficial", "needle"),
+    [
+        (11, "0-3", "1-0", "marcador guardado ya es el oficial"),   # el guardado (0-3) coincide con cancha: en Liga 1 el guardado es el oficial
+        (12, "1-0", "0-0", "adjudicado"),                          # el guardado coincide con el oficial pero el partido es un anulado
+        (14, "1-1", "0-3", "ni con cancha"),                       # el guardado (3-0) no es ninguno
+    ],
+)
+def test_liga_1_un_resultado_en_mesa_que_no_cuadra_es_error_claro_y_no_se_adjunta_nada(match: int, cancha: str, oficial: str, needle: str) -> None:
+    out, errors, _ = mn.attach_liga1_notes(_awards(), [_liga1_mesa(match, cancha, oficial)], {2025})
+    assert len(errors) == 1
+    assert "liga-1" in errors[0] and "2025" in errors[0] and str(match) in errors[0] and needle in errors[0]
+    assert out["result_note"].isna().all() and out[list(SCORES)].isna().all().all()
+
+
+def test_liga_1_un_partido_jugado_con_resultado_en_mesa_sigue_sin_ser_administrativo() -> None:
+    _, errors, _ = mn.attach_liga1_notes(_awards(), [_liga1_mesa(13, "2-1", "0-3")], {2025})
+    assert len(errors) == 1 and "administrativo" in errors[0]
+
+
+def test_liga_1_sin_resultado_en_mesa_las_columnas_existen_y_son_nulas() -> None:
+    out, errors, _ = mn.attach_liga1_notes(_awards(), [], {2025})
+    assert errors == [] and all(str(out[column].dtype) == "Int64" and out[column].isna().all() for column in SCORES)
