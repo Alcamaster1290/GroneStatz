@@ -224,6 +224,8 @@ export interface CompMatchDetail {
   /** Tanda de penales que decidió el partido (local primero); `null` si no hubo. Ver `matchPens`. */
   home_pens?: number | null;
   away_pens?: number | null;
+  /** El motivo y la fuente de un walkover, «<motivo> Fuente: <fuente>.»; nulo sin nota y ausente con una API anterior. */
+  result_note?: string | null;
   goals: CompGoal[];
   lineups: { home: CompPlayerLine[]; away: CompPlayerLine[] };
   cards: CompCard[];

@@ -16,6 +16,7 @@ import httpx
 
 WEB = "http://127.0.0.1:3000"
 API = "http://127.0.0.1:8000"
+NOTED_WALKOVER = "w-o-fc-san-marcos-pirata-fc"  # un walkover de FC San Marcos (Liga 2 2026, 0-3) con su motivo y fuente en partidos_motivos.csv
 
 
 def visible_text(page: str) -> str:
@@ -24,12 +25,13 @@ def visible_text(page: str) -> str:
     return html.unescape(re.sub(r"<[^>]+>", " ", page))
 
 
-def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], tuple[str, ...]]:
-    """Liga 2 y Liga 3: temporada (tabla, método), partidos, ficha, club, una serie y /estado. Se salta si la API no tiene competiciones (404)."""
+def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], tuple[str, ...], list[str]]:
+    """Liga 2 y Liga 3: temporada (tabla, método), partidos, ficha, club, una serie y /estado. Se salta si la API no tiene competiciones (404).
+    Devuelve también los fallos que no son de una página (el walkover con motivo que la API debe traer): el smoke se corre contra el release nuevo y ahí no se omite nada."""
     index = api.get("/v1/competiciones")
     if index.status_code == 404:
         print("-- competiciones: la API no tiene el bundle (404); se omiten sus comprobaciones")
-        return [], ()
+        return [], (), []
     index = index.json()
     liga, season = "liga-2", next(item for item in index["ligas"] if item["liga"] == "liga-2")["temporadas"][0]["season"]
     view = api.get(f"/v1/competiciones/{liga}/{season}").json()
@@ -50,11 +52,23 @@ def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], 
         (f"/{liga}/{season}/clubes/{club['key']}", ["Plantel", "Técnicos", "Partido a partido"]),
         ("/estado", ["Liga 2 y Liga 3", "Cobertura de Liga 2 y Liga 3 por temporada"]),
     ]
+    # un walkover con su motivo y fuente (partidos_motivos.csv): FC San Marcos, Liga 2 2026. Se corre contra el release nuevo: si la API no lo trae, no tiene la columna o el partido no tiene nota, FALLA.
+    problems: list[str] = []
+    noted_path = f"/v1/competiciones/liga-2/2026/partidos/{NOTED_WALKOVER}"
+    noted = api.get(noted_path)
+    if noted.status_code != 200:
+        problems.append(f"GET {noted_path} devolvió {noted.status_code}: el partido con motivo ya no está en el release (¿cambió el slug {NOTED_WALKOVER!r}? hay que actualizar NOTED_WALKOVER o reconstruir y reiniciar la API)")
+    elif "result_note" not in noted.json():
+        problems.append(f"{noted_path} no trae result_note: la API corre con un release o un código anteriores a las notas (esquema 1.4.0); reconstruir y reiniciar")
+    elif not noted.json()["result_note"]:
+        problems.append(f"{noted_path} trae result_note vacío: falta su fila en partidos_motivos.csv o el release no se reconstruyó con ella")
+    else:
+        checks.append((f"/liga-2/2026/partidos/{NOTED_WALKOVER}", ["Motivo", "FC San Marcos renunció al torneo", "Fuente: "]))
     if shootout:
         checks.append((f"/{liga}/{season}?fase={shootout[0]}", [shootout[1], "pen."]))
     if serie:
         checks.append((f"/{liga}/{season}?fase={serie}", ["Global:"]))
-    return checks, (f"/{liga}/partidos", f"/{liga}/9999", "/liga-4/2025", f"/{liga}/{season}/partidos/no-existe", f"/{liga}/{season}/clubes/no-existe")
+    return checks, (f"/{liga}/partidos", f"/{liga}/9999", "/liga-4/2025", f"/{liga}/{season}/partidos/no-existe", f"/{liga}/{season}/clubes/no-existe"), problems
 
 
 def main() -> int:
@@ -167,10 +181,12 @@ def main() -> int:
         (f"/equipos/{leader['team_id']}-x?season={season}&torneo=Clausura", ["Por temporada · altitud de la sede", "Por temporada · nivel del rival", "Por temporada · importancia del partido", "Total"]),
         ("/estado", ["Cobertura por temporada", "Huecos conocidos", "Modelos", "Últimos releases"]),
     ]
-    comp_checks, comp_404 = competition_checks(api)
+    comp_checks, comp_404, comp_problems = competition_checks(api)
     comp_paths = {path for path, _ in comp_checks}
     checks += comp_checks
-    failures = 0
+    failures = len(comp_problems)
+    for problem in comp_problems:
+        print(f"FALLA {problem}")
     for path, needles in checks:
         response = web.get(path)
         missing = [needle for needle in needles if needle not in response.text]
@@ -185,7 +201,8 @@ def main() -> int:
         status = web.get(path).status_code
         failures += status != 404
         print(f"{'OK ' if status == 404 else 'FALLA'} {status} {path} (debe ser 404)")
-    print(f"\n{len(checks) + len(not_found) - failures} de {len(checks) + len(not_found)} comprobaciones correctas")
+    total = len(checks) + len(not_found) + len(comp_problems)
+    print(f"\n{total - failures} de {total} comprobaciones correctas")
     return 1 if failures else 0
 
 

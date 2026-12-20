@@ -38,7 +38,8 @@ from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
 # 1.20.0: se añaden club_seasons (la plantilla de cada liga por temporada) y club_movements (ascensos, descensos, reposiciones, retiros y expulsiones entre Liga 1, 2 y 3). Cambios compatibles: solo añaden.
 # 1.21.0: se añade club_registry (clubes sin partidos en los datos, de ``clubes_registro.csv``: id, nombre y escudo) y club_movements admite el tipo ``suspendido`` y el origen ``copa-peru``. Cambios compatibles: solo añaden.
 # 1.22.0: se añade match_forecast (la predicción previa de cada partido de los torneos cortos: 1X2 y probabilidad de título antes y después, sin ver ese partido ni los posteriores). Cambios compatibles: solo añaden.
-SCHEMA_VERSION = "1.22.0"
+# 1.23.0: matches gana ``result_note`` (el motivo y la fuente de un resultado administrativo, de ``partidos_motivos.csv``: «<motivo> Fuente: <fuente>.», hasta 300 caracteres; nulo si el partido no tiene nota). Solo añade, pero el código nuevo exige la columna: un release 1.22.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
+SCHEMA_VERSION = "1.23.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -50,7 +51,7 @@ class TableSpec:
 
 TABLES: dict[str, TableSpec] = {
     "matches": TableSpec(
-        ("season", "tournament", "round_number", "match_id", "status", "home_id", "away_id", "home_score", "away_score", "date", "estadio", "ciudad", "arbitro"),
+        ("season", "tournament", "round_number", "match_id", "status", "home_id", "away_id", "home_score", "away_score", "date", "estadio", "ciudad", "arbitro", "result_note"),
         ("match_id",),
     ),
     "teams": TableSpec(("team_id", "name", "full_name", "color", "level", "stadium", "department", "region"), ("team_id",)),

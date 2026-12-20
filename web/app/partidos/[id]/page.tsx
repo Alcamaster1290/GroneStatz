@@ -22,6 +22,7 @@ import { POSITION_LABEL } from "@/lib/labels";
 import { catalogHref, matchHref } from "@/lib/matches";
 import { calendarNotice, noteForMatch } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { resultNoteLine } from "@/lib/resultNote";
 import { assignColors } from "@/lib/duelColors";
 import { colorOutline, type DuelColors, forecastOddsText, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, simulateFromMatchHref, titleBeforeAfter, titleChangeText, tvMetrics } from "@/lib/matchView";
 import { markersFrom, stintText, stintTitle } from "@/lib/stints";
@@ -131,7 +132,8 @@ export default async function MatchPage({ params }: Props) {
     getJsonSafe<MatchStretchesData>(`/v1/matches/${id}/stretches`), // idem para la banda de tramos
     getMovements("liga-1", match.season), // sin movimientos o con la API caída, la ficha sigue igual
   ]);
-  const notice = calendarNotice(match.calendar_status, noteForMatch(movements, String(match.match_id)), AWARDED_TEXT); // anulado, aplazado o de oficio, con el motivo si un movimiento lo cita
+  const resultNote = resultNoteLine(match.result_note); // el motivo y la fuente del resultado administrativo, si el partido los trae
+  const notice = calendarNotice(match.calendar_status, resultNote ? null : noteForMatch(movements, String(match.match_id)), AWARDED_TEXT); // anulado, aplazado o de oficio, con el motivo si un movimiento lo cita (y la nota propia no lo dice ya)
   const stats = statsResult.ok && statsResult.data.available ? statsResult.data : null;
   const momentum = momentumResult.ok && momentumResult.data.available ? momentumResult.data : null;
   const positions = positionsResult.ok && positionsResult.data.available ? positionsResult.data : null;
@@ -202,6 +204,11 @@ export default async function MatchPage({ params }: Props) {
         <p role="note" className="mt-2 rounded bg-wash px-3 py-2 text-sm">
           {notice}
           {match.calendar_status === "annulled" ? <span className="block text-muted">No cuenta en ninguna tabla.</span> : null}
+        </p>
+      ) : null}
+      {resultNote ? (
+        <p className="mt-2 text-xs text-muted">
+          <span className="font-semibold">{resultNote.label}:</span> {resultNote.text}
         </p>
       ) : null}
 

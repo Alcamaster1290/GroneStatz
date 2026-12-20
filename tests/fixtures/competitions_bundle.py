@@ -43,6 +43,8 @@ PENALTY_STRUCTURE = tuple(
 )
 ADJUSTMENTS = {("liga-2", 2025, "campeonato-a", "alfa-fc"): (2, "bonificación por ganar su grupo regional"), ("liga-2", 2025, "campeonato-a", "beta-fc"): (-2, "descuento por deuda")}
 NO_SHEET_ORIGIN = "no_disponible_en_origen"
+# ``matches.result_note`` (motivo y fuente de un walkover) del único partido de oficio con fecha del fixture
+RESULT_NOTES = {"2025-05-10-gamma-fc-beta-fc": "Gamma FC perdió por walkover (partido de prueba). Fuente: prueba, 2026-12-19."}
 
 
 def club_key(name: str) -> str:
@@ -103,6 +105,7 @@ def _build(penalties: bool = False) -> dict[str, list[dict]]:
             "date": day.isoformat(), "home_key": hk, "away_key": ak, "home_score": hg, "away_score": ag, "home_pens": pens_home, "away_pens": pens_away,
             "walkover": bool(opts.get("walkover")), "has_sheet": sheet, "date_ok": True,
             "venue": f"Estadio {_tag(home).capitalize()}", "referee": "Uno, Árbitro", "source_id": slug, "source_url": f"https://dechalaca.com/fichas/{liga}-{season}-{phase}/{slug}",
+            "result_note": RESULT_NOTES.get(slug),
         })
         coach = {}
         for club in (home, away):

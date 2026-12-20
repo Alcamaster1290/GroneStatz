@@ -584,6 +584,8 @@ export interface MatchDetail {
     away: MatchSide;
     /** Lo que decía el modelo justo antes del partido (sin verlo); nulo sin predicción (anulado, fase final) y ausente con una API anterior. */
     forecast?: MatchForecast | null;
+    /** El motivo y la fuente de un resultado administrativo (anulado o adjudicado), «<motivo> Fuente: <fuente>.»; nulo sin nota y ausente con una API anterior. */
+    result_note?: string | null;
   };
   shots: Shot[];
   players: MatchPlayer[];

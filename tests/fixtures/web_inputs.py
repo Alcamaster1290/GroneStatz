@@ -13,6 +13,10 @@ from pathlib import Path
 import pandas as pd
 
 SEASONS = (2025, 2026)
+# El partido anulado de 2025 (Apertura, fecha 3) trae su motivo en ``partidos_motivos.csv``; el aplazado de 2026 no es un resultado y no lo necesita.
+NOTED_MATCH = 2025030
+NOTE_MOTIVO, NOTE_FUENTE = "Partido de prueba anulado por la federación.", "prueba, 2026-12-19"
+NOTE_TEXT = f"{NOTE_MOTIVO} Fuente: {NOTE_FUENTE}."
 TEAMS = {1: ("Alfa", "#112548", "Candidato"), 2: ("Beta", "#aa0000", "Competitivo"), 3: ("Gama", "#007a33", "Promedio"), 4: ("Delta", "#f2a900", None)}
 ROUNDS = {1: [(1, 2), (3, 4)], 2: [(1, 3), (2, 4)], 3: [(1, 4), (2, 3)]}
 PNG = b"\x89PNG\r\n\x1a\n" + b"\x00" * 16
@@ -230,5 +234,8 @@ def make_web_inputs(root: Path) -> WebInputs:
         data_dir / "ajustes_tabla.csv", index=False
     )
     pd.DataFrame([{"season": 2026, "kind": "venue", "scope": "partidos de local de Delta", "reason": "sin estadio en origen", "source": "prueba"}]).to_csv(data_dir / "known_gaps.csv", index=False)
+    pd.DataFrame([{"liga": "liga-1", "temporada": 2025, "partido": NOTED_MATCH, "motivo": NOTE_MOTIVO, "fuente": NOTE_FUENTE, "url": "", "consultado": "2026-12-19"}]).to_csv(
+        analytics_dir / "partidos_motivos.csv", index=False, encoding="utf-8-sig"
+    )
     _write_dechalaca(data_dir, analytics_dir)
     return WebInputs(data_dir, analytics_dir, images_dir, played)

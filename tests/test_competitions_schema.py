@@ -34,8 +34,8 @@ def test_cada_columna_tiene_un_tipo_conocido_y_ninguna_se_llama_group() -> None:
         assert "group" not in spec.columns, f"{name}: `group` es palabra reservada de SQL; se llama group_key"
 
 
-def test_la_version_es_1_3_0() -> None:
-    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.3.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1   # 1.3.0: `matches` gana `home_pens` y `away_pens`; un cambio menor no rompe a la API
+def test_la_version_es_1_4_0() -> None:
+    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.4.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1   # 1.4.0: `matches` gana `result_note` (1.3.0: `home_pens` y `away_pens`); un cambio menor no rompe a la API
 
 
 def test_matches_trae_la_tanda_de_penales_como_enteros_anulables_junto_al_marcador() -> None:
@@ -43,6 +43,11 @@ def test_matches_trae_la_tanda_de_penales_como_enteros_anulables_junto_al_marcad
     assert columns[columns.index("away_score") + 1:columns.index("away_score") + 3] == ["home_pens", "away_pens"]
     assert cs.COLUMN_TYPES["matches"]["home_pens"] == cs.COLUMN_TYPES["matches"]["away_pens"] == "Int64"
     assert "home_pens" in cs.COMPETITION_TABLES["matches"].columns and "home_pens" not in cs.COMPETITION_TABLES["matches"].key
+
+
+def test_matches_trae_la_nota_del_resultado_como_texto_anulable_al_final() -> None:
+    assert list(cs.COLUMN_TYPES["matches"])[-1] == "result_note" and cs.COLUMN_TYPES["matches"]["result_note"] == "string"
+    assert "result_note" in cs.COMPETITION_TABLES["matches"].columns and "result_note" not in cs.COMPETITION_TABLES["matches"].key
 
 
 def test_las_ligas_apuntan_a_las_carpetas_de_dechalaca_y_las_temporadas_por_defecto_son_las_aprobadas() -> None:

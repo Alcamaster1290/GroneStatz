@@ -259,6 +259,7 @@ def make_competition_inputs(root: Path, *, penalties: bool = False) -> Competiti
         ["liga-2", SEASON, "pareja", "definiciones", "Semifinal B", "", "", "", "por_jugar", "la vuelta se juega después", "fixture"],
         ["liga-2", SEASON, "partido", "", "", "", "", no_sheet_key, "no_disponible_en_origen", "la ficha no tiene hoja publicada", "fixture"],
     ])
+    _csv(support / "partidos_motivos.csv", ["liga", "temporada", "partido", "motivo", "fuente", "url", "consultado"], [])   # el constructor exige el archivo; sin filas: ningún walkover del fixture tiene motivo
     alias = support / "dechalaca_alias_clubes.csv"
     _csv(alias, ["liga", "variante", "club", "evidencia"], [["Liga 2 Peru", "Eta", "Eta FC", "fixture"]])
     return CompetitionInputs(data_root=data_root, support_dir=support, alias_path=alias)

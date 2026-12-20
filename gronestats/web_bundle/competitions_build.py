@@ -23,6 +23,7 @@ from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_al
 
 from .competitions_schema import COLUMN_TYPES, LIGA_NAMES, LIGAS, OPTIONAL_SOURCE_COLUMNS, PALETTE, PHASE_NAMES
 from .competitions_structure import GapRule, Group, MatchAction, assign_groups, slugify, where
+from .match_notes import NOTES_FILE, attach_competition_notes, load_match_notes
 
 SOURCE_TABLES = ("matches", "goals", "lineups", "cards", "coaches")
 
@@ -646,6 +647,7 @@ OUT_DIR = DATA_ROOT / "competiciones" / "web"
 SUPPORT_FILES = (
     "competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv", "competiciones_escudos.csv",
     "movimientos_clubes.csv", "club_identidad.csv", "movimientos_excepciones.csv", "clubes_registro.csv",   # el cruce de movimientos con las series (known_gaps) depende de ellos
+    NOTES_FILE,   # partidos_motivos.csv: el motivo y la fuente de cada walkover (matches.result_note)
 )
 SOURCE = {"name": "DeChalaca", "url": "https://dechalaca.com"}
 KEEP_RELEASES_IN_LOG = 20
@@ -663,6 +665,7 @@ class Assembly:
     seasons: dict[str, list[int]]
     data_as_of: str | None
     match_actions: dict[str, int] = field(default_factory=lambda: {"moved": 0, "excluded": 0, "added": 0, "dated": 0})
+    undocumented_results: list[str] = field(default_factory=list)   # walkovers sin fila en partidos_motivos.csv (``liga temporada slug``): se informan, no detienen el release
 
 
 def parse_seasons(text: str) -> dict[str, tuple[int, ...]]:
@@ -733,6 +736,9 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
         warnings.append(f"{int(unassigned.sum())} partidos no caben en ningún grupo y se omiten del borrador")
         dropped = {int(i) for i in matches.loc[unassigned, "match_id"]}
         matches = matches[~unassigned].reset_index(drop=True)
+    notes, note_errors = load_match_notes(support_dir / NOTES_FILE, required=True)   # el motivo y la fuente de cada walkover (partidos_motivos.csv); sin el archivo, o con un partido que no existe aquí o no es un walkover, es error
+    matches, link_errors, undocumented = attach_competition_notes(matches, notes, chosen)
+    problems.extend([*note_errors, *link_errors])
     parts = build_structure_tables(matches, groups, adjustments)
     problems.extend(parts.errors)
     warnings.extend(parts.warnings)
@@ -777,7 +783,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
     unverified = {"structure": sum(g.unverified for g in groups), "adjustments": int(adjustment_flags.sum())}
     present = {liga: sorted({s.season for s in sources if s.liga == liga}) for liga in wanted if any(s.liga == liga for s in sources)}
     dates = matches["date"].dropna()
-    return Assembly(tables, list(dict.fromkeys(problems)), list(dict.fromkeys(warnings)), contrast, unverified, inputs, present, str(dates.max()) if len(dates) else None, counts)
+    return Assembly(tables, list(dict.fromkeys(problems)), list(dict.fromkeys(warnings)), contrast, unverified, inputs, present, str(dates.max()) if len(dates) else None, counts, undocumented)
 
 
 def gap_report(assembly: Assembly) -> list[str]:
@@ -791,6 +797,8 @@ def gap_report(assembly: Assembly) -> list[str]:
     for row in unexplained.itertuples():
         who = "" if pd.isna(row.home_key) else f"{row.home_key} - {row.away_key}"
         lines.append(f"  {row.liga} {row.season} {row.phase} {row.group_key}  {row.kind}  {who}  {row.reason if not pd.isna(row.reason) else ''}")
+    lines.append(f"Resultados de oficio (walkover) sin motivo documentado: {len(assembly.undocumented_results)}   (partidos_motivos.csv; no detienen el release)")
+    lines.extend(f"  {item}" for item in assembly.undocumented_results)
     return lines
 
 
@@ -823,6 +831,7 @@ def write_release(assembly: Assembly, out_dir: Path, *, release_id: str | None =
             "release_id": release_id, "schema_version": COMPETITIONS_SCHEMA_VERSION, "built_at": built_at, "data_as_of": assembly.data_as_of, "draft": draft,
             "seasons": assembly.seasons, "tables": {name: int(len(frame)) for name, frame in tables.items()}, "inputs": assembly.inputs,
             "gaps": {str(k): int(v) for k, v in tables["known_gaps"]["category"].value_counts().sort_index().items()}, "unverified": assembly.unverified, "match_actions": assembly.match_actions,
+            "result_notes": {"with_note": int(tables["matches"].get("result_note", pd.Series(dtype="string")).notna().sum()), "undocumented": len(assembly.undocumented_results)},   # si falta la columna lo dice el validador
             "warnings": [], "source": SOURCE,
         }
         (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")

@@ -44,6 +44,7 @@ from gronestats.analysis.team_tables import team_match_table, team_season_table
 from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MIN_PRESENCE, OWN_XG_KEY, SOURCE_KEYS
 from gronestats.analysis.teammates import heat_grids, pair_pieces, pair_table, team_results, xg_difference
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
+from gronestats.web_bundle.match_notes import NOTES_FILE, attach_liga1_notes, load_match_notes
 from gronestats.web_bundle.player_rows import load_player_rows
 from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES, TOURNAMENTS
 from gronestats.web_bundle.validate import validate_bundle
@@ -53,6 +54,7 @@ VENUE_CORRECTIONS_FILE = "correcciones_sede.csv"  # en la carpeta de referencia,
 STINT_ALIASES_FILE = "dechalaca_alias_equipos.csv"  # cómo escribe DeChalaca a cada club; en la carpeta de referencia
 REGISTRY_FILE = "clubes_registro.csv"  # clubes sin plantilla (recién llegados de la Copa Perú); junto a movimientos_clubes.csv
 STINTS_REPORT_FILE = "stints_pendientes.csv"  # lo que no cruzó al emparejar las fichas con el bundle: junto al release, nunca se adivina
+NOTES_REPORT_FILE = "resultados_sin_motivo.csv"  # anulados, adjudicados y 3-0 administrativos sin fila en partidos_motivos.csv: junto al release; informan, no detienen la publicación
 DEFAULT_SEASONS = (2022, 2023, 2024, 2025, 2026)
 KEEP_RELEASES_IN_LOG = 5
 INT_COLUMNS = {"season", "round_number", "match_id", "home_id", "away_id", "home_score", "away_score", "team_id", "opp_id", "player_id", "neighbor_id", "shot_id", "minute", "k", "round", "pens_home", "pens_away", "mate_id", "n_with", "n_one", "starts_together", "n_matches"}
@@ -91,9 +93,10 @@ def build_matches(data_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
         matches["date"] = parse_match_dates(matches["fecha"])
         if "status" not in matches.columns:
             matches["status"] = pd.NA
+        matches["result_note"] = pd.NA  # el motivo y la fuente del resultado administrativo: lo llena build_web_bundle con partidos_motivos.csv
         frames.append(matches)
     result = _typed(pd.concat(frames, ignore_index=True), "matches")
-    for column in ("status", "estadio", "ciudad", "arbitro"):
+    for column in ("status", "estadio", "ciudad", "arbitro", "result_note"):
         result[column] = result[column].astype("string")
     return result.sort_values(["season", "date", "match_id"]).reset_index(drop=True)
 
@@ -145,9 +148,9 @@ def with_final_matches(matches: pd.DataFrame, final_matches: pd.DataFrame) -> pd
     y minutos). Lo agregado (tablas de posiciones, probabilidades, cobertura) sigue usando solo ``matches``: una llave no es un torneo corto. Sin torneo en la fuente, «Fase final»."""
     if final_matches.empty:
         return matches
-    finals = final_matches[~final_matches["match_id"].isin(matches["match_id"])].assign(tournament="Fase final", arbitro=pd.NA)
+    finals = final_matches[~final_matches["match_id"].isin(matches["match_id"])].assign(tournament="Fase final", arbitro=pd.NA, result_note=pd.NA)  # sin nota: la llena build_web_bundle solo en los partidos de liga
     finals = _typed(finals, "matches")
-    for column in ("status", "estadio", "ciudad", "arbitro"):
+    for column in ("status", "estadio", "ciudad", "arbitro", "result_note"):
         finals[column] = finals[column].astype("string")
     return pd.concat([matches, finals], ignore_index=True)
 
@@ -823,6 +826,10 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     release.mkdir(parents=True, exist_ok=True)
 
     matches = apply_corrections(build_matches(data_dir, seasons), load_corrections(reference_dir / VENUE_CORRECTIONS_FILE))  # sede de los partidos que el maestro trae con la del visitante
+    notes, note_errors = load_match_notes(analytics_dir / NOTES_FILE, required=True)  # el motivo y la fuente de cada resultado administrativo; sin el archivo, o con un partido que no existe aquí o no es administrativo, el release no sale
+    matches, note_links, undocumented = attach_liga1_notes(matches, notes, seasons)
+    if note_errors or note_links:
+        raise ValueError("partidos_motivos.csv no cumple las reglas:\n" + "\n".join([*note_errors, *note_links]))
     adjustments = load_adjustments(data_dir / ADJUSTMENTS_FILE)
     xg_shots = pd.read_parquet(analytics_dir / "xg-prototipo" / "xg_tiros.parquet").rename(columns={"time": "minute"})
     xg_shots = xg_shots[xg_shots["season"].isin(seasons)].assign(is_home=lambda f: f["is_home"].astype(bool), is_goal=lambda f: f["is_goal"].astype(bool))
@@ -910,6 +917,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         "tables": {name: int(len(frame)) for name, frame in tables.items()},
         "models": models,
         "ledger": ledger_summary(data_dir, seasons),
+        "result_notes": {"with_note": int(matches["result_note"].notna().sum()), "undocumented": len(undocumented)},  # resultados administrativos con y sin motivo guardado (partidos_motivos.csv)
         "stints": {  # calidad de los minutos: cuántas filas son exactas, cuántas estimadas, cuántas se marcan para revisar y cuántos jugadores o fichas no cruzaron
             "exactas": int((tables["player_stints"]["source"] == "dechalaca").sum()), "estimadas": int((tables["player_stints"]["source"] == "estimado").sum()),
             "sofascore": int((tables["player_stints"]["source"] == "sofascore").sum()), "partidos_con_incidentes": int(tables["match_incidents"]["match_id"].nunique()),
@@ -918,6 +926,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         },
     }
     stints_report.to_csv(release / STINTS_REPORT_FILE, index=False, encoding="utf-8-sig")
+    matches.loc[matches["match_id"].isin(undocumented), ["season", "match_id", "status", "home_id", "away_id", "home_score", "away_score"]].to_csv(release / NOTES_REPORT_FILE, index=False, encoding="utf-8-sig")
     (release / "manifest.json").write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
 
     errors = validate_bundle(release)

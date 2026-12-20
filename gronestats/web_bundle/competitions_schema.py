@@ -19,7 +19,8 @@ from .schema import TableSpec
 # 1.1.0: teams gana ``team_id`` (id de SofaScore del club, nulo si no se conoce) para servir su escudo. Cambio compatible: solo añade.
 # 1.2.0: teams gana ``crest_id`` (id del escudo cuando no es el del propio club: una filial «B» usa el del club principal; ``team_id`` queda como el id real de sus partidos).
 # 1.3.0: matches gana ``home_pens`` y ``away_pens`` (penales de la tanda que decidió el partido, local primero; nulos si no hubo tanda; el marcador sigue siendo solo de goles). Solo añade, pero el código nuevo exige esas columnas: un release 1.2.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
-COMPETITIONS_SCHEMA_VERSION = "1.3.0"
+# 1.4.0: matches gana ``result_note`` (el motivo y la fuente de un walkover, de «<motivo> Fuente: <fuente>.», hasta 300 caracteres; nulo si el partido no tiene nota). Solo añade, pero el código nuevo exige la columna: un release 1.3.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
+COMPETITIONS_SCHEMA_VERSION = "1.4.0"
 
 LIGAS = {"liga-2": "Liga 2 Peru", "liga-3": "Liga 3 Peru"}   # slug público -> carpeta de datos
 LIGA_NAMES = {"liga-2": "Liga 2", "liga-3": "Liga 3"}
@@ -78,6 +79,7 @@ _TABLES: tuple[tuple[str, tuple[str, ...], dict[str, str]], ...] = (
         {
             "match_id": _I, "slug": _S, "liga": _S, "season": _I, "phase": _S, "group_key": _S, "match_key": _S, "date": _S, "home_key": _S, "away_key": _S,
             "home_score": _I, "away_score": _I, "home_pens": _I, "away_pens": _I, "walkover": _B, "has_sheet": _B, "date_ok": _B, "venue": _S, "referee": _S, "source_id": _S, "source_url": _S,
+            "result_note": _S,
         },
     ),
     (

@@ -888,11 +888,13 @@ def match_detail(release: Release, match_id: int) -> dict[str, Any]:
         }
 
     players = release.q("SELECT pm.player_id, p.name, p.photo, pm.team_id, pm.position, pm.minutesplayed, pm.goals, pm.assists, pm.saves, pm.rating FROM player_match pm JOIN players p ON p.player_id = pm.player_id WHERE pm.match_id = ? ORDER BY pm.team_id, pm.minutesplayed DESC", [match_id])
+    noted = release.q("SELECT result_note FROM matches WHERE match_id = ?", [match_id])
     match = {
         "match_id": match_id, "season": season, "tournament": tournament, "round_number": _int(row["round_number"]), "date": _iso(row["date"]), "status": _py(row["status"]),
         "calendar_status": normalize_calendar_status(row["status"], row["home_score"], row["away_score"]),
         "estadio": _py(row["estadio"]), "ciudad": _py(row["ciudad"]), "arbitro": _py(row["arbitro"]), "altitude_m": _py(row["altitude_m"]), "home": side("home"), "away": side("away"),
         "forecast": forecast,
+        "result_note": _py(noted.iloc[0]["result_note"]) if len(noted) else None,  # el motivo y la fuente de un resultado administrativo; nulo si no hay (la fase final tampoco trae)
     }
     if pd.notna(row["pens_home"]) and pd.notna(row["pens_away"]):  # solo la fase final se define por penales
         match["penalties"] = {"home": int(row["pens_home"]), "away": int(row["pens_away"])}

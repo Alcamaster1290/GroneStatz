@@ -21,6 +21,7 @@ import { formatDate } from "@/lib/format";
 import type { DuelColors } from "@/lib/matchView";
 import { calendarNotice, noteForMatch } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
+import { resultNoteLine } from "@/lib/resultNote";
 
 type Props = { params: { liga: string; temporada: string; slug: string } };
 
@@ -37,7 +38,8 @@ export default async function CompetitionMatchPage({ params }: Props) {
     getJson<CompMatchDetail>(`/v1/competiciones/${liga}/${season}/partidos/${encodeURIComponent(slug)}`),
     getMovements(liga, season), // sin movimientos o con la API caída, la hoja sigue igual
   ]);
-  const note = noteForMatch(movements, match.slug); // el motivo, solo si algún movimiento cita este partido
+  const resultNote = resultNoteLine(match.result_note); // el motivo y la fuente del walkover, si el partido los trae
+  const note = resultNote ? null : noteForMatch(movements, match.slug); // el motivo, solo si algún movimiento cita este partido (y la nota propia no lo dice ya)
   const notice = calendarNotice(match.calendar_status, note); // aplazado o anulado; el de oficio ya tiene su texto
   const label = LIGA_LABEL[liga];
   const home = match.home.club;
@@ -105,6 +107,11 @@ export default async function CompetitionMatchPage({ params }: Props) {
           </p>
         ) : null}
         {notice ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{notice}</p> : null}
+        {resultNote ? (
+          <p className="mt-2 text-xs text-muted">
+            <span className="font-semibold">{resultNote.label}:</span> {resultNote.text}
+          </p>
+        ) : null}
         {!match.has_sheet && !match.walkover && notice === null ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{NO_DATA}: este partido no tiene hoja, así que faltan goles, alineaciones y tarjetas.</p> : null}
       </section>
 
