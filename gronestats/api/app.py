@@ -352,8 +352,9 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
         line: PublishedLine,
         season: int = Query(default=0, description="0 = toda la carrera 2022-2026"),
         min_matches: int | None = Query(default=None, ge=1, le=500, description="sube el mínimo de partidos juntos (nunca lo baja)"),
-        limit: int = Query(default=20, ge=1, le=100),
+        limit: int = Query(default=20, ge=1, le=1000, description="con el mínimo de 3 partidos una temporada tiene hasta ~210 duplas de medios y la carrera ~900"),
     ) -> dict[str, Any]:
+        """Estadísticas de Torneo de una línea: combinaciones ordenadas por el puntaje encogido, con los pesos del puntaje y su validación."""
         return run(queries.lines_ranking, line.value, season, min_matches, limit)
 
     @app.get("/v1/teams/{team_id}/compare-seasons")

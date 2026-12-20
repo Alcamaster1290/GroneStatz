@@ -218,12 +218,13 @@ def test_partido_administrativo_no_entra():
 
 
 def test_minimos_por_linea():
-    assert lines.MIN_MATCHES == {"centrales": 8, "medios": 8, "trios": 8, "delanteros": 8}  # Alvaro (2026-12-05): desde 8 partidos ya se nota una tendencia; la fiabilidad la dicen el IC y la etiqueta «corta», no el mínimo
-    frames = _frames(_series(10, 2024, 1, [1] * 7) + _series(20, 2024, 100, [1] * 8, centrals=(31, 32), offset=1))
+    # Alvaro (2026-12-19): 3 partidos juntos en todas las líneas (antes 8): con pocos partidos el puntaje se encoge hacia la media en vez de llevar una etiqueta
+    assert lines.MIN_MATCHES == {"centrales": 3, "medios": 3, "trios": 3, "delanteros": 3}  # antes: Alvaro (2026-12-05): desde 8 partidos ya se nota una tendencia; la fiabilidad la dicen el IC y la etiqueta «corta», no el mínimo
+    frames = _frames(_series(10, 2024, 1, [1] * 2) + _series(20, 2024, 100, [1] * 3, centrals=(31, 32), offset=1))
     table = lines.rank_lines(**frames, line="centrales", season=None, n_boot=50)
     assert table["player_ids"].tolist() == ["31,32"]
-    assert table["matches"].tolist() == [8]
-    assert lines.rank_lines(**frames, line="centrales", season=None, min_matches=7, n_boot=50)["matches"].sort_values().tolist() == [7, 8]
+    assert table["matches"].tolist() == [3]
+    assert lines.rank_lines(**frames, line="centrales", season=None, min_matches=2, n_boot=50)["matches"].sort_values().tolist() == [2, 3]
 
 
 def test_centrales_ordenan_por_menos_goles_recibidos_y_empates_comparten_puesto():
@@ -236,8 +237,9 @@ def test_centrales_ordenan_por_menos_goles_recibidos_y_empates_comparten_puesto(
     assert table["metric"].unique().tolist() == ["ga_pg"]
     by = table.set_index("player_ids")
     assert by.loc["31,32", "ga_pg"] == pytest.approx(0.5)
-    assert by.loc["31,32", "rank"] == 1 and by.loc["41,42", "rank"] == 1
-    assert by.loc["1,2", "rank"] == 3
+    # ``rank_metric`` es el puesto por la métrica única encogida (el ``rank`` de antes); ``rank`` ordena por el puntaje compuesto (``test_line_score.py``)
+    assert by.loc["31,32", "rank_metric"] == 1 and by.loc["41,42", "rank_metric"] == 1
+    assert by.loc["1,2", "rank_metric"] == 3
     assert table["rank"].tolist() == sorted(table["rank"].tolist())
 
 
@@ -301,7 +303,7 @@ def test_encogimiento_favorece_la_muestra_grande():
     for ids, n, value in (("1,2", 30, 0.5), ("31,32", 100, 0.55)):
         assert table.loc[ids, "league_mean"] == pytest.approx(league)
         assert table.loc[ids, "shrunk"] == pytest.approx(league + n / (n + SHRINK) * (value - league))
-    assert table.loc["31,32", "rank"] == 1 and table.loc["1,2", "rank"] == 2
+    assert table.loc["31,32", "rank_metric"] == 1 and table.loc["1,2", "rank_metric"] == 2  # el puesto por la métrica encogida (``rank`` ya es el del puntaje)
 
 
 def test_intervalo_reproducible_por_semilla():

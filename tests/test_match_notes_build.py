@@ -20,7 +20,7 @@ from gronestats.web_bundle import competitions_build as cb
 from gronestats.web_bundle.build import NOTES_REPORT_FILE, build_web_bundle
 from gronestats.web_bundle.competitions_schema import COLUMN_TYPES
 from gronestats.web_bundle.match_notes import MAX_NOTE, NOTES_FILE
-from gronestats.web_bundle.schema import TABLES
+from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES  # la versión sale de la constante: la 1.24.0 (líneas) no debe romper esta prueba
 from gronestats.web_bundle.validate import validate_bundle
 from tests.fixtures.competitions_bundle import RESULT_NOTES, write_competitions_bundle
 from tests.fixtures.competitions_inputs import PENALTY_SEASON, SEASON, make_competition_inputs
@@ -179,7 +179,7 @@ def test_liga_1_result_note_llega_al_partido_anulado_y_a_ningun_otro(world) -> N
     assert list(noted["match_id"]) == [NOTED_MATCH] and noted.iloc[0]["result_note"] == NOTE_TEXT and noted.iloc[0]["status"] == "annulled"
     assert validate_bundle(release) == []
     manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
-    assert manifest["schema_version"] == "1.23.0" and manifest["result_notes"] == {"with_note": 1, "undocumented": 0}
+    assert manifest["schema_version"] == SCHEMA_VERSION and manifest["result_notes"] == {"with_note": 1, "undocumented": 0}
     assert len(pd.read_csv(release / NOTES_REPORT_FILE, encoding="utf-8-sig")) == 0
 
 

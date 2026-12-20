@@ -661,25 +661,62 @@ def team_compare_seasons(release: Release, team_id: int, target: list[int], refe
 
 
 LINES_METRIC = {"centrales": ("ga_pg", True), "medios": ("points_pg", False), "trios": ("points_pg", False), "delanteros": ("gf_pg", False)}  # (columna que ordena, menos es mejor)
-LINES_NOTE = (
-    "Asociación, no causa: la cifra es la del equipo cuando esa combinación empezó el partido, no el aporte de los jugadores. Se compara con el mismo equipo en los partidos sin ella; "
-    "si el intervalo de esa diferencia cruza el cero, la combinación no se distingue de su equipo sin ella. «Corta» marca menos de 15 partidos juntos: con pocos partidos la tendencia se nota pero su intervalo es ancho. "
-    "Cada combinación aislada tiene poca potencia para distinguirse; la evidencia más fuerte es la agregada (cuántas mejoran a su equipo en conjunto). El contraste por minutos usa solo los minutos en que estuvieron juntas en cancha; "
-    "como la combinación empieza el partido, parte de la señal por minutos es el tramo del partido y no la combinación."
+LINES_NOTE_HEAD = (  # la única nota metodológica de «Estadísticas de Torneo» (Alvaro, 2026-12-19: sin etiquetas por fila); no nombra fuentes de datos
+    "Cada combinación reúne a jugadores que fueron titulares juntos, al menos 45 minutos cada uno, en 3 partidos o más de la fase regular. Las cifras por 90 minutos cuentan solo el tiempo "
+    "en que estuvieron juntos en cancha y se comparan con el resto del tiempo del equipo; las porterías imbatidas, los puntos y los goles por partido cuentan el partido entero. Cada cifra se "
+    "expresa también frente a las demás combinaciones de la misma línea y temporada. El puntaje suma esas cifras con pesos que salen de un modelo que predice los puntos del equipo: las cifras "
+    "de una mitad de los partidos de cada combinación (con tantos partidos de local como de visita) predicen los puntos de la otra mitad, y el modelo se entrena con cuatro temporadas y se "
+    "comprueba en la quinta. Cada línea solo usa cifras que la describen (la defensa para los centrales, la creación para los medios, el ataque de los dos para los delanteros). Los "
+    "pesos se publican, y la prueba con temporadas no vistas dice si combinar esas cifras rindió mejor o igual que la métrica anterior. Con pocos partidos, o pocos minutos juntos, el puntaje "
+    "se acerca al promedio, para que una racha corta no pase por una combinación buena; los empates se ordenan por el resto de las cifras y las combinaciones sin datos para su puntaje van "
+    "al final, sin puesto. "
 )
+LINES_NOTE_IMPROVES = (
+    "El «% de mejora» es la probabilidad de que el equipo rinda mejor con la combinación que sin ella: su margen de error sale de cuánto varía un partido cualquiera de la línea, no solo "
+    "de los partidos de esa combinación, así que con pocos partidos queda cerca de la mitad, y se muestra entre 10 % y 90 %: 90 % es alta probabilidad, no certeza. Solo se publica en "
+    "las líneas donde, al partir los partidos en dos mitades equilibradas, la diferencia de una mitad anticipa la de la otra en temporadas que el modelo no vio. "
+)
+LINES_NOTE_NO_IMPROVES = "No se publica un «% de mejora»: con los datos actuales, la diferencia con y sin una combinación en una mitad de los partidos no anticipa la de la otra. "
+LINES_NOTE_TAIL = (
+    "No hay pases clave por jugador en los datos: las oportunidades creadas son los tiros y el xG del equipo mientras la combinación está en cancha, y las asistencias son el aporte "
+    "individual. Una asociación no es una causa: las cifras describen al equipo con esa combinación, no el aporte aislado de sus jugadores."
+)
+LINES_NOTE = LINES_NOTE_HEAD + LINES_NOTE_IMPROVES + LINES_NOTE_TAIL  # con alguna línea que publica el «% de mejora»; ``lines_note`` elige
+
+
+def lines_note(any_improves: bool) -> str:
+    """La nota metodológica: explica el «% de mejora» solo si alguna línea lo publica; si ninguna, una frase corta."""
+    return LINES_NOTE_HEAD + (LINES_NOTE_IMPROVES if any_improves else LINES_NOTE_NO_IMPROVES) + LINES_NOTE_TAIL
+
+
+LINES_NO_SIGNAL_SCORE = ("En esta línea el puntaje no predijo los puntos del equipo mejor que el promedio en temporadas que el modelo no había visto: el orden resume lo ocurrido, "
+                         "pero no anticipa qué combinación rendirá mejor.")
+LINES_EQUIVALENT = ("En esta línea, en la prueba con temporadas no vistas, combinar estas cifras rindió igual que la métrica anterior, no mejor: el puntaje las resume "
+                    "y da contexto, pero no es una mejora sobre ella.")
+LINES_NO_SIGNAL_IMPROVES = ("En esta línea no se muestra el «% de mejora»: al partir los partidos en dos mitades, la diferencia con y sin la combinación en una mitad no anticipa la de la otra.")
+LINES_MODEL_FIELDS = ("alpha", "alpha_infinite", "shrink_k", "prior_sd_improve", "improve_sigma", "improve_pairs", "improve_tau2_z", "n_obs", "n_combos", "train_seasons",
+                      "baseline_variable", "prior_variable", "cv_spearman_model", "cv_spearman_baseline", "cv_spearman_xgd", "cv_rmse_model", "cv_rmse_baseline", "cv_rmse_xgd",
+                      "cv_rmse_null", "cv_spearman_diff_mean", "cv_spearman_diff_se", "beats_current_metric", "equivalent_to_current_metric", "beats_null", "single_variable", "signal_score", "signal_improves", "signal", "tie_break", "cv_detail",
+                      "fallback")  # iguales en todas las filas de una línea
+LINES_WEIGHT_FIELDS = ("variable", "higher_is_better", "weight", "prior_weight", "baseline_weight", "is_baseline", "is_current_metric")
+LINES_HIDDEN = ("sample", "distinguishable", "distinguishable_min", "p_better")  # etiquetas de antes: siguen en el paquete por compatibilidad, la web ya no las recibe
 
 
 def lines_ranking(release: Release, line: str, season: int, min_matches: int | None, limit: int) -> dict[str, Any]:
-    """Las mejores combinaciones de una línea (duplas de centrales, duplas y tríos de medios o duplas de delanteros) por la métrica que ordena, con su intervalo y el contraste con el equipo sin ellas (``line_combos``).
+    """Estadísticas de Torneo de una línea (duplas de centrales, duplas y tríos de medios o duplas de delanteros): las combinaciones en el orden de ``order`` (puesto por el
+    puntaje encogido ``score_shrunk`` y, en los empates, ``model.tie_break``; ver ``analysis.line_score``), con sus columnas de ``line_combos`` salvo ``LINES_HIDDEN``, los pesos
+    del puntaje de la línea (``weights``), su validación (``model``) y, si la línea no tiene señal, el aviso público de ``notice``.
 
     ``season`` 0 es toda la carrera 2022-2026. ``min_matches`` solo puede subir el mínimo: el release ya solo publica las que lo cumplen. ``metric`` y ``lower_is_better`` son la métrica
-    única de antes (se conservan por compatibilidad; ``rank_metric`` es su puesto). Orden determinista: puesto, más partidos y luego ids."""
+    única de antes (se conservan por compatibilidad; ``rank_metric`` es su puesto)."""
     from gronestats.analysis.lines import MIN_MATCHES, PUBLISHED_LINES
 
     if season != 0 and release.q("SELECT 1 FROM matches WHERE season = ? LIMIT 1", [season]).empty:
         raise NotFound(f"no existe la temporada {season}")
     metric, lower = LINES_METRIC[line]
-    frame = release.q("SELECT * FROM line_combos WHERE line = ? AND season = ? AND matches >= ? ORDER BY rank, matches DESC LIMIT ?", [line, season, int(min_matches or 0), limit])
+    frame = release.q("SELECT * FROM line_combos WHERE line = ? AND season = ? AND matches >= ? ORDER BY \"order\", rank, matches DESC, team_id, player_ids LIMIT ?",
+                      [line, season, int(min_matches or 0), limit])
+    frame = frame.drop(columns=[column for column in LINES_HIDDEN if column in frame.columns])
     members = sorted({int(value) for ids in frame["player_ids"] for value in str(ids).split(",") if value})
     people = {int(item["player_id"]): item for item in records(release.q(f"SELECT player_id, name, short_name, photo FROM players WHERE player_id IN ({','.join('?' * len(members))})", members))} if members else {}
     rows = []
@@ -691,9 +728,19 @@ def lines_ranking(release: Release, line: str, season: int, min_matches: int | N
         rows.append(item)
     coverage = records(release.q("SELECT reason, team_matches FROM line_coverage WHERE line = ? AND season = ? ORDER BY team_matches DESC", [line, season]))
     summary = records(release.q("SELECT * FROM line_summary WHERE line = ? AND season = ?", [line, season]))
+    weight_rows = records(release.q("SELECT * FROM line_weights WHERE line = ?", [line]))
+    model = {field: weight_rows[0].get(field) for field in LINES_MODEL_FIELDS} if weight_rows else None
+    weights = [{key: item.get(key) for key in LINES_WEIGHT_FIELDS} for item in weight_rows]
+    any_improves = not release.q("SELECT 1 FROM line_weights WHERE signal_improves LIMIT 1").empty
+    notice = None
+    if model is not None:
+        parts = [text for flag, text in ((model.get("signal_score"), LINES_NO_SIGNAL_SCORE), (not model.get("equivalent_to_current_metric"), LINES_EQUIVALENT),
+                                         (model.get("signal_improves"), LINES_NO_SIGNAL_IMPROVES)) if flag is False]
+        notice = " ".join(parts) or None
     return {
-        "release_id": release.release_id, "line": line, "season": season, "metric": metric, "lower_is_better": lower, "minimums": {name: MIN_MATCHES[name] for name in PUBLISHED_LINES},
-        "coverage": coverage, "summary": summary[0] if summary else None, "rows": rows, "note": LINES_NOTE,
+        "release_id": release.release_id, "line": line, "season": season, "metric": metric, "lower_is_better": lower, "sort": "order",
+        "minimums": {name: MIN_MATCHES[name] for name in PUBLISHED_LINES}, "coverage": coverage, "summary": summary[0] if summary else None, "rows": rows,
+        "weights": weights, "model": model, "notice": notice, "note": lines_note(any_improves),
     }
 
 

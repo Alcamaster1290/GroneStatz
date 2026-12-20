@@ -27,8 +27,13 @@ Reglas (decisiones confirmadas el 2026-12-05; el mediocampo se reabrió el mismo
   entre los titulares); los partidos en que empezaron juntos pero quedaron fuera por la regla de la línea (3 atrás, menos de 45 minutos…) no están en
   ningún grupo. En la carrera, el «sin» son los partidos del equipo en las temporadas en que la combinación sumó algún partido. (2) Intervalo del 95 %
   por bootstrap por partido (semilla fija por combinación, reproducible) y valor encogido hacia la media de la liga con ``n / (n + SHRINK)`` como en
-  ``teammates``; el puesto se asigna por el valor encogido. (3) ``sample`` «corta» con menos de ``SHORT_SAMPLE`` partidos juntos (y «suficiente» desde ahí) y ``distinguishable``
-  cuando el IC95 de la diferencia con y sin no cruza el cero (hacen falta 2 partidos sin la combinación).
+  ``teammates``; ese puesto es ``rank_metric``. (3) ``sample`` «corta» con menos de ``SHORT_SAMPLE`` partidos juntos (y «suficiente» desde ahí) y ``distinguishable``
+  cuando el IC95 de la diferencia con y sin no cruza el cero (hacen falta 2 partidos sin la combinación). Desde el 2026-12-19 quedan solo por compatibilidad: la API ya no
+  los usa para ordenar ni para rotular.
+- **Estadísticas de Torneo** (``line_score.py``, 2026-12-19). Mínimo 3 partidos juntos en todas las líneas. Variables nuevas por combinación (tiros, imbatidas, goles,
+  asistencias, tiros y xG de los integrantes; on/off y proporción del equipo), su z y percentil frente a las demás combinaciones de la línea y alcance, y un puntaje con
+  pesos de un ridge validado dejando una temporada fuera; ``rank`` es el puesto por ``score_shrunk`` (el puntaje encogido con un k empírico) y ``p_improves`` la
+  probabilidad encogida de que la combinación mejore a su equipo. Los pesos de cada línea salen con ``build_lines(..., with_weights=True)`` (tabla ``line_weights``).
 
 Una asociación no es una causa: el ranking de una dupla mide al equipo con esa dupla, no a la dupla.
 """
@@ -42,12 +47,13 @@ import numpy as np
 import pandas as pd
 from scipy import sparse, stats
 
-from gronestats.analysis import line_minutes
+from gronestats.analysis import line_minutes, line_score
 from gronestats.analysis.teammates import CAREER, SHRINK
 
 LINES = ("centrales", "medios", "trios", "delanteros")
-# partidos juntos como titulares: desde 8 ya se nota una tendencia (Alvaro, 2026-12-05); lo fiable lo dicen el IC95, ``p_better`` y ``sample``
-MIN_MATCHES = {"centrales": 8, "medios": 8, "trios": 8, "delanteros": 8}
+# partidos juntos como titulares: 3 en todas las líneas (Alvaro, 2026-12-19: «sacar conclusiones con pocos datos»); con pocos partidos el puntaje se encoge hacia la
+# media (``line_score``) en vez de llevar una etiqueta. Antes 8 (2026-12-05).
+MIN_MATCHES = {"centrales": 3, "medios": 3, "trios": 3, "delanteros": 3}
 PUBLISHED_LINES = LINES
 MIN_MINUTES = 45  # minutos de un titular para que el partido cuente «juntos»
 SHORT_SAMPLE = 15  # partidos juntos por debajo de los cuales la muestra es «corta» (medio campeonato); no depende del mínimo publicado
@@ -71,7 +77,7 @@ COLUMNS = [
     "ga_pg", "gf_pg", "gd_pg", "points_pg", "win_share", "clean_sheet_share", "xg_pg", "xga_pg", "xg_matches",
     "n_without", "without_value", "without_ga_pg", "without_gf_pg", "without_points_pg",
     "diff", "diff_low", "diff_high", "ci_low", "ci_high", "league_mean", "shrunk", "rank", "sample", "distinguishable",
-    "z", "p_better", *line_minutes.COLUMNS,
+    "z", "p_better", *line_minutes.COLUMNS, *line_score.COLUMNS,
 ]
 SUMMARY_COLUMNS = [
     "season", "line", "metric", "lower_is_better", "n_combos", "n_compared", "n_favorable", "share_favorable", "mean_diff", "mean_z",
@@ -87,6 +93,7 @@ class _Context:
     starters: dict[tuple[int, int], pd.DataFrame]  # titulares de cada (match_id, team_id)
     starter_sets: dict[tuple[int, int], frozenset[int]]
     minutes: line_minutes.MinuteContext | None = None  # intervalos y sucesos para el contraste por minutos (None si no se pasaron ``incidents``)
+    score: line_score.ScoreContext | None = None  # sucesos con autor y asistente para las Estadísticas de Torneo
 
 
 def _ids(frame: pd.DataFrame, columns: list[str]) -> pd.DataFrame:
@@ -121,7 +128,8 @@ def _context(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions
     groups = {(int(match), int(team)): group for (match, team), group in starters.groupby(["match_id", "team_id"])}
     sets = {key: frozenset(int(value) for value in group["player_id"]) for key, group in groups.items()}
     minutes = None if incidents is None or stints.empty else line_minutes.minute_context(stints, incidents, shots)
-    return _Context(results, groups, sets, minutes)
+    score = line_score.score_context(minutes, incidents if minutes is not None else None, shots if minutes is not None else None, results)
+    return _Context(results, groups, sets, minutes, score)
 
 
 def _midfield(line: str, group: pd.DataFrame) -> tuple[str, list[list[int]] | None]:
@@ -245,13 +253,15 @@ def _without(context: _Context, played: pd.DataFrame, team: int, group: pd.DataF
 
 
 def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, minimum: int, n_boot: int, seed: int,
-                min_minutes: float = MIN_MINUTES_TOGETHER) -> pd.DataFrame:
+                min_minutes: float = MIN_MINUTES_TOGETHER) -> tuple[pd.DataFrame, dict]:
+    """La tabla de un alcance con las columnas por partido y por minutos, las variables en bruto de ``line_score`` y ``rank_metric`` (el puesto por la métrica
+    única encogida, el de antes); ``rank`` y el puntaje los pone ``line_score.finish``. Devuelve también los arreglos por partido de cada combinación."""
     metric, source, lower_better = METRIC[line]
     played, units = _scope(context, units, season)
     league = float(played[source].mean()) if len(played) else np.nan
     by_key = played.set_index(["match_id", "team_id"])
     alpha = (1 - CI_LEVEL) / 2 * 100
-    rows = []
+    rows, arrays = [], {}
     for (team, ids), group in units.groupby(["team_id", "player_ids"]):
         n = len(group)
         if n < minimum:
@@ -282,6 +292,8 @@ def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, 
             minute_columns = line_minutes.contrast(context.minutes, team, members, [int(m) for m in group["match_id"]], [int(m) for m in without["match_id"]],
                                                    minute_rng, n_boot, min_minutes)
         xg = together["xg"].to_numpy(dtype=float)
+        combo = line_score.combo_arrays(context.score, team, members, [int(m) for m in group["match_id"]], [int(m) for m in without["match_id"]])
+        arrays[(team, str(ids))] = combo
         rows.append({
             "season": season, "line": line, "team_id": team, "player_ids": ids, "matches": n,
             "seasons": ",".join(str(value) for value in seasons), "metric": metric, "value": value,
@@ -298,14 +310,42 @@ def _rank_scope(context: _Context, units: pd.DataFrame, line: str, season: int, 
             "shrunk": league + n / (n + SHRINK) * (value - league),
             "sample": "corta" if n < SHORT_SAMPLE else "suficiente",
             "distinguishable": bool(not np.isnan(diff_low) and (diff_low > 0 or diff_high < 0)),
-            "z": _welch_z(values, apart), "p_better": p_better, **minute_columns,
+            "z": _welch_z(values, apart), "p_better": p_better, **minute_columns, **line_score.raw_columns(combo),
         })
     if not rows:
-        return pd.DataFrame(columns=COLUMNS)
+        return pd.DataFrame(columns=COLUMNS), arrays
     table = pd.DataFrame(rows)
-    table["rank"] = table["shrunk"].round(9).rank(method="min", ascending=lower_better).astype("int64")
+    table["rank_metric"] = table["shrunk"].round(9).rank(method="min", ascending=lower_better).astype("int64")
+    table["rank"] = table["rank_metric"]
     table = table.sort_values(["rank", "matches", "player_ids"], ascending=[True, False, True])
-    return table[COLUMNS].reset_index(drop=True)
+    return table.reindex(columns=COLUMNS).reset_index(drop=True), arrays
+
+
+def _scored(context: _Context, units: pd.DataFrame, line: str, scopes: list[int], minimum: int, n_boot: int, seed: int,
+            min_minutes: float = MIN_MINUTES_TOGETHER) -> tuple[dict[int, pd.DataFrame], line_score.LineModel]:
+    """Las tablas de ``scopes`` con el puntaje y el modelo de ``line``. Los pesos se ajustan con todas las temporadas del contexto (con ``MIN_TRAIN`` partidos o
+    más, sin importar ``minimum``); cada alcance se estandariza contra su población (``min(minimum, MIN_TRAIN)`` partidos o más) y luego se filtra a ``minimum``.
+    ``rank`` es el puesto por ``score_shrunk`` (más es mejor; empates comparten puesto) entre las filas publicadas."""
+    population = min(int(minimum), line_score.MIN_TRAIN)
+    seasons = sorted({int(value) for value in context.results["season"]})
+    built = {season: _rank_scope(context, units, line, season, population, n_boot, seed, min_minutes) for season in seasons}
+    if CAREER in scopes:
+        built[CAREER] = _rank_scope(context, units, line, CAREER, population, n_boot, seed, min_minutes)
+    model = line_score.fit_line(line, {season: built[season] for season in seasons}, n_boot=n_boot, seed=seed, line_seed=LINE_SEED[line])
+    out = {}
+    for season in scopes:
+        table, arrays = built.get(season, (pd.DataFrame(columns=COLUMNS), {}))
+        table = line_score.finish(table, arrays, model, season, n_boot=n_boot, seed=seed, line_seed=LINE_SEED[line])
+        table = table[pd.to_numeric(table["matches"]) >= int(minimum)].copy()
+        if len(table):
+            table["rank_metric"] = table["shrunk"].round(9).rank(method="min", ascending=METRIC[line][2]).astype("int64")
+            # ``rank``: puesto por ``score_shrunk`` con empates compartidos (nulo si no hay puntaje); ``order``: posición única 1..n, desempatada por ``line_score.TIE_BREAK``
+            table["rank"] = table["score_shrunk"].round(9).rank(method="min", ascending=False)
+            table = table.assign(_tie=table["tie_break_z"].fillna(-np.inf), _team=table["team_id"].astype("int64"))
+            table = table.sort_values(["rank", "_tie", "matches", "_team", "player_ids"], ascending=[True, False, False, True, True], na_position="last")
+            table["order"] = np.arange(1, len(table) + 1, dtype="int64")
+        out[season] = table.reindex(columns=COLUMNS).reset_index(drop=True)
+    return out, model
 
 
 def _season(season: int | None) -> int:
@@ -321,27 +361,35 @@ def rank_lines(stints: pd.DataFrame, player_match: pd.DataFrame, average_positio
     context = _context(stints, player_match, average_positions, lineups, team_match, incidents, shots)
     units, _ = _units(context, line)
     minimum = MIN_MATCHES[line] if min_matches is None else int(min_matches)
-    return _rank_scope(context, units, line, _season(season), minimum, n_boot, seed, min_minutes)
+    scope = _season(season)
+    tables, _ = _scored(context, units, line, [scope], minimum, n_boot, seed, min_minutes)
+    return tables[scope]
 
 
 def build_lines(stints: pd.DataFrame, player_match: pd.DataFrame, average_positions: pd.DataFrame, lineups: pd.DataFrame, team_match: pd.DataFrame, *,
                 min_matches: dict[str, int] | None = None, n_boot: int = 2000, seed: int = 1, lines: tuple[str, ...] = PUBLISHED_LINES,
-                incidents: pd.DataFrame | None = None, shots: pd.DataFrame | None = None, min_minutes: float = MIN_MINUTES_TOGETHER) -> tuple[pd.DataFrame, pd.DataFrame]:
+                incidents: pd.DataFrame | None = None, shots: pd.DataFrame | None = None, min_minutes: float = MIN_MINUTES_TOGETHER,
+                with_weights: bool = False) -> tuple[pd.DataFrame, ...]:
     """La tabla completa (las líneas de ``lines``, por omisión las publicadas, cada temporada y la carrera con ``season`` 0; columnas ``COLUMNS``) y la cobertura de todas las líneas
-    (``season, line, reason, team_matches``). ``min_matches`` cambia el mínimo de alguna línea; el puesto se asigna dentro de cada temporada y línea. El resumen agregado sale
-    aparte con ``line_summary(table)``. ``incidents`` y ``shots`` activan el contraste por minutos (ver ``rank_lines``)."""
+    (``season, line, reason, team_matches``). ``min_matches`` cambia el mínimo de alguna línea; el puesto (``rank``, por ``score_shrunk``) se asigna dentro de cada temporada y
+    línea. El resumen agregado sale aparte con ``line_summary(table)``. ``incidents`` y ``shots`` activan el contraste por minutos (ver ``rank_lines``). Con ``with_weights``
+    devuelve además ``line_weights`` (``line_score.WEIGHT_COLUMNS``: los pesos del puntaje de cada línea y su validación)."""
     minimums = {**MIN_MATCHES, **(min_matches or {})}
     context = _context(stints, player_match, average_positions, lineups, team_match, incidents, shots)
     seasons = sorted({int(value) for value in context.results["season"]}) + [CAREER]
-    tables, coverages = [], []
+    tables, coverages, weights = [], [], []
     for line in lines:
         units, coverage = _units(context, line)
         coverages.append(coverage)
-        for season in seasons:
-            tables.append(_rank_scope(context, units, line, season, minimums[line], n_boot, seed, min_minutes))
+        scoped, model = _scored(context, units, line, seasons, minimums[line], n_boot, seed, min_minutes)
+        tables.extend(scoped[season] for season in seasons)
+        weights.append(model.frame())
     filled = [table for table in tables if not table.empty]
     table = pd.concat(filled, ignore_index=True) if filled else pd.DataFrame(columns=COLUMNS)
-    return table[COLUMNS], pd.concat(coverages, ignore_index=True)
+    if not with_weights:
+        return table[COLUMNS], pd.concat(coverages, ignore_index=True)
+    weight_table = pd.concat(weights, ignore_index=True) if weights else pd.DataFrame(columns=line_score.WEIGHT_COLUMNS)
+    return table[COLUMNS], pd.concat(coverages, ignore_index=True), weight_table
 
 
 def _favorable_counts(y: np.ndarray, together: sparse.csr_matrix, apart: sparse.csr_matrix, n_together: np.ndarray, n_apart: np.ndarray,

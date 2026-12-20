@@ -897,8 +897,10 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
     tables["match_incidents"] = build_match_incidents(data_dir, seasons, detailed)
     tables["player_stints"], stints_report = build_player_stints(data_dir, seasons, reference_dir, detailed, tables["teams"], tables["players"], tables["player_match"], tables["average_positions"])
-    line_table, line_coverage = build_lines(tables["player_stints"], tables["player_match"], tables["average_positions"], tables["lineups"], tables["team_match"], incidents=tables["match_incidents"], shots=tables["shot_events"])
+    line_table, line_coverage, line_weights = build_lines(tables["player_stints"], tables["player_match"], tables["average_positions"], tables["lineups"], tables["team_match"],
+                                                          incidents=tables["match_incidents"], shots=tables["shot_events"], with_weights=True)
     tables["line_combos"], tables["line_coverage"] = _typed(line_table, "line_combos"), _typed(line_coverage, "line_coverage")
+    tables["line_weights"] = _typed(line_weights, "line_weights")  # pesos del puntaje de las líneas y su validación (analysis/line_score.py)
     perm = permutation_pvalues(tables["player_stints"], tables["player_match"], tables["average_positions"], tables["lineups"], tables["team_match"], line_table, n_perm=2000)  # 2000: error de Monte Carlo de ±0,005 con p ≈ 0,05
     tables["line_summary"] = _typed(line_summary(line_table, p_perm=perm), "line_summary")
     tables["match_stretches"] = _typed(build_match_stretches(detailed, tables["player_stints"], tables["match_momentum"], tables["match_incidents"]), "match_stretches")

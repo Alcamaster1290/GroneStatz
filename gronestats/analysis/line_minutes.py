@@ -20,9 +20,9 @@ Módulo puro. Quién forma la combinación lo deciden los titulares (``lines.py`
   en cada réplica se suman sucesos y minutos y luego se divide). La métrica principal es la **xGD por 90** (xG a favor − en contra): en todas las líneas más es mejor y tiene menos
   varianza que los goles; también se informa la GD por 90. ``p_better_min`` = P(diferencia de xGD/90 > 0) en el bootstrap (los empates cuentan medio); ``z_min`` = diferencia /
   desviación del bootstrap; ``distinguishable_min`` si el IC95 de la xGD/90 no cruza el cero.
-- **Mínimo.** ``minutes_ok`` exige ``MIN_MINUTES_TOGETHER`` = 400 minutos juntos (unos 4,5 partidos completos). El criterio de publicación sigue siendo el de ``lines.py`` (8 partidos
-  juntos de titulares, al menos 45 minutos cada uno, o sea 360 minutos como piso): los 400 solo sacan del resumen a las que, con muchos cambios tempranos, casi no compartieron
-  cancha.
+- **Mínimo.** ``minutes_ok`` exige ``MIN_MINUTES_TOGETHER`` = 400 minutos juntos (unos 4,5 partidos completos). El criterio de publicación es el de ``lines.py`` (3 partidos
+  juntos de titulares desde el 2026-12-19, antes 8; al menos 45 minutos cada uno): los 400 solo sacan del resumen agregado a las que casi no compartieron cancha. Las
+  variables de las Estadísticas de Torneo (tiros, asistencias, goles de los integrantes) están en ``line_score.py``, con este mismo reloj y estos mismos minutos exactos.
 
 Lo que no corrige: el estado del marcador y las expulsiones del rival cambian el partido y no se descuentan; los partidos en que la combinación coincidió sin empezar junta cuentan
 enteros como «off». Asociación, no causa.

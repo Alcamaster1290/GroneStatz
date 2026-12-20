@@ -13,6 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from gronestats.analysis.line_score import WEIGHT_COLUMNS as LINE_WEIGHT_COLUMNS
 from gronestats.analysis.lines import COLUMNS as LINE_COLUMNS, SUMMARY_COLUMNS as LINE_SUMMARY_COLUMNS
 from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
 
@@ -39,7 +40,12 @@ from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
 # 1.21.0: se añade club_registry (clubes sin partidos en los datos, de ``clubes_registro.csv``: id, nombre y escudo) y club_movements admite el tipo ``suspendido`` y el origen ``copa-peru``. Cambios compatibles: solo añaden.
 # 1.22.0: se añade match_forecast (la predicción previa de cada partido de los torneos cortos: 1X2 y probabilidad de título antes y después, sin ver ese partido ni los posteriores). Cambios compatibles: solo añaden.
 # 1.23.0: matches gana ``result_note`` (el motivo y la fuente de un resultado administrativo, de ``partidos_motivos.csv``: «<motivo> Fuente: <fuente>.», hasta 300 caracteres; nulo si el partido no tiene nota). Solo añade, pero el código nuevo exige la columna: un release 1.22.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
-SCHEMA_VERSION = "1.23.0"
+# 1.24.0: Estadísticas de Torneo de las líneas. line_combos gana las variables nuevas por combinación (tiros, imbatidas, goles, asistencias, tiros y xG de los integrantes, on/off y proporciones del equipo),
+# su z y percentil dentro de la línea y alcance, el puntaje (``score``, ``score_shrunk``), ``p_improves`` y ``rank_metric`` (el puesto viejo); ``rank`` pasa a ordenar por ``score_shrunk`` y el mínimo publicado baja a 3 partidos.
+# Se añade line_weights (los pesos del puntaje de cada línea, su penalización, la validación dejando una temporada fuera y si hay señal). Añade columnas y una tabla, pero NO es
+# compatible hacia atrás: la API abre todas las tablas del esquema y un release 1.23.0 no trae line_weights (hay que reconstruir antes de reiniciar la API). ``rank`` puede ser nulo
+# (combinación sin datos para su puntaje) y ``order`` es la posición única que usa la API.
+SCHEMA_VERSION = "1.24.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -193,13 +199,17 @@ TABLES: dict[str, TableSpec] = {
     # Combinaciones de jugadores por línea (``analysis.lines``): ``centrales`` = dupla de centrales con 4 atrás, ``delanteros`` = dupla con exactamente 2 delanteros titulares; ``medios`` no se publica. ``player_ids`` son los ids
     # ordenados y separados por coma; ``matches`` los partidos en que todos empezaron (45 minutos o más) en la fase regular. ``metric`` es la columna que ordena (``ga_pg``: menos es mejor; ``gf_pg``: más es mejor) y ``without_*`` las cifras
     # del mismo equipo en los partidos sin la combinación; ``diff`` (con menos sin) trae su IC95 y ``distinguishable`` dice si ese intervalo no cruza el cero (si cruza, la combinación no se distingue de su equipo sin ella). ``shrunk`` acerca ``value`` a la media de la liga
-    # con ``n/(n+6)`` y ``rank`` se asigna por él dentro de cada temporada y línea (1 = el mejor). ``sample`` es «corta» con menos de 15 partidos juntos. El mínimo publicado es 8 en las dos líneas.
+    # con ``n/(n+6)`` y ``rank_metric`` se asigna por él dentro de cada temporada y línea (1 = el mejor). Desde 1.24.0 ``rank`` ordena por ``score_shrunk`` (el puntaje compuesto encogido de ``analysis.line_score``),
+    # el mínimo publicado es 3 partidos juntos en todas las líneas y ``sample``/``distinguishable`` quedan solo por compatibilidad (la API ya no los usa para ordenar ni para rotular).
     "line_combos": TableSpec(tuple(LINE_COLUMNS), ("season", "line", "team_id", "player_ids")),  # las columnas viven en analysis/lines.py (una sola fuente de verdad; ver el docstring)
     # Cuántos equipo-partido de cada línea entran y por qué quedan fuera los demás (formación de 3 o 5 atrás, sin posición media, número de titulares distinto, menos de 45 minutos...).
     # Resultado agregado de cada línea y alcance (``analysis.lines.line_summary``): cuántas combinaciones concedieron menos o rindieron más que su equipo sin ellas, la media de la diferencia y del z, cuántas muestran tendencia
     # favorable (probabilidad ≥ 0,80 de ser mejores que su equipo sin ellas; sin efecto real se esperaría un 20 %) y la prueba binomial de que más de la mitad son favorables; con la versión por minutos en cancha. Combinaciones que comparten jugadores no son independientes.
     "line_summary": TableSpec(tuple(LINE_SUMMARY_COLUMNS), ("season", "line")),
     "line_coverage": TableSpec(("season", "line", "reason", "team_matches")),
+    # Pesos del puntaje de las líneas (``analysis.line_score``): una fila por línea y variable, con el peso (puntos por partido por desviación, sobre la variable orientada «más es mejor»), la prior de
+    # la línea base, la penalización elegida, el k del encogimiento, la desviación de la prior del «% de mejora» y la validación dejando una temporada fuera (repetida en cada fila de la línea).
+    "line_weights": TableSpec(tuple(LINE_WEIGHT_COLUMNS), ("line", "variable")),
     # Plantilla de cada liga por temporada (derivada) y movimientos de clubes entre ligas (a mano, con fuente en el CSV): ascensos, descensos, reposiciones, retiros, expulsiones.
     # ``club_id`` es el team_id como texto o, si el club no lo tiene, su club_key. Solo entran los de confianza alta o media.
     "club_seasons": TableSpec(("liga", "season", "club_id", "club_key", "team_id", "name", "n_matches", "first_date", "last_date"), ("liga", "season", "club_id")),
