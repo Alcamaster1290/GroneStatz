@@ -1,4 +1,6 @@
 import Link from "next/link";
+import AdminFootnote from "@/components/AdminFootnote";
+import AdminMark from "@/components/AdminMark";
 import CalendarStatus from "@/components/CalendarStatus";
 import Crest from "@/components/Crest";
 import { formatDate, meters, number, pct, shortDate, signedMeters, slug } from "@/lib/format";
@@ -88,108 +90,113 @@ function Probability({ match }: { match: StripMatch }) {
 }
 
 /** Partido a partido de un equipo en un torneo: resultado, rival y su nivel, sede y altitud, xG, formación declarada, importancia y probabilidad.
- * Un partido de oficio o anulado lo dice junto al resultado, con el motivo cuando un movimiento de clubes lo explica. */
+ * Un partido de oficio o anulado lo dice junto al resultado, con el motivo cuando un movimiento de clubes lo explica.
+ * Un partido cuyo resultado cambió en mesa muestra el que se jugó con un «*» pegado al resultado, y debajo de la tabla va el pie que lo explica (fuera del contenedor con scroll, para que no se desplace con ella). */
 export default function MatchStrip({ matches, tournament, season, movements }: { matches: StripMatch[]; tournament: string; season: number; movements?: MovementsData | null }) {
   return (
-    <div className="overflow-x-auto rounded-lg border border-line bg-surface">
-      <table className="w-full min-w-[940px] border-collapse text-sm">
-        <caption className="sr-only">Partido a partido del {tournament}</caption>
-        <thead>
-          <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
-            <th scope="col" className="px-3 py-2 text-right">
-              Fecha
-            </th>
-            <th scope="col" className="px-2 py-2">
-              Rival
-            </th>
-            <th scope="col" className="px-2 py-2">
-              Nivel
-            </th>
-            <th scope="col" className="px-2 py-2">
-              Sede
-            </th>
-            <th scope="col" className="px-2 py-2">
-              Altitud
-            </th>
-            <th scope="col" className="px-2 py-2">
-              Resultado
-            </th>
-            <th scope="col" className="px-2 py-2" title="Goles esperados a favor y en contra, con el modelo propio">
-              xG
-            </th>
-            <th scope="col" className="px-2 py-2" title="Tarjetas del equipo – tarjetas del rival (amarillas y, si hubo, rojas)">
-              Tarjetas
-            </th>
-            <th scope="col" className="px-2 py-2">
-              Formación
-            </th>
-            <th scope="col" className="px-2 py-2" title="Cuántas derrotas puede permitirse para seguir llegando al umbral del campeón">
-              Importancia
-            </th>
-            <th scope="col" className="px-3 py-2">
-              Prob. título
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {matches.map((match) => {
-            const note = noteForMatch(movements ?? null, String(match.match_id));
-            const showStatus = showsStatusBesideResult(match.calendar_status, match.result !== null, note !== null); // de oficio, anulado o con el motivo de un movimiento
-            return (
-            <tr key={match.match_id} className="border-b border-line last:border-0 hover:bg-bg">
-              <td className="num whitespace-nowrap px-3 py-2 text-right" title={formatDate(match.date)}>
-                <span className="mr-1.5 text-xs text-muted">F{match.round_number ?? "—"}</span>
-                {shortDate(match.date)}
-              </td>
-              <td className="px-2 py-2">
-                <span className="flex items-center gap-2">
-                  <Crest team={match.rival} size={22} />
-                  {match.rival ? (
-                    <Link href={`/equipos/${slug(match.rival.team_id, match.rival.name)}?season=${season}&torneo=${tournament}`} className="hover:underline">
-                      {match.rival.name}
-                    </Link>
-                  ) : (
-                    "—"
-                  )}
-                </span>
-              </td>
-              <td className="px-2 py-2 text-muted">{match.rival?.level ?? "—"}</td>
-              <td className="px-2 py-2">{match.is_home ? "Local" : "Visita"}</td>
-              <td className="num px-2 py-2">
-                <Altitude match={match} />
-              </td>
-              <td className="px-2 py-2">
-                {match.result ? (
-                  <Link href={matchHref(match.match_id, season)} className={`num whitespace-nowrap font-semibold hover:underline ${RESULT_CLASS[match.result]}`} title={RESULT_LABEL[match.result]}>
-                    {match.result} {match.goals_for}–{match.goals_against}
-                  </Link>
-                ) : showStatus ? null : (
-                  <span className="whitespace-nowrap text-muted" title="Sin marcador en el bundle">
-                    {noResultLabel(match.calendar_status, match.status)}
-                  </span>
-                )}
-                {showStatus ? <CalendarStatus status={match.calendar_status} note={note} className="mt-0.5 block" /> : null}
-              </td>
-              <td className="num px-2 py-2 text-muted whitespace-nowrap">
-                {match.xg_for === null ? "—" : `${number(match.xg_for, 2)} – ${number(match.xg_against, 2)}`}
-              </td>
-              <td className="px-2 py-2">
-                <Cards match={match} />
-              </td>
-              <td className="num px-2 py-2">
-                <Formation match={match} />
-              </td>
-              <td className="px-2 py-2">
-                <ImportanceChip importance={match.importance} />
-              </td>
-              <td className="px-3 py-2">
-                <Probability match={match} />
-              </td>
+    <>
+      <div className="overflow-x-auto rounded-lg border border-line bg-surface">
+        <table className="w-full min-w-[940px] border-collapse text-sm">
+          <caption className="sr-only">Partido a partido del {tournament}</caption>
+          <thead>
+            <tr className="border-b border-line text-left text-xs uppercase tracking-wide text-muted">
+              <th scope="col" className="px-3 py-2 text-right">
+                Fecha
+              </th>
+              <th scope="col" className="px-2 py-2">
+                Rival
+              </th>
+              <th scope="col" className="px-2 py-2">
+                Nivel
+              </th>
+              <th scope="col" className="px-2 py-2">
+                Sede
+              </th>
+              <th scope="col" className="px-2 py-2">
+                Altitud
+              </th>
+              <th scope="col" className="px-2 py-2">
+                Resultado
+              </th>
+              <th scope="col" className="px-2 py-2" title="Goles esperados a favor y en contra, con el modelo propio">
+                xG
+              </th>
+              <th scope="col" className="px-2 py-2" title="Tarjetas del equipo – tarjetas del rival (amarillas y, si hubo, rojas)">
+                Tarjetas
+              </th>
+              <th scope="col" className="px-2 py-2">
+                Formación
+              </th>
+              <th scope="col" className="px-2 py-2" title="Cuántas derrotas puede permitirse para seguir llegando al umbral del campeón">
+                Importancia
+              </th>
+              <th scope="col" className="px-3 py-2">
+                Prob. título
+              </th>
             </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {matches.map((match) => {
+              const note = noteForMatch(movements ?? null, String(match.match_id));
+              const showStatus = showsStatusBesideResult(match.calendar_status, match.result !== null, note !== null); // de oficio, anulado o con el motivo de un movimiento
+              return (
+              <tr key={match.match_id} className="border-b border-line last:border-0 hover:bg-bg">
+                <td className="num whitespace-nowrap px-3 py-2 text-right" title={formatDate(match.date)}>
+                  <span className="mr-1.5 text-xs text-muted">F{match.round_number ?? "—"}</span>
+                  {shortDate(match.date)}
+                </td>
+                <td className="px-2 py-2">
+                  <span className="flex items-center gap-2">
+                    <Crest team={match.rival} size={22} />
+                    {match.rival ? (
+                      <Link href={`/equipos/${slug(match.rival.team_id, match.rival.name)}?season=${season}&torneo=${tournament}`} className="hover:underline">
+                        {match.rival.name}
+                      </Link>
+                    ) : (
+                      "—"
+                    )}
+                  </span>
+                </td>
+                <td className="px-2 py-2 text-muted">{match.rival?.level ?? "—"}</td>
+                <td className="px-2 py-2">{match.is_home ? "Local" : "Visita"}</td>
+                <td className="num px-2 py-2">
+                  <Altitude match={match} />
+                </td>
+                <td className="px-2 py-2">
+                  {match.result ? (
+                    <Link href={matchHref(match.match_id, season)} className={`num whitespace-nowrap font-semibold hover:underline ${RESULT_CLASS[match.result]}`} title={RESULT_LABEL[match.result]}>
+                      {match.result} {match.goals_for}–{match.goals_against}
+                      <AdminMark override={match.result_override} side={match.is_home ? "home" : "away"} />
+                    </Link>
+                  ) : showStatus ? null : (
+                    <span className="whitespace-nowrap text-muted" title="Sin marcador en el bundle">
+                      {noResultLabel(match.calendar_status, match.status)}
+                    </span>
+                  )}
+                  {showStatus ? <CalendarStatus status={match.calendar_status} note={note} className="mt-0.5 block" /> : null}
+                </td>
+                <td className="num px-2 py-2 text-muted whitespace-nowrap">
+                  {match.xg_for === null ? "—" : `${number(match.xg_for, 2)} – ${number(match.xg_against, 2)}`}
+                </td>
+                <td className="px-2 py-2">
+                  <Cards match={match} />
+                </td>
+                <td className="num px-2 py-2">
+                  <Formation match={match} />
+                </td>
+                <td className="px-2 py-2">
+                  <ImportanceChip importance={match.importance} />
+                </td>
+                <td className="px-3 py-2">
+                  <Probability match={match} />
+                </td>
+              </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <AdminFootnote rows={matches.filter((match) => match.result)} />
+    </>
   );
 }

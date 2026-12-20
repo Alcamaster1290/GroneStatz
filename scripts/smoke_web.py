@@ -17,6 +17,9 @@ import httpx
 WEB = "http://127.0.0.1:3000"
 API = "http://127.0.0.1:8000"
 NOTED_WALKOVER = "w-o-fc-san-marcos-pirata-fc"  # un walkover de FC San Marcos (Liga 2 2026, 0-3) con su motivo y fuente en partidos_motivos.csv
+OVERRIDDEN_MATCH = "2026-04-19-sport-huancayo-b-alianza-universidad"  # Liga 2 2026: 1-1 en cancha, 0-3 oficial por alineación indebida (cancha/oficial en partidos_motivos.csv)
+ADMIN_FOOTNOTE = "(*) El resultado cambió administrativamente"  # el pie bajo las listas que muestran el resultado jugado de un partido cambiado en mesa
+OVERRIDDEN_LIGA1 = 14935675  # Liga 1 2025: Ayacucho 1-0 Comerciantes Unidos suspendido; la FPF lo adjudicó 3-0 (0-3 oficial)
 
 
 def visible_text(page: str) -> str:
@@ -95,11 +98,35 @@ def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], 
         problems.append(f"{noted_path} trae result_note vacío: falta su fila en partidos_motivos.csv o el release no se reconstruyó con ella")
     else:
         checks.append((f"/liga-2/2026/partidos/{NOTED_WALKOVER}", ["Motivo", "FC San Marcos renunció al torneo", "Fuente: "]))
+    # un partido con resultado oficial distinto del de cancha: el oficial en grande y el de cancha tachado. Mismo criterio: contra el release nuevo, si falta el campo, FALLA.
+    overridden_path = f"/v1/competiciones/liga-2/2026/partidos/{OVERRIDDEN_MATCH}"
+    overridden = api.get(overridden_path)
+    if overridden.status_code != 200:
+        problems.append(f"GET {overridden_path} devolvió {overridden.status_code}: el partido con resultado oficial ya no está en el release (¿cambió el slug {OVERRIDDEN_MATCH!r}?)")
+    elif overridden.json().get("result_override") != {"field": {"home": 1, "away": 1}, "official": {"home": 0, "away": 3}}:
+        problems.append(f"{overridden_path} no trae result_override 1-1 → 0-3 ({overridden.json().get('result_override')!r}): la API corre con un release o un código anteriores (esquema 1.5.0); reconstruir y reiniciar")
+    else:
+        checks.append((f"/liga-2/2026/partidos/{OVERRIDDEN_MATCH}", ["Resultado oficial", "0 – 3", "1 – 1", "en cancha, anulado", "Goles"]))
+        # y las vistas partido a partido muestran el jugado (1 – 1) con el «*» y el pie, no el oficial
+        checks.append(("/liga-2/2026/clubes/sport-huancayo-b", [ADMIN_FOOTNOTE, "1 – 1", "Partido a partido"]))
+        checks.append(("/liga-2/2026/partidos?club=sport-huancayo-b", [ADMIN_FOOTNOTE, "1 – 1"]))
     if shootout:
         checks.append((f"/{liga}/{season}?fase={shootout[0]}", [shootout[1], "pen."]))
     if serie:
         checks.append((f"/{liga}/{season}?fase={serie}", ["Global:"]))
     return checks, (f"/{liga}/partidos", f"/{liga}/9999", "/liga-4/2025", f"/{liga}/{season}/partidos/no-existe", f"/{liga}/{season}/clubes/no-existe"), problems
+
+
+def liga1_override_problems(api: httpx.Client) -> list[str]:
+    """El partido de Liga 1 con resultado oficial distinto del de cancha debe traer `result_override` (esquema 1.25.0); un release o un código anteriores darían un fallo genérico en la página."""
+    path = f"/v1/matches/{OVERRIDDEN_LIGA1}"
+    response = api.get(path)
+    if response.status_code != 200:
+        return [f"GET {path} devolvió {response.status_code}: el partido con resultado oficial ya no está en el release (¿cambió el match_id {OVERRIDDEN_LIGA1}?)"]
+    override = (response.json().get("match") or {}).get("result_override")
+    if override != {"field": {"home": 1, "away": 0}, "official": {"home": 0, "away": 3}}:
+        return [f"{path} no trae result_override 1-0 -> 0-3 ({override!r}): la API corre con un release o un código anteriores (esquema 1.25.0); reconstruir y reiniciar"]
+    return []
 
 
 def main() -> int:
@@ -201,6 +228,8 @@ def main() -> int:
         ("/simulador?season=2022&torneo=Llaves", ["Llaves finales", "Campeón nacional", "Semifinal", "Final", "goles", "Real"]),
         ("/simulador?season=2025&torneo=Llaves", ["Un solo equipo ganó los dos torneos", "Fase 2", "penales (4–5)", "Subcampeón"]),
         ("/simulador?season=2026&torneo=Llaves", ["Semifinal", "Ver el partido"]),  # la ida jugada enlaza a su ficha
+        (f"/partidos/{OVERRIDDEN_LIGA1}", ["Resultado oficial", "0 – 3", "1 – 0", "en cancha, anulado", "Motivo"]),  # adjudicado: el oficial en grande y el de cancha tachado (cancha/oficial en partidos_motivos.csv)
+        ("/equipos/33894-x?season=2025&torneo=Clausura", [ADMIN_FOOTNOTE, 'title="Resultado oficial 0 – 3"', "Partido a partido"]),  # la tira del equipo: Ayacucho FC ganó en cancha, la tabla cuenta el 0-3
         ("/partidos/17621354", ["Llaves finales 2026", "Ver las llaves finales", "Impulso", "Minutos en cancha", "En esta página"]),  # ficha de un partido de fase final: sin fecha ni importancia
         (f"/simulador?season={season}&torneo=Llaves&k_final_1=Z&k_semi1_3=L", ["Llaves finales"]),  # hipótesis inválidas no rompen la página
         (f"/liga/{season}/Clausura", ["Simular el Clausura"]),
@@ -214,6 +243,7 @@ def main() -> int:
     ]
     checks += stats_checks(api)
     comp_checks, comp_404, comp_problems = competition_checks(api)
+    comp_problems += liga1_override_problems(api)
     comp_paths = {path for path, _ in comp_checks}
     checks += comp_checks
     failures = len(comp_problems)

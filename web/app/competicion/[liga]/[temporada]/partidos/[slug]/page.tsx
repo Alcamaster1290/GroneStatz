@@ -22,6 +22,8 @@ import type { DuelColors } from "@/lib/matchView";
 import { calendarNotice, noteForMatch } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
 import { resultNoteLine } from "@/lib/resultNote";
+import { overrideNoticeFor, overrideView } from "@/lib/resultOverride";
+import OfficialScore from "@/components/OfficialScore";
 
 type Props = { params: { liga: string; temporada: string; slug: string } };
 
@@ -39,6 +41,8 @@ export default async function CompetitionMatchPage({ params }: Props) {
     getMovements(liga, season), // sin movimientos o con la API caída, la hoja sigue igual
   ]);
   const resultNote = resultNoteLine(match.result_note); // el motivo y la fuente del walkover, si el partido los trae
+  const override = overrideView(match.result_override); // el resultado oficial con el de cancha tachado, si una resolución lo cambió (`home.score` sigue siendo el de cancha)
+  const overrideText = overrideNoticeFor(override, match.walkover, match.has_sheet); // el aviso de por qué está tachado; un walkover ya tiene el suyo
   const note = resultNote ? null : noteForMatch(movements, match.slug); // el motivo, solo si algún movimiento cita este partido (y la nota propia no lo dice ya)
   const notice = calendarNotice(match.calendar_status, note); // aplazado o anulado; el de oficio ya tiene su texto
   const label = LIGA_LABEL[liga];
@@ -82,10 +86,14 @@ export default async function CompetitionMatchPage({ params }: Props) {
           <div className="min-w-0 text-right">
             <ClubLink liga={liga} season={season} club={home} size={32} className="text-base sm:justify-end sm:text-right" />
           </div>
-          <p className="num text-center text-3xl font-semibold" aria-label={labelWithPens(scored ? `Marcador ${match.home.score} a ${match.away.score}` : "Marcador sin dato", pens?.home, pens?.away)}>
-            {scored ? `${match.home.score} – ${match.away.score}` : "– –"}
-            <PensMark home={pens?.home} away={pens?.away} className="text-xs" />
-          </p>
+          {override ? (
+            <OfficialScore view={override} scoreClassName="text-3xl" />
+          ) : (
+            <p className="num text-center text-3xl font-semibold" aria-label={labelWithPens(scored ? `Marcador ${match.home.score} a ${match.away.score}` : "Marcador sin dato", pens?.home, pens?.away)}>
+              {scored ? `${match.home.score} – ${match.away.score}` : "– –"}
+              <PensMark home={pens?.home} away={pens?.away} className="text-xs" />
+            </p>
+          )}
           <div className="min-w-0">
             <ClubLink liga={liga} season={season} club={away} size={32} className="text-base" />
           </div>
@@ -106,6 +114,7 @@ export default async function CompetitionMatchPage({ params }: Props) {
             {note ? ` ${note}` : ""}
           </p>
         ) : null}
+        {overrideText ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{overrideText}</p> : null}
         {notice ? <p className="mt-3 rounded bg-wash px-3 py-2 text-sm">{notice}</p> : null}
         {resultNote ? (
           <p className="mt-2 text-xs text-muted">

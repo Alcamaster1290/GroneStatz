@@ -8,6 +8,7 @@ import Pagination from "@/components/Pagination";
 import Pills from "@/components/Pills";
 import QuickLinks from "@/components/QuickLinks";
 import StatCard from "@/components/StatCard";
+import { ADMIN_SUMMARY_HINT, hasAdminResult } from "@/lib/adminResult";
 import { getJson } from "@/lib/api";
 import { number, pct, slug } from "@/lib/format";
 import { MATCH_PAGE_SIZE, matchParams, parseMatchView } from "@/lib/matches";
@@ -20,14 +21,14 @@ export const metadata: Metadata = { title: "Partidos" };
 
 const BASE = "/partidos";
 
-function Summary({ summary, hasTeam }: { summary: MatchSummary; hasTeam: boolean }) {
+function Summary({ summary, hasTeam, changed }: { summary: MatchSummary; hasTeam: boolean; changed: boolean }) {
   if (summary.matches === 0) return null;
   if (hasTeam && summary.team) {
     const { wins, draws, losses, goals_for, goals_against, points } = summary.team;
     return (
       <section aria-label="Resumen" className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         <StatCard label="Partidos jugados" value={String(summary.matches)} />
-        <StatCard label="Ganó · empató · perdió" value={`${wins} · ${draws} · ${losses}`} hint={`${points} puntos de ${summary.matches * 3}`} />
+        <StatCard label="Ganó · empató · perdió" value={`${wins} · ${draws} · ${losses}`} hint={`${points} puntos de ${summary.matches * 3}${changed ? ` · ${ADMIN_SUMMARY_HINT}` : ""}`} />
         <StatCard label="Goles" value={`${goals_for} – ${goals_against}`} hint={`${number(goals_for / summary.matches, 2)} a favor y ${number(goals_against / summary.matches, 2)} en contra por partido`} />
         <StatCard label="xG por partido" value={summary.xg_per_match != null ? number(summary.xg_per_match, 2) : "—"} hint="ambos equipos; modelo propio" />
       </section>
@@ -41,7 +42,7 @@ function Summary({ summary, hasTeam }: { summary: MatchSummary; hasTeam: boolean
       <StatCard
         label="Local · empate · visita"
         value={`${summary.home_wins} · ${summary.draws} · ${summary.away_wins}`}
-        hint={`${pct((summary.home_wins ?? 0) / total, 0)} · ${pct((summary.draws ?? 0) / total, 0)} · ${pct((summary.away_wins ?? 0) / total, 0)}`}
+        hint={`${pct((summary.home_wins ?? 0) / total, 0)} · ${pct((summary.draws ?? 0) / total, 0)} · ${pct((summary.away_wins ?? 0) / total, 0)}${changed ? ` · ${ADMIN_SUMMARY_HINT}` : ""}`}
       />
       <StatCard label="xG por partido" value={summary.xg_per_match != null ? number(summary.xg_per_match, 2) : "—"} hint={summary.xg_matches != null && summary.xg_matches < total ? `en ${summary.xg_matches} partidos con tiros` : "ambos equipos; modelo propio"} />
     </section>
@@ -111,7 +112,7 @@ export default async function PartidosPage({ searchParams }: { searchParams: Raw
       </div>
 
       <MatchFilters view={view} teams={teams} rounds={rounds} baseHref={BASE} />
-      <Summary summary={catalog.summary} hasTeam={view.team !== null} />
+      <Summary summary={catalog.summary} hasTeam={view.team !== null} changed={hasAdminResult(catalog.rows)} />
 
       <p className="mb-3 text-sm text-muted" aria-live="polite">
         {catalog.total === 0 ? "Ningún partido cumple los filtros" : `${number(from)}–${number(to)} de ${number(catalog.total)} partidos`}

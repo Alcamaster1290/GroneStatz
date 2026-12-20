@@ -1,5 +1,6 @@
 /** Forma de las respuestas de la API (`gronestats/api/queries.py`). Un dato ausente llega como `null`, nunca como cero. */
 import type { CalendarStatusValue } from "@/lib/movements";
+import type { ResultOverride } from "@/lib/resultOverride";
 
 export interface Team {
   team_id: number;
@@ -136,6 +137,8 @@ export interface StripMatch {
   importance: Importance | null;
   p_title_before: number | null;
   p_title_after: number | null;
+  /** Un cambio en mesa del resultado: `goals_for`/`goals_against` ya son los de cancha y aquí va el oficial, en el orden del partido (local primero). `null` si no hubo; ausente en las respuestas antiguas. */
+  result_override?: ResultOverride | null;
 }
 
 /** Récord del equipo en los partidos de llano o de altura (por la altitud de la sede). */
@@ -590,6 +593,8 @@ export interface MatchDetail {
     forecast?: MatchForecast | null;
     /** El motivo y la fuente de un resultado administrativo (anulado o adjudicado), «<motivo> Fuente: <fuente>.»; nulo sin nota y ausente con una API anterior. */
     result_note?: string | null;
+    /** El resultado oficial y el de cancha (anulado) de un partido que una resolución cambió; nulo sin cambio y ausente con una API anterior. `home.score` ya es el oficial. */
+    result_override?: ResultOverride | null;
   };
   shots: Shot[];
   players: MatchPlayer[];
@@ -1006,6 +1011,8 @@ export interface MatchCatalogRow {
   shots_on_target: Pair<number>;
   /** Resultado desde el lado del equipo elegido: G, E o P; `null` sin equipo o sin marcador. */
   result: "G" | "E" | "P" | null;
+  /** Un cambio en mesa del resultado: `home_score`/`away_score` ya son los de cancha y aquí va el oficial. `null` si no hubo; ausente en las respuestas antiguas. */
+  result_override?: ResultOverride | null;
 }
 
 export interface MatchSummary {
@@ -1082,6 +1089,8 @@ export interface AltitudeReport {
 
 export interface PositionGame {
   match_id: number;
+  /** Si una resolución cambió el resultado en mesa: el partido (local primero) con lo jugado y lo oficial; `goals_for`/`goals_against` ya son lo jugado. Nulo sin cambio y ausente con una API anterior. */
+  result_override?: ResultOverride | null;
   season: number | null;
   date: string | null;
   tournament: string | null;

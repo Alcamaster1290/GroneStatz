@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import AdminFootnote from "@/components/AdminFootnote";
+import AdminMark from "@/components/AdminMark";
 import MethodNote from "@/components/MethodNote";
 import { useState } from "react";
 import { formatDate, number, pct } from "@/lib/format";
@@ -187,6 +189,7 @@ export default function PositionPitch({ season, seasonData, career }: { season: 
                               </span>
                               <span className={`num whitespace-nowrap font-semibold ${result ? RESULT_CLASS[result] : "text-muted"}`} title={result ? RESULT_LABEL[result] : "Sin marcador"}>
                                 {result ? `${result} ${game.goals_for}–${game.goals_against}` : "sin marcador"}
+                                {result ? <AdminMark override={game.result_override} side={game.home ? "home" : "away"} /> : null}
                               </span>
                               <span className="num whitespace-nowrap text-muted">
                                 {game.minutes} min · {game.starter ? "titular" : "suplente"}
@@ -199,6 +202,7 @@ export default function PositionPitch({ season, seasonData, career }: { season: 
                         );
                       })}
                     </ul>
+                    <AdminFootnote rows={item.games.filter((game) => gameResult(game))} />
                   </div>
                 ) : null}
               </li>

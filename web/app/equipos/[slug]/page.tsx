@@ -18,6 +18,7 @@ import TeamHistory from "@/components/TeamHistory";
 import TeamKeepers from "@/components/TeamKeepers";
 import TeamStyle from "@/components/TeamStyle";
 import TitleChart from "@/components/TitleChart";
+import { ADMIN_SUMMARY_HINT, hasAdminResult, officialOutcome } from "@/lib/adminResult";
 import { ALTITUDE_CAUTION, pctText, recordText } from "@/lib/altitude";
 import { getJson, getJsonSafe } from "@/lib/api";
 import { canonicalName, idFromSlug, meters, number, pct, slug } from "@/lib/format";
@@ -88,10 +89,11 @@ export default async function TeamPage({ params, searchParams }: Props) {
   const historyHref = (value: number) => `/equipos/${slug(team.team_id, team.name)}?season=${value}&torneo=${tournament}`;
   const matches = !tournament ? [] : tournament === "Acumulada" ? Object.values(strip.tournaments).flat().sort((a, b) => (a.date ?? "").localeCompare(b.date ?? "") || a.match_id - b.match_id) : strip.tournaments[tournament];
   const played = matches.filter((match) => match.result !== null && match.status !== "annulled"); // un partido anulado no cuenta en ninguna tabla
-  const wins = played.filter((match) => match.result === "G").length;
-  const draws = played.filter((match) => match.result === "E").length;
-  const goalsFor = played.reduce((sum, match) => sum + (match.goals_for ?? 0), 0);
-  const goalsAgainst = played.reduce((sum, match) => sum + (match.goals_against ?? 0), 0);
+  const official = played.map(officialOutcome); // las filas muestran lo jugado; las tarjetas (G·E·P, goles, puntos) cuentan el oficial, como la tabla
+  const wins = official.filter((match) => match.result === "G").length;
+  const draws = official.filter((match) => match.result === "E").length;
+  const goalsFor = official.reduce((sum, match) => sum + (match.goalsFor ?? 0), 0);
+  const goalsAgainst = official.reduce((sum, match) => sum + (match.goalsAgainst ?? 0), 0);
   const withXg = played.filter((match) => match.xg_for !== null);
   const xgFor = withXg.reduce((sum, match) => sum + (match.xg_for ?? 0), 0);
   const xgAgainst = withXg.reduce((sum, match) => sum + (match.xg_against ?? 0), 0);
@@ -145,7 +147,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
         <>
           <section aria-label="Resumen del torneo" className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-7">
             <StatCard label="Partidos" value={String(played.length)} hint="jugados" />
-            <StatCard label="G · E · P" value={`${wins}·${draws}·${played.length - wins - draws}`} />
+            <StatCard label="G · E · P" value={`${wins}·${draws}·${played.length - wins - draws}`} hint={hasAdminResult(played) ? ADMIN_SUMMARY_HINT : undefined} />
             <StatCard label="Goles" value={`${goalsFor}–${goalsAgainst}`} hint="a favor – en contra" />
             <StatCard label="xG" value={withXg.length ? `${number(xgFor, 1)}–${number(xgAgainst, 1)}` : "—"} hint={withXg.length ? `en ${withXg.length} partidos` : "sin mapa de tiros"} />
             <StatCard label="Tarjetas" value={withCards.length ? `${yellows} · ${reds}` : "—"} hint={withCards.length ? `amarillas · rojas, en ${withCards.length} partidos` : "sin estadísticas de equipo"} />
@@ -245,7 +247,7 @@ export default async function TeamPage({ params, searchParams }: Props) {
           <section className="mt-10">
             <h2 className="mb-1 text-lg font-semibold">Partido a partido · {tournament}</h2>
             <MethodNote title="Qué significan la importancia y las marcas">
-              <p>La importancia dice cuántas derrotas puede permitirse el equipo para seguir llegando a los 40 puntos que suele necesitar el campeón. Un * indica que ya no llegaba a 40 pero sí a 37, el campeón más bajo observado.</p>
+              <p>La importancia dice cuántas derrotas puede permitirse el equipo para seguir llegando a los 40 puntos que suele necesitar el campeón. Un * junto a la etiqueta de importancia indica que ya no llegaba a 40 pero sí a 37, el campeón más bajo observado. Un * junto a un marcador es otra cosa: el resultado cambió administrativamente (lo explica el pie bajo la lista).</p>
               <p>⚠ marca la formación declarada cuando el número de defensas de los 11 titulares no coincide con ella.</p>
             </MethodNote>
             <ul className="mb-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted" aria-label="Bandas de importancia">

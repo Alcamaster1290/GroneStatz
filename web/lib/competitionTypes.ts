@@ -1,6 +1,7 @@
 /** Tipos de las respuestas de `/v1/competiciones/*` (Liga 2 y Liga 3). Contrato en `gronestats/api/competitions.py`. */
 
 import type { CalendarStatusValue } from "@/lib/movements";
+import type { ResultOverride } from "@/lib/resultOverride";
 
 export type Liga = "liga-2" | "liga-3";
 
@@ -73,6 +74,8 @@ export interface CompMatchRow {
   walkover: boolean;
   calendar_status?: CalendarStatusValue;
   has_sheet: boolean;
+  /** Un cambio en mesa del resultado: `home_score`/`away_score` ya son los de cancha y aquí va el oficial. `null` si no hubo; ausente en las respuestas antiguas. */
+  result_override?: ResultOverride | null;
 }
 
 /** Un partido de una serie que SofaScore ya programó y todavía falta en los datos: la vuelta de hoy, la final. */
@@ -251,6 +254,8 @@ export interface CompMatchDetail {
   away_pens?: number | null;
   /** El motivo y la fuente de un walkover, «<motivo> Fuente: <fuente>.»; nulo sin nota y ausente con una API anterior. */
   result_note?: string | null;
+  /** El resultado oficial y el de cancha (anulado) de un partido que una resolución cambió; nulo sin cambio y ausente con una API anterior. `home.score` sigue siendo el de cancha. */
+  result_override?: ResultOverride | null;
   goals: CompGoal[];
   lineups: { home: CompPlayerLine[]; away: CompPlayerLine[] };
   cards: CompCard[];
@@ -294,6 +299,8 @@ export interface CompClubMatch {
   /** Tanda de penales como el partido (local primero, no como `gf`/`gc`); `null` si no hubo. Ver `clubPens`. */
   home_pens?: number | null;
   away_pens?: number | null;
+  /** Un cambio en mesa del resultado: `gf`/`gc` ya son los de cancha y aquí va el oficial, en el orden del partido (local primero, como las penales). `null` si no hubo; ausente en las respuestas antiguas. */
+  result_override?: ResultOverride | null;
 }
 
 export interface CompSquadRow {

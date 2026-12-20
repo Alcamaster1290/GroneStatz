@@ -23,6 +23,10 @@ import { catalogHref, matchHref } from "@/lib/matches";
 import { calendarNotice, noteForMatch } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
 import { resultNoteLine } from "@/lib/resultNote";
+import { overrideView } from "@/lib/resultOverride";
+import AdminFootnote from "@/components/AdminFootnote";
+import AdminMark from "@/components/AdminMark";
+import OfficialScore from "@/components/OfficialScore";
 import { assignColors } from "@/lib/duelColors";
 import { colorOutline, type DuelColors, forecastOddsText, keepersOf, MOMENTUM_WIDTH, momentumLayout, penaltiesText, simulateFromMatchHref, titleBeforeAfter, titleChangeText, tvMetrics } from "@/lib/matchView";
 import { markersFrom, stintText, stintTitle } from "@/lib/stints";
@@ -133,6 +137,7 @@ export default async function MatchPage({ params }: Props) {
     getMovements("liga-1", match.season), // sin movimientos o con la API caída, la ficha sigue igual
   ]);
   const resultNote = resultNoteLine(match.result_note); // el motivo y la fuente del resultado administrativo, si el partido los trae
+  const override = overrideView(match.result_override); // el resultado oficial con el de cancha tachado, si una resolución lo cambió (el marcador guardado ya es el oficial)
   const notice = calendarNotice(match.calendar_status, resultNote ? null : noteForMatch(movements, String(match.match_id)), AWARDED_TEXT); // anulado, aplazado o de oficio, con el motivo si un movimiento lo cita (y la nota propia no lo dice ya)
   const stats = statsResult.ok && statsResult.data.available ? statsResult.data : null;
   const momentum = momentumResult.ok && momentumResult.data.available ? momentumResult.data : null;
@@ -181,10 +186,14 @@ export default async function MatchPage({ params }: Props) {
           <span className="min-w-0 break-words">{home.team?.name}</span>
           <Crest team={home.team} size={48} />
         </Link>
-        <p className="num text-3xl font-semibold sm:text-4xl" aria-label={`Marcador ${home.score ?? "sin dato"} a ${away.score ?? "sin dato"}`}>
-          {home.score ?? "–"} – {away.score ?? "–"}
-          {penaltiesText(match.penalties) ? <span className="num mt-1 block text-center text-xs font-normal text-muted">{penaltiesText(match.penalties)}</span> : null}
-        </p>
+        {override ? (
+          <OfficialScore view={override} scoreClassName="text-3xl sm:text-4xl" />
+        ) : (
+          <p className="num text-3xl font-semibold sm:text-4xl" aria-label={`Marcador ${home.score ?? "sin dato"} a ${away.score ?? "sin dato"}`}>
+            {home.score ?? "–"} – {away.score ?? "–"}
+            {penaltiesText(match.penalties) ? <span className="num mt-1 block text-center text-xs font-normal text-muted">{penaltiesText(match.penalties)}</span> : null}
+          </p>
+        )}
         <Link href={teamLink(away.team)} className="flex min-w-0 flex-col items-center gap-2 text-center text-base font-semibold hover:underline sm:flex-row sm:gap-3 sm:text-left sm:text-2xl">
           <Crest team={away.team} size={48} />
           <span className="min-w-0 break-words">{away.team?.name}</span>
@@ -433,7 +442,10 @@ export default async function MatchPage({ params }: Props) {
                     <Crest team={other.home} size={18} />
                     <span className="break-words">{other.home.name}</span>
                   </span>
-                  <span className="num shrink-0 font-semibold">{other.home_score !== null && other.away_score !== null ? `${other.home_score} – ${other.away_score}` : "vs"}</span>
+                  <span className="num shrink-0 font-semibold">
+                    {other.home_score !== null && other.away_score !== null ? `${other.home_score} – ${other.away_score}` : "vs"}
+                    <AdminMark override={other.result_override} />
+                  </span>
                   <span className="flex min-w-0 items-center justify-end gap-1.5">
                     <span className="break-words">{other.away.name}</span>
                     <Crest team={other.away} size={18} />
@@ -442,6 +454,7 @@ export default async function MatchPage({ params }: Props) {
               </li>
             ))}
           </ul>
+          <AdminFootnote rows={round.rows} />
         </section>
       ) : null}
     </div>
