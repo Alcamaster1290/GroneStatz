@@ -176,3 +176,133 @@ def test_the_after_state_moves_the_elo_like_the_walk_unless_the_match_was_awarde
     assert played.ratings.tolist() == pytest.approx([elo.rating(team) for team in state.teams])
     assert awarded.ratings.tolist() == state.ratings.tolist() and awarded.points.tolist() == played.points.tolist() == [3, 0, 0, 0]
     assert 200 not in [fixture.match_id for fixture in played.fixtures] and len(played.fixtures) == len(state.fixtures) - 1
+
+
+# --- probabilidad de título tras cada partido e importancia, con el mismo estado estricto (2026-12-19) --------------------------
+
+from gronestats.analysis.match_forecast import IMPORTANCE_COLUMNS, PROBABILITY_COLUMNS, build_title_tables  # noqa: E402
+from gronestats.analysis.title_race import BAND_NAMES, importance_band  # noqa: E402
+
+
+def tables(data: pd.DataFrame, **options):
+    return build_title_tables(data, PARAMS, 2026, sigma=options.pop("sigma", 80.0), n_sim=options.pop("n_sim", 2000), **options)
+
+
+def importance_of(result, match_id: int) -> pd.DataFrame:
+    return result.importance[result.importance["match_id"] == match_id].set_index("team_id").sort_index()
+
+
+def probability_of(result, match_id: int) -> pd.DataFrame:
+    return result.probability[result.probability["match_id"] == match_id].set_index("team_id").sort_index()
+
+
+def test_the_title_tables_have_the_agreed_columns_and_the_forecast_is_the_same_as_alone() -> None:
+    result = tables(frame())
+
+    assert list(result.probability.columns) == PROBABILITY_COLUMNS and list(result.importance.columns) == IMPORTANCE_COLUMNS
+    pd.testing.assert_frame_equal(result.forecast, forecast(frame()))
+    assert not result.probability.duplicated(["season", "tournament", "team_id", "k"]).any() and not result.importance.duplicated(["season", "match_id", "team_id"]).any()
+
+
+def test_the_probability_after_a_match_is_the_forecast_after_it_and_k_zero_is_the_start() -> None:
+    result = tables(frame())
+    by_match = result.forecast.set_index("match_id")
+
+    for match_id in range(200, 212):
+        rows, item = probability_of(result, match_id), by_match.loc[match_id]
+        assert rows.loc[item["home_id"], "p_title"] == item["p_title_home_after"] and rows.loc[item["away_id"], "p_title"] == item["p_title_away_after"]
+    start = result.probability[result.probability["k"] == 0].set_index("team_id").sort_index()
+    first = by_match.loc[200]
+    assert start["match_id"].isna().all() and start["points"].tolist() == [0, 0, 0, 0]
+    assert start.loc[1, "p_title"] == first["p_title_home_before"] and start.loc[2, "p_title"] == first["p_title_away_before"] and start["p_title"].sum() == pytest.approx(1.0)
+    for team, group in result.probability.groupby("team_id"):
+        assert group.sort_values("k")["k"].tolist() == list(range(7)), team  # seis partidos por equipo
+    last, before = probability_of(result, 211), importance_of(result, 211)  # 211: 3 contra 2, 2-0
+    assert last["points"].to_dict() == {2: before.loc[2, "points_before"], 3: before.loc[3, "points_before"] + 3} and set(last["k"]) == {6}
+
+
+def test_the_importance_is_the_team_state_just_before_the_match() -> None:
+    result = tables(frame())
+    for match_id in (200, 206, 211):
+        rows = importance_of(result, match_id)
+        for team, item in rows.iterrows():
+            band, lives, used = importance_band(item["points_before"], int(item["matches_remaining"]))
+            assert (item["band"], item["lives"], item["threshold_used"]) == (band, lives, used) and item["band_name"] == BAND_NAMES[band]
+            assert item["points_needed"] == used - item["points_before"] and item["matches_before"] + item["matches_remaining"] == 6
+    first = importance_of(result, 200)
+    assert first["points_before"].tolist() == [0, 0] and first["matches_remaining"].tolist() == [6, 6]
+
+
+def test_changing_a_match_and_everything_played_after_its_hour_does_not_change_its_importance_or_what_came_before() -> None:
+    real = tables(frame())
+    for pivot in (202, 206, 208):
+        changed = tables(frame({match_id: (5, 0) if match_id % 2 else (0, 4) for match_id in range(pivot, 212)}))
+        for match_id in range(200, pivot + 1):
+            pd.testing.assert_frame_equal(importance_of(changed, match_id), importance_of(real, match_id))
+        for match_id in range(200, pivot):
+            pd.testing.assert_frame_equal(probability_of(changed, match_id), probability_of(real, match_id))
+
+
+def test_two_matches_at_the_same_hour_do_not_see_each_other_before_but_both_afters_include_both() -> None:
+    # Corrección del 2026-12-19: el «después» es el estado al terminar el partido (todo lo que empezó a su hora o antes); el «antes» y la importancia siguen estrictos.
+    real, changed = tables(frame()), tables(frame({204: (0, 5)}))
+
+    pd.testing.assert_frame_equal(importance_of(changed, 205), importance_of(real, 205))  # el 205 se juega a la misma hora que el 204
+    assert row(changed.forecast, 205)[BEFORE].equals(row(real.forecast, 205)[BEFORE])
+    assert not probability_of(changed, 205).equals(probability_of(real, 205))  # al terminar el 205 también terminó el 204
+    assert not probability_of(changed, 204).equals(probability_of(real, 204))
+
+
+def test_after_the_last_simultaneous_round_both_afters_are_the_final_table_and_the_champion_has_one() -> None:
+    # con 208 = 1-2 llegan a la fecha 6: 1 con 10 puntos, 2 y 3 con 8. 210 (4-1) 1-1 y 211 (3-2) 2-0 dejan a 1 y 3 con 11: el título depende de LOS DOS partidos simultáneos
+    result = tables(frame({208: (1, 2)}))
+    last, other = probability_of(result, 211), probability_of(result, 210)  # la fecha 6: los dos partidos a la misma hora
+
+    together = pd.concat([last, other])["p_title"]
+    assert set(together) <= {0.0, 1.0} and (together == 1.0).sum() == 1  # el campeón, con certeza, en la fila de su último partido
+    forecast_after = result.forecast.set_index("match_id").loc[[210, 211], ["p_title_home_after", "p_title_away_after"]].to_numpy().ravel()
+    assert sorted(forecast_after) == sorted(together)  # match_forecast usa la misma definición
+
+
+def test_a_match_that_starts_later_is_not_in_the_after_of_an_earlier_one() -> None:
+    day = datetime(2026, 2, 15)
+    timed = {204: day.replace(hour=13), 205: day.replace(hour=20)}
+    real, changed = tables(frame(dates=timed)), tables(frame({205: (0, 5)}, dates=timed))
+
+    pd.testing.assert_frame_equal(probability_of(changed, 204), probability_of(real, 204))
+    assert row(changed.forecast, 204)[["p_title_home_after", "p_title_away_after"]].equals(row(real.forecast, 204)[["p_title_home_after", "p_title_away_after"]])
+    later = tables(frame({204: (0, 5)}, dates=timed))
+    assert not probability_of(later, 205).equals(probability_of(real, 205))  # el de las 20:00 sí ve al de las 13:00
+
+
+def test_without_times_the_matches_of_the_same_day_end_together() -> None:
+    day = datetime(2026, 2, 15)
+    untimed = {204: day, 205: day}
+    real, changed = tables(frame(dates=untimed)), tables(frame({205: (0, 5)}, dates=untimed))
+
+    assert not probability_of(changed, 204).equals(probability_of(real, 204))  # sin hora: los dos terminan con el día
+    pd.testing.assert_frame_equal(importance_of(changed, 204), importance_of(real, 204))
+
+
+def test_a_postponed_match_still_counts_as_left_to_play_until_it_is_played() -> None:
+    later = START + timedelta(days=7 * 5 + 3)  # el 203 (2 contra 4, fecha 2) se juega entre la fecha 6 y después
+    result = tables(frame(dates={203: later}))
+
+    at_205 = importance_of(result, 205).loc[2]  # el 205 (2 contra 3) es de la fecha 3: el 203 todavía no se jugó
+    assert (at_205["matches_before"], at_205["matches_remaining"], at_205["points_before"]) == (1, 5, 0)
+    assert importance_of(result, 203).loc[2, "matches_before"] == 5  # cuando se juega, ya jugó los otros cinco
+    assert probability_of(result, 203).loc[2, "k"] == 6 and probability_of(result, 205).loc[2, "k"] == 2
+
+
+def test_an_awarded_match_has_its_rows_and_counts_its_points() -> None:
+    result = tables(frame(awarded={202}))
+
+    assert set(importance_of(result, 202).index) == {1, 3} and set(probability_of(result, 202).index) == {1, 3}
+    assert importance_of(result, 204).loc[1, "points_before"] == 3 and importance_of(result, 205).loc[3, "points_before"] == 1 + 3  # el 202 adjudicado (0-1) suma
+
+
+def test_the_points_before_are_whole_numbers_like_the_published_column() -> None:
+    importance = tables(frame()).importance
+
+    assert pd.api.types.is_integer_dtype(importance["points_before"]) and pd.api.types.is_integer_dtype(importance["matches_before"])
+    assert all(type(value) is int for value in importance["points_before"].tolist())  # la API lo devuelve como 32, no 32.0

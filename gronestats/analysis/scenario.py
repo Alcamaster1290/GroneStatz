@@ -8,8 +8,11 @@ hipótesis la probabilidad de campeonar es exactamente la de ``title_race._title
 - la distribución de puestos y de puntos finales, no solo la probabilidad de campeonar;
 - la comparación del escenario con la base (sin hipótesis) usando los mismos números aleatorios, de modo que la diferencia se debe a las hipótesis y no al ruido.
 
-Reglas (2026-11-28):
-- Un partido está jugado en la fecha F si su ``round_number`` es menor o igual que F y tiene marcador. Un aplazado sin marcador queda entre los que faltan.
+Reglas (2026-11-28; aplazados y fecha efectiva, 2026-12-19):
+- «Tras la fecha F» son los partidos con marcador cuya fecha EFECTIVA es menor o igual que F (``effective_rounds``). Para un partido normal es su fecha. Un APLAZADO
+  (jugado después de que empezó la fecha siguiente) cuenta en la jornada más cercana en el tiempo a la que se jugó (nunca antes de su fecha): en esa jornada el equipo
+  suma los dos partidos y en su fecha original no lo cuenta (queda pendiente, con su marcador real; la web lo marca con «*»). Desde la fecha más avanzada con marcador en
+  adelante cuenta todo lo jugado: el último punto es la tabla oficial. Un partido sin marcador queda siempre entre los que faltan.
 - Los ratings son los del Elo partido a partido hasta ese punto (todo lo anterior al torneo más los partidos jugados del torneo); durante lo simulado no se actualizan,
   como en ``title_race``. Un partido adjudicado suma puntos pero no mueve el Elo.
 - El desempate es diferencia de gol y, si sigue el empate, azar; cuando todos los partidos que quedan están fijados (por ejemplo, con los resultados reales) la tabla es
@@ -17,8 +20,9 @@ Reglas (2026-11-28):
   pero las de un torneo terminado, que ya son un hecho, se suman al final (``sanctions``): con los resultados reales el simulador reproduce la tabla oficial.
 - Una hipótesis es un marcador fijo; la diferencia de gol del marcador cuenta para el desempate.
 
-``tournament_state`` corta por fecha del TORNEO (``round_number``): es lo que pide el simulador «tras la fecha F», pero un aplazado de la fecha 5 jugado después de la 9 cuenta
-desde el corte 5 (fuga) y uno adelantado no cuenta hasta su fecha. Para la predicción previa de un partido está ``state_as_of`` (2026-12-19), un corte por fecha y hora real:
+Hasta el 2026-12-19 ``tournament_state`` contaba un aplazado de la fecha 5 jugado después de la 9 desde el punto 5 (fuga); ahora cuenta en su fecha efectiva. Para la
+predicción previa de un partido (``match_forecast``, ``title_probability``, ``match_importance``) está ``state_as_of``, un corte ESTRICTO por fecha y hora real (y
+``state_at``, que cuenta hasta un instante inclusive, para el estado al terminar un bloque de hora):
 - Solo cuenta lo que se jugó ESTRICTAMENTE antes del corte. Si el partido y el corte tienen hora, se compara la hora; si a alguno le falta (medianoche), solo cuentan los días
   anteriores (conservador: los del mismo día no se ven entre sí). Dos partidos a la misma hora nunca se ven.
 - Un aplazado cuenta por la fecha en que se jugó de verdad. Uno sin fecha toma el día de la última fecha conocida de su ronda, sin hora, y queda marcado (``kickoff_estimated``).
@@ -33,7 +37,7 @@ import numpy as np
 import pandas as pd
 
 from gronestats.analysis.match_status import is_annulled, is_official_award
-from gronestats.analysis.title_race import MARGIN_PROBABILITIES, Elo, EloParams, _advantage, _edge, chronological, expected_score, outcome_probabilities
+from gronestats.analysis.title_race import MARGIN_PROBABILITIES, Elo, EloParams, _advantage, _edge, expected_score, outcome_probabilities
 
 LOW_PERCENTILE, HIGH_PERCENTILE = 10, 90  # rango de puntos finales que se muestra: el 80 % central de las simulaciones
 PODIUM = 3
@@ -84,49 +88,23 @@ def _score_points(home: int, away: int) -> tuple[int, int]:
 
 
 def tournament_state(matches: pd.DataFrame, params: EloParams, season: int, tour: str, cut_round: int) -> TournamentState:
-    """Estado del torneo tras la fecha ``cut_round`` (0 = antes del primer partido). ``matches`` trae todos los partidos de todas las temporadas, sin anulados, con
-    ``season, tour, round_number, date, match_id, home_id, away_id, home_score, away_score, awarded`` y ``altitude_edge``."""
-    ordered = chronological(matches)
-    mine = ordered[(ordered["season"] == season) & (ordered["tour"] == tour)].reset_index(drop=True)
-    if mine.empty:
-        raise ValueError(f"no hay partidos del {tour} {season}")
-    first = mine.iloc[0]
-    earlier = ordered[(ordered["date"] < first["date"]) | ((ordered["date"] == first["date"]) & (ordered["match_id"] < first["match_id"]))]
-    earlier = earlier[earlier["home_score"].notna() & ~earlier["awarded"]]
-    elo = Elo(params)
-    for row in earlier.itertuples():
-        elo.new_season(row.season)
-        elo.update(int(row.home_id), int(row.away_id), row.home_score, row.away_score, _edge(row))
-    elo.new_season(season)
-
-    teams = sorted(set(mine["home_id"].astype(int)) | set(mine["away_id"].astype(int)))
-    index = {team: position for position, team in enumerate(teams)}
-    for team in teams:
-        elo.rating(team)
-    points, goal_diff, goals_for, played = np.zeros(len(teams)), np.zeros(len(teams)), np.zeros(len(teams)), np.zeros(len(teams), dtype=int)
-    has_score = (mine["home_score"].notna() & mine["away_score"].notna()).to_numpy()
-    in_cut = (mine["round_number"] <= cut_round).fillna(False).to_numpy()
-    fixtures: list[Fixture] = []
-    for position, row in enumerate(mine.itertuples()):
-        home, away = int(row.home_id), int(row.away_id)
-        if has_score[position] and in_cut[position]:
-            if not row.awarded:
-                elo.update(home, away, row.home_score, row.away_score, _edge(row))
-            h, a = index[home], index[away]
-            won_home, won_away = _score_points(int(row.home_score), int(row.away_score))
-            points[h] += won_home
-            points[a] += won_away
-            goal_diff[h] += row.home_score - row.away_score
-            goal_diff[a] -= row.home_score - row.away_score
-            goals_for[h] += row.home_score
-            goals_for[a] += row.away_score
-            played[h] += 1
-            played[a] += 1
-        else:
-            real = (int(row.home_score), int(row.away_score)) if has_score[position] else None
-            fixtures.append(Fixture(int(row.match_id), None if pd.isna(row.round_number) else int(row.round_number), home, away, _edge(row), real))
-    ratings = np.array([elo.rating(team) for team in teams])
-    return TournamentState(season, tour, cut_round, teams, ratings, points, goal_diff, goals_for, played, fixtures)
+    """Estado del torneo tras la fecha ``cut_round`` (0 = antes del primer partido): cuentan los partidos con marcador cuya fecha efectiva (``effective_rounds``) es menor o
+    igual que ``cut_round`` y, desde la fecha más avanzada con marcador, todo lo jugado. Los ratings: el Elo con todo lo jugado antes del primer partido del torneo (de
+    cualquier torneo) más los partidos del torneo que cuentan, en orden de fecha. ``matches`` trae todos los partidos de todas las temporadas, con ``season, tour,
+    round_number, date, match_id, home_id, away_id, home_score, away_score, awarded`` y ``altitude_edge`` (y ``status``, si se quiere dejar fuera a los anulados), o ya
+    pasado por ``kickoffs``. Los que faltan (``fixtures``) son los demás partidos del torneo, con su marcador real (``real``) si ya se jugaron."""
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    plan = _round_plan(frame, season, tour)
+    ordered = frame.sort_values(["kickoff", "match_id"], kind="mergesort").reset_index(drop=True)
+    scored = (ordered["home_score"].notna() & ordered["away_score"].notna()).to_numpy()
+    in_tour = ((ordered["season"] == season) & (ordered["tour"] == tour)).to_numpy()
+    first = ordered.loc[in_tour, "kickoff"].min()
+    earlier = (ordered["kickoff"] < first).fillna(False).to_numpy() & ~in_tour if not pd.isna(first) else np.zeros(len(ordered), dtype=bool)
+    everything = plan.done > 0 and cut_round >= plan.done
+    effective = [plan.effective.get(int(value)) for value in ordered["match_id"]]
+    counts = np.array([everything or (value is not None and value <= cut_round) for value in effective], dtype=bool)
+    known = scored & (earlier | (in_tour & counts))
+    return _assemble(ordered, known, scored, params, season, tour, cut_round, None)
 
 
 def simulate_scenario(
@@ -282,9 +260,41 @@ def state_as_of(
     before = pd.Timestamp(before)
     if before_timed is None:
         before_timed = bool(before.hour or before.minute or before.second)
+    if start is not None and before.normalize() < start.until:
+        raise ValueError("el punto de partida del Elo es posterior al corte")
     ordered = frame.sort_values(["kickoff", "match_id"], kind="mergesort").reset_index(drop=True)
     scored = (ordered["home_score"].notna() & ordered["away_score"].notna()).to_numpy()
     known = known_before(ordered, before, before_timed).to_numpy() & scored
+    return _assemble(ordered, known, scored, params, season, tour, None, start)
+
+
+def _seen_at(frame: pd.DataFrame) -> pd.Series:
+    """Desde qué instante se conoce cada partido (inclusive): su hora o, si no la tiene, el final de su día (conservador: no se sabe a qué hora terminó)."""
+    end_of_day = frame["kickoff"].dt.normalize() + pd.Timedelta(days=1) - pd.Timedelta(nanoseconds=1)
+    return frame["kickoff"].where(frame["timed"].astype(bool), end_of_day)
+
+
+def state_at(
+    matches: pd.DataFrame, params: EloParams, season: int, tour: str, cut, *, cut_round: int | None = None, include_undated: bool = False, start: EloStart | None = None
+) -> TournamentState:
+    """Estado del torneo con todo lo jugado hasta el instante ``cut`` INCLUSIVE (un partido sin hora, desde el final de su día). ``include_undated`` suma además los partidos
+    del torneo con marcador y sin ninguna fecha (ni la de su ronda): solo para el «todo» del final. ``cut_round`` es la fecha que se informa (por omisión, la más alta que
+    cuenta). ``start`` (de ``elo_start``) evita recorrer otra vez la historia; tiene que ser de un día no posterior al del corte."""
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    cut = pd.Timestamp(cut)
+    if start is not None and cut < start.until - pd.Timedelta(nanoseconds=1):
+        raise ValueError("el punto de partida del Elo es posterior al corte")
+    ordered = frame.sort_values(["kickoff", "match_id"], kind="mergesort").reset_index(drop=True)
+    scored = (ordered["home_score"].notna() & ordered["away_score"].notna()).to_numpy()
+    known = (_seen_at(ordered) <= cut).fillna(False).to_numpy(dtype=bool) & scored
+    if include_undated:
+        known |= scored & ordered["kickoff"].isna().to_numpy() & ((ordered["season"] == season) & (ordered["tour"] == tour)).to_numpy()
+    return _assemble(ordered, known, scored, params, season, tour, cut_round, start)
+
+
+def _assemble(ordered: pd.DataFrame, known: np.ndarray, scored: np.ndarray, params: EloParams, season: int, tour: str, cut_round: int | None, start: EloStart | None) -> TournamentState:
+    """El estado de un torneo dado qué partidos se conocen (``known``, en el orden de ``ordered``: por ``kickoff`` y ``match_id``): el Elo con todo lo conocido de
+    cualquier torneo (salvo los adjudicados), y la tabla y los pendientes del torneo."""
     in_tour = ((ordered["season"] == season) & (ordered["tour"] == tour)).to_numpy()
     if not in_tour.any():
         raise ValueError(f"no hay partidos del {tour} {season}")
@@ -292,8 +302,6 @@ def state_as_of(
     elo = Elo(params)
     walk = known & ~ordered["awarded"].to_numpy(dtype=bool)
     if start is not None:
-        if before.normalize() < start.until:
-            raise ValueError("el punto de partida del Elo es posterior al corte")
         elo.ratings, elo.season = dict(start.ratings), start.season
         walk &= ~ordered["match_id"].isin(start.applied).to_numpy()
     for row in ordered[walk].itertuples():
@@ -306,7 +314,7 @@ def state_as_of(
     index = {team: position for position, team in enumerate(teams)}
     points, goal_diff, goals_for, played = np.zeros(len(teams)), np.zeros(len(teams)), np.zeros(len(teams)), np.zeros(len(teams), dtype=int)
     fixtures: list[Fixture] = []
-    cut_round = 0
+    highest = 0
     for position, row in zip(np.flatnonzero(in_tour), mine.itertuples()):
         home, away = int(row.home_id), int(row.away_id)
         if known[position]:
@@ -321,12 +329,123 @@ def state_as_of(
             played[h] += 1
             played[a] += 1
             if not pd.isna(row.round_number):
-                cut_round = max(cut_round, int(row.round_number))
+                highest = max(highest, int(row.round_number))
         else:
             real = (int(row.home_score), int(row.away_score)) if scored[position] else None
             fixtures.append(Fixture(int(row.match_id), None if pd.isna(row.round_number) else int(row.round_number), home, away, _edge(row), real))
     ratings = np.array([elo.rating(team) for team in teams])
-    return TournamentState(season, tour, cut_round, teams, ratings, points, goal_diff, goals_for, played, fixtures)
+    return TournamentState(season, tour, highest if cut_round is None else int(cut_round), teams, ratings, points, goal_diff, goals_for, played, fixtures)
+
+
+# --- aplazados y fecha efectiva ------------------------------------------------------------------------------------------
+
+# Aplazado («un aplazado no cuenta hasta que se juega»): un partido de la fecha F jugado DESPUÉS de que empezó CUALQUIER fecha posterior. Cuenta en la jornada más
+# cercana en el tiempo a la que se jugó (``effective_rounds``), medida en días de calendario. Con los datos de 2022-2026 (2026-12-19):
+# - la fecha 10 del Apertura 2026: 4 partidos el 14-15 de abril y 5 el 22-23, ya jugada la 11 (17-19): esos 5 son aplazados;
+# - en el Apertura 2023 la fecha 1 (24-27 de marzo) y la 2 (12-16 de mayo) se jugaron después de empezar la 3 (febrero): las dos son aplazadas enteras y van a las
+#   jornadas más cercanas (la 1 a la 9 y la 10; la 2 a la 15 y la 16);
+# - las fechas 12 y 17 del Clausura 2023 (4 partidos en un segundo fin de semana, antes de la fecha siguiente) no se parten, y un partido suelto en un receso antes de la
+#   fecha siguiente (la 16 del Apertura 2022, la 14 del Apertura 2025, la 10 del Clausura 2026) se queda en su fecha.
+# «Cuándo empezó la fecha siguiente» es el kickoff en la posición n · NEXT_ROUND_START_FRACTION de sus partidos ordenados: un adelantado suelto de esa fecha no la hace
+# empezar antes.
+NEXT_ROUND_START_FRACTION = 1 / 3
+
+
+@dataclass(frozen=True)
+class _RoundPlan:
+    postponed: frozenset[int]  # partidos aplazados
+    effective: dict[int, int | None]  # partido -> fecha efectiva (None: sin número de fecha)
+    done: int  # fecha más avanzada con marcador (0 si no hay ninguno)
+
+
+def _round_start(kickoff: pd.Series) -> pd.Timestamp:
+    """Cuándo empezó una fecha: el kickoff en la posición ``n · NEXT_ROUND_START_FRACTION`` de sus partidos ordenados (un adelantado suelto no la adelanta)."""
+    ordered = kickoff.dropna().sort_values().reset_index(drop=True)
+    return ordered.iloc[int(len(ordered) * NEXT_ROUND_START_FRACTION)]
+
+
+def _round_plan(frame: pd.DataFrame, season: int, tour: str) -> _RoundPlan:
+    """Aplazados y fecha efectiva de cada partido de un torneo (``frame`` ya pasado por ``kickoffs``). La fecha efectiva de un aplazado es la de la jornada más cercana a la
+    que se jugó: cada fecha ocupa la ventana [primer, último] kickoff de sus partidos no aplazados; la distancia es 0 dentro de la ventana o el tiempo hasta la más
+    cercana; gana la de menor distancia (a igualdad, la anterior) y nunca es anterior a su fecha original. Uno jugado después de la última fecha va a la última."""
+    mine = frame[(frame["season"] == season) & (frame["tour"] == tour)]
+    if mine.empty:
+        raise ValueError(f"no hay partidos del {tour} {season}")
+    dated = mine[mine["kickoff"].notna() & mine["round_number"].notna()]
+    starts = {int(number): _round_start(group["kickoff"]) for number, group in dated.groupby("round_number")}
+    postponed: set[int] = set()
+    for number, group in dated.groupby("round_number"):
+        following = [starts[value] for value in starts if value > int(number)]
+        if following:  # después del inicio de CUALQUIER fecha posterior (la 1 del Apertura 2023 se jugó tras la 3, aunque la 2 fuera todavía más tarde)
+            postponed |= {int(value) for value in group.loc[group["kickoff"] > min(following), "match_id"]}
+    regular = dated[~dated["match_id"].isin(postponed)]
+    days = regular["kickoff"].dt.normalize()
+    windows = sorted((int(number), days[group.index].min(), days[group.index].max()) for number, group in regular.groupby("round_number"))
+    effective: dict[int, int | None] = {}
+    for row in mine.itertuples():
+        if pd.isna(row.round_number):
+            effective[int(row.match_id)] = None
+            continue
+        original = int(row.round_number)
+        if int(row.match_id) not in postponed or not windows:
+            effective[int(row.match_id)] = original
+            continue
+        effective[int(row.match_id)] = _nearest_round(row.kickoff.normalize(), windows, original)
+    scored = mine[mine["home_score"].notna() & mine["away_score"].notna()]
+    done = int(scored["round_number"].max()) if scored["round_number"].notna().any() else 0
+    return _RoundPlan(frozenset(postponed), effective, done)
+
+
+def _nearest_round(day: pd.Timestamp, windows: list[tuple[int, pd.Timestamp, pd.Timestamp]], original: int) -> int:
+    """La jornada más cercana a ``day`` (días de calendario): 0 dentro de la ventana [primer día, último día] de una fecha, si no los días hasta la más cercana; a igualdad,
+    la anterior. Nunca antes de la fecha ``original`` del partido."""
+    best: tuple[int, int] | None = None
+    for number, low, high in windows:
+        gap = 0 if low <= day <= high else int(min(abs((day - low).days), abs((day - high).days)))
+        if best is None or gap < best[0]:
+            best = (gap, number)
+    return original if best is None else max(original, best[1])
+
+
+def effective_rounds(matches: pd.DataFrame, season: int, tour: str) -> dict[int, int | None]:
+    """Partido -> fecha efectiva (ver ``_round_plan``) de los partidos de un torneo."""
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    return dict(_round_plan(frame, season, tour).effective)
+
+
+def postponed_matches(matches: pd.DataFrame) -> pd.DataFrame:
+    """Los partidos con ``postponed`` (aplazado) y ``effective_round`` (la fecha en que cuentan en la curva y en el simulador). Sirve para revisar la clasificación."""
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    postponed: set[int] = set()
+    effective: dict[int, int | None] = {}
+    for (season, tour), _ in frame.groupby(["season", "tour"]):
+        plan = _round_plan(frame, season, tour)
+        postponed |= plan.postponed
+        effective.update(plan.effective)
+    flags = [int(value) in postponed for value in frame["match_id"]]
+    return frame.assign(postponed=np.array(flags, dtype=bool), effective_round=[effective.get(int(value)) for value in frame["match_id"]])
+
+
+def pending_matches(matches: pd.DataFrame, season: int, tour: str, cut_round: int) -> dict[int, int]:
+    """Equipo -> partidos pendientes tras la fecha ``cut_round``: los de fecha original menor o igual que ``cut_round`` que no cuentan todavía. Un aplazado jugado, antes de
+    su fecha efectiva; uno sin marcador, solo si es aplazado (por la regla o por su estado) o es de una fecha anterior a la más avanzada con marcador: los normales sin jugar
+    de la fecha en curso no son pendientes. Desde la fecha más avanzada con marcador, todo lo jugado cuenta. Es el «*» de la curva."""
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    plan = _round_plan(frame, season, tour)
+    everything = plan.done > 0 and cut_round >= plan.done
+    counts: dict[int, int] = {}
+    for row in frame[(frame["season"] == season) & (frame["tour"] == tour)].itertuples():
+        if pd.isna(row.round_number) or int(row.round_number) > cut_round:
+            continue
+        effective = plan.effective.get(int(row.match_id))
+        scored = not pd.isna(row.home_score) and not pd.isna(row.away_score)
+        if scored and (everything or (effective is not None and effective <= cut_round)):
+            continue
+        if not scored and int(row.round_number) >= plan.done and int(row.match_id) not in plan.postponed and str(getattr(row, "status", "") or "").lower() != "postponed":
+            continue  # de la fecha en curso, todavía sin jugar: no es un pendiente
+        for team in (int(row.home_id), int(row.away_id)):
+            counts[team] = counts.get(team, 0) + 1
+    return counts
 
 
 # --- el estado de los partidos y del modelo, a partir de las tablas del bundle ---------------------------------------------
@@ -399,18 +518,18 @@ def title_odds(
     cuenta las fechas del Apertura y después las del Clausura (con el Apertura ya terminado). Todas las fechas de un torneo usan la misma semilla, de modo que la curva no
     tiembla por el azar de cada simulación. ``sanctions`` (torneo -> equipo -> puntos) se aplica solo en la última fecha de un torneo terminado, como en las tablas oficiales.
 
-    Ojo (2026-12-19): el corte es por fecha del torneo (``tournament_state``), así que un aplazado de la fecha 5 jugado después de la 9 ya cuenta en el punto de la fecha 5
-    de la curva. No se corrige aquí: el eje del gráfico es «tras la fecha F» y un corte por hora necesita decidir qué hora es «el final de la fecha F» (la de su último
-    partido sin aplazar), lo que cambia todas las curvas publicadas. La predicción previa por partido, sin esa fuga, es ``match_forecast`` (``state_as_of``)."""
+    El punto de la fecha F cuenta los partidos por su fecha efectiva (``tournament_state``, 2026-12-19): un aplazado suma en la jornada más cercana a la que se jugó, no
+    en su fecha original (allí queda pendiente; ``title_pending`` dice cuántos tiene cada equipo en cada punto), y el último punto de un torneo trae todos sus partidos."""
     sanctions = sanctions or {}
-    mine = matches[matches["season"] == season]
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    mine = frame[frame["season"] == season]
     groups = {tour: mine[mine["tour"] == tour] for tour in SHORT_TOURNAMENTS if not mine[mine["tour"] == tour].empty}
     progress = {tour: _progress(group) for tour, group in groups.items()}
     states: dict[tuple[str, int], TournamentState] = {}
 
     def state_of(tour: str, cut: int) -> TournamentState:
         if (tour, cut) not in states:
-            states[(tour, cut)] = tournament_state(matches, params, season, tour, cut)
+            states[(tour, cut)] = tournament_state(frame, params, season, tour, cut)
         return states[(tour, cut)]
 
     rows: list[dict] = []
@@ -427,12 +546,33 @@ def title_odds(
             add(tour, cut, state_of(tour, cut), complete and cut == last_round)
     if len(groups) == 2:
         (done_a, last_a, complete_a), (done_c, last_c, complete_c) = progress["Apertura"], progress["Clausura"]
-        frames = done_a if done_c == 0 else last_a + done_c  # Clausura sin empezar: solo las fechas del Apertura
-        for cut in range(frames + 1):
-            first = state_of("Apertura", min(cut, last_a))
-            second = state_of("Clausura", max(0, cut - last_a))
+        for cut in range(accumulated_points(done_a, last_a, done_c) + 1):
+            first, second = state_of("Apertura", min(cut, last_a)), state_of("Clausura", max(0, cut - last_a))
             add("Acumulada", cut, combined_state(first, second, params, cut), complete_a and complete_c and cut == last_a + last_c)
     return pd.DataFrame(rows, columns=["season", "tournament", "round", "team_id", "p_title", "points"])
+
+
+def accumulated_points(done_a: int, last_a: int, done_c: int) -> int:
+    """Último punto de la acumulada: las fechas del Apertura y, si el Clausura empezó, las suyas a continuación."""
+    return done_a if done_c == 0 else last_a + done_c
+
+
+def title_pending(matches: pd.DataFrame, season: int) -> dict[str, list[dict[int, int]]]:
+    """Por pestaña («Apertura», «Clausura», «Acumulada»), los partidos pendientes de cada equipo en cada punto de ``title_odds`` (``pending_matches``; en la acumulada, los
+    del Apertura en la fecha que corresponde más los del Clausura). La posición es la fecha del punto."""
+    frame = matches if "kickoff" in matches.columns else kickoffs(matches)
+    mine = frame[frame["season"] == season]
+    groups = {tour: mine[mine["tour"] == tour] for tour in SHORT_TOURNAMENTS if not mine[mine["tour"] == tour].empty}
+    progress = {tour: _progress(group) for tour, group in groups.items()}
+    result = {tour: [pending_matches(frame, season, tour, cut) for cut in range(progress[tour][0] + 1)] for tour in groups}
+    if len(groups) == 2:
+        (done_a, last_a, _), (done_c, _, _) = progress["Apertura"], progress["Clausura"]
+        points = []
+        for cut in range(accumulated_points(done_a, last_a, done_c) + 1):
+            first, second = pending_matches(frame, season, "Apertura", min(cut, last_a)), pending_matches(frame, season, "Clausura", max(0, cut - last_a))
+            points.append({team: first.get(team, 0) + second.get(team, 0) for team in set(first) | set(second)})
+        result["Acumulada"] = points
+    return result
 
 
 def match_points(group: pd.DataFrame) -> dict[int, int]:

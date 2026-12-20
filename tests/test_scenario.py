@@ -379,8 +379,10 @@ def test_a_postponed_match_played_late_counts_by_its_real_date_and_not_by_its_ro
     by_round = tournament_state(late, PARAMS, 2026, "Apertura", 2)
     strict = state_as_of(late, PARAMS, 2026, "Apertura", datetime(2026, 2, 5))  # ya pasaron las fechas 1 y 2, pero el 201 todavía no se jugaba
 
-    assert 201 not in [fixture.match_id for fixture in by_round.fixtures]  # el corte por fecha del torneo lo cuenta (la fuga que se evita)
+    # Antes (hasta 2026-12-19) se contaba desde la fecha 1 (la fuga). Ahora es aplazado y cuenta en su fecha efectiva (la 3, la más cercana): tras la 2 queda pendiente.
+    assert (201, (1, 1)) in [(fixture.match_id, fixture.real) for fixture in by_round.fixtures] and by_round.played.sum() == 6
     assert 201 in [fixture.match_id for fixture in strict.fixtures] and strict.played.sum() == 6
+    assert 201 not in [fixture.match_id for fixture in tournament_state(late, PARAMS, 2026, "Apertura", 3).fixtures]  # la última fecha de un torneo terminado lo trae todo
 
 
 def test_an_annulled_match_is_left_out_and_a_match_without_a_date_takes_its_round_day_and_is_marked() -> None:
@@ -405,3 +407,244 @@ def test_starting_from_the_elo_of_the_days_before_gives_the_same_state_and_a_sta
         assert fast.ratings.tolist() == plain.ratings.tolist() and fast.points.tolist() == plain.points.tolist()
     with pytest.raises(ValueError):
         state_as_of(timed, PARAMS, 2026, "Apertura", datetime(2026, 1, 15), start=start)  # el punto de partida ya vio partidos posteriores al corte
+
+
+# --- aplazados y fecha efectiva (2026-12-19) -----------------------------------------------------------------------------
+# ``long_frame``: Apertura 2026 de seis equipos y diez fechas (ida y vuelta), una por semana (los domingos), con tres partidos por fecha a las 15:00, 18:00 y 21:00. El
+# partido 400 + 3·(F − 1) + n es el n-ésimo (0, 1 o 2) de la fecha F.
+
+from gronestats.analysis.scenario import _nearest_round, effective_rounds, pending_matches, postponed_matches, state_at, title_pending  # noqa: E402
+
+LONG_START = datetime(2026, 2, 1, 15)
+LONG_PAIRS = [[(1, 6), (2, 5), (3, 4)], [(6, 4), (5, 3), (1, 2)], [(2, 6), (3, 1), (4, 5)], [(6, 5), (1, 4), (2, 3)], [(3, 6), (4, 2), (5, 1)]]
+LONG_TEAMS = [1, 2, 3, 4, 5, 6]
+
+
+def long_id(round_number: int, number: int) -> int:
+    return 400 + 3 * (round_number - 1) + number
+
+
+def long_frame(*, dates: dict | None = None, scores: dict | None = None, rounds: int = 10) -> pd.DataFrame:
+    dates, scores = dates or {}, scores or {}
+    rows = frame([])[lambda f: f["season"] == 2025].to_dict("records")
+    for round_number in range(1, rounds + 1):
+        for number, (home, away) in enumerate(LONG_PAIRS[(round_number - 1) % 5]):
+            if round_number > 5:
+                home, away = away, home
+            match_id = long_id(round_number, number)
+            home_goals, away_goals = scores.get(match_id, ((round_number + number) % 3, (round_number * number + 1) % 2))
+            rows.append({"season": 2026, "tour": "Apertura", "round_number": round_number, "date": dates.get(match_id, LONG_START + timedelta(days=7 * (round_number - 1), hours=3 * number)),
+                         "match_id": match_id, "home_id": home, "away_id": away, "home_score": float("nan") if home_goals is None else float(home_goals),
+                         "away_score": float("nan") if away_goals is None else float(away_goals), "awarded": False, "altitude_edge": 0.0})
+    return pd.DataFrame(rows)
+
+
+def long_day(round_number: int, days: float = 0, hours: float = 0) -> datetime:
+    return LONG_START + timedelta(days=7 * (round_number - 1) + days, hours=hours)
+
+
+def known_ids(state) -> set[int]:
+    every = {long_id(round_number, number) for round_number in range(1, 11) for number in (0, 1, 2)}
+    return every - {fixture.match_id for fixture in state.fixtures}
+
+
+def teams_of(data: pd.DataFrame, match_id: int) -> tuple[int, int]:
+    row = data.set_index("match_id").loc[match_id]
+    return int(row["home_id"]), int(row["away_id"])
+
+
+def test_a_postponed_match_is_one_played_after_the_next_round_started() -> None:
+    data = long_frame(dates={long_id(3, 2): long_day(4, 1), long_id(5, 2): long_day(5, 6), long_id(7, 1): long_day(8, 0, 4)})
+    flagged = postponed_matches(kickoffs(data)).set_index("match_id")["postponed"]
+
+    assert flagged[long_id(3, 2)]  # de la fecha 3, jugado el lunes después de empezar la 4
+    assert not flagged[long_id(5, 2)]  # seis días después, pero antes de que empiece la 6: se queda en su fecha
+    assert flagged[long_id(7, 1)]  # jugado ya empezada la 8
+    assert int(flagged.sum()) == 2
+
+
+def test_a_postponed_match_counts_in_the_nearest_round_and_is_pending_before() -> None:
+    late = long_frame(dates={long_id(3, 2): long_day(4, 1)})  # de la fecha 3, jugado el lunes de la fecha 4
+    effective = effective_rounds(late, 2026, "Apertura")
+    home, away = teams_of(late, long_id(3, 2))
+
+    assert effective[long_id(3, 2)] == 4 and effective[long_id(3, 0)] == 3
+    at_three, at_four = tournament_state(late, PARAMS, 2026, "Apertura", 3), tournament_state(late, PARAMS, 2026, "Apertura", 4)
+    assert long_id(3, 2) not in known_ids(at_three) and next(fixture.real for fixture in at_three.fixtures if fixture.match_id == long_id(3, 2)) is not None
+    assert long_id(3, 2) in known_ids(at_four) and at_four.played[at_four.teams.index(home)] == 4  # en la fecha 4 suma los dos partidos
+    assert at_three.played[at_three.teams.index(home)] == 2
+    assert pending_matches(late, 2026, "Apertura", 3) == {home: 1, away: 1} and pending_matches(late, 2026, "Apertura", 4) == {}
+
+
+def test_the_nearest_round_can_be_much_later_than_its_own() -> None:
+    late = long_frame(dates={long_id(5, 0): long_day(8, 3), long_id(2, 1): long_day(2, 0, -100)})  # el 5-0 entre la 8 (día 49) y la 9 (día 56); el 2-1, días antes
+
+    effective = effective_rounds(late, 2026, "Apertura")
+    assert effective[long_id(5, 0)] == 8  # a tres días del final de la 8 y a cuatro del comienzo de la 9: la 8
+    assert effective[long_id(2, 1)] == 2  # adelantado: no es aplazado, se queda en su fecha
+    for cut in (5, 6, 7):
+        assert long_id(5, 0) not in known_ids(tournament_state(late, PARAMS, 2026, "Apertura", cut)), cut
+    assert long_id(5, 0) in known_ids(tournament_state(late, PARAMS, 2026, "Apertura", 8))
+
+
+def test_a_whole_round_played_after_later_rounds_goes_to_the_nearest_rounds() -> None:
+    # como la fecha 2 del Apertura 2023 (mayo, después de la 3 de febrero): la fecha 2 entera se juega tras la 6
+    shuffled = long_frame(dates={long_id(2, number): long_day(6, 3, 3 * number) for number in (0, 1, 2)})
+    effective = effective_rounds(shuffled, 2026, "Apertura")
+    flags = postponed_matches(kickoffs(shuffled)).set_index("match_id")["postponed"]
+
+    assert all(flags[long_id(2, number)] for number in (0, 1, 2)) and not flags[long_id(1, 0)]
+    assert [effective[long_id(2, number)] for number in (0, 1, 2)] == [6, 6, 6]  # a menos de tres días del final de la 6 y a más de tres del comienzo de la 7
+    assert tournament_state(shuffled, PARAMS, 2026, "Apertura", 2).played.sum() == 2 * 3  # la fecha 2 solo trae la 1
+    assert sum(pending_matches(shuffled, 2026, "Apertura", 2).values()) == 2 * 3
+
+
+def test_a_lone_match_of_the_next_round_brought_forward_does_not_make_the_current_round_postponed() -> None:
+    early = long_frame(dates={long_id(6, 0): long_day(3, 0, -3)})  # de la fecha 6, jugado el día de la fecha 3
+
+    assert not postponed_matches(kickoffs(early))["postponed"].any()
+    assert long_id(6, 0) not in known_ids(tournament_state(early, PARAMS, 2026, "Apertura", 5))  # por número de fecha: cuenta en la 6
+    assert long_id(6, 0) in known_ids(tournament_state(early, PARAMS, 2026, "Apertura", 6))
+
+
+def rounds_frame(rounds: dict[int, list[datetime]]) -> pd.DataFrame:
+    """Un torneo de fechas con muchos partidos (los equipos no importan para clasificar aplazados): fecha -> días y horas de sus partidos."""
+    rows = [
+        {"season": 2023, "tour": "Clausura", "round_number": number, "date": when, "match_id": 1000 * number + index, "home_id": 2 * index + 1, "away_id": 2 * index + 2,
+         "home_score": 1.0, "away_score": 0.0, "awarded": False, "altitude_edge": 0.0}
+        for number, kickoffs_of_round in rounds.items() for index, when in enumerate(kickoffs_of_round)
+    ]
+    return pd.DataFrame(rows)
+
+
+def september(day: int, hour: int = 15) -> datetime:
+    return datetime(2023, 9, day, hour)
+
+
+def test_a_round_split_over_two_weekends_before_the_next_round_stays_and_a_block_played_after_the_next_round_started_moves() -> None:
+    # como la fecha 12 del Clausura 2023: cinco partidos del 2 al 4 y cuatro del 9 al 10; la siguiente empieza el 15
+    split = rounds_frame({1: [september(2), september(2, 18), september(3), september(3, 18), september(4), september(9), september(9, 18), september(10), september(10, 18)],
+                          2: [september(15), september(15, 18), september(16), september(16, 18), september(17)], 3: [september(22), september(23), september(24)]})
+    assert not postponed_matches(kickoffs(split))["postponed"].any()
+
+    # como la fecha 10 del Apertura 2026: cuatro partidos y, ya jugada la siguiente, cinco más: esos cinco son aplazados y van a la jornada más cercana
+    late = rounds_frame({1: [september(2), september(2, 18), september(3), september(3, 18), september(20), september(20, 18), september(21), september(21, 18), september(21, 20)],
+                         2: [september(8), september(9), september(9, 18), september(10), september(10, 18)], 3: [september(22, 13), september(23), september(24)]})
+    flags = postponed_matches(kickoffs(late)).set_index("match_id")
+    assert flags.loc[[1004, 1005, 1006, 1007, 1008], "postponed"].all() and not flags["postponed"].drop([1004, 1005, 1006, 1007, 1008]).any()
+    assert flags.loc[[1004, 1005, 1006, 1007, 1008], "effective_round"].tolist() == [3, 3, 3, 3, 3]  # a uno o dos días de la fecha 3
+    assert pending_matches(late, 2023, "Clausura", 2) == {team: 1 for team in range(9, 19)}  # los de esos cinco partidos
+
+
+def test_a_round_played_after_any_later_round_started_is_postponed_even_if_the_next_one_was_played_later_still() -> None:
+    # como el Apertura 2023: la 1 a fines de septiembre y la 2 en octubre, las dos después de la 3 y la 4 (comienzos de septiembre): las dos son aplazadas
+    shuffled = rounds_frame({1: [september(23), september(24)], 2: [datetime(2023, 10, 14), datetime(2023, 10, 15)], 3: [september(2), september(3)], 4: [september(9), september(10)],
+                             5: [datetime(2023, 10, 7), datetime(2023, 10, 8)]})
+    flags = postponed_matches(kickoffs(shuffled)).set_index("match_id")
+
+    assert flags.loc[[1000, 1001, 2000, 2001], "postponed"].all() and not flags["postponed"].drop([1000, 1001, 2000, 2001]).any()
+    assert flags.loc[[1000, 1001], "effective_round"].tolist() == [4, 5]  # 13 días del final de la 4 frente a 14 del comienzo de la 5, y al revés
+    assert flags.loc[[2000, 2001], "effective_round"].tolist() == [5, 5]
+
+
+def test_the_nearest_round_is_measured_in_calendar_days_and_a_tie_goes_to_the_earlier_round() -> None:
+    # un aplazado de la fecha 1 el 13 a las 20:00: tres días después del 10 (fin de la 2, a las 13:00) y tres antes del 16 (comienzo de la 3, a las 20:00). Por horas ganaría la 3.
+    tie = rounds_frame({1: [september(2), september(3), september(13, 20)], 2: [september(9), september(10, 13)], 3: [september(16, 20), september(17)], 4: [september(23), september(24)]})
+    flags = postponed_matches(kickoffs(tie)).set_index("match_id")
+
+    assert flags.loc[1002, "postponed"] and flags.loc[1002, "effective_round"] == 2
+    windows = [(2, pd.Timestamp(2023, 9, 9), pd.Timestamp(2023, 9, 10)), (3, pd.Timestamp(2023, 9, 16), pd.Timestamp(2023, 9, 17))]
+    assert _nearest_round(pd.Timestamp(2023, 9, 13), windows, 1) == 2 and _nearest_round(pd.Timestamp(2023, 9, 14), windows, 1) == 3
+
+
+def test_the_effective_round_is_never_earlier_than_its_own() -> None:
+    windows = [(2, pd.Timestamp(2023, 9, 9), pd.Timestamp(2023, 9, 10)), (6, pd.Timestamp(2023, 10, 7), pd.Timestamp(2023, 10, 8))]
+    assert _nearest_round(pd.Timestamp(2023, 9, 11), windows, 4) == 4  # la más cercana es la 2, anterior a la suya: se queda en la 4
+    assert _nearest_round(pd.Timestamp(2023, 10, 6), windows, 4) == 6
+
+
+def test_a_played_postponed_match_whose_nearest_round_is_still_to_play_counts_from_the_last_round_with_a_score() -> None:
+    # torneo en marcha: se jugó hasta la fecha 6; el 5-0 se jugó el viernes antes de la 7 (dos días), más cerca de la 7 (sin jugar) que de la 6
+    running = long_frame(scores={long_id(round_number, number): (None, None) for round_number in (7, 8, 9, 10) for number in (0, 1, 2)}, dates={long_id(5, 0): long_day(6, 5)})
+    home, away = teams_of(running, long_id(5, 0))
+
+    assert effective_rounds(running, 2026, "Apertura")[long_id(5, 0)] == 7
+    assert long_id(5, 0) in known_ids(tournament_state(running, PARAMS, 2026, "Apertura", 6))  # el último punto con marcador lo trae todo
+    assert pending_matches(running, 2026, "Apertura", 6) == {} and pending_matches(running, 2026, "Apertura", 5) == {home: 1, away: 1}
+
+
+def test_with_a_round_half_played_only_postponed_or_older_unplayed_matches_are_pending() -> None:
+    # la fecha 10 a medias: el 10-1 y el 10-2 todavía no se juegan (no son aplazados, son de la fecha en curso); el 9-0 sigue sin jugarse (de una fecha anterior)
+    half = long_frame(scores={long_id(10, 1): (None, None), long_id(10, 2): (None, None), long_id(9, 0): (None, None)})
+    home, away = teams_of(half, long_id(9, 0))
+
+    assert pending_matches(half, 2026, "Apertura", 10) == {home: 1, away: 1}
+    assert pending_matches(half, 2026, "Apertura", 9) == {home: 1, away: 1}
+    with_status = half.assign(status=np.where(half["match_id"] == long_id(10, 1), "postponed", None))  # uno de la fecha en curso que ya figura como aplazado sí lo es
+    first, second = teams_of(half, long_id(10, 1))
+    expected: dict[int, int] = {}
+    for team in (home, away, first, second):
+        expected[team] = expected.get(team, 0) + 1
+    assert pending_matches(with_status, 2026, "Apertura", 10) == expected
+
+
+def test_an_unplayed_match_is_pending_in_every_round_from_its_own() -> None:
+    open_match = long_frame(scores={long_id(4, 1): (None, None)})
+    home, away = teams_of(open_match, long_id(4, 1))
+
+    for cut in (4, 7, 10):
+        assert pending_matches(open_match, 2026, "Apertura", cut) == {home: 1, away: 1}, cut
+    assert pending_matches(open_match, 2026, "Apertura", 3) == {}
+
+
+def test_the_last_round_of_a_finished_tournament_includes_a_match_played_after_its_last_day() -> None:
+    late = long_frame(dates={long_id(9, 0): long_day(10, 20)})  # de la fecha 9, veinte días después de la 10
+
+    assert effective_rounds(late, 2026, "Apertura")[long_id(9, 0)] == 10
+    assert tournament_state(late, PARAMS, 2026, "Apertura", 10).fixtures == []
+    assert long_id(9, 0) not in known_ids(tournament_state(late, PARAMS, 2026, "Apertura", 9))
+
+
+def test_the_state_at_an_instant_counts_that_instant() -> None:
+    data = kickoffs(long_frame())
+    instant = long_day(4, 0, 3)  # el segundo partido de la fecha 4
+
+    assert long_id(4, 1) in known_ids(state_at(data, PARAMS, 2026, "Apertura", instant))
+    assert long_id(4, 1) not in known_ids(state_at(data, PARAMS, 2026, "Apertura", instant - timedelta(seconds=1)))
+
+
+# --- la curva fecha a fecha con la fecha efectiva ----------------------------------------------------------------------------
+
+
+def long_season(*, apertura_dates: dict | None = None, apertura_scores: dict | None = None) -> pd.DataFrame:
+    base = long_frame(dates=apertura_dates, scores=apertura_scores)
+    rows = []
+    for index, (round_number, home, away, home_goals, away_goals) in enumerate(CLAUSURA):
+        rows.append({"season": 2026, "tour": "Clausura", "round_number": round_number, "date": datetime(2026, 8, 2, 15) + timedelta(days=7 * (round_number - 1), hours=3 * (index % 2)), "match_id": 300 + index,
+                     "home_id": home, "away_id": away, "home_score": float(home_goals), "away_score": float(away_goals), "awarded": False, "altitude_edge": 0.0})
+    return pd.concat([base, pd.DataFrame(rows)], ignore_index=True)
+
+
+def test_the_curve_adds_a_postponed_match_in_its_effective_round_and_marks_it_pending_before() -> None:
+    when = {long_id(5, 0): long_day(8, 3)}  # de la fecha 5, cuenta en la 8
+    real = title_odds(long_season(apertura_dates=when), PARAMS, 2026, n_sim=300)
+    changed = title_odds(long_season(apertura_dates=when, apertura_scores={long_id(5, 0): (0, 7)}), PARAMS, 2026, n_sim=300)
+
+    early = lambda table: table[(table["tournament"] == "Apertura") & (table["round"] <= 7)].reset_index(drop=True)  # noqa: E731
+    pd.testing.assert_frame_equal(early(real), early(changed))  # su marcador no mueve nada antes de su fecha efectiva
+    assert at(real, "Apertura", 8, "points") != at(changed, "Apertura", 8, "points")
+    home, away = teams_of(long_frame(dates=when), long_id(5, 0))
+    pending = title_pending(long_season(apertura_dates=when), 2026)
+    assert [point.get(home, 0) for point in pending["Apertura"]] == [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]
+    assert len(pending["Acumulada"]) == 10 + 3 + 1  # las 10 fechas del Apertura y las 3 del Clausura, más el inicio
+    assert [point.get(away, 0) for point in pending["Acumulada"][:11]] == [0, 0, 0, 0, 0, 1, 1, 1, 0, 0, 0]
+
+
+def test_an_apertura_match_played_during_the_clausura_counts_in_the_last_round_of_the_apertura() -> None:
+    when = {long_id(10, 1): datetime(2026, 8, 12, 15)}  # de la última fecha del Apertura, jugado en agosto: cuenta en la 10 (la última), como la tabla oficial
+    data = long_season(apertura_dates=when)
+    table = title_odds(data, PARAMS, 2026, n_sim=200)
+    apertura = tournament_state(data, PARAMS, 2026, "Apertura", 10)
+
+    assert at(table, "Apertura", 10, "points") == [float(apertura.points[apertura.teams.index(team)]) for team in LONG_TEAMS]
+    assert at(table, "Acumulada", 10, "points") == at(table, "Apertura", 10, "points")

@@ -224,3 +224,21 @@ def test_a_postponed_match_stays_in_the_schedule_without_a_score(client: TestCli
 
 def test_a_season_without_title_odds_is_404(client: TestClient) -> None:
     assert odds(client, 1999).status_code == 404
+
+
+def test_each_team_carries_its_pending_matches_per_point_and_each_fixture_its_effective_round(client: TestClient) -> None:
+    # «*» de la curva: partidos de fecha ≤ F que todavía no cuentan (un aplazado antes de su fecha efectiva o uno sin marcador); alineado con ``rounds``
+    body = odds(client).json()
+    apertura, clausura, accumulated = body["tournaments"]
+    postponed = [item for items in body["schedule"]["Clausura"].values() for item in items if item["goals_for"] is None]
+    owners = {team for team, items in body["schedule"]["Clausura"].items() if any(item["goals_for"] is None for item in items)}
+
+    for item in [item for teams in body["schedule"].values() for items in teams.values() for item in items]:
+        assert item["effective_round"] == item["round"]  # en el calendario de prueba no hay partidos jugados después de empezar la fecha siguiente
+    assert postponed and all(len(team["pending"]) == len(apertura["rounds"]) and not any(team["pending"]) for team in apertura["teams"])
+    for team in clausura["teams"]:
+        expected = [1 if str(team["team"]["team_id"]) in owners and number >= 3 else 0 for number in clausura["rounds"]]  # el aplazado sin marcador es de la fecha 3
+        assert team["pending"] == expected
+    for team in accumulated["teams"]:
+        assert team["pending"][-1] == (1 if str(team["team"]["team_id"]) in owners else 0) and len(team["pending"]) == len(accumulated["rounds"])
+    assert "cuts" not in clausura

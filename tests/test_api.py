@@ -89,7 +89,10 @@ def test_team_strip_has_result_rival_altitude_formation_importance_and_probabili
     assert first["rival"]["name"] == "Beta" and first["rival"]["level"] == "Competitivo"
     assert first["result"] in {"G", "E", "P"} and first["goals_for"] is not None
     assert first["formation"] == "4-3-3" and first["defenders_ok"] is True
-    assert first["importance"]["threshold_used"] == 40 and first["importance"]["band_name"] == "Baja"
+    # la importancia la calcula el build con el estado justo antes del partido (2026-12-19): con 3 partidos por equipo nadie llega a 37 puntos
+    assert first["importance"]["threshold_used"] == 40 and first["importance"]["band_name"] == "Fuera de alcance"
+    assert (first["importance"]["points_before"], first["importance"]["matches_before"], first["importance"]["matches_remaining"], first["importance"]["lives"]) == (0, 0, 3, -11)
+    assert type(first["importance"]["points_before"]) is int  # entero, como la columna publicada antes
     forecast = _forecast(world, first["match_id"])
     assert first["p_title_before"] == pytest.approx(forecast["p_title_home_before"]) and first["p_title_after"] == pytest.approx(forecast["p_title_home_after"])  # Alfa es local: lo previo de verdad, no lo posterior al partido anterior
     assert first["xg_for"] > 0 and first["xg_against"] > 0
@@ -137,7 +140,7 @@ def test_team_strip_splits_the_record_by_rival_level_and_importance(client: Test
             assert row["pct"] == (pytest.approx(row["points"] / (3 * row["played"])) if row["played"] else None)
         assert {row["key"]: row["played"] > 0 for row in levels} == {"Candidato": False, "Competitivo": True, "Promedio": True, "Descenso": True}  # Alfa no se enfrenta a sí mismo
         assert contexts[tournament]["unknown_level"] == 0 and sum(row["played"] for row in levels) == len(games)
-        assert [(row["key"], row["played"]) for row in contexts[tournament]["importance"]] == [("Baja", len(games))]  # la prueba pone todos los partidos en la banda Baja
+        assert [(row["key"], row["played"]) for row in contexts[tournament]["importance"]] == [("Fuera de alcance", len(games))]  # con 3 partidos por equipo nadie llega a 37 puntos
         assert contexts[tournament]["unknown_importance"] == 0
 
 
@@ -152,13 +155,23 @@ def test_team_strip_flags_the_declared_formation_that_misses_the_defenders_and_k
     assert postponed["importance"] is None  # sin partido jugado no hay importancia
 
 
-def test_title_race_returns_one_series_per_team(client: TestClient) -> None:
+def test_title_race_returns_one_series_per_team(client: TestClient, world) -> None:
     body = client.get("/v1/teams/1/seasons/2026/title-race", params={"tournament": "Apertura"}).json()
 
     assert body["tournament"] == "Apertura" and len(body["teams"]) == 4
     series = next(team for team in body["teams"] if team["team_id"] == 1)["series"]
     assert [point["k"] for point in series] == [0, 1, 2, 3]
-    assert series[0]["p_title"] == pytest.approx(0.1)
+    # El cálculo de p_title (antes estricto, después al terminar el bloque de hora, campeón en 1) se prueba en test_match_forecast.py. Aquí, lo que la API arma y se puede
+    # comprobar sin la tabla: los puntos de la serie son los de los partidos del equipo en orden, y antes del primer partido las probabilidades suman 1.
+    matches = _current(world, "matches").query("season == 2026 and tournament.str.contains('Apertura')", engine="python").sort_values(["date", "match_id"])
+    earned, running = [0], 0
+    for item in matches[(matches["home_id"] == 1) | (matches["away_id"] == 1)].itertuples():
+        own, other = (item.home_score, item.away_score) if item.home_id == 1 else (item.away_score, item.home_score)
+        running += 3 if own > other else 1 if own == other else 0
+        earned.append(running)
+    assert [point["points"] for point in series] == earned
+    assert sum(next(point["p_title"] for point in team["series"] if point["k"] == 0) for team in body["teams"]) == pytest.approx(1.0)
+    assert all(0.0 <= point["p_title"] <= 1.0 for point in series)
 
 
 def test_team_players_are_ordered_by_minutes_and_carry_the_photo_url(client: TestClient) -> None:

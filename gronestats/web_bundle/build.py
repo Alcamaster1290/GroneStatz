@@ -29,7 +29,7 @@ from gronestats.analysis.club_movements import (
 )
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity
-from gronestats.analysis.match_forecast import build_match_forecasts
+from gronestats.analysis.match_forecast import build_title_tables as build_title_tables_for_season
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
 from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
@@ -567,7 +567,8 @@ def build_match_stretches(matches: pd.DataFrame, stints: pd.DataFrame, momentum:
 
 
 def build_title_odds(matches: pd.DataFrame, venues: pd.DataFrame, standings: pd.DataFrame, analytics_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
-    """Probabilidad de campeonar fecha a fecha de cada torneo y de la acumulada (``analysis.scenario.title_odds``), con los parámetros del Elo del release. Las sanciones
+    """Probabilidad de campeonar fecha a fecha de cada torneo y de la acumulada (``analysis.scenario.title_odds``: lo que se sabía al terminar cada fecha en el calendario;
+    un aplazado cuenta desde el día en que se jugó), con los parámetros del Elo del release. Las sanciones
     oficiales de un torneo terminado (la tabla oficial menos los puntos de los partidos) se aplican en su última fecha, como en las tablas."""
     path = analytics_dir / "title-race" / "parametros_elo.json"
     saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
@@ -595,16 +596,26 @@ FORECAST_SEED = 7  # fija: dos builds de los mismos datos dan la misma tabla (la
 
 def build_match_forecast(matches: pd.DataFrame, venues: pd.DataFrame, analytics_dir: Path, seasons: Iterable[int]) -> pd.DataFrame:
     """Predicción previa de cada partido de los torneos cortos (``analysis.match_forecast``), con los mismos parámetros del Elo, σ y número de simulaciones que ``title_odds``."""
+    return build_title_tables(matches, venues, analytics_dir, seasons)["match_forecast"]
+
+
+def build_title_tables(matches: pd.DataFrame, venues: pd.DataFrame, analytics_dir: Path, seasons: Iterable[int]) -> dict[str, pd.DataFrame]:
+    """``match_forecast``, ``title_probability`` y ``match_importance`` de los torneos cortos (``analysis.match_forecast.build_title_tables``): los tres salen de los mismos
+    estados estrictos (lo jugado antes de la hora de cada partido; dos partidos a la misma hora no se ven), con los parámetros del Elo, σ, número de simulaciones y semilla
+    del release. Desde el 2026-12-19 ``title_probability`` y ``match_importance`` se calculan aquí y ya no se leen de los parquet publicados a mano en ``title-race/``."""
     path = analytics_dir / "title-race" / "parametros_elo.json"
     saved = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
     params, sigma = elo_settings({**saved.get("params", {}), "sigma": saved.get("sigma")})
     frame = scenario_frame(matches, venues)
-    frames = [
-        build_match_forecasts(frame, params, season, sigma=sigma, n_sim=int(saved.get("n_sim") or 3000), seed=FORECAST_SEED)
+    parts = [
+        build_title_tables_for_season(frame, params, season, sigma=sigma, n_sim=int(saved.get("n_sim") or 3000), seed=FORECAST_SEED)
         for season in seasons if not frame[frame["season"] == season].empty
     ]
-    frames = [item for item in frames if not item.empty]
-    return pd.concat(frames, ignore_index=True) if frames else pd.DataFrame(columns=list(TABLES["match_forecast"].columns))
+    result = {}
+    for name, attribute in (("match_forecast", "forecast"), ("title_probability", "probability"), ("match_importance", "importance")):
+        frames = [getattr(part, attribute) for part in parts if not getattr(part, attribute).empty]
+        result[name] = _typed(pd.concat(frames, ignore_index=True), name) if frames else pd.DataFrame(columns=list(TABLES[name].columns))
+    return result
 
 
 def match_forecast_errors(forecast: pd.DataFrame, matches: pd.DataFrame, tolerance: float = 1e-6) -> list[str]:
@@ -835,8 +846,6 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     xg_shots = xg_shots[xg_shots["season"].isin(seasons)].assign(is_home=lambda f: f["is_home"].astype(bool), is_goal=lambda f: f["is_goal"].astype(bool))
     xg_shots = with_goal_mouth(data_dir, seasons, xg_shots)  # ubicación en la portería: solo para mostrar, el xG no la usa
     lineups = pd.read_parquet(analytics_dir / "formaciones" / "formaciones_equipo_partido.parquet")
-    importance = pd.read_parquet(analytics_dir / "title-race" / "importancia_equipo_partido.parquet").rename(columns={"tour": "tournament"})
-    probability = pd.read_parquet(analytics_dir / "title-race" / "probabilidad_titulo.parquet").rename(columns={"tour": "tournament"})
     known_gaps_path = data_dir / "known_gaps.csv"
     known_gaps = pd.read_csv(known_gaps_path, encoding="utf-8-sig") if known_gaps_path.exists() else pd.DataFrame(columns=list(TABLES["known_gaps"].columns))
 
@@ -848,8 +857,6 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         "shot_events": _typed(xg_shots, "shot_events"),
         "heatmap_points": _typed(_concat_seasons(data_dir, seasons, "heatmap_points", ["match_id", "player_id", "team_id", "x", "y"]), "heatmap_points"),
         "lineups": _typed(lineups[lineups["season"].isin(seasons)], "lineups"),
-        "match_importance": _typed(importance[importance["season"].isin(seasons)], "match_importance"),
-        "title_probability": _typed(probability[probability["season"].isin(seasons)], "title_probability"),
         "standings": build_standings(matches, adjustments),
         "venues": build_venues(reference_dir),
         "model_runs": build_model_runs(analytics_dir),
@@ -872,7 +879,7 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["team_season"] = _typed(team_season_table(tables["team_match"]), "team_season")
     tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
-    tables["match_forecast"] = _typed(build_match_forecast(matches, tables["venues"], analytics_dir, seasons), "match_forecast")
+    tables.update(build_title_tables(matches, tables["venues"], analytics_dir, seasons))  # match_forecast, title_probability y match_importance: los mismos estados estrictos
     forecast_problems = match_forecast_errors(tables["match_forecast"], matches)
     if forecast_problems:
         raise ValueError("match_forecast no cumple las reglas:\n" + "\n".join(forecast_problems))

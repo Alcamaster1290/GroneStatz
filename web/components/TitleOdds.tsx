@@ -2,8 +2,20 @@
 
 import { useMemo, useRef, useState } from "react";
 import { formatDate, pct } from "@/lib/format";
-import { ODDS_VIEW, type LineHit, favouriteAt, fixtureOutcome, initialTab, legendAt, markedRound, nearestIndex, nextFixture, nearestLine, oddsAxis, oddsLine, oddsX, oddsY, roundLabel, tabDescription } from "@/lib/odds";
+import { ODDS_VIEW, type LineHit, favouriteAt, fixtureOutcome, hasPending, initialTab, legendAt, markedRound, nearestIndex, nextFixture, nearestLine, oddsAxis, oddsLine, oddsX, oddsY, pendingLabel, roundLabel, tabDescription } from "@/lib/odds";
 import type { TitleOddsData } from "@/lib/types";
+
+/** El «*» de un equipo con partidos pendientes: dice cuántos en el `title` y como texto para lectores de pantalla. Sin pendientes no pinta nada. */
+export function PendingMark({ count }: { count: number | undefined }) {
+  if (!count) return null;
+  const label = pendingLabel(count);
+  return (
+    <abbr title={label} className="no-underline">
+      <span aria-hidden="true">*</span>
+      <span className="sr-only"> ({label})</span>
+    </abbr>
+  );
+}
 
 const { width: W, height: H, left, right, bottom } = ODDS_VIEW;
 
@@ -160,7 +172,7 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
           </p>
           <p className="num mt-0.5">{pct(hovered.p[hover.index])} de campeonar</p>
           <p className="num text-muted">
-            {hovered.points[hover.index]} pts · {roundLabel(current, current.rounds[hover.index])}
+            {hovered.points[hover.index]} pts<PendingMark count={hovered.pending?.[hover.index]} /> · {roundLabel(current, current.rounds[hover.index])}
           </p>
           {upcoming && upcomingOutcome ? (
             <div className="mt-1 border-t border-line pt-1">
@@ -169,7 +181,7 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
               </p>
               <p className="num flex flex-wrap items-baseline justify-between gap-x-2 text-muted">
                 <span>
-                  {roundLabel(current, upcoming.cut)}
+                  {upcoming.cut !== null ? roundLabel(current, upcoming.cut) : "sin fecha asignada"}
                   {upcoming.fixture.date ? ` · ${formatDate(upcoming.fixture.date)}` : ""}
                 </span>
                 <span className={`font-semibold ${upcomingOutcome.result ? RESULT_CLASS[upcomingOutcome.result] : ""}`}>{upcomingOutcome.text}</span>
@@ -221,13 +233,22 @@ export default function TitleOdds({ data, viewed, viewedRound }: { data: TitleOd
               >
                 <span aria-hidden className="inline-block h-2.5 w-2.5 shrink-0 rounded-sm" style={{ background: visible(row.team.color) }} />
                 <span className="min-w-0 flex-1 break-words leading-tight">{row.team.name}</span>
-                <span className="num text-xs text-muted">{row.points} pts</span>
+                <span className="num text-xs text-muted">
+                  {row.points} pts
+                  <PendingMark count={row.pending} />
+                </span>
                 <span className="num w-14 text-right">{pct(row.p)}</span>
               </button>
             </li>
           );
         })}
       </ol>
+      {hasPending(current) ? (
+        <p className="mt-2 text-xs text-muted">
+          <span aria-hidden="true">* </span>Un equipo con asterisco tiene uno o más partidos pendientes: un partido aplazado suma en la fecha más cercana a la que se jugó y, hasta
+          entonces, el equipo lleva menos partidos que los demás.
+        </p>
+      ) : null}
     </section>
   );
 }

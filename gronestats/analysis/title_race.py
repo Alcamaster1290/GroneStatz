@@ -75,7 +75,10 @@ def importance_band(points: float, remaining: int, threshold: float = REFERENCE_
 
 
 def match_importance(matches: pd.DataFrame, threshold: float = REFERENCE_THRESHOLD, floor_threshold: float | None = FLOOR_THRESHOLD) -> pd.DataFrame:
-    """Una fila por equipo y partido jugado: estado del equipo justo antes del partido. ``matches_remaining`` incluye ese partido."""
+    """Una fila por equipo y partido jugado: estado del equipo justo antes del partido. ``matches_remaining`` incluye ese partido.
+
+    El release (2026-12-19) no usa esta función: ``match_importance`` sale de ``match_forecast.build_title_tables``, con el mismo estado estricto que la predicción previa
+    (los puntos y partidos que se conocían a la hora del partido). Esto queda para el informe de la línea de comandos y la sensibilidad al umbral."""
     rows = []
     played = matches[matches["home_score"].notna() & matches["away_score"].notna()]
     for (season, tour), group in matches.groupby(["season", "tour"]):
@@ -209,8 +212,8 @@ def simulate_title_probabilities(matches: pd.DataFrame, params: EloParams, *, n_
     cada uno de sus dos equipos con el estado del torneo en ese momento (puntos, rating y probabilidad).
 
     Ojo (2026-12-19): el orden es ``(fecha, match_id)`` partido a partido, así que de dos partidos a la misma hora el de ``match_id`` mayor ya ve el resultado del otro, y el
-    «antes» que se arma con esta tabla (la fila del partido anterior del equipo) puede incluir partidos simultáneos. No se corrige aquí porque esta tabla es la publicada a mano;
-    la predicción previa sin esa fuga es ``match_forecast.build_match_forecasts``."""
+    «antes» que se arma con esta tabla (la fila del partido anterior del equipo) puede incluir partidos simultáneos. Por eso el release ya no usa esta tabla: ``title_probability``
+    sale de ``match_forecast.build_title_tables`` (estado estricto a la hora de cada partido). Esto queda para el informe de la línea de comandos."""
     rng = np.random.default_rng(seed)
     ordered = chronological(matches)
     keys = sorted({(int(r.season), r.tour) for r in ordered.itertuples()}) if only is None else sorted(only)

@@ -49,13 +49,15 @@ export interface LegendRow {
   team: OddsTeam["team"];
   p: number;
   points: number;
+  /** Partidos pendientes del equipo en esa fecha (un aplazado que todavía no cuenta): se marca con «*». */
+  pending: number;
 }
 
 /** La leyenda en una fecha: cada equipo con su probabilidad y sus puntos, de mayor a menor probabilidad (y a igualdad, más puntos y por nombre). */
 export function legendAt(tournament: OddsTournament, round: number | undefined): LegendRow[] {
   const index = indexAt(tournament.rounds, round);
   return tournament.teams
-    .map((team) => ({ team: team.team, p: team.p[index], points: team.points[index] }))
+    .map((team) => ({ team: team.team, p: team.p[index], points: team.points[index], pending: team.pending?.[index] ?? 0 }))
     .sort((a, b) => b.p - a.p || b.points - a.points || (a.team.name ?? "").localeCompare(b.team.name ?? "", "es"));
 }
 
@@ -121,24 +123,48 @@ export function roundLabel(tournament: OddsTournament, round: number): string {
   return `fecha ${round}`;
 }
 
+/** La marca de un punto con partidos pendientes: «*» (la nota dice «* partido pendiente»). */
+export function pendingMark(pending: number | undefined): string {
+  return pending ? "*" : "";
+}
+
+/** Lo que dice el «*» con palabras: «1 partido pendiente», «2 partidos pendientes». */
+export function pendingLabel(pending: number): string {
+  return pending === 1 ? "1 partido pendiente" : `${pending} partidos pendientes`;
+}
+
+/** ¿Algún equipo de la pestaña tiene partidos pendientes en alguna fecha? Sin el campo (una API anterior) no hay nota. */
+export function hasPending(tournament: OddsTournament): boolean {
+  return tournament.teams.some((team) => (team.pending ?? []).some((value) => value > 0));
+}
+
 export interface NextFixture {
   fixture: OddsFixture;
-  /** Fecha del partido en la numeración de la pestaña (en la acumulada, las del Clausura siguen a las del Apertura). */
-  cut: number;
+  /** Fecha efectiva del partido en la numeración de la pestaña (en la acumulada, las del Clausura siguen a las del Apertura); `null` si no tiene número de fecha. */
+  cut: number | null;
 }
 
 /**
- * El siguiente partido de un equipo tras la fecha `round` de una pestaña: el primero que tiene en una fecha posterior (si una fecha descansó o se aplazó, el siguiente que le toque).
- * En la acumulada, tras el último partido del Apertura sigue el primero del Clausura. Sin partido posterior (o sin calendario en el bundle) no hay.
+ * El siguiente partido de un equipo tras el punto `round` de una pestaña: el primero, por fecha efectiva y luego por fecha y hora, cuya fecha efectiva es posterior (un aplazado
+ * aparece en la jornada en que cuenta). Un partido sin número de fecha también puede serlo: va después de los que tienen número, por fecha. En la acumulada, las fechas del
+ * Clausura siguen a las del Apertura. Sin `effective_round` (una API anterior) se usa el número de fecha. Sin partido posterior (o sin calendario en el bundle) no hay.
  */
 export function nextFixture(schedule: TitleOddsData["schedule"], tournament: OddsTournament, teamId: number, round: number): NextFixture | null {
   const parts: [string, number][] = tournament.tournament === "Acumulada" ? [["Apertura", 0], ["Clausura", tournament.split ?? 0]] : [[tournament.tournament, 0]];
+  const atLastPoint = tournament.rounds.length > 0 && round >= tournament.rounds[tournament.rounds.length - 1];
+  let best: { fixture: OddsFixture; cut: number | null; key: number; time: number } | null = null;
   for (const [name, offset] of parts) {
     for (const fixture of schedule?.[name]?.[String(teamId)] ?? []) {
-      if (fixture.round !== null && fixture.round + offset > round) return { fixture, cut: fixture.round + offset };
+      const effective = fixture.effective_round !== undefined ? fixture.effective_round : fixture.round;
+      const cut = effective === null ? null : effective + offset;
+      if (cut !== null && cut <= round) continue;
+      if (atLastPoint && fixture.goals_for !== null && fixture.goals_against !== null) continue; // en el último punto ya cuenta todo lo jugado, aunque su fecha efectiva (la jornada más cercana) aún no se juegue: no es «siguiente»
+      const key = cut ?? Infinity;
+      const time = fixture.date ? Date.parse(fixture.date) : Infinity;
+      if (best === null || key < best.key || (key === best.key && time < best.time)) best = { fixture, cut, key, time };
     }
   }
-  return null;
+  return best ? { fixture: best.fixture, cut: best.cut } : null;
 }
 
 /** Cómo va ese partido: el resultado si ya se jugó (visto desde el equipo, con «de oficio» si se adjudicó), «aplazado» o «anulado», o «por jugar». */

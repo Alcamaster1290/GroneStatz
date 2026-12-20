@@ -1,4 +1,7 @@
-import { ODDS_VIEW, favouriteAt, fixtureOutcome, nextFixture, indexAt, initialTab, legendAt, markedRound, nearestIndex, nearestLine, roundLabel, oddsAxis, oddsLine, oddsX, oddsY, tabDescription } from "./odds";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { PendingMark } from "@/components/TitleOdds";
+import { ODDS_VIEW, favouriteAt, fixtureOutcome, hasPending, nextFixture, indexAt, pendingLabel, pendingMark, initialTab, legendAt, markedRound, nearestIndex, nearestLine, roundLabel, oddsAxis, oddsLine, oddsX, oddsY, tabDescription } from "./odds";
 import type { OddsFixture, OddsTeam, OddsTournament, TitleOddsData } from "./types";
 
 const team = (id: number, name: string, p: number[], points: number[]): OddsTeam => ({ team: { team_id: id, name, color: null, crest: null }, p, points });
@@ -168,5 +171,96 @@ describe("fixtureOutcome", () => {
     expect(fixtureOutcome(fixture(1, { calendar_status: "postponed" }))).toEqual({ text: "aplazado", result: null });
     expect(fixtureOutcome(fixture(1, { calendar_status: "pending" }))).toEqual({ text: "por jugar", result: null });
     expect(fixtureOutcome(fixture(1, { calendar_status: "pending", status: "postponed" }))).toEqual({ text: "por jugar", result: null });
+  });
+});
+
+describe("nextFixture con la fecha efectiva", () => {
+  // Un aplazado cuenta en la jornada más cercana a la que se jugó (`effective_round`): el siguiente partido tras el punto F es el primero con fecha efectiva mayor que F.
+  const at = (round: number | null, effective: number | null, date: string, extra: Partial<OddsFixture> = {}): OddsFixture =>
+    fixture(round ?? 0, { match_id: 1000 + (round ?? 99) * 10 + (effective ?? 9), round, effective_round: effective, date, ...extra });
+
+  it("Apertura 2023: la fecha 2 (mayo) cuenta en la 15: tras la 1 sigue la 3 y tras la 14 sigue ese partido de la fecha 2", () => {
+    const season2023: NonNullable<TitleOddsData["schedule"]> = {
+      Apertura: { "7": [at(1, 1, "2023-03-25T16:00:00"), at(2, 15, "2023-05-13T13:00:00"), at(3, 3, "2023-02-04T15:30:00"), at(14, 14, "2023-04-29T15:30:00"), at(15, 15, "2023-05-06T19:00:00")] },
+    };
+    const apertura2023: OddsTournament = { ...tournament([]), tournament: "Apertura", rounds: [0, 1, 2, 3, 14, 15] };
+
+    expect(nextFixture(season2023, apertura2023, 7, 1)).toMatchObject({ cut: 3, fixture: { round: 3 } });
+    expect(nextFixture(season2023, apertura2023, 7, 14)).toMatchObject({ cut: 15, fixture: { round: 15 } });  // los dos de la 15, el de la jornada primero por fecha
+    expect(nextFixture(season2023, apertura2023, 7, 15)).toBeNull();
+  });
+
+  it("Apertura 2025: el aplazado de la fecha 3 (25 de junio, efectiva 17) aparece como siguiente tras la 16 y no tras la 2", () => {
+    const season2025: NonNullable<TitleOddsData["schedule"]> = {
+      Apertura: { "2305": [at(2, 2, "2025-02-16T15:00:00"), at(3, 17, "2025-06-25T19:00:00"), at(4, 4, "2025-03-01T15:00:00"), at(16, 16, "2025-06-21T15:00:00"), at(17, 17, "2025-06-28T15:00:00")] },
+    };
+    const apertura2025: OddsTournament = { ...tournament([]), tournament: "Apertura", rounds: [0, 2, 16, 17] };
+
+    expect(nextFixture(season2025, apertura2025, 2305, 2)).toMatchObject({ cut: 4 });
+    expect(nextFixture(season2025, apertura2025, 2305, 16)).toMatchObject({ cut: 17, fixture: { round: 3 } });  // efectiva 17, antes por fecha que el de la 17
+  });
+
+  it("en la acumulada suma el desfase del Clausura a su fecha efectiva", () => {
+    const year: NonNullable<TitleOddsData["schedule"]> = { Apertura: { "7": [at(1, 1, "2026-02-01T15:00:00")] }, Clausura: { "7": [at(1, 2, "2026-08-12T15:00:00"), at(2, 2, "2026-08-09T15:00:00")] } };
+    const year2026: OddsTournament = { ...tournament([]), tournament: "Acumulada", rounds: [0, 1, 2, 3], split: 1 };
+
+    expect(nextFixture(year, year2026, 7, 1)).toMatchObject({ cut: 3, fixture: { round: 2 } });  // los dos cuentan en la 2 del Clausura (punto 3): primero por fecha
+  });
+
+  it("un partido sin número de fecha también puede ser el siguiente, por fecha y hora", () => {
+    const loose: NonNullable<TitleOddsData["schedule"]> = { Clausura: { "7": [at(1, 1, "2026-08-01T15:00:00"), at(null, null, "2026-08-05T15:00:00"), at(2, 2, "2026-08-08T15:00:00")] } };
+    const clausura: OddsTournament = { ...tournament([]), rounds: [0, 1, 2] };
+
+    expect(nextFixture(loose, clausura, 7, 1)).toMatchObject({ cut: 2, fixture: { round: 2 } });  // con fecha, antes los de número de fecha
+    expect(nextFixture(loose, clausura, 7, 2)).toMatchObject({ cut: null, fixture: { round: null } });
+  });
+
+  it("torneo en marcha: un aplazado ya jugado cuya jornada más cercana aún no se juega cuenta en el último punto y no sale como «siguiente»", () => {
+    const live: NonNullable<TitleOddsData["schedule"]> = {
+      Apertura: { "7": [at(2, 7, "2026-04-22T15:00:00", { goals_for: 1, goals_against: 0 }), at(6, 6, "2026-04-18T15:00:00", { goals_for: 2, goals_against: 2 }), at(7, 7, "2026-04-26T15:00:00")] },
+    };
+    const ongoing: OddsTournament = { ...tournament([]), tournament: "Apertura", rounds: [0, 1, 2, 3, 4, 5, 6], complete: false };
+
+    expect(nextFixture(live, ongoing, 7, 6)).toMatchObject({ cut: 7, fixture: { round: 7 } });  // el de la fecha 7 sin jugar, no el aplazado que ya se jugó
+    expect(nextFixture(live, ongoing, 7, 5)).toMatchObject({ cut: 6, fixture: { round: 6 } });  // antes del último punto sigue la siguiente por fecha efectiva
+  });
+
+  it("sin effective_round (una API anterior) usa el número de fecha", () => {
+    expect(nextFixture(schedule, apertura, 7, 1)?.fixture.round).toBe(2);
+  });
+});
+
+describe("partidos pendientes («*»)", () => {
+  const withPending = (pending?: number[]): OddsTournament => ({ ...tournament([{ ...team(1, "Alfa", [0.5, 0.6, 0.7], [0, 3, 6]), pending }, team(2, "Beta", [0.5, 0.4, 0.3], [0, 1, 2])]) });
+
+  it("la leyenda trae los pendientes de cada equipo en esa fecha y la marca los dice con «*»", () => {
+    const rows = legendAt(withPending([0, 1, 0]), 1);
+    expect(rows.map((row) => [row.team.name, row.pending])).toEqual([["Alfa", 1], ["Beta", 0]]);
+    expect(pendingMark(1)).toBe("*");
+    expect(pendingMark(0)).toBe("");
+  });
+
+  it("hay nota solo si algún equipo tiene pendientes en alguna fecha; sin el campo (API anterior) no se pinta nada", () => {
+    expect(hasPending(withPending([0, 1, 0]))).toBe(true);
+    expect(hasPending(withPending([0, 0, 0]))).toBe(false);
+    expect(hasPending(withPending(undefined))).toBe(false);
+    expect(legendAt(withPending(undefined), 1)[0].pending).toBe(0);
+  });
+});
+
+describe("el asterisco accesible", () => {
+  it("dice cuántos partidos faltan, en singular o plural", () => {
+    expect(pendingLabel(1)).toBe("1 partido pendiente");
+    expect(pendingLabel(2)).toBe("2 partidos pendientes");
+  });
+
+  it("lleva el texto en el title y como texto para lectores de pantalla; sin pendientes no pinta nada", () => {
+    const two = renderToStaticMarkup(createElement(PendingMark, { count: 2 }));
+    expect(two).toContain('title="2 partidos pendientes"');
+    expect(two).toContain('<span aria-hidden="true">*</span>');
+    expect(two).toContain('<span class="sr-only"> (2 partidos pendientes)</span>');
+    expect(renderToStaticMarkup(createElement(PendingMark, { count: 1 }))).toContain('title="1 partido pendiente"');
+    expect(renderToStaticMarkup(createElement(PendingMark, { count: 0 }))).toBe("");
+    expect(renderToStaticMarkup(createElement(PendingMark, { count: undefined }))).toBe("");
   });
 });

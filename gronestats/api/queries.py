@@ -672,7 +672,8 @@ LINES_NOTE = (
 def lines_ranking(release: Release, line: str, season: int, min_matches: int | None, limit: int) -> dict[str, Any]:
     """Las mejores combinaciones de una línea (duplas de centrales, duplas y tríos de medios o duplas de delanteros) por la métrica que ordena, con su intervalo y el contraste con el equipo sin ellas (``line_combos``).
 
-    ``season`` 0 es toda la carrera 2022-2026. ``min_matches`` solo puede subir el mínimo: el release ya solo publica las que lo cumplen."""
+    ``season`` 0 es toda la carrera 2022-2026. ``min_matches`` solo puede subir el mínimo: el release ya solo publica las que lo cumplen. ``metric`` y ``lower_is_better`` son la métrica
+    única de antes (se conservan por compatibilidad; ``rank_metric`` es su puesto). Orden determinista: puesto, más partidos y luego ids."""
     from gronestats.analysis.lines import MIN_MATCHES, PUBLISHED_LINES
 
     if season != 0 and release.q("SELECT 1 FROM matches WHERE season = ? LIMIT 1", [season]).empty:
@@ -1919,6 +1920,8 @@ def parse_hypotheses(text: str | None) -> dict[int, tuple[int, int]]:
 
 def simulator(release: Release, season: int, tournament: str, round_number: int | None, hypotheses_text: str | None, real: bool, n_sim: int) -> dict[str, Any]:
     """Simula lo que queda de un torneo corto desde el estado tras la fecha ``round_number`` (por omisión, la actual; en un torneo terminado, cuando faltaban cuatro fechas).
+    «Tras la fecha F» es lo que se sabía al terminar la fecha F en el calendario (``scenario.tournament_state``): un aplazado de una fecha anterior que todavía no se jugaba
+    queda entre los que faltan (con su marcador real) y un partido adelantado ya cuenta.
 
     ``hypotheses_text`` (``partido:goles-goles`` separados por coma) fija el marcador de partidos que faltan; con ``real`` se fijan todos al marcador que de verdad tuvieron (si se miró el torneo desde una fecha anterior) y las
     hipótesis los modifican: así se pregunta «¿y si ese partido hubiera terminado distinto?». Una hipótesis sobre un partido que ya estaba jugado en esa fecha se ignora y se informa.
@@ -2139,12 +2142,20 @@ def final_stage(release: Release, season: int, picks_text: str | None, n_sim: in
 
 def _title_schedule(release: Release, season: int) -> dict[str, dict[str, list[dict[str, Any]]]]:
     """Los partidos de cada equipo en el Apertura y en el Clausura, por fecha: es lo que permite decir cuál era su siguiente partido en cualquier corte del gráfico.
-    El marcador (desde el punto de vista del equipo) solo viene si el partido se jugó y no está anulado."""
+    El marcador (desde el punto de vista del equipo) solo viene si el partido se jugó y no está anulado. ``effective_round`` es la fecha en que el partido cuenta en la
+    curva (``scenario.effective_rounds``: la suya o, si es aplazado, la jornada más cercana a la que se jugó; un anulado, la suya)."""
+    from gronestats.analysis.scenario import effective_rounds
+
     frame = release.q(
         "SELECT match_id, tournament, round_number, date, status, home_id, away_id, home_score, away_score FROM matches "
         "WHERE season = ? AND tournament IN ('Apertura', 'Clausura') ORDER BY tournament, round_number, date, match_id",
         [season],
     )
+    scenario = _scenario_matches(release)
+    effective: dict[int, int | None] = {}
+    for tour in ("Apertura", "Clausura"):
+        if not scenario[(scenario["season"] == season) & (scenario["tour"] == tour)].empty:
+            effective.update(effective_rounds(scenario, season, tour))
     names: dict[int, str | None] = {}
 
     def name(team_id: int) -> str | None:
@@ -2163,14 +2174,19 @@ def _title_schedule(release: Release, season: int) -> dict[str, dict[str, list[d
                 "match_id": int(row["match_id"]), "round": _int(row["round_number"]), "date": _iso(row["date"]), "rival": name(int(row[other])), "home": home,
                 "goals_for": int(row[scored]) if counted else None, "goals_against": int(row[conceded]) if counted else None, "status": row.get("status"),
                 "calendar_status": normalize_calendar_status(row.get("status"), row["home_score"], row["away_score"]),
+                "effective_round": effective.get(int(row["match_id"]), _int(row["round_number"])),
             })
     return schedule
 
 
 def title_odds_series(release: Release, season: int) -> dict[str, Any]:
     """Probabilidad de campeonar fecha a fecha de cada equipo en el Apertura, el Clausura y la acumulada (tabla ``title_odds``): por torneo, las fechas y, por equipo, la
-    probabilidad y los puntos en cada una. En la acumulada las fechas del Apertura van primero y ``split`` es la última de ellas. ``complete`` dice si la serie llega al final.
-    ``schedule`` trae los partidos de cada equipo por torneo (Apertura y Clausura) para mostrar el siguiente partido en cada corte."""
+    probabilidad y los puntos en cada una (por fecha efectiva: un aplazado suma en la jornada más cercana a la que se jugó). En la acumulada las fechas del Apertura van
+    primero y ``split`` es la última de ellas. ``complete`` dice si la serie llega al final. ``pending`` (por equipo, alineado con ``rounds``) son sus partidos pendientes en
+    cada punto (``scenario.title_pending``): la web los marca con «*». ``schedule`` trae los partidos de cada equipo por torneo (Apertura y Clausura), con su fecha
+    efectiva, para mostrar el siguiente partido en cada punto."""
+    from gronestats.analysis.scenario import title_pending
+
     rows = release.q("SELECT tournament, round, team_id, p_title, points FROM title_odds WHERE season = ? ORDER BY tournament, round, team_id", [season])
     if rows.empty:
         raise NotFound(f"no hay probabilidades de campeonar de {season}")
@@ -2179,6 +2195,7 @@ def title_odds_series(release: Release, season: int) -> dict[str, Any]:
     frame = _scenario_matches(release)
     finished = {name: bool((group["home_score"].notna() & group["away_score"].notna()).all()) for name, group in frame[frame["season"] == season].groupby("tour")}
     finished["Acumulada"] = finished.get("Apertura", False) and finished.get("Clausura", False)
+    pending = title_pending(frame, season) if not frame[frame["season"] == season].empty else {}
     tournaments = []
     for name in TOURNAMENT_ORDER:
         part = rows[rows["tournament"] == name]
@@ -2191,7 +2208,9 @@ def title_odds_series(release: Release, season: int) -> dict[str, Any]:
             if len(group) != len(rounds):  # un equipo que no estuvo en todas las fechas (retirado o llegado después) no tiene serie completa
                 continue
             team = _ref(release, team_id) or {}
-            teams.append({"team": {key: team.get(key) for key in ("team_id", "name", "color", "crest")}, "p": [round(float(value), 4) for value in group["p_title"]], "points": [int(value) for value in group["points"]]})
+            owed = pending.get(name, [])
+            teams.append({"team": {key: team.get(key) for key in ("team_id", "name", "color", "crest")}, "p": [round(float(value), 4) for value in group["p_title"]], "points": [int(value) for value in group["points"]],
+                          "pending": [owed[number].get(int(team_id), 0) if number < len(owed) else 0 for number in rounds]})
         teams.sort(key=lambda row: (-row["p"][-1], -row["points"][-1], row["team"]["name"] or ""))
         tournaments.append({"tournament": name, "rounds": rounds, "last_round": totals.get(name), "complete": finished.get(name, False), "split": totals.get("Apertura") if name == "Acumulada" else None, "teams": teams})
     return {"release_id": release.release_id, "season": season, "tournaments": tournaments, "schedule": _title_schedule(release, season)}

@@ -468,6 +468,8 @@ export interface OddsTeam {
   team: { team_id: number; name: string | null; color: string | null; crest: string | null };
   p: number[];
   points: number[];
+  /** Partidos pendientes en cada fecha (alineado con `rounds`): de esa fecha o antes y que todavía no cuentan. Falta en una API anterior. */
+  pending?: number[];
 }
 
 export interface OddsTournament {
@@ -490,6 +492,8 @@ export interface OddsFixture {
   goals_against: number | null;
   status: string | null;
   calendar_status?: CalendarStatusValue;
+  /** Fecha en que cuenta en la curva: la suya o, si es aplazado, la jornada más cercana a la que se jugó. Falta en una API anterior (se usa `round`). */
+  effective_round?: number | null;
 }
 
 export interface TitleOddsData {
