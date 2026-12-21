@@ -1,0 +1,738 @@
+{"ts": "2026-12-18T06:45:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214449, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:45:48+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214476, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:45:48+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214451, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:49+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214456, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:49+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214458, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:50+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214457, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:51+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214481, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:51+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214483, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:52+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214487, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:53+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408168, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:53+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214446, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214450, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214454, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:55+00:00", "status": "ok", "incidents": 5, "cards": 5, "substitutions": 0, "goals": 0, "mode": "incidents", "match_id": 16214489, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:56+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214453, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:56+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16214490, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:57+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147984, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:57+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300520, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:45:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300528, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:45:59+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300563, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:09+00:00", "status": "ok", "incidents": 3, "cards": 0, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 16300521, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:46:10+00:00", "status": "ok", "incidents": 7, "cards": 7, "substitutions": 0, "goals": 0, "mode": "incidents", "match_id": 16300522, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:10+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300523, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:46:11+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300525, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:46:11+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300554, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:12+00:00", "status": "ok", "incidents": 8, "cards": 5, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 16300555, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:13+00:00", "status": "ok", "incidents": 7, "cards": 4, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 16300556, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:13+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300558, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:14+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300559, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:46:14+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300561, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:46:15+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300564, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:16+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300565, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:16+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16300557, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:17+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16300562, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:17+00:00", "status": "ok", "incidents": 7, "cards": 6, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16352918, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:18+00:00", "status": "ok", "incidents": 7, "cards": 6, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16352919, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:19+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16352977, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:19+00:00", "status": "ok", "incidents": 4, "cards": 3, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16352926, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16352931, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16352953, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:46:31+00:00", "status": "ok", "incidents": 3, "cards": 0, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 16352935, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:46:31+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408169, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:46:32+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408170, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:46:32+00:00", "status": "ok", "incidents": 14, "cards": 9, "substitutions": 0, "goals": 5, "mode": "incidents", "match_id": 16344351, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:33+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16352949, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:34+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16352961, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:34+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008475, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:35+00:00", "status": "ok", "incidents": 5, "cards": 3, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16352947, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:35+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16352963, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:46:36+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16352959, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:37+00:00", "status": "ok", "incidents": 12, "cards": 6, "substitutions": 0, "goals": 6, "mode": "incidents", "match_id": 16399219, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:37+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008479, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:38+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399203, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:38+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399204, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:39+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399205, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:46:40+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399206, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:46:40+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399207, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399208, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:46:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399213, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:42+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399214, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:52+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399215, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:46:53+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399217, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399218, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399209, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:46:55+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399210, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:55+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16399211, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:56+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443783, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:57+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443791, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:57+00:00", "status": "ok", "incidents": 9, "cards": 5, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 16443797, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008480, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443805, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:46:59+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443821, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:00+00:00", "status": "ok", "incidents": 9, "cards": 5, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 16443824, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:00+00:00", "status": "ok", "incidents": 10, "cards": 2, "substitutions": 6, "goals": 2, "mode": "incidents", "match_id": 16443807, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:01+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443808, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:47:01+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443810, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:02+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443825, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:03+00:00", "status": "ok", "incidents": 9, "cards": 8, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16443827, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:03+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443829, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:04+00:00", "status": "ok", "incidents": 4, "cards": 3, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16443830, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:14+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443831, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-18T06:47:15+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16443834, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:15+00:00", "status": "ok", "incidents": 9, "cards": 4, "substitutions": 0, "goals": 5, "mode": "incidents", "match_id": 16488580, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:16+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852225, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:17+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488581, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:17+00:00", "status": "ok", "incidents": 10, "cards": 6, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 16488583, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:18+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488584, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:18+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488586, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:19+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488589, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488592, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:47:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488593, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:21+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488594, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:22+00:00", "status": "ok", "incidents": 6, "cards": 4, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16488598, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:22+00:00", "status": "ok", "incidents": 1, "cards": 0, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16488601, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:47:23+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488602, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:47:23+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488603, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:24+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16488605, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:24+00:00", "status": "ok", "incidents": 10, "cards": 6, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 16488606, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:25+00:00", "status": "ok", "incidents": 9, "cards": 7, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16532942, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:26+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532947, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:36+00:00", "status": "ok", "incidents": 11, "cards": 9, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16532949, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:47:37+00:00", "status": "ok", "incidents": 8, "cards": 4, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 16532950, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:37+00:00", "status": "ok", "incidents": 10, "cards": 6, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 16532952, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:38+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532954, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:38+00:00", "status": "ok", "incidents": 3, "cards": 2, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16532957, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:39+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532959, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:40+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532962, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:40+00:00", "status": "ok", "incidents": 4, "cards": 4, "substitutions": 0, "goals": 0, "mode": "incidents", "match_id": 16532965, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532967, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:47:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008598, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:42+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532970, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:47:43+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532973, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:43+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532976, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:44+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16532977, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:44+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613160, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:47:45+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613161, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:46+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613162, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:46+00:00", "status": "ok", "incidents": 6, "cards": 4, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16613164, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008601, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613165, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:47:58+00:00", "status": "ok", "incidents": 1, "cards": 0, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16613167, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:47:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613168, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:59+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613169, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:47:59+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613170, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:00+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613171, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:48:01+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613172, "calls": 1, "seconds": 0.9}
+{"ts": "2026-12-18T06:48:01+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613173, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:02+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613174, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:03+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613175, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:03+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613176, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:04+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16613163, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:04+00:00", "status": "ok", "incidents": 4, "cards": 1, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 16676915, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:05+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678482, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:05+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678483, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:06+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678484, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:07+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678485, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:07+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678486, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:08+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678487, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:08+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008605, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:09+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678488, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:19+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678490, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:48:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678495, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:21+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678497, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:21+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678498, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:22+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678499, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:22+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678500, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:23+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16678502, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:24+00:00", "status": "ok", "incidents": 9, "cards": 5, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 16678504, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:24+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16752944, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:25+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851973, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:26+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852019, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:26+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851980, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:27+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851987, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:27+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852027, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:28+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851995, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:28+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008608, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:29+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852014, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:30+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852015, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:30+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852016, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:31+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852028, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851959, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-18T06:48:42+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851960, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:42+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851961, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:43+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852002, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:44+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852018, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:44+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16781646, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:45+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16851962, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:46+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852037, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:48:46+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852040, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:48:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852041, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852042, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:48+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852054, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:48+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408211, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:49+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008617, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:50+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852062, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:48:50+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852075, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:48:51+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852091, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:48:52+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852095, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:48:52+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852100, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:48:53+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852108, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:03+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852117, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:49:04+00:00", "status": "ok", "incidents": 3, "cards": 1, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16852119, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:04+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16852122, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:05+00:00", "status": "ok", "incidents": 5, "cards": 3, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16864690, "calls": 1, "seconds": 0.9}
+{"ts": "2026-12-18T06:49:05+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864701, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:49:07+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864697, "calls": 1, "seconds": 1.0}
+{"ts": "2026-12-18T06:49:07+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864702, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:49:08+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16864691, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:08+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008618, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:49:09+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864685, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:09+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864686, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:10+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864692, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:11+00:00", "status": "ok", "incidents": 7, "cards": 6, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 16864693, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:49:11+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864698, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:12+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864699, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:12+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864687, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:13+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864688, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:13+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864696, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:14+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16864700, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:15+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 16942473, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:25+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945857, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-18T06:49:26+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945934, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:26+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945835, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:27+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945878, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:49:27+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945838, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:28+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945902, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:29+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945865, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:29+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945871, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:30+00:00", "status": "ok", "incidents": 9, "cards": 0, "substitutions": 0, "goals": 9, "mode": "incidents", "match_id": 16945923, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:30+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008627, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:31+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945928, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:32+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945876, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:32+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945882, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:33+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945897, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:33+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945917, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:34+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945847, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:35+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16945935, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:35+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008043, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:36+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008057, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:37+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008099, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008103, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:49:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 16986935, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:48+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008116, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:49+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008117, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:49+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008101, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:50+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008104, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:51+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008106, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:51+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008107, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:52+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008110, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:52+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008113, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:53+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008118, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008102, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17008119, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:55+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17074082, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:55+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17077394, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:56+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17077442, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:57+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17077407, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:49:57+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17077423, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:49:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085309, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:49:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085328, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:09+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085315, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:50:09+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085329, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:10+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085316, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:10+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085318, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:11+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085319, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:12+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085321, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:12+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085323, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:13+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085325, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:13+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17085330, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:50:14+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17414636, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:15+00:00", "status": "ok", "incidents": 3, "cards": 0, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 17132825, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:15+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17144917, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:16+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147970, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:16+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147960, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:17+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147957, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:18+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147955, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:18+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147968, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:19+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147978, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147974, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147976, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:30+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147977, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:50:31+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17414657, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:32+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17414658, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:32+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17147975, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:33+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201839, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:33+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201855, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:34+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201845, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:35+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201857, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:35+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201843, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:36+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201846, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:37+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201848, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:37+00:00", "status": "ok", "incidents": 3, "cards": 0, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 17203588, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:38+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201836, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:38+00:00", "status": "ok", "incidents": 10, "cards": 4, "substitutions": 0, "goals": 6, "mode": "incidents", "match_id": 17201837, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:39+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201850, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:39+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201889, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:40+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201882, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408197, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201957, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:42+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17264969, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:52+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201867, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:50:53+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201960, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17309719, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:50:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17309725, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:50:54+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17309734, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:55+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17309740, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:50:56+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17309769, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:56+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17309775, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:57+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17264975, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17201980, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:50:58+00:00", "status": "ok", "incidents": 3, "cards": 0, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 17264980, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:50:59+00:00", "status": "ok", "incidents": 5, "cards": 0, "substitutions": 0, "goals": 5, "mode": "incidents", "match_id": 17264983, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:50:59+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17264986, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:00+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17414652, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:51:01+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408159, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:51:01+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408143, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:02+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408142, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:02+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408139, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:03+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408138, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:04+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408137, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:51:14+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408160, "calls": 1, "seconds": 0.0}
+{"ts": "2026-12-18T06:51:15+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408141, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:51:15+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17414648, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:16+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17414650, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:16+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17408131, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:51:17+00:00", "status": "ok", "incidents": 6, "cards": 0, "substitutions": 0, "goals": 6, "mode": "incidents", "match_id": 17399278, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:51:18+00:00", "status": "ok", "incidents": 6, "cards": 0, "substitutions": 0, "goals": 6, "mode": "incidents", "match_id": 17411423, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:18+00:00", "status": "ok", "incidents": 2, "cards": 1, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 17399566, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:19+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411433, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:19+00:00", "status": "ok", "incidents": 2, "cards": 1, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 17411439, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:51:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411442, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:21+00:00", "status": "ok", "incidents": 5, "cards": 0, "substitutions": 0, "goals": 5, "mode": "incidents", "match_id": 17411444, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:21+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411445, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:22+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411451, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:51:22+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411453, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:23+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411736, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:24+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411740, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:24+00:00", "status": "ok", "incidents": 7, "cards": 1, "substitutions": 0, "goals": 6, "mode": "incidents", "match_id": 17411750, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:25+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17411753, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:25+00:00", "status": "ok", "incidents": 1, "cards": 0, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 17411757, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:51:36+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17433405, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:51:36+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17411760, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:37+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17411765, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:37+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17412423, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:51:38+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17412484, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:39+00:00", "status": "ok", "incidents": 2, "cards": 1, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 17412443, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:39+00:00", "status": "ok", "incidents": 6, "cards": 1, "substitutions": 0, "goals": 5, "mode": "incidents", "match_id": 17412477, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:40+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17412481, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:51:41+00:00", "status": "ok", "incidents": 4, "cards": 0, "substitutions": 0, "goals": 4, "mode": "incidents", "match_id": 17412491, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:41+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17412495, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:42+00:00", "status": "ok", "incidents": 9, "cards": 1, "substitutions": 0, "goals": 8, "mode": "incidents", "match_id": 17412497, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:42+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413926, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:43+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413929, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:51:43+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413931, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:51:44+00:00", "status": "ok", "incidents": 3, "cards": 0, "substitutions": 0, "goals": 3, "mode": "incidents", "match_id": 17413934, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:51:45+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413923, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:45+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413936, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:46+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413939, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:46+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413943, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:47+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413962, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:51:57+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413963, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:51:58+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413964, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:51:59+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413965, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:51:59+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413966, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:52:00+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413967, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:52:00+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413968, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:01+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17413969, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:02+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17426427, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:02+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17426431, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:03+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17426433, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:03+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17426430, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:04+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17420761, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:05+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17420762, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:05+00:00", "status": "ok", "incidents": 4, "cards": 2, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17426389, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:06+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17426391, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:06+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17636338, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:07+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17609633, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:07+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17636349, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:52:08+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17636350, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:52:08+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17636351, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:52:19+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17636353, "calls": 1, "seconds": 0.0}
+{"ts": "2026-12-18T06:52:19+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17609634, "calls": 1, "seconds": 0.9}
+{"ts": "2026-12-18T06:52:20+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17636356, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:20+00:00", "status": "ok", "incidents": 10, "cards": 9, "substitutions": 0, "goals": 1, "mode": "incidents", "match_id": 17655937, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:52:21+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17660798, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:52:22+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17660799, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:52:22+00:00", "status": "vacio", "note": "la respuesta no trae incidentes", "mode": "incidents", "match_id": 17655938, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:23+00:00", "status": "ok", "incidents": 2, "cards": 0, "substitutions": 0, "goals": 2, "mode": "incidents", "match_id": 17711356, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:23+00:00", "status": "ok", "incidents": 5, "cards": 0, "substitutions": 0, "goals": 5, "mode": "incidents", "match_id": 17711357, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:24+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214449, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:52:25+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214476, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:25+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214451, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:52:26+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214456, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:27+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214458, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:27+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214457, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:28+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214481, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:28+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214483, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:29+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214487, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:30+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408168, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:30+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214446, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214450, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214454, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:32+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214489, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:33+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214453, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:33+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16214490, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147984, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300520, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300528, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300563, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:46+00:00", "status": "ok", "formations": ["4-1-4-1", "5-2-3"], "players": [11, 11], "mode": "lineups", "match_id": 16300521, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:52:47+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300522, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:47+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300523, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:48+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300525, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:48+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300554, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:49+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300555, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:50+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300556, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:50+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300558, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300559, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300561, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:52:52+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300564, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:53+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300565, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:53+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300557, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:54+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16300562, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:55+00:00", "status": "ok", "formations": [null, null], "players": [19, 11], "mode": "lineups", "match_id": 16352918, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:52:55+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352919, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352977, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:52:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352926, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352931, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:52:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352953, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:08+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352935, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:53:08+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408169, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:09+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408170, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:10+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16344351, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:10+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352949, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:11+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352961, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008475, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:53:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352947, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:53:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352963, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16352959, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:14+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399219, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:14+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008479, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:15+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399203, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399204, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399205, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:17+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399206, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:53:17+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399207, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399208, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399213, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399214, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:29+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399215, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:53:30+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399217, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399218, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399209, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:32+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399210, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:32+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16399211, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:33+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443783, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443791, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443797, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008480, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443805, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443821, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:37+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443824, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:37+00:00", "status": "ok", "formations": [null, null], "players": [18, 19], "mode": "lineups", "match_id": 16443807, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443808, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443810, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:39+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443825, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:40+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443827, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:40+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443829, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:41+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443830, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443831, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:53:52+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16443834, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:52+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488580, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:53+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852225, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:53+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488581, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:54+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488583, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:55+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488584, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:55+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488586, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488589, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488592, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:53:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488593, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:58+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488594, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:58+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488598, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:53:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488601, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:53:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488602, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:00+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488603, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:54:01+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488605, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:01+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16488606, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:02+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532942, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:54:03+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532947, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532949, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:54:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532950, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:14+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532952, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:15+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532954, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:15+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532957, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532959, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532962, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:17+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532965, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:54:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532967, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008598, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532970, "calls": 1, "seconds": 0.9}
+{"ts": "2026-12-18T06:54:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532973, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:54:20+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532976, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:21+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16532977, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:21+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613160, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:22+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613161, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:23+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613162, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:54:23+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613164, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:54:24+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008601, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:24+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613165, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613167, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:54:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613168, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613169, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613170, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:37+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613171, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613172, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613173, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:39+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613174, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:39+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613175, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:40+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613176, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:41+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16613163, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:54:41+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16676915, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:42+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678482, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:42+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678483, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:43+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678484, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:44+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678485, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:44+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678486, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:45+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678487, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:45+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008605, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:46+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678488, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678490, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-18T06:54:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678495, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:54:58+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678497, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:54:58+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678498, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678499, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:54:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678500, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:00+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678502, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:01+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16678504, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:55:01+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16752944, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:02+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851973, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:55:02+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852019, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:55:03+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851980, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:04+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851987, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:04+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852027, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:05+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851995, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:05+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008608, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:06+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852014, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:07+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852015, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:07+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852016, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:55:08+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852028, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:55:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851959, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-18T06:55:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851960, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851961, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:55:20+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852002, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:55:21+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852018, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:21+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16781646, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:22+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16851962, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:22+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852037, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:23+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852040, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:24+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852041, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:24+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852042, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:55:25+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852054, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:25+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408211, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:55:26+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008617, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:55:27+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852062, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:27+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852075, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:55:28+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852091, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:28+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852095, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:29+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852100, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:30+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852108, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:40+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852117, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:55:41+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852119, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:41+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16852122, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:42+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864690, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:55:42+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864701, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:43+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864697, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:44+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864702, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:44+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864691, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:45+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008618, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:45+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864685, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:46+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864686, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:46+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864692, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:47+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864693, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:48+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864698, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:48+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864699, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:49+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864687, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:55:50+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864688, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:50+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864696, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:55:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16864700, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:55:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16942473, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:02+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945857, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:56:02+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945934, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:56:03+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945835, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:03+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945878, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:04+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945838, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:05+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945902, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:05+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945865, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:06+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945871, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:06+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945923, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:07+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008627, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:08+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945928, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:08+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945876, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:56:09+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945882, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:09+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945897, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:56:10+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945917, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:11+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945847, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:11+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16945935, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008043, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008057, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008099, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:23+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008103, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:56:24+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 16986935, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:25+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008116, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:25+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008117, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:26+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008101, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:26+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008104, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:27+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008106, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:28+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008107, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:28+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008110, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:29+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008113, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:29+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008118, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:30+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008102, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17008119, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17074082, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:32+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17077394, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:56:32+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17077442, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:33+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17077407, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17077423, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085309, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:56:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085328, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:45+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085315, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-18T06:56:46+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085329, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:46+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085316, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:47+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085318, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:56:48+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085319, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:48+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085321, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:56:49+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085323, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:49+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085325, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:50+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17085330, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17414636, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17132825, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:52+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17144917, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:52+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147970, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:53+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147960, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:54+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147957, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:56:54+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147955, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:55+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147968, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:55+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147978, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147974, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:56:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147976, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:07+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147977, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:57:08+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17414657, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:57:08+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17414658, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:57:09+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17147975, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:09+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201839, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:10+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201855, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:10+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201845, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:11+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201857, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:57:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201843, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201846, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201848, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17203588, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:14+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201836, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:15+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201837, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:57:15+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201850, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201889, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201882, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:17+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408197, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:57:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201957, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:57:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17264969, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:29+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201867, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:57:29+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201960, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:57:30+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17309719, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-18T06:57:30+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17309725, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-18T06:57:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17309734, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:31+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17309740, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:57:32+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17309769, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:33+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17309775, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:33+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17264975, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17201980, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17264980, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17264983, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17264986, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:57:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17414652, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:57:37+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408159, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:57:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408143, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408142, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:39+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408139, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:39+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408138, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:40+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408137, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:57:50+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408160, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:57:51+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408141, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:52+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17414648, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:57:52+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17414650, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:53+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17408131, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:53+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17399278, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:54+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411423, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:55+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17399566, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:55+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411433, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411439, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411442, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411444, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:58+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411445, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:57:58+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411451, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:57:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411453, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:57:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411736, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:00+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411740, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:01+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411750, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:01+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411753, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:02+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411757, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:58:12+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17433405, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:58:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411760, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:13+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17411765, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:14+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412423, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:15+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412484, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:58:15+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412443, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412477, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:58:16+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412481, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:17+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412491, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412495, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:18+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17412497, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413926, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:19+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413929, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:20+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413931, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:58:21+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413934, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:21+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413923, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:22+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413936, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:22+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413939, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:23+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413943, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:58:24+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413962, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:34+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413963, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:58:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413964, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:58:35+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413965, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413966, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:36+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413967, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:37+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413968, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17413969, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:38+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17426427, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:39+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17426431, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:39+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17426433, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:40+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17426430, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:41+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17420761, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-18T06:58:41+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17420762, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:42+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17426389, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:42+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17426391, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:43+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17636338, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:44+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17609633, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:44+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17636349, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:45+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17636350, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:45+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17636351, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17636353, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-18T06:58:56+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17609634, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17636356, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:57+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17655937, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-18T06:58:58+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17660798, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17660799, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:58:59+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17655938, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:59:00+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17711356, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-18T06:59:00+00:00", "status": "vacio", "note": "SofaScore no trae alineaciones de este partido (404)", "mode": "lineups", "match_id": 17711357, "calls": 1, "seconds": 0.5}
