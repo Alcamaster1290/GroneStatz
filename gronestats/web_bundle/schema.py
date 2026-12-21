@@ -119,6 +119,7 @@ TABLES: dict[str, TableSpec] = {
     # Totales por jugador y temporada (ver ``analysis.player_scouting``). Nulo = la estadística no se registró ese año, no un cero.
     # ``role`` es la posición con más minutos (G, D, M, F); ``age`` es la edad al 1 de julio; ``goals`` y ``assists`` suman todo partido y ``*_timed`` solo
     # los de minutos registrados; ``minutes_detail`` y ``minutes_shots`` son los minutos de partidos con estadísticas detalladas y con mapa de tiros.
+    # Cuenta todos los partidos del jugador en la temporada, la fase final (``final_matches``) incluida (desde 2026-12-21; antes solo la liga). Sin cambio de columnas.
     "player_season": TableSpec(
         (
             "season", "player_id", "team_id", "role", "age", "height", "matches", "starts", "minutes", "minutes_detail", "minutes_shots", "rating",

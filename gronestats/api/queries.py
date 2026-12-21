@@ -44,6 +44,9 @@ from gronestats.web_bundle.match_notes import result_override
 STALE_AFTER_HOURS = 48
 TOURNAMENT_ORDER = ("Apertura", "Clausura", "Acumulada")
 HEATMAP_BINS = 20  # cuadrícula de 5 unidades sobre la cancha de 100 × 100
+# Los partidos que cuentan para un jugador en la temporada: los de liga y los de la fase final (``final_matches``, que no están en ``matches``). No es «todo lo que haya en
+# ``player_match``»: esa tabla trae también partidos que no se publican (los play-offs de descenso de 2022). Lo del equipo y las tablas siguen usando solo ``matches``.
+PLAYER_MATCHES = "(SELECT match_id, season, date, home_id, away_id FROM matches UNION ALL SELECT match_id, season, date, home_id, away_id FROM final_matches)"
 
 
 class NotFound(LookupError):
@@ -927,7 +930,7 @@ def team_players(release: Release, team_id: int, season: int) -> dict[str, Any]:
         "SELECT pm.player_id, p.name, p.short_name, p.position, p.photo, "
         "COUNT(*) FILTER (WHERE pm.minutesplayed > 0) AS matches, SUM(pm.minutesplayed) AS minutes, SUM(pm.goals) AS goals, SUM(pm.assists) AS assists, "
         "AVG(pm.rating) FILTER (WHERE pm.minutesplayed > 0 AND pm.rating IS NOT NULL) AS rating "
-        "FROM player_match pm JOIN players p ON p.player_id = pm.player_id JOIN matches m ON m.match_id = pm.match_id "
+        f"FROM player_match pm JOIN players p ON p.player_id = pm.player_id JOIN {PLAYER_MATCHES} m ON m.match_id = pm.match_id "
         "WHERE pm.season = ? AND pm.team_id = ? GROUP BY 1, 2, 3, 4, 5 ORDER BY minutes DESC, pm.player_id",
         [season, team_id],
     )
@@ -1275,7 +1278,7 @@ def player_profile(release: Release, player_id: int, season: int | None, career:
         "SELECT pm.season, arg_max(pm.team_id, pm.minutesplayed) AS team_id, COUNT(*) FILTER (WHERE pm.minutesplayed > 0) AS matches, SUM(pm.minutesplayed) AS minutes, "
         "SUM(pm.goals) AS goals, SUM(pm.assists) AS assists, SUM(pm.yellowcards) AS yellow, SUM(pm.redcards) AS red, "
         "AVG(pm.rating) FILTER (WHERE pm.minutesplayed > 0 AND pm.rating IS NOT NULL) AS rating "
-        "FROM player_match pm JOIN matches m ON m.match_id = pm.match_id WHERE pm.player_id = ? GROUP BY 1 ORDER BY 1 DESC",
+        f"FROM player_match pm JOIN {PLAYER_MATCHES} m ON m.match_id = pm.match_id WHERE pm.player_id = ? GROUP BY 1 ORDER BY 1 DESC",
         [player_id],
     )
     shots = {int(row.season): row for row in release.q("SELECT season, COUNT(*) AS shots, SUM(xg) AS xg FROM shot_events WHERE player_id = ? GROUP BY 1", [player_id]).itertuples()}
@@ -1316,7 +1319,7 @@ def player_shots(release: Release, player_id: int, season: int | None) -> dict[s
     frame = release.q(
         "SELECT s.match_id, s.season, s.minute, s.x, s.y, s.xg, s.is_goal, s.situation, s.body_part, s.shot_type, s.goal_mouth_y, s.goal_mouth_z, s.goal_mouth_zone, m.date, "
         "CASE WHEN s.team_id = m.home_id THEN m.away_id ELSE m.home_id END AS rival_id "
-        f"FROM shot_events s JOIN matches m ON m.match_id = s.match_id WHERE s.player_id = ? {condition} ORDER BY m.date, s.minute",
+        f"FROM shot_events s JOIN {PLAYER_MATCHES} m ON m.match_id = s.match_id WHERE s.player_id = ? {condition} ORDER BY m.date, s.minute",
         params,
     )
     shots = [{**row, "rival": (release.team(row["rival_id"]) or {}).get("name")} for row in records(frame)]

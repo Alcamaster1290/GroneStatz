@@ -670,17 +670,15 @@ def build_player_pairs(matches: pd.DataFrame, venues: pd.DataFrame, tables: dict
     return table[columns] if not table.empty else pd.DataFrame(columns=columns)
 
 
-def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame, final_match_ids: Iterable[int] = ()) -> dict[str, pd.DataFrame]:
+def build_player_scouting(data_dir: Path, seasons: Iterable[int], shots: pd.DataFrame) -> dict[str, pd.DataFrame]:
     """Totales por jugador y temporada, percentiles por rol y jugadores parecidos. ``shots`` trae los tiros de todas las temporadas con ``xg_source``.
-    Cuenta solo la liga: los partidos de ``final_match_ids`` (fase final) quedan fuera, como en el resto de los agregados."""
-    finals = {int(match) for match in final_match_ids}
+    Cuenta todos los partidos del jugador en la temporada, también los de la fase final: un gol de semifinal es un gol de la temporada, y los minutos y los tiros
+    de esos partidos entran con él (si no, los goles por 90 saldrían inflados). Lo que sí es solo de liga son las tablas del equipo y de posiciones."""
     frames = []
     for season in seasons:
         rows = load_player_rows(data_dir, season)
-        rows = rows[~rows["match_id"].isin(finals)] if not rows.empty else rows
         if not rows.empty:
-            season_shots = shots[(shots["season"] == season) & ~shots["match_id"].isin(finals)]
-            frames.append(build_player_season(rows, season_shots, season))
+            frames.append(build_player_season(rows, shots[shots["season"] == season], season))
     if not frames:
         return {name: pd.DataFrame(columns=list(TABLES[name].columns)) for name in ("player_season", "player_percentiles", "player_similarity")}
     player_season = pd.concat(frames, ignore_index=True)
@@ -877,11 +875,11 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     coach_rows, coach_gaps = coach_matches_table(fichas, detailed, tables["teams"], team_aliases=load_aliases(reference_dir / STINT_ALIASES_FILE))
     tables["coach_matches"], tables["coaches"] = _typed(coach_rows, "coach_matches"), _typed(coaches_table(coach_rows), "coaches")
     tables["known_gaps"] = _typed(pd.concat([tables["known_gaps"], coach_gaps], ignore_index=True), "known_gaps")
-    tables["goalkeeper_season"] = _typed(goalkeeper_season_table(tables["player_match"], tables["shot_events"], matches), "goalkeeper_season")  # fase regular, como team_match: la final no entra
+    tables["goalkeeper_season"] = _typed(goalkeeper_season_table(tables["player_match"], tables["shot_events"], detailed), "goalkeeper_season")  # con la fase final, como player_season: es del arquero, no del equipo
     tables["team_level"] = _typed(season_levels(tables["standings"], matches), "team_level")
     tables["team_match"] = _typed(team_match_table(matches, tables["shot_events"], tables["team_match_stats"]), "team_match")
     tables["team_season"] = _typed(team_season_table(tables["team_match"]), "team_season")
-    tables.update(build_player_scouting(data_dir, seasons, xg_shots, final_matches["match_id"]))
+    tables.update(build_player_scouting(data_dir, seasons, xg_shots))
     tables["title_odds"] = _typed(build_title_odds(matches, tables["venues"], tables["standings"], analytics_dir, seasons), "title_odds")
     tables.update(build_title_tables(matches, tables["venues"], analytics_dir, seasons))  # match_forecast, title_probability y match_importance: los mismos estados estrictos
     forecast_problems = match_forecast_errors(tables["match_forecast"], matches)
