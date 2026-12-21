@@ -1,4 +1,4 @@
-import { competitionNavItems, contextSeason, defaultLigaHref, ligaOf, navItems, sectionOf, statsNavItem } from "./nav";
+import { competitionNavItems, contextSeason, defaultLigaHref, leagueHref, leagueYears, ligaOf, navItems, sectionOf, statsNavItem, viewedYear } from "./nav";
 
 const SEASONS = [
   { season: 2026, tournaments: ["Apertura", "Clausura"] },
@@ -17,6 +17,9 @@ describe("sectionOf", () => {
     expect(sectionOf("/simulador")).toBe("simulador");
     expect(sectionOf("/estado")).toBe("estado");
     expect(sectionOf("/")).toBeNull();
+  });
+  it("«Partidos en altura» es una vista de partidos: marca Partidos", () => {
+    expect(sectionOf("/altura")).toBe("partidos");
   });
 });
 
@@ -183,5 +186,63 @@ describe("statsNavItem (Liga 1)", () => {
     expect(statsNavItem("/lineas").active).toBe(true);
     expect(statsNavItem("/liga/2026/Clausura").active).toBe(false);
     expect(statsNavItem("/estadisticas-x").active).toBe(false);
+  });
+});
+
+describe("cambiar de liga conserva el año que se mira", () => {
+  const WITH_2027_API = [{ season: 2027, tournaments: ["Apertura", "Clausura"] }, ...SEASONS];
+
+  it("viewedYear lee el año de la ruta de las tres ligas (pública y reescrita) o del parámetro `season`", () => {
+    expect(viewedYear("/liga/2024/Clausura", query())).toBe(2024);
+    expect(viewedYear("/liga-2/2025", query())).toBe(2025);
+    expect(viewedYear("/liga-3/2026/partidos/2026-05-10-a-b", query())).toBe(2026);
+    expect(viewedYear("/competicion/liga-2/2023/clubes/x", query())).toBe(2023);
+    expect(viewedYear("/liga-2/2027/estadisticas", query())).toBe(2027);
+    expect(viewedYear("/partidos", query("season=2022"))).toBe(2022);
+    expect(viewedYear("/liga/2025/Apertura", query("season=2022"))).toBe(2025); // la ruta manda sobre el parámetro
+  });
+  it("viewedYear da null si ninguna pantalla dice un año (o dice algo que no lo es)", () => {
+    expect(viewedYear("/estado", query())).toBeNull();
+    expect(viewedYear("/partidos/55", query())).toBeNull();
+    expect(viewedYear("/partidos", query("season=abc"))).toBeNull();
+    expect(viewedYear("/liga-2", query())).toBeNull();
+    expect(viewedYear("/liga-22/2025", query())).toBeNull();
+  });
+
+  it("leagueYears de Liga 1: cada temporada en su Clausura (o el primer torneo) y 2027, mientras no tenga datos, en su vista previa", () => {
+    expect(leagueYears("liga-1", SEASONS)).toEqual({ 2027: "/liga/2027/Acumulada", 2026: "/liga/2026/Clausura", 2025: "/liga/2025/Clausura", 2022: "/liga/2022/Apertura" });
+  });
+  it("leagueYears de Liga 1: una temporada sin torneos no genera un enlace a «undefined»: abre la tabla acumulada", () => {
+    expect(leagueYears("liga-1", [{ season: 2024, tournaments: [] }, { season: 2023 }])).toMatchObject({ 2024: "/liga/2024/Acumulada", 2023: "/liga/2023/Acumulada" });
+  });
+  it("leagueYears de Liga 1 con 2027 en la API: 2027 es una temporada más, sin vista previa", () => {
+    expect(leagueYears("liga-1", WITH_2027_API)[2027]).toBe("/liga/2027/Clausura");
+  });
+  it("leagueYears de Liga 2 y 3: la tabla de cada año con datos y 2027 como vista previa", () => {
+    const seasons = [{ season: 2026, tournaments: [] }, { season: 2025, tournaments: [] }];
+    expect(leagueYears("liga-2", seasons)).toEqual({ 2027: "/liga-2/2027", 2026: "/liga-2/2026", 2025: "/liga-2/2025" });
+    expect(leagueYears("liga-3", [{ season: 2027, tournaments: [] }, ...seasons])[2027]).toBe("/liga-3/2027"); // con 2027 en el índice es una temporada como cualquiera
+  });
+
+  const target = { href: "/liga-3/2027", years: { 2027: "/liga-3/2027", 2026: "/liga-3/2026", 2025: "/liga-3/2025" } };
+  it("leagueHref lleva al mismo año si la otra liga lo tiene", () => {
+    expect(leagueHref(target, 2025)).toBe("/liga-3/2025");
+    expect(leagueHref(target, 2026)).toBe("/liga-3/2026");
+  });
+  it("leagueHref cae al destino por defecto (2027) si la otra liga no tiene ese año o no se mira ninguno", () => {
+    expect(leagueHref(target, 2023)).toBe("/liga-3/2027");
+    expect(leagueHref(target, null)).toBe("/liga-3/2027");
+  });
+
+  const liga1 = { href: "/liga/2027/Acumulada", years: { 2026: "/liga/2026/Clausura", 2025: "/liga/2025/Clausura" } };
+  it("leagueHref: la píldora de la liga en que ya estás no te cambia de torneo (Apertura se queda en Apertura)", () => {
+    expect(leagueHref(liga1, 2026, "/liga/2026/Apertura")).toBe("/liga/2026/Apertura");
+    expect(leagueHref(liga1, 2026, "/liga/2026/Acumulada")).toBe("/liga/2026/Acumulada");
+  });
+  it("leagueHref: fuera de la tabla de Liga 1 (o en otra liga) lleva a la tabla del año, como antes", () => {
+    expect(leagueHref(liga1, 2026, "/partidos")).toBe("/liga/2026/Clausura");
+    expect(leagueHref(liga1, 2026, "/liga-2/2026")).toBe("/liga/2026/Clausura");
+    expect(leagueHref(liga1, 2025, "/liga/2026/Apertura")).toBe("/liga/2025/Clausura"); // otro año: el de la tabla de ese año
+    expect(leagueHref(target, 2026, "/liga/2026/Apertura")).toBe("/liga-3/2026"); // otra liga: su tabla
   });
 });

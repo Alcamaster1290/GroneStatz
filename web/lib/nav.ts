@@ -1,5 +1,5 @@
 import type { Liga } from "@/lib/competitionTypes";
-import { PREVIEW_SEASON, previewFor } from "@/lib/previewSeason";
+import { PREVIEW_SEASON, previewFor, seasonTabs } from "@/lib/previewSeason";
 import { href } from "@/lib/query";
 
 export type Section = "liga" | "partidos" | "jugadores" | "comparador" | "simulador" | "estado";
@@ -16,10 +16,11 @@ export interface NavItem {
   active: boolean;
 }
 
-/** Sección del encabezado a la que pertenece una pantalla: los equipos cuelgan de la liga, las fichas de jugador de los jugadores. */
+/** Sección del encabezado a la que pertenece una pantalla: los equipos cuelgan de la liga, las fichas de jugador de los jugadores y «Partidos en altura» es una vista de los partidos. */
 export function sectionOf(pathname: string): Section | null {
   const first = pathname.split("/")[1] ?? "";
   if (first === "liga" || first === "equipos") return "liga";
+  if (first === "altura") return "partidos";
   if (first === "partidos" || first === "jugadores" || first === "comparador" || first === "simulador" || first === "estado") return first;
   return null;
 }
@@ -31,11 +32,42 @@ export function contextSeason(pathname: string, search: { get(name: string): str
   return seasons.some((item) => item.season === value) ? value : seasons[0].season;
 }
 
+/** Una temporada de Liga 1 en su Clausura (o el primer torneo; una temporada sin torneos abre la acumulada, que toda temporada tiene). */
+function seasonHref(item: NavSeason): string {
+  return `/liga/${item.season}/${item.tournaments.includes("Clausura") ? "Clausura" : item.tournaments[0] ?? "Acumulada"}`;
+}
+
 /** Adonde lleva «Liga 1» cuando no se ha elegido temporada: la vista previa de 2027 mientras la API no la liste; si no, la última temporada en su Clausura (o el primer torneo). */
 export function defaultLigaHref(seasons: NavSeason[]): string {
   if (previewFor("liga-1", PREVIEW_SEASON, seasons.map((item) => item.season))) return `/liga/${PREVIEW_SEASON}/Acumulada`;
-  const latest = seasons[0];
-  return `/liga/${latest.season}/${latest.tournaments.includes("Clausura") ? "Clausura" : latest.tournaments[0]}`;
+  return seasonHref(seasons[0]);
+}
+
+/** El año que se está mirando en cualquier pantalla: el de la ruta de las tres ligas (pública o reescrita) o el parámetro `season`; `null` si ninguna lo dice. */
+export function viewedYear(pathname: string, search: { get(name: string): string | null }): number | null {
+  const fromPath = /^\/(?:liga|liga-[23]|competicion\/liga-[23])\/(\d+)(?:\/|$)/.exec(pathname)?.[1];
+  const value = Number(fromPath ?? search.get("season"));
+  return Number.isInteger(value) && value > 0 ? value : null;
+}
+
+/** La tabla de cada temporada de una liga, por año: las que lista la API y 2027 (vista previa) mientras no tenga datos. Liga 1 abre cada una en su Clausura (o el primer torneo) y 2027, en su vista previa. */
+export function leagueYears(liga: Liga | "liga-1", seasons: { season: number; tournaments?: string[] }[]): Record<number, string> {
+  const real = new Map(seasons.map((item) => [item.season, item]));
+  return Object.fromEntries(
+    seasonTabs(liga, seasons.map((item) => item.season)).map((tab) => {
+      const item = real.get(tab.season);
+      if (liga !== "liga-1") return [tab.season, `/${liga}/${tab.season}`];
+      return [tab.season, tab.preview || !item ? `/liga/${tab.season}/Acumulada` : seasonHref({ season: item.season, tournaments: item.tournaments ?? [] })];
+    }),
+  );
+}
+
+/** El enlace del selector de liga: la misma temporada que se mira si la otra liga la tiene; si no (o si no se mira ninguna), el destino por defecto. Estando ya en una tabla de Liga 1 de ese año
+ * (`pathname`), su propia píldora se queda en ese torneo en vez de saltar al Clausura. */
+export function leagueHref(target: { href: string; years: Record<number, string> }, year: number | null, pathname?: string): string {
+  const own = year !== null ? target.years[year] : undefined;
+  if (own?.startsWith("/liga/") && pathname !== undefined && new RegExp(`^/liga/${year}/[^/]+$`).test(pathname)) return pathname;
+  return own ?? target.href;
 }
 
 /** Torneo al que lleva «Liga»: el que se está mirando si la temporada lo tiene; si no, el Clausura (o el primero). */

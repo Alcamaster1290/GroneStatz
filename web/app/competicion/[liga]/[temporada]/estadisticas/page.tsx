@@ -33,12 +33,16 @@ export default async function CompetitionStatsPage({ params }: Props) {
   const label = LIGA_LABEL[liga];
   const index = await getOptional<CompetitionsIndex>("/v1/competiciones");
   const withData = index?.ligas.find((item) => item.liga === liga)?.temporadas.map((item) => item.season) ?? [];
-  const tabs = seasonTabs(liga, withData).map((tab) => ({ label: String(tab.season), href: statsHref(liga, tab.season), active: tab.season === season }));
+  const comingSoon = season === PREVIEW_SEASON && previewFor(liga, season, withData) !== null;
+  // las pestañas de año de las estadísticas, como las de Partidos, son las temporadas con datos: 2027 (por empezar) solo es pestaña de la tabla. Quien llega a su página por la URL la ve activa.
+  const tabs = seasonTabs(liga, withData)
+    .filter((tab) => !tab.preview || comingSoon)
+    .map((tab) => ({ label: String(tab.season), href: statsHref(liga, tab.season), active: tab.season === season }));
   const latest = withData.length ? Math.max(...withData) : season;
   const crumbs = [{ label, href: `/${liga}/${latest}` }, { label: String(season), href: `/${liga}/${season}` }, { label: STATS_LABEL }];
 
   // la temporada que todavía no empieza (2027) no tiene partidos: la página lo dice, sin romperse
-  if (season === PREVIEW_SEASON && previewFor(liga, season, withData)) {
+  if (comingSoon) {
     return (
       <div>
         <Breadcrumb items={crumbs} />

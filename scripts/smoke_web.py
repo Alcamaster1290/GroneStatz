@@ -33,7 +33,10 @@ FORBIDDEN_STATS = re.compile(r"muestra corta|falta evidencia|distingu|tendencia|
 STATS_PATHS = {"/estadisticas", "/estadisticas?linea=medios", "/estadisticas?linea=trios&season=2026", "/estadisticas?linea=delanteros", "/liga-2/2026/estadisticas", "/liga-3/2026/estadisticas", "/liga-2/2027/estadisticas"}
 
 
-STATS_ABSENT: dict[str, list[str]] = {}  # lo que una página de estadísticas NO debe traer (aviso de línea sin señal, «% de mejora» que la API no publica)
+STATS_ABSENT: dict[str, list[str]] = {  # lo que una página de estadísticas NO debe traer (aviso de línea sin señal, «% de mejora» que la API no publica)
+    "/liga-2/2026/estadisticas": ['href="/liga-2/2027/estadisticas"'],  # 2027 (por empezar) solo es pestaña de la tabla: ni Partidos ni Estadísticas la ofrecen
+    "/liga-3/2026/estadisticas": ['href="/liga-3/2027/estadisticas"'],
+}
 
 
 def stats_checks(api: httpx.Client) -> list[tuple[str, list[str]]]:
