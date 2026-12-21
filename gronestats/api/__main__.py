@@ -10,7 +10,7 @@ from gronestats.api.app import create_app
 
 
 def main() -> None:
-    uvicorn.run(create_app(), host=os.getenv("GRONESTATS_API_HOST", "127.0.0.1"), port=int(os.getenv("GRONESTATS_API_PORT", "8000")))
+    uvicorn.run(create_app(warm=True), host=os.getenv("GRONESTATS_API_HOST", "127.0.0.1"), port=int(os.getenv("GRONESTATS_API_PORT", "8000")))
 
 
 if __name__ == "__main__":

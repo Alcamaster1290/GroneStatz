@@ -2289,7 +2289,7 @@ def title_odds_series(release: Release, season: int) -> dict[str, Any]:
     frame = _scenario_matches(release)
     finished = {name: bool((group["home_score"].notna() & group["away_score"].notna()).all()) for name, group in frame[frame["season"] == season].groupby("tour")}
     finished["Acumulada"] = finished.get("Apertura", False) and finished.get("Clausura", False)
-    pending = title_pending(frame, season) if not frame[frame["season"] == season].empty else {}
+    pending = release.memo(("title_pending", season), lambda: title_pending(frame, season)) if not frame[frame["season"] == season].empty else {}  # lo caro (~1 s por temporada) solo depende del release
     tournaments = []
     for name in TOURNAMENT_ORDER:
         part = rows[rows["tournament"] == name]

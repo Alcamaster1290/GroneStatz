@@ -8,7 +8,9 @@ abre el release que apunta ``current``; si no cumple el esquema, sigue sirviendo
 from __future__ import annotations
 
 import hashlib
+import logging
 import os
+import threading
 from enum import Enum
 from pathlib import Path
 from typing import Any, Callable
@@ -21,9 +23,10 @@ from gronestats.api import competitions, queries
 from gronestats.api.competitions_store import CompetitionStore
 from gronestats.analysis.team_tables import DEFAULT_METRICS, METRIC_NAMES
 from gronestats.api.upcoming import Upcoming
-from gronestats.api.store import ReleaseError, Store
+from gronestats.api.store import Release, ReleaseError, Store
 from gronestats.web_bundle.schema import SCHEMA_VERSION
 
+LOG = logging.getLogger(__name__)
 LOCAL_HOSTS = {"127.0.0.1", "::1", "localhost", "testclient"}
 CACHE_CONTROL = "public, max-age=60, stale-while-revalidate=600"
 COMPETITIONS_PREFIX = "/v1/competiciones"
@@ -114,7 +117,21 @@ def _season_or_career(value: str | None) -> int | None:
         raise HTTPException(status_code=422, detail="season debe ser un año o «todas»") from exc
 
 
-def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, competitions_dir: Path | None = None) -> FastAPI:
+def _warm_up(release: Release) -> None:
+    """Calcula de antemano lo caro que solo depende del release (``title-odds``, ~1 s por temporada): la primera visita a una temporada de Liga 1 no espera segundos. Un fallo en una temporada
+    no debe tumbar el servicio ni dejar sin calentar a las demás: se registra y sigue; la petición real volverá a calcularlo (y a fallar a la vista) como siempre."""
+    for item in queries.seasons(release)["seasons"]:
+        season = int(item["season"])
+        try:
+            queries.title_odds_series(release, season)
+        except queries.NotFound:  # una temporada sin probabilidades: no hay nada que precalentar
+            continue
+        except Exception:  # noqa: BLE001 - un hilo de fondo no puede morir por una temporada
+            LOG.exception("no se pudo precalentar title-odds de %s", season)
+
+
+def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, competitions_dir: Path | None = None, warm: bool = False) -> FastAPI:
+    """``warm``: precalienta en segundo plano lo caro del release (al arrancar y en cada ``/internal/reload``). Lo pide el arranque real (``__main__``); las pruebas y los usos sueltos no lanzan hilos."""
     root = Path(__file__).resolve().parents[1]
     bundle_dir = Path(bundle_dir or os.getenv("GRONESTATS_WEB_BUNDLE") or root / "data" / "Liga 1 Peru" / "web")
     images_dir = Path(images_dir or os.getenv("GRONESTATS_IMAGES_DIR") or root / "images")
@@ -127,6 +144,13 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     app.state.store = store
     app.state.competitions_store = competitions_store
     app.state.upcoming = upcoming
+
+    def start_warm_up() -> None:
+        app.state.warmup = threading.Thread(target=_warm_up, args=(store.release,), name="warm-up", daemon=True) if warm else None
+        if app.state.warmup is not None:
+            app.state.warmup.start()
+
+    start_warm_up()
 
     def run(function: Callable[..., dict[str, Any]], *args: Any) -> dict[str, Any]:
         try:
@@ -472,6 +496,7 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
         failed = False
         try:
             body = {"reloaded": True, "release_id": store.reload().release_id}
+            start_warm_up()  # el release nuevo empieza con la memoria vacía
         except ReleaseError as exc:
             failed = True
             body = {"reloaded": False, "error": str(exc), "release_id": store.release.release_id}

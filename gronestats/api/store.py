@@ -9,7 +9,7 @@ from __future__ import annotations
 import json
 import threading
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable, Hashable
 
 import duckdb
 import pandas as pd
@@ -40,10 +40,31 @@ class Release:
             self._con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(self.path / f'{name}.parquet').as_posix()}')")
         self._teams = {int(row["team_id"]): row for row in records(self.q("SELECT * FROM teams"))}
         self._crests = self._stems("teams")
+        self._memo: dict[Hashable, Any] = {}
+        self._memo_lock = threading.Lock()  # protege los dos diccionarios, solo un instante
+        self._memo_key_locks: dict[Hashable, threading.Lock] = {}  # uno por valor que se está calculando
 
     @property
     def release_id(self) -> str:
         return str(self.manifest["release_id"])
+
+    def memo(self, key: Hashable, build: Callable[[], Any]) -> Any:
+        """Lo que solo depende de este release (inmutable): se calcula una vez y lo comparten todas las peticiones; quien lo recibe no debe modificarlo. Vive en el release, así que un
+        ``reload`` empieza vacío y nunca sirve algo del anterior. Dos peticiones simultáneas por la MISMA clave calculan una sola vez (la segunda espera); claves distintas calculan a la vez,
+        y un ``build`` puede pedir otra clave sin bloquearse (pedir la suya propia sí se bloquea: es un error de quien llama). Si ``build`` falla no se guarda nada."""
+        with self._memo_lock:
+            if key in self._memo:
+                return self._memo[key]
+            key_lock = self._memo_key_locks.setdefault(key, threading.Lock())
+        with key_lock:
+            with self._memo_lock:
+                if key in self._memo:  # otra petición lo calculó mientras esperábamos
+                    return self._memo[key]
+            value = build()
+            with self._memo_lock:
+                self._memo[key] = value
+                self._memo_key_locks.pop(key, None)
+            return value
 
     def q(self, sql: str, params: list[Any] | tuple[Any, ...] = ()) -> pd.DataFrame:
         cursor = self._con.cursor()  # un cursor por consulta: la conexión no se comparte entre hilos

@@ -564,12 +564,20 @@ def title_pending(matches: pd.DataFrame, season: int) -> dict[str, list[dict[int
     mine = frame[frame["season"] == season]
     groups = {tour: mine[mine["tour"] == tour] for tour in SHORT_TOURNAMENTS if not mine[mine["tour"] == tour].empty}
     progress = {tour: _progress(group) for tour, group in groups.items()}
-    result = {tour: [pending_matches(frame, season, tour, cut) for cut in range(progress[tour][0] + 1)] for tour in groups}
+    cuts: dict[tuple[str, int], dict[int, int]] = {}
+
+    def pending(tour: str, cut: int) -> dict[int, int]:
+        """``pending_matches`` de un corte, calculado una sola vez: la acumulada vuelve a pedir los mismos cortes de cada torneo (~3 veces el trabajo, ~2 s por temporada)."""
+        if (tour, cut) not in cuts:
+            cuts[(tour, cut)] = pending_matches(frame, season, tour, cut)
+        return cuts[(tour, cut)]
+
+    result = {tour: [pending(tour, cut) for cut in range(progress[tour][0] + 1)] for tour in groups}
     if len(groups) == 2:
         (done_a, last_a, _), (done_c, _, _) = progress["Apertura"], progress["Clausura"]
         points = []
         for cut in range(accumulated_points(done_a, last_a, done_c) + 1):
-            first, second = pending_matches(frame, season, "Apertura", min(cut, last_a)), pending_matches(frame, season, "Clausura", max(0, cut - last_a))
+            first, second = pending("Apertura", min(cut, last_a)), pending("Clausura", max(0, cut - last_a))
             points.append({team: first.get(team, 0) + second.get(team, 0) for team in set(first) | set(second)})
         result["Acumulada"] = points
     return result
