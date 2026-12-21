@@ -15,7 +15,7 @@ import StintsTimeline from "@/components/StintsTimeline";
 import { getJson } from "@/lib/api";
 import type { CompMatchDetail, SeriesGroup } from "@/lib/competitionTypes";
 import { stintsFromLineups } from "@/lib/competitionStints";
-import { competitionHref, isLiga, labelWithPens, LIGA_LABEL, matchesHref, matchPens, NO_DATA } from "@/lib/competitions";
+import { competitionHref, getOptional, isLiga, labelWithPens, LIGA_LABEL, matchesHref, matchPens, matchTitle, NO_DATA } from "@/lib/competitions";
 import { assignColors } from "@/lib/duelColors";
 import { formatDate } from "@/lib/format";
 import type { DuelColors } from "@/lib/matchView";
@@ -27,8 +27,12 @@ import OfficialScore from "@/components/OfficialScore";
 
 type Props = { params: { liga: string; temporada: string; slug: string } };
 
-export function generateMetadata({ params }: Props): Metadata {
-  return { title: `Partido · ${isLiga(params.liga) ? LIGA_LABEL[params.liga] : "Liga"} ${params.temporada}` };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const season = Number(params.temporada);
+  const generic = { title: `Partido · ${isLiga(params.liga) ? LIGA_LABEL[params.liga] : "Liga"} ${params.temporada}` };
+  if (!isLiga(params.liga) || !Number.isInteger(season)) return generic; // la página responde 404; la metadata no debe fallar antes
+  const match = await getOptional<CompMatchDetail>(`/v1/competiciones/${params.liga}/${season}/partidos/${encodeURIComponent(decodeURIComponent(params.slug))}`); // la misma petición que la página: Next la comparte
+  return match ? { title: matchTitle(match, params.liga, season) } : generic;
 }
 
 export default async function CompetitionMatchPage({ params }: Props) {

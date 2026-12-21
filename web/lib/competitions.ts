@@ -162,6 +162,28 @@ export function gapKindLabel(kind: string): string {
   return GAP_KIND_LABELS[kind] ?? kind;
 }
 
+/** Título de la pestaña de la ficha de un partido de Liga 2 o 3 (la del historial del navegador): «Local 2–1 Visita · Liga 2 2026», como en la ficha de Liga 1; sin marcador de los dos lados, «Local contra Visita».
+ * Un partido que una resolución adjudicó lleva el resultado OFICIAL (`result_override.official`), el mismo que pinta la ficha: `home.score` sigue siendo el de cancha, anulado. */
+export function matchTitle(
+  match: { home: { club: { name: string } | null; score: number | null }; away: { club: { name: string } | null; score: number | null }; result_override?: { official?: { home?: number | null; away?: number | null } | null } | null },
+  liga: Liga,
+  season: number,
+): string {
+  const home = match.home.club?.name ?? "Local";
+  const away = match.away.club?.name ?? "Visita";
+  const official = match.result_override?.official;
+  const adjudicated = typeof official?.home === "number" && typeof official?.away === "number";
+  const homeScore = adjudicated ? official.home : match.home.score;
+  const awayScore = adjudicated ? official.away : match.away.score;
+  const scored = homeScore !== null && homeScore !== undefined && awayScore !== null && awayScore !== undefined;
+  return `${scored ? `${home} ${homeScore}–${awayScore} ${away}` : `${home} contra ${away}`} · ${LIGA_LABEL[liga]} ${season}`;
+}
+
+/** Título de la pestaña de la ficha de un club de Liga 2 o 3: «ADA Jaén · Liga 2 2026». */
+export function clubTitle(name: string, liga: Liga, season: number): string {
+  return `${name} · ${LIGA_LABEL[liga]} ${season}`;
+}
+
 /** GET opcional: `null` si la API de competiciones no responde, no está disponible (404) o falla. Ni `getJson` ni `getJsonSafe` atrapan una API apagada, por eso el `try/catch`. */
 export async function getOptional<T>(path: string): Promise<T | null> {
   try {

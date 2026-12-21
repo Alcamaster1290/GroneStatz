@@ -1,4 +1,4 @@
-import { DRAFT_NOTICE, NO_DATA, RATING_SCALE, aggregateLabel, clubHref, clubPens, compMatchesParams, competitionHref, defaultPhase, gapCategoryLabel, gapKindLabel, getOptional, hasResults, isLiga, labelWithPens, latestSeason, matchHref, matchPens, matchesHref, minutesLabel, parseCompMatchesView, pendingLabel, pensLabel, pensSpoken, ratingLabel, scrub, todayLima } from "./competitions";
+import { DRAFT_NOTICE, NO_DATA, RATING_SCALE, aggregateLabel, clubHref, clubPens, clubTitle, compMatchesParams, competitionHref, defaultPhase, gapCategoryLabel, gapKindLabel, getOptional, hasResults, isLiga, labelWithPens, latestSeason, matchHref, matchPens, matchTitle, matchesHref, minutesLabel, parseCompMatchesView, pendingLabel, pensLabel, pensSpoken, ratingLabel, scrub, todayLima } from "./competitions";
 import type { CompGroup, CompMatchRow, CompPhase, SeriesAggregate } from "./competitionTypes";
 
 describe("isLiga", () => {
@@ -305,5 +305,34 @@ describe("clubPens", () => {
     expect(clubPens({ condition: "local", home_pens: null, away_pens: null })).toBeNull();
     expect(clubPens({ condition: "local", home_pens: 4, away_pens: null })).toBeNull();
     expect(clubPens({ condition: "visita" })).toBeNull();
+  });
+});
+
+describe("matchTitle y clubTitle (título de la pestaña de las fichas de Liga 2 y 3)", () => {
+  const side = (name: string | null, score: number | null) => ({ club: name === null ? null : { name }, score });
+
+  it("con marcador: «Local 2–1 Visita · Liga 2 2026», como en la ficha de Liga 1", () => {
+    expect(matchTitle({ home: side("Mannucci", 0), away: side("ADA Jaén", 2) }, "liga-2", 2026)).toBe("Mannucci 0–2 ADA Jaén · Liga 2 2026");
+  });
+  it("sin marcador (por jugar, anulado o sin datos): «Local contra Visita»", () => {
+    expect(matchTitle({ home: side("Mannucci", null), away: side("ADA Jaén", null) }, "liga-3", 2025)).toBe("Mannucci contra ADA Jaén · Liga 3 2025");
+  });
+  it("con solo un lado de marcador tampoco inventa un resultado", () => {
+    expect(matchTitle({ home: side("Mannucci", 1), away: side("ADA Jaén", null) }, "liga-2", 2026)).toBe("Mannucci contra ADA Jaén · Liga 2 2026");
+  });
+  it("un club que no está en los datos se llama «Local» o «Visita», como en el encabezado de la ficha", () => {
+    expect(matchTitle({ home: side(null, null), away: side("ADA Jaén", null) }, "liga-2", 2026)).toBe("Local contra ADA Jaén · Liga 2 2026");
+    expect(matchTitle({ home: side("Mannucci", null), away: side(null, null) }, "liga-2", 2026)).toBe("Mannucci contra Visita · Liga 2 2026");
+  });
+  it("un partido adjudicado lleva en el título el resultado OFICIAL, no el de cancha anulado (como la ficha)", () => {
+    const match = { home: side("Mannucci", 2), away: side("ADA Jaén", 1), result_override: { field: { home: 2, away: 1 }, official: { home: 0, away: 3 } } };
+    expect(matchTitle(match, "liga-2", 2026)).toBe("Mannucci 0–3 ADA Jaén · Liga 2 2026");
+  });
+  it("un resultado oficial mal formado no inventa nada: queda el marcador de cancha", () => {
+    const match = { home: side("Mannucci", 2), away: side("ADA Jaén", 1), result_override: { field: { home: 2, away: 1 }, official: { home: null, away: 3 } } };
+    expect(matchTitle(match as never, "liga-2", 2026)).toBe("Mannucci 2–1 ADA Jaén · Liga 2 2026");
+  });
+  it("clubTitle nombra al club, la liga y la temporada", () => {
+    expect(clubTitle("ADA Jaén", "liga-2", 2026)).toBe("ADA Jaén · Liga 2 2026");
   });
 });

@@ -12,14 +12,18 @@ import FeaturedPlayers from "@/components/competitions/FeaturedPlayers";
 import SquadTable from "@/components/competitions/SquadTable";
 import { getJson } from "@/lib/api";
 import type { CompClubView, CompSeasonView } from "@/lib/competitionTypes";
-import { competitionHref, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
+import { clubTitle, competitionHref, getOptional, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
 import { signedNumber } from "@/lib/format";
 import { getClubTrajectory, getMovements } from "@/lib/movementsApi";
 
 type Props = { params: { liga: string; temporada: string; club: string } };
 
-export function generateMetadata({ params }: Props): Metadata {
-  return { title: `Club · ${isLiga(params.liga) ? LIGA_LABEL[params.liga] : "Liga"} ${params.temporada}` };
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const season = Number(params.temporada);
+  const generic = { title: `Club · ${isLiga(params.liga) ? LIGA_LABEL[params.liga] : "Liga"} ${params.temporada}` };
+  if (!isLiga(params.liga) || !Number.isInteger(season)) return generic; // la página responde 404; la metadata no debe fallar antes
+  const view = await getOptional<CompClubView>(`/v1/competiciones/${params.liga}/${season}/clubes/${encodeURIComponent(decodeURIComponent(params.club))}`); // la misma petición que la página: Next la comparte
+  return view ? { title: clubTitle(view.club.name, params.liga, season) } : generic;
 }
 
 export default async function CompetitionClubPage({ params }: Props) {
