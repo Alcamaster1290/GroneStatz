@@ -112,3 +112,34 @@ describe("animaciones del podio", () => {
     for (const { selector } of animated) expect([selector, reduced.includes(selector)]).toEqual([selector, true]);
   });
 });
+
+describe("barra de navegación pendiente", () => {
+  const withoutComments = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  const rules = (selector: string): string => [...withoutComments.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter((match) => match[1].trim() === selector).map((match) => match[2]).join("\n");
+
+  it("el acento (el color de la barra) tiene al menos 3:1 sobre el fondo, la tarjeta y el lavado, en ambos temas: es un indicador no textual", () => {
+    for (const background of ["bg", "surface", "wash"]) {
+      expect([background, contrast(light.accent, light[background]) >= 3]).toEqual([background, true]);
+      expect([background, contrast(night.accent, night[background]) >= 3]).toEqual([background, true]);
+    }
+  });
+  it("es fija, de 2 px, por encima del encabezado y no atrapa clics", () => {
+    const base = rules(".nav-progress");
+    expect(base).toMatch(/position:\s*fixed/);
+    expect(base).toMatch(/height:\s*2px/);
+    expect(base).toMatch(/pointer-events:\s*none/);
+    expect(base).toMatch(/background:\s*var\(--accent\)/);
+    expect(Number(/z-index:\s*(\d+)/.exec(base)?.[1])).toBeGreaterThanOrEqual(50);
+  });
+  it("solo anima `transform` y `opacity`", () => {
+    for (const selector of [".nav-progress", '.nav-progress[data-phase="finishing"]']) {
+      const transition = /transition:\s*([^;]+);/.exec(rules(selector))?.[1] ?? "";
+      const properties = transition.replace(/\([^)]*\)/g, "").split(",").map((part) => part.trim().split(/\s+/)[0]);
+      expect([selector, properties.every((property) => property === "transform" || property === "opacity" || property === "none")]).toEqual([selector, true]);
+    }
+  });
+  it("con «reducir movimiento» queda quieta a ancho completo y con opacidad media mientras espera", () => {
+    const reduced = [...withoutComments.matchAll(/@media \(prefers-reduced-motion: reduce\)\s*\{([\s\S]*?)\n\}/g)].map((match) => match[1]).join("\n");
+    expect(reduced).toMatch(/\.nav-progress\[data-phase="showing"\]\s*\{[^}]*scaleX\(1\)\s*!important[^}]*opacity:\s*0\.5/);
+  });
+});

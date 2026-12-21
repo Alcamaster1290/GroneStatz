@@ -193,6 +193,48 @@ input:focus-visible {
   }
 }
 
+/* Barra de navegación pendiente (NavProgress): 2 px fijos arriba, por encima del encabezado, que dicen «está cargando» en las navegaciones que tardan más de ~0,4 s (SHOW_DELAY_MS).
+   Solo se anima `transform` y `opacity` (no mueve nada: es `fixed`). El componente pone `data-phase` y el ancho (`scaleX`) en línea mientras crece; el color es el acento del tema (≥ 3:1 sobre el fondo y la tarjeta, comprobado en tokens.test.ts). */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.nav-progress[data-phase="waiting"] {
+  transition: none;
+}
+.nav-progress[data-phase="showing"] {
+  opacity: 1;
+  transition: none;
+}
+/* Llegó la página: se completa (150 ms) y, ya llena, se desvanece (250 ms). */
+.nav-progress[data-phase="finishing"] {
+  transition: transform 150ms ease-out, opacity 250ms ease-out 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Sin crecimiento: barra quieta a ancho completo con opacidad media mientras espera; al llegar la página desaparece. */
+  .nav-progress[data-phase="showing"] {
+    transform: scaleX(1) !important;
+    opacity: 0.5;
+  }
+  .nav-progress[data-phase="finishing"] {
+    transform: scaleX(1) !important;
+  }
+}
+@media (forced-colors: active) {
+  .nav-progress {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
 /* Podio del campeón: solo transform y opacity (sin saltos de maquetación) y nada se repite sin fin: lo último termina a los 8,9 s.
    El estado sin animar es el final. `backwards` aplica el primer fotograma durante la espera; al terminar vale el estilo base. */
 .podium-step {

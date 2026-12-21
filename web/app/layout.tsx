@@ -3,7 +3,9 @@ import { IBM_Plex_Sans } from "next/font/google";
 import Link from "next/link";
 import "./globals.css";
 import Header from "@/components/Header";
+import KeepFocusAfterNav from "@/components/KeepFocusAfterNav";
 import KeepScrollForms from "@/components/KeepScrollForms";
+import NavProgress from "@/components/NavProgress";
 import FooterNote from "@/components/competitions/FooterNote";
 import { getJson } from "@/lib/api";
 import type { CompetitionsIndex } from "@/lib/competitionTypes";
@@ -27,9 +29,20 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="es" className={sans.variable}>
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">
+        {/* Primer enfocable de la página: salta el encabezado. Oculto hasta recibir el foco; al activarlo el foco pasa a <main> (tabIndex=-1) y la siguiente Tab cae en su primer enlace. */}
+        <a
+          href="#contenido"
+          className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-3 focus:z-[70] focus:rounded-md focus:bg-primary focus:px-4 focus:py-2 focus:text-sm focus:font-medium focus:text-primary-ink focus:shadow-lg"
+        >
+          Saltar al contenido
+        </a>
         <Header seasons={seasons.map((item) => ({ season: item.season, tournaments: item.tournaments }))} ligaHref={ligaHref} competitions={competitions ? { ligas: competitions.ligas.map((item) => ({ liga: item.liga, nombre: item.nombre, temporadas: item.temporadas.map((s) => ({ season: s.season })) })) } : null} />
         <KeepScrollForms />
-        <main className="mx-auto w-full max-w-7xl px-4 py-6">{children}</main>
+        <KeepFocusAfterNav />
+        <NavProgress />
+        <main id="contenido" tabIndex={-1} className="mx-auto w-full max-w-7xl px-4 py-6 focus:outline-none">
+          {children}
+        </main>
         <footer className="mx-auto w-full max-w-7xl px-4 pb-10 pt-4 text-xs text-muted">
           <FooterNote
             competitions={competitions ? { release_id: competitions.release_id, data_as_of: competitions.data_as_of, draft: competitions.draft } : null}
