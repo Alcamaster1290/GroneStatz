@@ -238,6 +238,7 @@ gronestats/data/master_data/Partidos_Liga 1 Peru_*_limpio.xlsx
 gronestats/data/Liga 1 Peru/warehouse/*.duckdb
 # Muestra manual de Transfermarkt (contenido con derechos de terceros: referencia privada, nunca se versiona ni se sube)
 gronestats/data/transfermarkt/
+gronestats/data/wikipedia/
 
 # Visual companion sessions from brainstorming (local, regenerable)
 .superpowers/
