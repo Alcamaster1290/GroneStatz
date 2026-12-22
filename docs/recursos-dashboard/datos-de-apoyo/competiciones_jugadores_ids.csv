@@ -1,0 +1,404 @@
+﻿liga,season,club_key,player_key,player,sofascore_player_id,evidence,incidents,confidence
+liga-2,2026,academia-cantolao,alan olmedo,Alan Olmedo,974117,gol|tarjeta,4,alta
+liga-2,2026,academia-cantolao,alessandria tomas,Tomás Alessandría,2633845,cambio|nombre,4,media
+liga-2,2026,academia-cantolao,alvaro laura,Álvaro Laura,2125259,cambio|gol|tarjeta,4,alta
+liga-2,2026,academia-cantolao,anicama jhonatan,Jhonatan Anicama,2578740,cambio|nombre|tarjeta,5,alta
+liga-2,2026,academia-cantolao,cabello diego,Diego Cabello,2125258,cambio|nombre|tarjeta,4,alta
+liga-2,2026,academia-cantolao,carlos uribe,Carlos Uribe,883294,cambio|nombre|tarjeta,4,alta
+liga-2,2026,academia-cantolao,carranza enrique luis,Luis Enrique Carranza,882860,cambio|gol|tarjeta,5,alta
+liga-2,2026,academia-cantolao,clavijo tomas,Tomás Clavijo,1169605,cambio,1,media
+liga-2,2026,academia-cantolao,cordova jefferson,Jefferson Córdova,2125197,cambio,2,media
+liga-2,2026,academia-cantolao,crisostomo eliezer,Eliézer Crisóstomo,2125189,cambio|gol,3,alta
+liga-2,2026,academia-cantolao,delgado valentino,Valentino Delgado,1468131,cambio|nombre|tarjeta,4,alta
+liga-2,2026,academia-cantolao,diego saffadi,Diego Saffadi,883142,cambio|gol|nombre|tarjeta,11,alta
+liga-2,2026,academia-cantolao,francesco lara,Francesco Lara,1123911,cambio,3,media
+liga-2,2026,academia-cantolao,gian sarmiento,Gian Sarmiento,2056258,cambio,1,media
+liga-2,2026,academia-cantolao,gomez jose,José Gómez,1511702,cambio|gol|nombre|tarjeta,5,alta
+liga-2,2026,academia-cantolao,guillermo oliva,Guillermo Oliva,2125193,cambio|nombre|tarjeta,8,alta
+liga-2,2026,academia-cantolao,gutierrez mateo,Mateo Gutiérrez,2634084,cambio|gol|nombre|tarjeta,7,alta
+liga-2,2026,academia-cantolao,jeamson jimenez,Jeamson Jiménez,1512472,cambio,2,media
+liga-2,2026,academia-cantolao,jefferson villanueva,Jefferson Villanueva,962700,cambio,2,media
+liga-2,2026,academia-cantolao,jiries salem,Jiries Salem,1176232,cambio|gol|nombre,6,alta
+liga-2,2026,academia-cantolao,jonathan ramos,Jonathan Ramos,2633844,cambio,1,media
+liga-2,2026,academia-cantolao,joshua molina,Joshua Molina,2878555,nombre,1,media
+liga-2,2026,academia-cantolao,juan mayo,Juan Mayo,846838,tarjeta,1,alta
+liga-2,2026,academia-cantolao,pablo pizuri,Pablo Pizuri,2634081,cambio|nombre,2,media
+liga-2,2026,academia-cantolao,rojas sebastian,Sebastián Rojas,931783,gol|tarjeta,2,alta
+liga-2,2026,academia-cantolao,sidan taype,Sidan Taype,2125212,cambio|nombre|tarjeta,6,alta
+liga-2,2026,ada-jaen,acevedo gabriel,Gabriel Acevedo,1121319,nombre|tarjeta,6,alta
+liga-2,2026,ada-jaen,adrian beltran,Adrián Beltrán,1650234,tarjeta,1,alta
+liga-2,2026,ada-jaen,axel sanchez,Áxel Sánchez,826376,cambio|nombre,3,media
+liga-2,2026,ada-jaen,benjamin villalta,Benjamín Villalta,975237,tarjeta,1,alta
+liga-2,2026,ada-jaen,cano enrique luis,Luis Enrique Cano,989247,cambio,3,media
+liga-2,2026,ada-jaen,cassiano franshesko,Franshesko Cassiano,1619239,cambio|tarjeta,7,alta
+liga-2,2026,ada-jaen,duque luis,Luis Duque,1170893,cambio|gol,3,alta
+liga-2,2026,ada-jaen,eduardo rabanal,Eduardo Rabanal,868711,cambio,1,media
+liga-2,2026,ada-jaen,emanuel maciel,Emanuel Maciel,922449,cambio|gol|nombre|tarjeta,12,alta
+liga-2,2026,ada-jaen,emile franco,Emile Franco,975240,tarjeta,1,alta
+liga-2,2026,ada-jaen,facundo grandillo rodriguez,Facundo Rodríguez Grandillo,1390522,cambio|gol|nombre|tarjeta,13,alta
+liga-2,2026,ada-jaen,figueroa nicolas,Nicolás Figueroa,988299,cambio|nombre|tarjeta,9,alta
+liga-2,2026,ada-jaen,homali ruiz,Homali Ruiz,2020024,cambio|gol|nombre,14,alta
+liga-2,2026,ada-jaen,ignacio jose marina,José Ignacio Marina,882899,cambio|tarjeta,10,alta
+liga-2,2026,ada-jaen,jhosenffer yllescas,Jhosenffer Yllescas,1482478,cambio|tarjeta,9,alta
+liga-2,2026,ada-jaen,joshep rivera,Joshep Rivera,2237729,cambio,5,media
+liga-2,2026,ada-jaen,juan tuesta,Juan Tuesta,879627,cambio,2,media
+liga-2,2026,ada-jaen,marlon perea,Marlon Perea,1176981,cambio|nombre,3,media
+liga-2,2026,ada-jaen,matzuda mauricio,Mauricio Matzuda,973562,cambio|nombre,5,media
+liga-2,2026,ada-jaen,nahuel rodriguez,Nahuel Rodríguez,1120726,cambio|nombre,5,media
+liga-2,2026,ada-jaen,nahuel tecilla,Nahuel Tecilla,906816,gol|nombre|tarjeta,8,alta
+liga-2,2026,ada-jaen,nelson vidal,Nelson Vidal,1802275,cambio|nombre|tarjeta,7,alta
+liga-2,2026,ada-jaen,piero ratto,Piero Ratto,873845,cambio|nombre|tarjeta,7,alta
+liga-2,2026,alianza-universidad,adalberto cuero jose,José Adalberto Cuero,147603,cambio|nombre|tarjeta,7,alta
+liga-2,2026,alianza-universidad,alexander succar,Alexander Succar,790029,cambio|nombre|tarjeta,5,alta
+liga-2,2026,alianza-universidad,angel ledesma,Ángel Ledesma,929699,gol|nombre|tarjeta,6,alta
+liga-2,2026,alianza-universidad,angel mautino,Ángel Mautino,2620878,tarjeta,2,alta
+liga-2,2026,alianza-universidad,anghelo flores,Ánghelo Flores,1526536,tarjeta,2,alta
+liga-2,2026,alianza-universidad,angulo tito,Tito Angulo,2493494,cambio,3,media
+liga-2,2026,alianza-universidad,carlos gonzales juan,Juan Carlos Gonzales,1199271,cambio,1,media
+liga-2,2026,alianza-universidad,carlos mosquera,Carlos Mosquera,894214,cambio,1,media
+liga-2,2026,alianza-universidad,cavero geremi,Geremi Cavero,2125221,nombre|tarjeta,2,alta
+liga-2,2026,alianza-universidad,cavero santiago,Santiago Cavero,2620845,cambio|tarjeta,5,alta
+liga-2,2026,alianza-universidad,cuneo orlando,Orlando Cúneo,1627931,nombre|tarjeta,2,alta
+liga-2,2026,alianza-universidad,diaz willy,Willy Díaz,1148324,cambio|tarjeta,3,alta
+liga-2,2026,alianza-universidad,dominguez jhojan,Jhojan Domínguez,1018164,cambio|tarjeta,5,alta
+liga-2,2026,alianza-universidad,ederson mogollon,Éderson Mogollón,883391,cambio,1,media
+liga-2,2026,alianza-universidad,farihd ortega,Farihd Ortega,1416994,nombre|tarjeta,6,alta
+liga-2,2026,alianza-universidad,fernando leguia,Fernando Leguía,1089812,cambio,2,media
+liga-2,2026,alianza-universidad,hector zeta,Héctor Zeta,924793,cambio|gol|nombre,7,alta
+liga-2,2026,alianza-universidad,joao montoya,Joao Montoya,994584,cambio,1,media
+liga-2,2026,alianza-universidad,jorginho sernaque,Jorginho Sernaqué,973671,cambio|gol|nombre|tarjeta,10,alta
+liga-2,2026,alianza-universidad,keyvin paico,Keyvin Paico,883393,cambio|tarjeta,5,alta
+liga-2,2026,alianza-universidad,labrin victor,Víctor Labrín,819935,cambio|gol,4,alta
+liga-2,2026,alianza-universidad,marcio valverde,Marcio Valverde,73666,cambio|gol|nombre|tarjeta,12,alta
+liga-2,2026,alianza-universidad,michael ortega,Michael Ortega,72872,cambio,2,media
+liga-2,2026,alianza-universidad,omar vasquez,Omar Vásquez,248925,cambio,2,media
+liga-2,2026,alianza-universidad,palomino rudy,Rudy Palomino,960215,cambio|nombre|tarjeta,11,alta
+liga-2,2026,alianza-universidad,pedro peral,Pedro Peral,1086797,cambio|nombre|tarjeta,8,alta
+liga-2,2026,alianza-universidad,ramirez sebastian,Sebastián Ramírez,246695,cambio|nombre|tarjeta,7,alta
+liga-2,2026,alianza-universidad,renato suarez,Renato Suárez,2125242,nombre,1,media
+liga-2,2026,alianza-universidad,rengifo sandro,Sandro Rengifo,925154,cambio|nombre|tarjeta,6,alta
+liga-2,2026,ayacucho-fc,abraham ochante,Abraham Ochante,2620873,cambio,2,media
+liga-2,2026,ayacucho-fc,adrian rojas,Adrián Rojas,2044306,cambio,1,media
+liga-2,2026,ayacucho-fc,albornoz camilo,Camilo Albornoz,939933,cambio|nombre|tarjeta,3,alta
+liga-2,2026,ayacucho-fc,alexandro fanarraga,Alexandro Fanárraga,2620874,cambio|gol|tarjeta,8,alta
+liga-2,2026,ayacucho-fc,alonso tamariz,Alonso Tamariz,882897,tarjeta,7,alta
+liga-2,2026,ayacucho-fc,aquino hans,Hans Aquino,1511688,nombre|tarjeta,5,alta
+liga-2,2026,ayacucho-fc,banega felix,Félix Banega,832828,cambio|gol|nombre|tarjeta,6,alta
+liga-2,2026,ayacucho-fc,barboza sergio,Sergio Barboza,1017776,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,ayacucho-fc,cris huyhua,Cris Huyhua,1190256,cambio,3,media
+liga-2,2026,ayacucho-fc,darwin melendez,Darwin Meléndez,1096226,cambio|gol|nombre,9,alta
+liga-2,2026,ayacucho-fc,ethiene gonzales,Ethiene Gonzales,2249836,cambio|gol,6,alta
+liga-2,2026,ayacucho-fc,fabrizio mezarina,Fabrizio Mezarina,2125192,cambio|gol|tarjeta,7,alta
+liga-2,2026,ayacucho-fc,gavilan yarul,Yarul Gavilán,2620849,cambio,4,media
+liga-2,2026,ayacucho-fc,gonzales johan,Johan Gonzales,1093232,cambio|nombre,3,media
+liga-2,2026,ayacucho-fc,infante maycol,Maycol Infante,1385485,cambio|tarjeta,5,alta
+liga-2,2026,ayacucho-fc,james morales,James Morales,1049204,cambio|gol|tarjeta,9,alta
+liga-2,2026,ayacucho-fc,jime tuesta,Jime Tuesta,2044309,cambio|gol|nombre|tarjeta,10,alta
+liga-2,2026,ayacucho-fc,jose junhior velasquez,José Junhior Velásquez,883802,cambio,3,media
+liga-2,2026,ayacucho-fc,lojas sebastian,Sebastián Lojas,883416,gol|nombre|tarjeta,10,alta
+liga-2,2026,bentin-tacna-heroica,adriano espinoza,Adriano Espinoza,2025038,cambio,1,media
+liga-2,2026,bentin-tacna-heroica,alexander garcia,Alexander García,1107862,cambio,2,media
+liga-2,2026,bentin-tacna-heroica,alvarado david,David Alvarado,1923493,cambio,3,media
+liga-2,2026,bentin-tacna-heroica,angel perez,Ángel Pérez,873704,cambio|nombre|tarjeta,7,alta
+liga-2,2026,bentin-tacna-heroica,aragon fabrizzio,Fabrizzio Aragón,884736,cambio,1,media
+liga-2,2026,bentin-tacna-heroica,ariel enzo fernandez,Enzo Ariel Fernández,1092343,nombre,1,media
+liga-2,2026,bentin-tacna-heroica,benavente ramiro,Ramiro Benavente,2620844,gol|tarjeta,2,alta
+liga-2,2026,bentin-tacna-heroica,carlos ventura,Carlos Ventura,2233865,cambio|tarjeta,4,alta
+liga-2,2026,bentin-tacna-heroica,diego ricra,Diego Ricra,1096225,cambio,1,media
+liga-2,2026,bentin-tacna-heroica,duque jose miguel,José Miguel Duque,1478318,cambio|nombre,3,media
+liga-2,2026,bentin-tacna-heroica,edilson pena,Edilson Peña,2540920,cambio|tarjeta,3,alta
+liga-2,2026,bentin-tacna-heroica,fajardo john,John Fajardo,924643,cambio|nombre|tarjeta,5,alta
+liga-2,2026,bentin-tacna-heroica,fernando lopez,Fernando López,2620855,cambio,2,media
+liga-2,2026,bentin-tacna-heroica,flores kevin,Kevin Flores,2125205,cambio|tarjeta,5,alta
+liga-2,2026,bentin-tacna-heroica,francisco jose lopez,José Francisco López,1418572,cambio|gol|tarjeta,7,alta
+liga-2,2026,bentin-tacna-heroica,garcia jose julio,Julio José García,883765,cambio|gol|nombre|tarjeta,14,alta
+liga-2,2026,bentin-tacna-heroica,garrafa inti,Inti Garrafa,2651274,cambio,4,media
+liga-2,2026,bentin-tacna-heroica,gustavo loayza,Gustavo Loayza,1106582,cambio|nombre|tarjeta,7,alta
+liga-2,2026,bentin-tacna-heroica,ignacio juan velazquez,Juan Ignacio Velázquez,1138076,cambio|nombre|tarjeta,7,alta
+liga-2,2026,bentin-tacna-heroica,inga jose maria,José María Inga,975924,nombre|tarjeta,7,alta
+liga-2,2026,bentin-tacna-heroica,jefferson mendoza,Jefferson Mendoza,2125198,cambio|tarjeta,6,alta
+liga-2,2026,bentin-tacna-heroica,julber linares,Julber Linares,2620851,cambio,2,media
+liga-2,2026,bentin-tacna-heroica,kevin rodriguez,Kevin Rodríguez,2643886,cambio|tarjeta,5,alta
+liga-2,2026,bentin-tacna-heroica,kleiber palomino,Kléiber Palomino,886721,cambio|gol|nombre|tarjeta,8,alta
+liga-2,2026,bentin-tacna-heroica,leon piero,Piero León,2125210,cambio|tarjeta,2,alta
+liga-2,2026,carlos-a-mannucci,acosta felipe,Felipe Acosta,924302,cambio|gol|nombre|tarjeta,10,alta
+liga-2,2026,carlos-a-mannucci,aguirre joaquin,Joaquín Aguirre,385418,nombre|tarjeta,5,alta
+liga-2,2026,carlos-a-mannucci,alejandro montalva,Alejandro Montalva,1650605,cambio|tarjeta,4,alta
+liga-2,2026,carlos-a-mannucci,alfredo solar,Alfredo Solar,2620875,cambio,2,media
+liga-2,2026,carlos-a-mannucci,alvarez enrique luis,Luis Enrique Álvarez,123238,cambio|gol,6,alta
+liga-2,2026,carlos-a-mannucci,angel miguel murillo,Miguel Ángel Murillo,974456,cambio|gol|nombre|tarjeta,8,alta
+liga-2,2026,carlos-a-mannucci,aparicio koichi,Koichi Aparicio,358194,cambio|gol|nombre|tarjeta,5,alta
+liga-2,2026,carlos-a-mannucci,arnold cotito,Arnold Cotito,1482437,cambio,2,media
+liga-2,2026,carlos-a-mannucci,bruno portugal,Bruno Portugal,1108679,cambio|gol|nombre,3,alta
+liga-2,2026,carlos-a-mannucci,caballero eduardo jose,José Eduardo Caballero,883813,gol|nombre|tarjeta,8,alta
+liga-2,2026,carlos-a-mannucci,carlos jose munoz,José Carlos Muñoz,925321,cambio|gol|nombre|tarjeta,11,alta
+liga-2,2026,carlos-a-mannucci,fernandez relly,Rely Fernández,973681,cambio|gol|nombre,10,alta
+liga-2,2026,carlos-a-mannucci,flores victor,Víctor Flores,2045249,cambio,3,media
+liga-2,2026,carlos-a-mannucci,gerson valladares,Gerson Valladares,590182,tarjeta,1,alta
+liga-2,2026,carlos-a-mannucci,giancarlo ramos,Giancarlo Ramos,1148287,cambio,2,media
+liga-2,2026,carlos-a-mannucci,gilmar rodriguez,Gilmar Rodríguez,1650247,cambio|gol|nombre|tarjeta,8,alta
+liga-2,2026,carlos-a-mannucci,gonzalo silva,Gonzalo Silva,2125179,tarjeta,1,alta
+liga-2,2026,carlos-a-mannucci,javier nunez,Javier Núñez,805056,cambio|gol|nombre,14,alta
+liga-2,2026,carlos-a-mannucci,johan murillo,Johan Murillo,2189028,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,carlos-a-mannucci,jorge rios,Jorge Ríos,932927,cambio|gol|tarjeta,13,alta
+liga-2,2026,carlos-a-mannucci,josue vargas,Josué Vargas,1159654,tarjeta,1,alta
+liga-2,2026,carlos-a-mannucci,malpartida mauricio,Mauricio Malpartida,1123927,cambio,1,media
+liga-2,2026,carlos-a-mannucci,salazar victor,Víctor Salazar,1650606,cambio|nombre,2,media
+liga-2,2026,comerciantes-fc,acosta antonio,Antonio Acosta,2238628,cambio|nombre|tarjeta,5,alta
+liga-2,2026,comerciantes-fc,adriano rivas,Adriano Rivas,2638285,cambio,1,media
+liga-2,2026,comerciantes-fc,alfredo ramua,Alfredo Ramúa,311522,cambio|nombre|tarjeta,8,alta
+liga-2,2026,comerciantes-fc,arakaki hideyoshi,Hideyoshi Arakaki,879629,cambio|gol,4,alta
+liga-2,2026,comerciantes-fc,arevalo francys,Francys Arévalo,1475690,cambio|gol|tarjeta,5,alta
+liga-2,2026,comerciantes-fc,bazan jorge,Jorge Bazán,220931,cambio|nombre,6,media
+liga-2,2026,comerciantes-fc,chase villanueva,Chase Villanueva,1185677,cambio|gol|nombre|tarjeta,10,alta
+liga-2,2026,comerciantes-fc,daniel pinedo,Daniel Pinedo,2125256,gol|tarjeta,3,alta
+liga-2,2026,comerciantes-fc,franco saravia,Franco Saravia,973547,cambio,1,media
+liga-2,2026,comerciantes-fc,guerrero rodrigo,Rodrigo Guerrero,2238627,cambio|nombre,3,media
+liga-2,2026,comerciantes-fc,guevara rider,Ríder Guevara,2125237,cambio,2,media
+liga-2,2026,comerciantes-fc,jefferson valdeblanquez,Jefferson Valdeblánquez,902900,tarjeta,1,alta
+liga-2,2026,comerciantes-fc,junior zambrano,Junior Zambrano,2125204,cambio|gol|nombre|tarjeta,14,alta
+liga-2,2026,comerciantes-fc,lemos maximiliano,Maximiliano Lemos,805321,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,comerciantes-fc,leonardo silva,Leonardo Silva,2125249,cambio|tarjeta,3,alta
+liga-2,2026,comerciantes-fc,patrick rojas,Patrick Rojas,2238626,cambio,3,media
+liga-2,2026,comerciantes-fc,perlaza victor,Víctor Perlaza,1090706,cambio|gol|nombre|tarjeta,17,alta
+liga-2,2026,comerciantes-fc,piero vargas,Piero Vargas,2620843,cambio,3,media
+liga-2,2026,comerciantes-fc,piero vela,Piero Vela,2125241,cambio|gol,5,alta
+liga-2,2026,comerciantes-fc,rios ronald,Ronald Ríos,2238565,cambio,1,media
+liga-2,2026,deportivo-binacional,aguirre cristofer,Cristofer Aguirre,2125255,cambio,1,media
+liga-2,2026,deportivo-binacional,anderson carlos perez,Carlos Anderson Pérez,829983,tarjeta,1,alta
+liga-2,2026,deportivo-binacional,anderson condena,Ánderson Condeña,1512392,nombre|tarjeta,4,alta
+liga-2,2026,deportivo-binacional,anghelo ramirez,Ánghelo Ramírez,2754405,cambio,1,media
+liga-2,2026,deportivo-binacional,anthony huaraccallo,Anthony Huaraccallo,2665800,cambio,3,media
+liga-2,2026,deportivo-binacional,arley mosquera,Arley Mosquera,1172472,gol|tarjeta,3,alta
+liga-2,2026,deportivo-binacional,axel gadea,Áxel Gadea,2125141,tarjeta,1,alta
+liga-2,2026,deportivo-binacional,borletti enzo,Enzo Borletti,1201006,tarjeta,1,alta
+liga-2,2026,deportivo-binacional,carranza tarek,Tarek Carranza,339169,cambio|gol|tarjeta,3,alta
+liga-2,2026,deportivo-binacional,christian limousin,Christian Limousin,884994,tarjeta,1,alta
+liga-2,2026,deportivo-binacional,cristhian gonzales,Cristhian Gonzales,2620864,cambio|gol,2,alta
+liga-2,2026,deportivo-binacional,deval munoz,Deval Muñoz,1650600,cambio,1,media
+liga-2,2026,deportivo-binacional,diaz joel,Joel Díaz,2754403,cambio,3,media
+liga-2,2026,deportivo-binacional,gabriel juan marcelin,Juan Gabriel Marcelín,1139736,cambio|gol|nombre|tarjeta,11,alta
+liga-2,2026,deportivo-binacional,gonzales nicolas,Nicolás Gonzales,2665802,cambio,1,media
+liga-2,2026,deportivo-binacional,joao ortiz,João Ortiz,789965,tarjeta,3,alta
+liga-2,2026,deportivo-binacional,jordy maria santa,Jordy Santa María,1088736,cambio|nombre|tarjeta,5,alta
+liga-2,2026,deportivo-binacional,lopez sebastian,Sebastián López,2878551,nombre,2,media
+liga-2,2026,deportivo-binacional,oscar vasquez,Óscar Vásquez,2620850,cambio|tarjeta,8,alta
+liga-2,2026,deportivo-binacional,rodrigo rodriguez,Rodrigo Rodríguez,2125145,gol|nombre|tarjeta,6,alta
+liga-2,2026,deportivo-llacuabamba,acosta joao,Joao Acosta,2254827,cambio,1,media
+liga-2,2026,deportivo-llacuabamba,aguero jorge,Jorge Agüero,1215096,cambio|gol|nombre,6,alta
+liga-2,2026,deportivo-llacuabamba,alejandria neiton,Neiton Alejandría,2636362,gol,1,alta
+liga-2,2026,deportivo-llacuabamba,alex pullchz,Álex Pullchz,2057325,gol|tarjeta,3,alta
+liga-2,2026,deportivo-llacuabamba,angel cabrera,Ángel Cabrera,2588809,cambio|nombre|tarjeta,4,alta
+liga-2,2026,deportivo-llacuabamba,anthony osorio,Anthony Osorio,922874,cambio|tarjeta,2,alta
+liga-2,2026,deportivo-llacuabamba,barreda mariano,Mariano Barreda,1466550,cambio|tarjeta,4,alta
+liga-2,2026,deportivo-llacuabamba,bryan urrutia,Bryan Urrutia,1176991,cambio|nombre|tarjeta,7,alta
+liga-2,2026,deportivo-llacuabamba,david jose leudo,José David Leudo,329605,cambio|nombre|tarjeta,7,alta
+liga-2,2026,deportivo-llacuabamba,diaz marcos,Marcos Díaz,105935,nombre|tarjeta,4,alta
+liga-2,2026,deportivo-llacuabamba,diego martin sanchez,Diego Martín Sánchez,1477650,cambio|gol|nombre|tarjeta,8,alta
+liga-2,2026,deportivo-llacuabamba,duran mathias,Mathías Durán,2756118,tarjeta,1,alta
+liga-2,2026,deportivo-llacuabamba,erick rossi,Erick Rossi,883757,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,deportivo-llacuabamba,farid rojas,Farid Rojas,1485588,cambio|tarjeta,3,alta
+liga-2,2026,deportivo-llacuabamba,farik ventura,Farik Ventura,1527034,cambio,1,media
+liga-2,2026,deportivo-llacuabamba,gerson iraola,Gerson Iraola,923694,cambio|nombre|tarjeta,7,alta
+liga-2,2026,deportivo-llacuabamba,guadalupe quembol,Quembol Guadalupe,1650223,cambio|gol|nombre|tarjeta,7,alta
+liga-2,2026,deportivo-llacuabamba,jean pier vilchez,Jean Pier Vílchez,1424581,cambio|gol|nombre|tarjeta,7,alta
+liga-2,2026,deportivo-llacuabamba,jeisson martinez,Jeisson Martínez,900011,cambio|gol|tarjeta,6,alta
+liga-2,2026,deportivo-llacuabamba,jonathan segura,Jonathan Segura,820980,cambio|nombre|tarjeta,6,alta
+liga-2,2026,deportivo-llacuabamba,jose soto victor,José Víctor Soto,1411418,cambio,1,media
+liga-2,2026,deportivo-llacuabamba,josue tunqui,Josué Tunqui,2031647,cambio|nombre|tarjeta,11,alta
+liga-2,2026,deportivo-llacuabamba,junior paredes,Junior Paredes,2636363,cambio|gol,4,alta
+liga-2,2026,deportivo-llacuabamba,maximiliano zarate,Maximiliano Zárate,792586,cambio|gol|nombre,10,alta
+liga-2,2026,deportivo-llacuabamba,oba pirlo,Pirlo Oba,2588725,cambio|nombre|tarjeta,12,alta
+liga-2,2026,deportivo-llacuabamba,ricar rodriguez,Ricar Rodríguez,2057338,nombre|tarjeta,3,alta
+liga-2,2026,estudiantil-cni,adrian rios,Adrián Ríos,962024,cambio|tarjeta,2,alta
+liga-2,2026,estudiantil-cni,alessandro stein,Alessandro Stein,975915,tarjeta,1,alta
+liga-2,2026,estudiantil-cni,alfredo junior rojas,Alfredo Junior Rojas,169899,nombre|tarjeta,2,alta
+liga-2,2026,estudiantil-cni,aponte kevin,Kevin Aponte,2025041,cambio|tarjeta,4,alta
+liga-2,2026,estudiantil-cni,aponza steven,Steven Aponzá,1088569,gol,1,alta
+liga-2,2026,estudiantil-cni,aubert edson,Édson Aubert,220935,cambio|nombre,2,media
+liga-2,2026,estudiantil-cni,bueno pablo,Pablo Bueno,991202,gol|nombre|tarjeta,11,alta
+liga-2,2026,estudiantil-cni,cristian lasso,Cristian Lasso,180055,cambio,2,media
+liga-2,2026,estudiantil-cni,cuadros diego,Diego Cuadros,819655,cambio|gol|nombre|tarjeta,7,alta
+liga-2,2026,estudiantil-cni,diego temoche,Diego Temoche,1019250,cambio,3,media
+liga-2,2026,estudiantil-cni,edgar santillan,Édgar Santillán,883811,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,estudiantil-cni,elver torres,Élver Torres,2238664,cambio|nombre,4,media
+liga-2,2026,estudiantil-cni,garcia jose luis,José Luis García,1175003,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,estudiantil-cni,hidalgo sebastian,Sebastián Hidalgo,2125149,cambio|nombre,2,media
+liga-2,2026,estudiantil-cni,jairo martinez,Jairo Martínez,1069364,cambio|tarjeta,10,alta
+liga-2,2026,estudiantil-cni,joao neyra,Joao Neyra,2606854,gol,1,alta
+liga-2,2026,estudiantil-cni,josue manuel torres,Josué Manuel Torres,1819312,cambio|nombre,3,media
+liga-2,2026,estudiantil-cni,labrin pablo,Pablo Labrín,936762,cambio|nombre,4,media
+liga-2,2026,estudiantil-cni,matias villalta,Matías Villalta,2125161,gol|nombre,2,alta
+liga-2,2026,estudiantil-cni,mendez paolo,Paolo Méndez,973636,cambio|nombre|tarjeta,5,alta
+liga-2,2026,estudiantil-cni,nelinho quina,Nelinho Quina,883313,tarjeta,3,alta
+liga-2,2026,estudiantil-cni,oliveira reyler,Reyler Oliveira,2238584,cambio|nombre|tarjeta,3,alta
+liga-2,2026,estudiantil-cni,ronald vega,Ronald Vega,1017769,cambio|gol|nombre|tarjeta,5,alta
+liga-2,2026,fc-san-marcos,cabanillas mijailov,Mijailov Cabanillas,2044020,cambio,1,media
+liga-2,2026,fc-san-marcos,cesar guzman,César Guzmán,2125137,cambio|gol|nombre,3,alta
+liga-2,2026,fc-san-marcos,dorian moyano,Dorian Moyano,1388614,tarjeta,1,alta
+liga-2,2026,fc-san-marcos,oliver rivera,Oliver Rivera,2125209,cambio,1,media
+liga-2,2026,pirata-fc,alan ledesma,Alan Ledesma,1020494,cambio|nombre,3,media
+liga-2,2026,pirata-fc,alfredo chirinos,Alfredo Chirinos,2125131,cambio|gol,5,alta
+liga-2,2026,pirata-fc,anderson rodriguez,Ánderson Rodríguez,2025042,cambio|nombre|tarjeta,11,alta
+liga-2,2026,pirata-fc,axell dominguez,Axell Domínguez,1107863,cambio|tarjeta,6,alta
+liga-2,2026,pirata-fc,brian cordara,Brian Cordara,1177297,cambio,4,media
+liga-2,2026,pirata-fc,butron fabriccio,Fabriccio Butrón,2233743,nombre,1,media
+liga-2,2026,pirata-fc,canova josue,Josué Cánova,2025044,cambio|tarjeta,2,alta
+liga-2,2026,pirata-fc,canseco diez pedro,Pedro Diez Canseco,925288,cambio|tarjeta,5,alta
+liga-2,2026,pirata-fc,carbajal carlos juan,Juan Carlos Carbajal,2125186,cambio|gol|nombre,11,alta
+liga-2,2026,pirata-fc,carhuallanqui jack,Jack Carhuallanqui,1415946,cambio|nombre,3,media
+liga-2,2026,pirata-fc,carrillo leonardo,Leonardo Carrillo,925234,cambio|gol|tarjeta,9,alta
+liga-2,2026,pirata-fc,cerutti roman,Román Cerutti,1485091,cambio|nombre,4,media
+liga-2,2026,pirata-fc,david jose soto,José David Soto,1107893,cambio|tarjeta,2,alta
+liga-2,2026,pirata-fc,diego tapia,Diego Tapia,2620870,cambio,1,media
+liga-2,2026,pirata-fc,fernandez flavio,Flavio Fernández,1090708,cambio|tarjeta,4,alta
+liga-2,2026,pirata-fc,franco la torre,Franco La Torre,2311293,cambio,1,media
+liga-2,2026,pirata-fc,hoyos yeison,Yeison Hoyos,1393338,cambio,1,media
+liga-2,2026,pirata-fc,jeanfranco rojas,Jeanfranco Rojas,1218009,cambio|gol|tarjeta,3,alta
+liga-2,2026,pirata-fc,jeferson navarro,Jeferson Navarro,1017757,cambio|nombre|tarjeta,9,alta
+liga-2,2026,pirata-fc,kevin lugo,Kevin Lugo,935689,cambio|gol|nombre|tarjeta,11,alta
+liga-2,2026,pirata-fc,mauricio morales,Mauricio Morales,2125162,cambio|gol|nombre|tarjeta,6,alta
+liga-2,2026,pirata-fc,maycol suclupe,Maycol Suclupe,975253,cambio|tarjeta,5,alta
+liga-2,2026,pirata-fc,salome santos,Salomé Santos,2125148,cambio|nombre|tarjeta,10,alta
+liga-2,2026,santos-fc,aguirre luis,Luis Aguirre,1088714,cambio|gol|tarjeta,6,alta
+liga-2,2026,santos-fc,alessandro d taco,D'Alessandro Taco,2273873,cambio|gol,2,alta
+liga-2,2026,santos-fc,alessio cano,Alessio Cano,2233991,nombre|tarjeta,4,alta
+liga-2,2026,santos-fc,alexis rojas,Alexis Rojas,836280,cambio|gol|nombre,11,alta
+liga-2,2026,santos-fc,barrera wesly,Wesly Barrera,2278400,cambio|tarjeta,3,alta
+liga-2,2026,santos-fc,baylon jahirsino,Jahirsino Baylón,883331,cambio|nombre,2,media
+liga-2,2026,santos-fc,carlos roman,Carlos Román,2125267,nombre,1,media
+liga-2,2026,santos-fc,carrizales schneider,Schneider Carrizales,2637180,cambio,1,media
+liga-2,2026,santos-fc,collante gustavo,Gustavo Collante,1096222,cambio|tarjeta,8,alta
+liga-2,2026,santos-fc,cristhian garcia,Cristhian García,1938923,cambio|nombre,2,media
+liga-2,2026,santos-fc,curiel miguel,Miguel Curiel,946014,cambio|gol|nombre|tarjeta,11,alta
+liga-2,2026,santos-fc,estacio merlyn,Merlyn Estacio,2125240,nombre|tarjeta,5,alta
+liga-2,2026,santos-fc,fabricio franco jose,José Fabricio Franco,2125183,tarjeta,1,alta
+liga-2,2026,santos-fc,gabriel morales,Gabriel Morales,792640,cambio,3,media
+liga-2,2026,santos-fc,gerardo quiroz,Gerardo Quiroz,2125178,cambio|gol|nombre|tarjeta,5,alta
+liga-2,2026,santos-fc,jordan romero,Jordan Romero,2234012,cambio,1,media
+liga-2,2026,santos-fc,julian munoz,Julián Muñoz,1148302,cambio|nombre|tarjeta,7,alta
+liga-2,2026,santos-fc,marcos neil,Neil Marcos,1022066,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,santos-fc,paiva santiago,Santiago Paiva,924981,cambio|nombre,8,media
+liga-2,2026,santos-fc,piero toledo,Piero Toledo,2125218,cambio|nombre,4,media
+liga-2,2026,santos-fc,santiago torres,Santiago Torres,1095031,cambio|gol|nombre|tarjeta,7,alta
+liga-2,2026,santos-fc,tello yorkman,Yorkman Tello,924791,cambio|nombre|tarjeta,9,alta
+liga-2,2026,sport-huancayo-b,acosta alex,Álex Acosta,1002879,cambio|gol|nombre|tarjeta,19,alta
+liga-2,2026,sport-huancayo-b,aguilar jose juan,Juan José Aguilar,1150383,nombre|tarjeta,7,alta
+liga-2,2026,sport-huancayo-b,alejandro luis torres,Luis Alejandro Torres,1845546,cambio|nombre,3,media
+liga-2,2026,sport-huancayo-b,balbuena valentino,Valentino Balbuena,2578953,cambio,7,media
+liga-2,2026,sport-huancayo-b,barreda juan,Juan Barreda,925232,gol|nombre,2,alta
+liga-2,2026,sport-huancayo-b,carlos jimenez,Carlos Jiménez,874074,cambio|gol|nombre|tarjeta,9,alta
+liga-2,2026,sport-huancayo-b,cienfuegos diego,Diego Cienfuegos,1482451,cambio|gol,2,alta
+liga-2,2026,sport-huancayo-b,ciro contreras,Ciro Contreras,2626577,cambio|tarjeta,5,alta
+liga-2,2026,sport-huancayo-b,cristian mendoza,Cristian Mendoza,1510807,cambio|nombre,9,media
+liga-2,2026,sport-huancayo-b,david juan martinez,Juan David Martínez,1521230,cambio|gol|nombre,5,alta
+liga-2,2026,sport-huancayo-b,espinoza jeremi,Jeremi Espinoza,2578930,cambio,5,media
+liga-2,2026,sport-huancayo-b,fabricio ramos,Fabricio Ramos,2707314,tarjeta,1,alta
+liga-2,2026,sport-huancayo-b,fuentes gibson,Gibson Fuentes,925750,cambio,4,media
+liga-2,2026,sport-huancayo-b,guillermo jose meza,José Guillermo Meza,1587097,cambio|nombre|tarjeta,5,alta
+liga-2,2026,sport-huancayo-b,hurtado jhonier,Jhonier Hurtado,1523984,cambio,4,media
+liga-2,2026,sport-huancayo-b,ibanez pedro,Pedro Ibáñez,989260,cambio|tarjeta,8,alta
+liga-2,2026,sport-huancayo-b,jorman mosquera,Jorman Mosquera,1513681,cambio|gol|nombre|tarjeta,8,alta
+liga-2,2026,sport-huancayo-b,massimo sandi,Massimo Sandi,1063916,tarjeta,2,alta
+liga-2,2026,union-comercio,adrian calero,Adrián Calero,1148268,cambio,1,media
+liga-2,2026,union-comercio,alessandro pinedo,Alessandro Pinedo,1651263,cambio|gol,5,alta
+liga-2,2026,union-comercio,alvarez emiliano,Emiliano Álvarez,805196,cambio|gol|nombre|tarjeta,6,alta
+liga-2,2026,union-comercio,ayala johan,Johan Ayala,2125199,cambio|tarjeta,5,alta
+liga-2,2026,union-comercio,breidy goluz,Breidy Goluz,887144,cambio|gol|nombre|tarjeta,21,alta
+liga-2,2026,union-comercio,carranza miguel,Miguel Carranza,805332,cambio|tarjeta,6,alta
+liga-2,2026,union-comercio,cristhian vargas,Cristhian Vargas,826390,cambio,7,media
+liga-2,2026,union-comercio,cruz esteban,Esteban Cruz,1442268,cambio|tarjeta,5,alta
+liga-2,2026,union-comercio,david marines,David Marines,1650997,cambio|tarjeta,5,alta
+liga-2,2026,union-comercio,delgado gabriel,Gabriel Delgado,1128927,cambio|tarjeta,3,alta
+liga-2,2026,union-comercio,denilson vargas,Denilson Vargas,931777,cambio|nombre|tarjeta,6,alta
+liga-2,2026,union-comercio,enmanuel paucar,Enmanuel Páucar,805068,tarjeta,2,alta
+liga-2,2026,union-comercio,gavino leyto,Leyto Gavino,2628224,tarjeta,1,alta
+liga-2,2026,union-comercio,gino guerrero,Gino Guerrero,343633,cambio|gol|nombre|tarjeta,10,alta
+liga-2,2026,union-comercio,gomez ray,Ray Gómez,883772,cambio|gol|nombre|tarjeta,10,alta
+liga-2,2026,union-comercio,javier navea,Javier Navea,1112502,cambio,1,media
+liga-2,2026,union-comercio,joao montoya,Joao Montoya,994584,cambio,1,media
+liga-2,2026,union-comercio,jorge tandazo,Jorge Tandazo,1176233,cambio|nombre,4,media
+liga-2,2026,union-comercio,juan martin peralta,Juan Martín Peralta,1411424,cambio|tarjeta,3,alta
+liga-2,2026,union-comercio,mateo palacios,Mateo Palacios,1100063,cambio|nombre|tarjeta,5,alta
+liga-2,2026,union-comercio,mimbela willyan,Willyan Mimbela,339529,cambio|gol|nombre|tarjeta,14,alta
+liga-2,2026,union-comercio,piero serra,Piero Serra,965761,gol|nombre|tarjeta,3,alta
+liga-2,2026,union-minas,accel campos,Áccel Campos,957304,cambio|gol|nombre|tarjeta,4,alta
+liga-2,2026,union-minas,agurto anghelo,Ánghelo Agurto,1836885,cambio|nombre|tarjeta,7,alta
+liga-2,2026,union-minas,alania denis,Denis Alania,2696168,cambio,5,media
+liga-2,2026,union-minas,andrew jimenez,Andrew Jiménez,2754451,cambio,1,media
+liga-2,2026,union-minas,ardiles robert,Robert Ardiles,882849,cambio|gol,5,alta
+liga-2,2026,union-minas,baylon fabrizzio,Fabrizzio Baylón,1482475,cambio|tarjeta,2,alta
+liga-2,2026,union-minas,cantoro tiago,Tiago Cantoro,1015696,cambio|tarjeta,5,alta
+liga-2,2026,union-minas,carranza tarek,Tarek Carranza,339169,cambio|tarjeta,3,alta
+liga-2,2026,union-minas,cesar ruiz,César Ruiz,846705,cambio|nombre,5,media
+liga-2,2026,union-minas,chavez denylson,Denylson Chávez,1847531,cambio|gol|nombre|tarjeta,4,alta
+liga-2,2026,union-minas,chavez eduardo,Eduardo Chávez,842935,cambio,1,media
+liga-2,2026,union-minas,claudio garcia,Claudio García,883330,cambio|nombre,3,media
+liga-2,2026,union-minas,correa malcom,Malcom Correa,2125167,cambio|tarjeta,3,alta
+liga-2,2026,union-minas,cruz de la leonardo,Leonardo De la Cruz,2540921,cambio|tarjeta,4,alta
+liga-2,2026,union-minas,de lopez mesa santiago,Santiago López de Mesa,1512397,cambio|gol|tarjeta,12,alta
+liga-2,2026,union-minas,delgado marcos,Marcos Delgado,311734,cambio|gol|tarjeta,6,alta
+liga-2,2026,union-minas,denilson ramirez,Denilson Ramírez,883398,cambio|gol|nombre|tarjeta,8,alta
+liga-2,2026,union-minas,garcia luis,Luis García,47449,cambio|gol|tarjeta,8,alta
+liga-2,2026,union-minas,gustavo pereira,Gustavo Pereira,1938922,gol|nombre|tarjeta,10,alta
+liga-2,2026,union-minas,josiney rios,Josiney Ríos,1650601,cambio|tarjeta,4,alta
+liga-2,2026,union-minas,luis magallanes,Luis Magallanes,975251,cambio,1,media
+liga-2,2026,union-minas,luis trujillo,Luis Trujillo,47413,gol|nombre|tarjeta,6,alta
+liga-2,2026,union-minas,mena yeison,Yeison Mena,877818,cambio|gol|nombre|tarjeta,7,alta
+liga-2,2026,union-minas,minzum quina,Minzum Quina,38013,nombre,2,media
+liga-2,2026,union-minas,piero romero,Piero Romero,2540916,cambio,1,media
+liga-2,2026,union-minas,sais santibanez,Sais Santibáñez,1170896,cambio|nombre,7,media
+liga-2,2026,union-minas,sandoval valentino,Valentino Sandoval,1182506,cambio|nombre,3,media
+liga-2,2026,union-minas,stefano velasco,Stéfano Velasco,1468129,cambio|gol|nombre|tarjeta,8,alta
+liga-2,2026,universidad-cesar-vallejo,alejandro joel quispe,Joel Alejandro Quispe,1199268,cambio|nombre|tarjeta,3,alta
+liga-2,2026,universidad-cesar-vallejo,angel romero,Ángel Romero,176289,nombre|tarjeta,3,alta
+liga-2,2026,universidad-cesar-vallejo,astudillo julinho,Julinho Astudillo,1620896,cambio|nombre,3,media
+liga-2,2026,universidad-cesar-vallejo,axel cabellos,Áxel Cabellos,1482430,cambio|tarjeta,2,alta
+liga-2,2026,universidad-cesar-vallejo,axel moyano,Áxel Moyano,978545,cambio|nombre|tarjeta,6,alta
+liga-2,2026,universidad-cesar-vallejo,barrera santiago,Santiago Barrera,1831197,cambio|gol|nombre,7,alta
+liga-2,2026,universidad-cesar-vallejo,beltran carlos,Carlos Beltrán,220929,cambio|tarjeta,2,alta
+liga-2,2026,universidad-cesar-vallejo,bernaola brian,Brian Bernaola,1020957,tarjeta,3,alta
+liga-2,2026,universidad-cesar-vallejo,bryan cordova,Bryan Córdova,1483021,cambio|tarjeta,3,alta
+liga-2,2026,universidad-cesar-vallejo,canahualpa juan matias,Juan Matías Canahualpa,2125168,cambio,1,media
+liga-2,2026,universidad-cesar-vallejo,catashunga junior,Junior Catashunga,2125150,cambio|nombre|tarjeta,4,alta
+liga-2,2026,universidad-cesar-vallejo,cornejo miguel,Miguel Cornejo,973563,cambio|tarjeta,6,alta
+liga-2,2026,universidad-cesar-vallejo,cruz de joseph la,Joseph De la Cruz,2125184,cambio,1,media
+liga-2,2026,universidad-cesar-vallejo,da fernando rosa,Fernando Da Rosa,1199240,tarjeta,4,alta
+liga-2,2026,universidad-cesar-vallejo,diether vasquez,Diether Vásquez,1415945,cambio|tarjeta,4,alta
+liga-2,2026,universidad-cesar-vallejo,eduardo urtecho,Eduardo Urtecho,1650603,cambio|gol,2,alta
+liga-2,2026,universidad-cesar-vallejo,fernando paiva,Fernando Paiva,2125177,cambio|gol,2,alta
+liga-2,2026,universidad-cesar-vallejo,frank ysique,Frank Ysique,874986,cambio|gol|tarjeta,6,alta
+liga-2,2026,universidad-cesar-vallejo,garcia raziel,Raziel García,248059,cambio|gol,5,alta
+liga-2,2026,universidad-cesar-vallejo,gomez rodrigo,Rodrigo Gómez,1874617,cambio,3,media
+liga-2,2026,universidad-cesar-vallejo,grandez guillermo,Guillermo Grández,1483020,cambio|gol,5,alta
+liga-2,2026,universidad-cesar-vallejo,italo regalado,Ítalo Regalado,339171,cambio|gol,8,alta
+liga-2,2026,universidad-cesar-vallejo,johan madrid,Johan Madrid,883287,nombre|tarjeta,3,alta
+liga-2,2026,universidad-cesar-vallejo,juan morales,Juan Morales,162603,tarjeta,2,alta
+liga-2,2026,universidad-cesar-vallejo,mesias paulo,Paulo Mesías,1176997,cambio|gol|tarjeta,4,alta
+liga-2,2026,universidad-cesar-vallejo,noronha osnar,Osnar Noronha,169935,cambio,1,media
+liga-2,2026,universidad-cesar-vallejo,osorio sebastian,Sebastián Osorio,2057329,cambio|gol|nombre,3,alta
+liga-2,2026,universidad-cesar-vallejo,paulo pedro requena,Pedro Paulo Requena,162435,cambio,1,media
+liga-2,2026,universidad-cesar-vallejo,santiago vera,Santiago Vera,976095,cambio|gol,3,alta
+liga-2,2026,universidad-san-martin,affonso mauricio,Mauricio Affonso,831815,cambio|gol|nombre|tarjeta,12,alta
+liga-2,2026,universidad-san-martin,ampuero benjamin,Benjamín Ampuero,1938925,cambio,3,media
+liga-2,2026,universidad-san-martin,antonio jose romero,José Antonio Romero,1466380,cambio|nombre|tarjeta,4,alta
+liga-2,2026,universidad-san-martin,arroe joazhino,Joazhiño Arroé,882851,cambio,5,media
+liga-2,2026,universidad-san-martin,arteaga austing,Austing Arteaga,2125263,cambio|gol|nombre|tarjeta,11,alta
+liga-2,2026,universidad-san-martin,augusto carlos lopez,Carlos Augusto López,924574,cambio|gol|nombre|tarjeta,10,alta
+liga-2,2026,universidad-san-martin,chumpitaz ivan,Iván Chumpitaz,248509,cambio|nombre|tarjeta,4,alta
+liga-2,2026,universidad-san-martin,cristian vega,Cristian Vega,1517747,cambio,2,media
+liga-2,2026,universidad-san-martin,cuba rodrigo,Rodrigo Cuba,339177,cambio|nombre|tarjeta,10,alta
+liga-2,2026,universidad-san-martin,damian ismodes,Damián Ísmodes,26176,cambio|gol|nombre|tarjeta,5,alta
+liga-2,2026,universidad-san-martin,diego minaya,Diego Minaya,169925,cambio,3,media
+liga-2,2026,universidad-san-martin,faride vera,Faride Vera,1482459,cambio|tarjeta,4,alta
+liga-2,2026,universidad-san-martin,gut otavio,Otávio Gut,1131133,cambio|gol|tarjeta,5,alta
+liga-2,2026,universidad-san-martin,isaac zegarra,Isaac Zegarra,2056257,cambio,2,media
+liga-2,2026,universidad-san-martin,jherson reyes,Jherson Reyes,1130035,cambio|nombre|tarjeta,6,alta
+liga-2,2026,universidad-san-martin,juan tuesta,Juan Tuesta,879627,cambio,1,media
+liga-2,2026,universidad-san-martin,kevin pena,Kevin Peña,992004,cambio|nombre|tarjeta,7,alta
+liga-2,2026,universidad-san-martin,kevin sanchez,Kevin Sánchez,1464813,cambio|gol|tarjeta,9,alta
+liga-2,2026,universidad-san-martin,pedro ynamine,Pedro Ynamine,883750,tarjeta,1,alta
+liga-2,2026,universidad-san-martin,rodrigo vargas,Rodrigo Vargas,2125230,cambio,3,media
+liga-2,2026,universidad-san-martin,roger torres,Roger Torres,110856,cambio,1,media
+liga-2,2026,universidad-san-martin,sanchez sebastian,Sebastián Sánchez,2020027,cambio|gol|nombre|tarjeta,11,alta
+liga-2,2026,universidad-san-martin,sanchez valentin,Valentín Sánchez,1390760,cambio|gol|nombre,7,alta
