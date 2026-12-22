@@ -718,6 +718,23 @@ def router(store: CompetitionStore, upcoming: Any = None) -> APIRouter:
     def competitions_club(liga: Liga, temporada: int, club: str) -> dict[str, Any]:
         return run(club_view, liga.value, temporada, club)
 
+    from gronestats.api import competition_players as players   # aquí: ese módulo importa este
+
+    @api.get("/{liga}/{temporada}/clubes")
+    def competitions_clubs(liga: Liga, temporada: int) -> dict[str, Any]:
+        return run(players.clubs_view, liga.value, temporada)
+
+    @api.get("/{liga}/{temporada}/jugadores")
+    def competitions_players(
+        liga: Liga, temporada: int, q: str | None = None, club: str | None = None, orden: str = players.DEFAULT_ORDER, direction: str | None = Query(default=None, alias="dir"),
+        min_minutos: int = 0, pagina: int = 1, limite: int = players.DEFAULT_LIMIT,
+    ) -> dict[str, Any]:
+        return run(players.players_view, liga.value, temporada, q, club, orden, direction, min_minutos, pagina, limite)   # los rangos los valida la vista (Invalid → 422)
+
+    @api.get("/{liga}/{temporada}/jugadores/{club}/{player_key}")
+    def competitions_player(liga: Liga, temporada: int, club: str, player_key: str) -> dict[str, Any]:
+        return run(players.player_view, liga.value, temporada, club, player_key)
+
     @api.get("/estado")
     def competitions_status() -> dict[str, Any]:
         return run(status_view)

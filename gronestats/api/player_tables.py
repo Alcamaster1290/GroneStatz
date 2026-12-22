@@ -587,6 +587,12 @@ def _competition_frames(release: Any, liga: str, season: int) -> dict[str, Any]:
     return built
 
 
+def competition_frames(release: Any, liga: str, season: int) -> dict[str, Any]:
+    """Los marcos compartidos de Estadísticas de Torneo de una temporada de Liga 2/3 (``players``, ``clubs``, ``leaders``, ``floors``), con la misma memoria por release.
+    Lo usan también las pestañas Clubes y Jugadores (``competition_players``) para dar las mismas cifras. Quien los recibe no los modifica."""
+    return _competition_frames(release, liga, season)
+
+
 def _build_competition_frames(release: Any, liga: str, season: int) -> dict[str, Any]:
     args = [liga, season]
     matches = release.q("SELECT match_id, home_score, away_score, walkover, field_home_score, field_away_score FROM matches WHERE liga = ? AND season = ?", args)
