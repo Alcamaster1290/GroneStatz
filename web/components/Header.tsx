@@ -1,5 +1,6 @@
 import Link from "next/link";
 import HeaderNav from "@/components/HeaderNav";
+import ThemeToggle from "@/components/ThemeToggle";
 import LeagueSelector, { type LeagueTarget } from "@/components/competitions/LeagueSelector";
 import { type CompNavIndex, leagueYears, type NavSeason } from "@/lib/nav";
 import { defaultSeason } from "@/lib/previewSeason";
@@ -22,6 +23,9 @@ export default function Header({ seasons, ligaHref, competitions }: { seasons: N
         </Link>
         {targets.length > 1 ? <LeagueSelector targets={targets} /> : null}
         <HeaderNav seasons={seasons} competitions={competitions} />
+        <div className="ml-auto">
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

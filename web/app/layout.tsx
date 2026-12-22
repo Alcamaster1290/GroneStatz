@@ -12,6 +12,7 @@ import type { CompetitionsIndex } from "@/lib/competitionTypes";
 import { getOptional } from "@/lib/competitions";
 import { formatDate } from "@/lib/format";
 import { defaultLigaHref } from "@/lib/nav";
+import { THEME_INIT_SCRIPT } from "@/lib/theme";
 import type { ReleaseInfo, SeasonInfo } from "@/lib/types";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,11 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   const [release, { seasons }, competitions] = await Promise.all([getJson<ReleaseInfo>("/v1/release"), getJson<{ seasons: SeasonInfo[] }>("/v1/seasons"), getOptional<CompetitionsIndex>("/v1/competiciones")]); // sin competiciones, Liga 1 sigue igual
   const ligaHref = defaultLigaHref(seasons); // la portada es esta misma página: 2027 mientras la API no lo liste, después la última temporada
   return (
-    <html lang="es" className={sans.variable}>
+    <html lang="es" className={sans.variable} suppressHydrationWarning>
+      <head>
+        {/* Fija `data-theme` (elección guardada o tema del sistema) antes de pintar: sin él habría un destello del tema equivocado. `suppressHydrationWarning` porque cambia un atributo de <html> antes de que React hidrate. */}
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
       <body className="min-h-screen bg-bg font-sans text-ink antialiased">
         {/* Primer enfocable de la página: salta el encabezado. Oculto hasta recibir el foco; al activarlo el foco pasa a <main> (tabIndex=-1) y la siguiente Tab cae en su primer enlace. */}
         <a

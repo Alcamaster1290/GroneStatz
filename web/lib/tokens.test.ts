@@ -165,3 +165,34 @@ describe("alineación estimada sobre la cancha", () => {
     expect(contrast(cmpNight[name], cmpNight.pitch)).toBeGreaterThanOrEqual(3);
   });
 });
+
+describe("tema elegido con el botón", () => {
+  /** El bloque `:root[data-theme="dark"]` que sigue a cada bloque de oscuro del sistema: tiene que llevar los mismos valores (si no, el botón y el sistema se verían distintos). */
+  function attributeBlock(from: number): Record<string, string> {
+    const start = css.indexOf(':root[data-theme="dark"]', from);
+    expect(start).toBeGreaterThan(from);
+    return tokens(css.slice(start, start + css.slice(start).indexOf("}")));
+  }
+
+  it("el oscuro del botón lleva los mismos tokens que el oscuro del sistema", () => {
+    expect(Object.keys(dark).length).toBeGreaterThan(20);
+    expect(attributeBlock(darkStart)).toEqual(dark);
+  });
+
+  it("lo mismo en los colores de comparación", () => {
+    const cmpDarkStart = css.indexOf("prefers-color-scheme: dark", css.indexOf("--cmp-1:"));
+    const system = tokens(css.slice(cmpDarkStart, cmpDarkStart + css.slice(cmpDarkStart).indexOf("}")));
+    expect(Object.keys(system)).toHaveLength(8);
+    expect(attributeBlock(cmpDarkStart)).toEqual(system);
+  });
+
+  it("el oscuro del sistema solo vale mientras no haya un tema fijado (respaldo sin JavaScript)", () => {
+    expect(css.slice(darkStart, darkStart + 80)).toContain(":root:not([data-theme])");
+  });
+
+  it("cada tema declara su color-scheme (barras de desplazamiento y controles nativos)", () => {
+    expect(css.slice(0, darkStart)).toMatch(/color-scheme:\s*light/);
+    const start = css.indexOf(':root[data-theme="dark"]');
+    expect(css.slice(start, start + 120)).toMatch(/color-scheme:\s*dark/);
+  });
+});
