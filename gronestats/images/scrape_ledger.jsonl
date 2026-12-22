@@ -891,3 +891,132 @@
 {"ts": "2026-12-04T17:01:47+00:00", "status": "ok", "bytes": 7714, "format": "png", "mode": "team_crests", "match_id": 492853, "calls": 1, "seconds": 0.7}
 {"ts": "2026-12-04T17:01:48+00:00", "status": "ok", "bytes": 26693, "format": "png", "mode": "team_crests", "match_id": 195793, "calls": 1, "seconds": 0.8}
 {"ts": "2026-12-04T17:01:48+00:00", "status": "ok", "bytes": 32172, "format": "png", "mode": "team_crests", "match_id": 1229164, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:06:17+00:00", "status": "ok", "bytes": 8215, "format": "jpg", "mode": "player_images", "match_id": 105935, "calls": 1, "seconds": 37.8}
+{"ts": "2026-12-22T19:06:18+00:00", "status": "ok", "bytes": 8754, "format": "jpg", "mode": "player_images", "match_id": 248509, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:06:18+00:00", "status": "ok", "bytes": 9687, "format": "jpg", "mode": "player_images", "match_id": 329605, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:19+00:00", "status": "ok", "bytes": 24253, "format": "jpg", "mode": "player_images", "match_id": 792586, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:06:20+00:00", "status": "ok", "bytes": 9401, "format": "jpg", "mode": "player_images", "match_id": 805196, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:20+00:00", "status": "ok", "bytes": 20919, "format": "jpg", "mode": "player_images", "match_id": 805321, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-22T19:06:21+00:00", "status": "ok", "bytes": 29679, "format": "png", "mode": "player_images", "match_id": 819655, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:06:21+00:00", "status": "ok", "bytes": 16386, "format": "jpg", "mode": "player_images", "match_id": 832828, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:06:22+00:00", "status": "ok", "bytes": 6137, "format": "jpg", "mode": "player_images", "match_id": 846838, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:06:23+00:00", "status": "ok", "bytes": 16985, "format": "jpg", "mode": "player_images", "match_id": 877818, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-22T19:06:23+00:00", "status": "ok", "bytes": 7583, "format": "jpg", "mode": "player_images", "match_id": 883398, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:24+00:00", "status": "ok", "bytes": 9504, "format": "jpg", "mode": "player_images", "match_id": 883757, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:24+00:00", "status": "ok", "bytes": 30058, "format": "png", "mode": "player_images", "match_id": 883765, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:25+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 887144, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:06:25+00:00", "status": "ok", "bytes": 8226, "format": "jpg", "mode": "player_images", "match_id": 900011, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-22T19:06:26+00:00", "status": "ok", "bytes": 35289, "format": "png", "mode": "player_images", "match_id": 902900, "calls": 1, "seconds": 0.9}
+{"ts": "2026-12-22T19:06:27+00:00", "status": "ok", "bytes": 8040, "format": "jpg", "mode": "player_images", "match_id": 922449, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:28+00:00", "status": "ok", "bytes": 3146, "format": "webp", "mode": "player_images", "match_id": 924302, "calls": 1, "seconds": 1.0}
+{"ts": "2026-12-22T19:06:28+00:00", "status": "ok", "bytes": 25386, "format": "png", "mode": "player_images", "match_id": 925234, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:06:29+00:00", "status": "ok", "bytes": 8644, "format": "jpg", "mode": "player_images", "match_id": 925288, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-22T19:06:39+00:00", "status": "ok", "bytes": 8513, "format": "jpg", "mode": "player_images", "match_id": 925321, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-22T19:06:40+00:00", "status": "ok", "bytes": 9423, "format": "jpg", "mode": "player_images", "match_id": 935689, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:40+00:00", "status": "ok", "bytes": 10006, "format": "jpg", "mode": "player_images", "match_id": 939933, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:41+00:00", "status": "ok", "bytes": 7809, "format": "jpg", "mode": "player_images", "match_id": 946014, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-22T19:06:41+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 962024, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:06:42+00:00", "status": "ok", "bytes": 9235, "format": "jpg", "mode": "player_images", "match_id": 974117, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:43+00:00", "status": "ok", "bytes": 7043, "format": "jpg", "mode": "player_images", "match_id": 974456, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:43+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 975253, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:44+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 975915, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:44+00:00", "status": "ok", "bytes": 8616, "format": "jpg", "mode": "player_images", "match_id": 976095, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:45+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1002879, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:46+00:00", "status": "ok", "bytes": 10053, "format": "jpg", "mode": "player_images", "match_id": 1017757, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:06:46+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1069364, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:06:47+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1088569, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:06:48+00:00", "status": "ok", "bytes": 28725, "format": "png", "mode": "player_images", "match_id": 1088714, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:48+00:00", "status": "ok", "bytes": 4934, "format": "webp", "mode": "player_images", "match_id": 1096222, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:49+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1096226, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:49+00:00", "status": "ok", "bytes": 7859, "format": "jpg", "mode": "player_images", "match_id": 1100063, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:50+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1121319, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:06:51+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1138076, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:01+00:00", "status": "ok", "bytes": 8956, "format": "jpg", "mode": "player_images", "match_id": 1139736, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-22T19:07:02+00:00", "status": "ok", "bytes": 29002, "format": "png", "mode": "player_images", "match_id": 1148302, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:02+00:00", "status": "ok", "bytes": 7372, "format": "jpg", "mode": "player_images", "match_id": 1150383, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:03+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1172472, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:03+00:00", "status": "ok", "bytes": 18001, "format": "jpg", "mode": "player_images", "match_id": 1175003, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:04+00:00", "status": "ok", "bytes": 10145, "format": "jpg", "mode": "player_images", "match_id": 1199240, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:05+00:00", "status": "ok", "bytes": 26681, "format": "png", "mode": "player_images", "match_id": 1218009, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:05+00:00", "status": "ok", "bytes": 8296, "format": "jpg", "mode": "player_images", "match_id": 1390760, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:06+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1482451, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:06+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1482459, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:07+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1482475, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:07+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1483021, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:08+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1485588, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:09+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1511702, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:09+00:00", "status": "ok", "bytes": 8430, "format": "jpg", "mode": "player_images", "match_id": 1512397, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:10+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1513681, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:10+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1619239, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:11+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1627931, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:12+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1650234, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:12+00:00", "status": "ok", "bytes": 8756, "format": "jpg", "mode": "player_images", "match_id": 1650601, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:23+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1651263, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-22T19:07:23+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1802275, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:07:24+00:00", "status": "ok", "bytes": 31547, "format": "png", "mode": "player_images", "match_id": 1831197, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:24+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 1836885, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:25+00:00", "status": "ok", "bytes": 7139, "format": "jpg", "mode": "player_images", "match_id": 2020024, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:26+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2025041, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:27+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2025042, "calls": 1, "seconds": 1.0}
+{"ts": "2026-12-22T19:07:27+00:00", "status": "ok", "bytes": 29284, "format": "png", "mode": "player_images", "match_id": 2057325, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:28+00:00", "status": "ok", "bytes": 30485, "format": "png", "mode": "player_images", "match_id": 2057329, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:29+00:00", "status": "ok", "bytes": 28704, "format": "png", "mode": "player_images", "match_id": 2057338, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:07:29+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125131, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-22T19:07:29+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125137, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:30+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125141, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:31+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125145, "calls": 1, "seconds": 1.0}
+{"ts": "2026-12-22T19:07:31+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125148, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-22T19:07:32+00:00", "status": "ok", "bytes": 37858, "format": "png", "mode": "player_images", "match_id": 2125150, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:32+00:00", "status": "ok", "bytes": 27212, "format": "png", "mode": "player_images", "match_id": 2125161, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-22T19:07:33+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125162, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:07:34+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125167, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:34+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125177, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:45+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125178, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-22T19:07:45+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125179, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:46+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125183, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:46+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125186, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:47+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125189, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:48+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125192, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:48+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125193, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:49+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125198, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:07:49+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125199, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:50+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125204, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:51+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125205, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:51+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125210, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:52+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125212, "calls": 1, "seconds": 0.8}
+{"ts": "2026-12-22T19:07:52+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125221, "calls": 1, "seconds": 0.4}
+{"ts": "2026-12-22T19:07:53+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125240, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:07:54+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125241, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:54+00:00", "status": "ok", "bytes": 4184, "format": "webp", "mode": "player_images", "match_id": 2125249, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:55+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125256, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:07:55+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125258, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:07:56+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125259, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:06+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2125263, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-22T19:08:07+00:00", "status": "ok", "bytes": 2898, "format": "webp", "mode": "player_images", "match_id": 2189028, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:08:07+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2233865, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:08:08+00:00", "status": "ok", "bytes": 25897, "format": "png", "mode": "player_images", "match_id": 2233991, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:08:09+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2238584, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:09+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2238628, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:10+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2249836, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:08:10+00:00", "status": "ok", "bytes": 30173, "format": "png", "mode": "player_images", "match_id": 2273873, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:11+00:00", "status": "ok", "bytes": 29359, "format": "png", "mode": "player_images", "match_id": 2278400, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:12+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2540920, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:12+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2540921, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:13+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2578740, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:13+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2588725, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:08:14+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2588809, "calls": 1, "seconds": 0.7}
+{"ts": "2026-12-22T19:08:15+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2606854, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:08:15+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2620844, "calls": 1, "seconds": 0.5}
+{"ts": "2026-12-22T19:08:16+00:00", "status": "ok", "bytes": 29551, "format": "png", "mode": "player_images", "match_id": 2620845, "calls": 1, "seconds": 1.0}
+{"ts": "2026-12-22T19:08:16+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2620850, "calls": 1, "seconds": 0.2}
+{"ts": "2026-12-22T19:08:17+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2620864, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:18+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2620874, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:28+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2620878, "calls": 1, "seconds": 0.3}
+{"ts": "2026-12-22T19:08:28+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2626577, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:29+00:00", "status": "ok", "bytes": 6566, "format": "jpg", "mode": "player_images", "match_id": 2628224, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:30+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2634084, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:30+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2636362, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:31+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2636363, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:31+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2643886, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:32+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2707314, "calls": 1, "seconds": 0.6}
+{"ts": "2026-12-22T19:08:33+00:00", "status": "vacio", "note": "SofaScore no tiene foto de este jugador (404)", "mode": "player_images", "match_id": 2756118, "calls": 1, "seconds": 0.8}
