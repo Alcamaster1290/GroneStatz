@@ -143,3 +143,25 @@ describe("barra de navegación pendiente", () => {
     expect(reduced).toMatch(/\.nav-progress\[data-phase="showing"\]\s*\{[^}]*scaleX\(1\)\s*!important[^}]*opacity:\s*0\.5/);
   });
 });
+
+describe("alineación estimada sobre la cancha", () => {
+  /** Los `--cmp-*` viven en un bloque posterior al de los demás tokens: se leen aparte, con el mismo método. */
+  const cmpStart = css.indexOf("--cmp-1:");
+  const cmpDarkStart = css.indexOf("prefers-color-scheme: dark", cmpStart);
+  const cmpLight = { ...light, ...tokens(css.slice(cmpStart, cmpDarkStart)) };
+  const cmpNight = { ...night, ...tokens(css.slice(cmpDarkStart, cmpDarkStart + css.slice(cmpDarkStart).indexOf("}"))) };
+  const CMP = ["cmp-1", "cmp-2", "cmp-3", "cmp-4"];
+
+  it("el contorno discontinuo y el apellido (tinta) se ven sobre el césped: al menos 4,5:1 en ambos temas, con cualquier relleno de club debajo", () => {
+    expect(light.pitch).toBeDefined();
+    expect(night.pitch).toBeDefined();
+    expect(contrast(light.ink, light.pitch)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(night.ink, night.pitch)).toBeGreaterThanOrEqual(4.5);
+  });
+  it.each(CMP)("el color de respaldo --%s (club sin color propio o confundible) tiene al menos 3:1 sobre el césped, en ambos temas", (name) => {
+    expect(cmpLight[name]).toBeDefined();
+    expect(cmpNight[name]).toBeDefined();
+    expect(contrast(cmpLight[name], cmpLight.pitch)).toBeGreaterThanOrEqual(3);
+    expect(contrast(cmpNight[name], cmpNight.pitch)).toBeGreaterThanOrEqual(3);
+  });
+});

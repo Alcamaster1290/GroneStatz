@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
 import ClubLink from "@/components/competitions/ClubLink";
+import EstimatedXI from "@/components/EstimatedXI";
 import { CardList, GoalList } from "@/components/competitions/GoalList";
 import GapList from "@/components/competitions/GapList";
 import MatchPlayers from "@/components/competitions/MatchPlayers";
@@ -23,6 +24,7 @@ import { calendarNotice, noteForMatch } from "@/lib/movements";
 import { getMovements } from "@/lib/movementsApi";
 import { resultNoteLine } from "@/lib/resultNote";
 import { overrideNoticeFor, overrideView } from "@/lib/resultOverride";
+import { xiForMatch } from "@/lib/xi";
 import OfficialScore from "@/components/OfficialScore";
 
 type Props = { params: { liga: string; temporada: string; slug: string } };
@@ -57,6 +59,7 @@ export default async function CompetitionMatchPage({ params }: Props) {
   const stints = match.has_sheet ? stintsFromLineups(match.lineups.home, match.lineups.away, match.cards, { home: home?.key, away: away?.key }) : null;
   const [homePaint, awayPaint] = assignColors([home?.color, away?.color]);
   const colors: DuelColors = { home: homePaint.color, away: awayPaint.color };
+  const xi = xiForMatch(match); // la alineación estimada de cada club (`null` en el club que la ficha no alcanza); `null` entero sin ficha o sin estimación de ningún club: no se pinta la sección ni el enlace
   const lastMinute = stints ? Math.max(90, ...[...stints.players.home, ...stints.players.away].flatMap((player) => [player.minute_in ?? 0, player.minute_out ?? 0])) : 90;
   const series = match.series && match.group ? ({ ...match.series, group: match.group.group, name: match.group.name, kind: "serie", legs: match.series.matches.length, n_expected: match.series.matches.length, n_matches: match.series.matches.length, gaps: 0, clubs: [] } satisfies SeriesGroup) : null;
 
@@ -149,6 +152,7 @@ export default async function CompetitionMatchPage({ params }: Props) {
               ["goles", "Goles y tarjetas"],
               ["minutos", "Minutos en cancha"],
               ["jugadores", "Jugadores"],
+              ...(xi ? [["alineacion", "Alineación estimada"]] : []),
             ].map(([anchor, label]) => (
               <a key={anchor} href={`#${anchor}`} className="text-muted underline hover:text-ink">
                 {label}
@@ -193,6 +197,16 @@ export default async function CompetitionMatchPage({ params }: Props) {
               <MatchPlayers club={away} players={match.lineups.away} stints={stints.players.away} />
             </div>
           </section>
+
+          {xi ? (
+            <section id="alineacion" aria-label="Alineación estimada" className="mt-10 scroll-mt-4">
+              <h2 className="mb-2 flex flex-wrap items-center gap-x-2 text-lg font-semibold">
+                Alineación estimada
+                <span className="rounded border border-line-strong px-1.5 py-0.5 text-xs font-medium text-muted">Estimación</span>
+              </h2>
+              <EstimatedXI home={{ name: home?.name ?? "Local", xi: xi.home }} away={{ name: away?.name ?? "Visita", xi: xi.away }} colors={colors} />
+            </section>
+          ) : null}
         </>
       ) : null}
 

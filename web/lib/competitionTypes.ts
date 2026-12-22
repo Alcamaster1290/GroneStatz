@@ -204,6 +204,14 @@ export interface CompPlayerLine {
   own_goals: number;
   yellow: number;
   red: number;
+  /**
+   * Alineación estimada (`lib/xi.ts`): el lugar del jugador en la lista de la ficha (0 = primero) y su posición aproximada en la cancha, de 0 a 100 en las
+   * coordenadas de `average_x/average_y` de Liga 1 (la perspectiva de su propio equipo). Solo los titulares de un partido que se pudo estimar las traen;
+   * `null` si no, y ausentes con una API anterior (se tratan igual que `null`).
+   */
+  seq?: number | null;
+  est_x?: number | null;
+  est_y?: number | null;
 }
 
 export interface CompGoal {

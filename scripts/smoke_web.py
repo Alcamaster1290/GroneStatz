@@ -18,6 +18,7 @@ WEB = "http://127.0.0.1:3000"
 API = "http://127.0.0.1:8000"
 NOTED_WALKOVER = "w-o-fc-san-marcos-pirata-fc"  # un walkover de FC San Marcos (Liga 2 2026, 0-3) con su motivo y fuente en partidos_motivos.csv
 OVERRIDDEN_MATCH = "2026-04-19-sport-huancayo-b-alianza-universidad"  # Liga 2 2026: 1-1 en cancha, 0-3 oficial por alineación indebida (cancha/oficial en partidos_motivos.csv)
+ESTIMATED_XI_MATCH = "2026-12-13-ada-jaen-carlos-a-mannucci"  # Liga 2 2026: ficha con 11 titulares por club, ya con el XI estimado
 ADMIN_FOOTNOTE = "(*) El resultado cambió administrativamente"  # el pie bajo las listas que muestran el resultado jugado de un partido cambiado en mesa
 OVERRIDDEN_LIGA1 = 14935675  # Liga 1 2025: Ayacucho 1-0 Comerciantes Unidos suspendido; la FPF lo adjudicó 3-0 (0-3 oficial)
 
@@ -113,6 +114,20 @@ def competition_checks(api: httpx.Client) -> tuple[list[tuple[str, list[str]]], 
         # y las vistas partido a partido muestran el jugado (1 – 1) con el «*» y el pie, no el oficial
         checks.append(("/liga-2/2026/clubes/sport-huancayo-b", [ADMIN_FOOTNOTE, "1 – 1", "Partido a partido"]))
         checks.append(("/liga-2/2026/partidos?club=sport-huancayo-b", [ADMIN_FOOTNOTE, "1 – 1"]))
+
+    # el XI estimado de Liga 2/3 (esquema 1.6.0): la API estima los 11 titulares de cada club con el orden de la ficha y la web los dibuja rotulados como estimación, sin cifra de formación
+    xi_path = f"/v1/competiciones/liga-2/2026/partidos/{ESTIMATED_XI_MATCH}"
+    xi = api.get(xi_path)
+    if xi.status_code != 200:
+        problems.append(f"GET {xi_path} devolvió {xi.status_code}: el partido del XI estimado ya no está en el release (¿cambió el slug {ESTIMATED_XI_MATCH!r}?)")
+    else:
+        sides = xi.json()["lineups"]
+        if any(sum(player.get("est_x") is not None for player in sides[side] if player["starter"]) != 11 for side in ("home", "away")):
+            problems.append(f"{xi_path} no trae 11 titulares estimados por club: la API corre con un release o un código anteriores (esquema 1.5.0); reconstruir y reiniciar")
+        else:
+            xi_page = f"/liga-2/2026/partidos/{ESTIMATED_XI_MATCH}"
+            checks.append((xi_page, ["Alineación estimada", "Contorno discontinuo: posición estimada", "No son datos registrados ni indican una formación"]))
+            STATS_ABSENT[xi_page] = ["DeChalaca", "SofaScore", "4-4-2", "4-3-3"]  # ni la fuente ni una cifra de formación
     if shootout:
         checks.append((f"/{liga}/{season}?fase={shootout[0]}", [shootout[1], "pen."]))
     if serie:
