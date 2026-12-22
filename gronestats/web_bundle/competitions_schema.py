@@ -22,7 +22,11 @@ from .schema import TableSpec
 # 1.4.0: matches gana ``result_note`` (el motivo y la fuente de un walkover, de «<motivo> Fuente: <fuente>.», hasta 300 caracteres; nulo si el partido no tiene nota). Solo añade, pero el código nuevo exige la columna: un release 1.3.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
 # 1.5.0: matches gana ``field_home_score``, ``field_away_score`` (el resultado jugado en cancha, anulado por una resolución) y ``official_home_score``, ``official_away_score`` (el resultado oficial), enteros anulables que van siempre juntos y quedan nulos salvo en los partidos cuyo resultado cambió una resolución (columnas ``cancha`` y ``oficial`` de ``partidos_motivos.csv``). ``home_score``/``away_score`` siguen siendo el de cancha: la tabla usa el oficial con ``competiciones_ajustes_tabla.csv``. Solo añade, pero el código nuevo exige las columnas: un release 1.4.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
 # 1.6.0: lineups gana ``seq`` (Int64, nulable): el lugar de la fila dentro de la lista de su club en la ficha, contando titulares y suplentes (0 = la primera fila de ese club en ese partido), tomado de la fuente en su orden original antes de quitar alineaciones repetidas (un hueco en la secuencia es una fila repetida que se quitó). El orden de la ficha sigue la cancha (arquero, defensas, medios, delanteros): ``gronestats.analysis.xi_estimate`` lo usa para ubicar a los titulares sin posición ni formación. Solo añade, pero el código nuevo exige la columna: un release 1.5.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
-COMPETITIONS_SCHEMA_VERSION = "1.6.0"
+# 1.7.0: se añade player_ids (el id de SofaScore de un jugador en una temporada y club, con su confianza ``alta`` o ``media``: las fotos de Liga 2 y 3), de ``competiciones_jugadores_ids.csv``; sin el CSV sale vacía. Solo añade, y es la única tabla OPCIONAL para quien lee (``OPTIONAL_COMPETITION_TABLES``): la API sigue sirviendo un release 1.6.0 sin ella, con todas las fotos en null. El validador sí la exige: el constructor la escribe siempre.
+COMPETITIONS_SCHEMA_VERSION = "1.7.0"
+
+PLAYER_ID_CONFIDENCES = ("alta", "media")   # ``alta``: un gol o una tarjeta alineados por minuto con nombre compatible (la foto se muestra); ``media``: cambios o nombre (no se muestra)
+OPTIONAL_COMPETITION_TABLES = frozenset({"player_ids"})   # las que un release puede no traer y la API y el empaquetado de Vercel toleran; si el archivo está, se comprueba como las demás
 
 LIGAS = {"liga-2": "Liga 2 Peru", "liga-3": "Liga 3 Peru"}   # slug público -> carpeta de datos
 LIGA_NAMES = {"liga-2": "Liga 2", "liga-3": "Liga 3"}
@@ -112,6 +116,7 @@ _TABLES: tuple[tuple[str, tuple[str, ...], dict[str, str]], ...] = (
             "match_id": _I, "scope": _S, "reason": _S, "source": _S,
         },
     ),
+    ("player_ids", ("liga", "season", "club_key", "player_key"), {"liga": _S, "season": _I, "club_key": _S, "player_key": _S, "player_id": _I, "confidence": _S}),
     ("release_log", ("release_id",), {"release_id": _S, "built_at": _S, "matches": _I, "data_as_of": _S}),
 )
 

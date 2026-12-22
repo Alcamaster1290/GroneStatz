@@ -21,7 +21,7 @@ import pandas as pd
 from gronestats.analysis.standings import tournament_table
 from gronestats.scrapers.dechalaca.normalize import canonical_club, load_club_aliases
 
-from .competitions_schema import COLUMN_TYPES, LIGA_NAMES, LIGAS, OPTIONAL_SOURCE_COLUMNS, PALETTE, PHASE_NAMES
+from .competitions_schema import COLUMN_TYPES, LIGA_NAMES, LIGAS, OPTIONAL_SOURCE_COLUMNS, PALETTE, PHASE_NAMES, PLAYER_ID_CONFIDENCES
 from .competitions_structure import GapRule, Group, MatchAction, assign_groups, slugify, where
 from .match_notes import NOTES_FILE, attach_competition_notes, load_match_notes
 
@@ -394,6 +394,71 @@ def attach_team_ids(teams: pd.DataFrame, ids: dict[str, int], crest_ids: dict[st
     return _typed(out, "teams")
 
 
+PLAYER_IDS_FILE = "competiciones_jugadores_ids.csv"   # lo genera ``scripts/ids_jugadores_competiciones.py``; ``gronestats/analysis/competition_player_ids.py`` explica cómo se infiere cada id
+PLAYER_ID_COLUMNS = ("liga", "season", "club_key", "player_key", "sofascore_player_id", "confidence")
+PLAYER_ID_KEY = ["liga", "season", "club_key", "player_key"]
+MAX_ID_ERRORS = 5   # las filas malas que se citan una por una; el resto se resume
+
+
+def load_player_ids(path: Path) -> tuple[pd.DataFrame, list[str]]:
+    """``player_ids`` de `competiciones_jugadores_ids.csv` (utf-8 con BOM) y los problemas del archivo; sin archivo, la tabla vacía y ningún problema.
+
+    Una fila mala (liga desconocida, temporada o id que no son enteros, id no positivo, clave en blanco, confianza distinta de `alta`/`media` o clave repetida: se conserva la primera) se deja fuera y
+    se informa con su línea. Es un error en estricto y un aviso en borrador, como el resto de los CSV de apoyo: el release nunca lleva una fila que el validador rechazaría."""
+    path = Path(path)
+    if not path.exists():
+        return _typed(pd.DataFrame(), "player_ids"), []
+    errors: list[str] = []
+    rows: list[dict] = []
+    first_line: dict[tuple, int] = {}
+    with path.open(encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        missing = [column for column in PLAYER_ID_COLUMNS if column not in (reader.fieldnames or [])]
+        if missing:
+            return _typed(pd.DataFrame(), "player_ids"), [f"{path.name}: faltan las columnas {missing}"]
+        for line, row in enumerate(reader, start=2):
+            cell = {column: (row.get(column) or "").strip() for column in PLAYER_ID_COLUMNS}
+            problem = None
+            if cell["liga"] not in LIGAS:
+                problem = f"liga {cell['liga']!r} desconocida (usar {', '.join(LIGAS)})"
+            elif not (cell["season"].isascii() and cell["season"].isdigit()):
+                problem = f"season {cell['season']!r} no es un año entero"
+            elif not cell["club_key"] or not cell["player_key"]:
+                problem = "club_key o player_key en blanco"
+            elif not (cell["sofascore_player_id"].isascii() and cell["sofascore_player_id"].isdigit()) or int(cell["sofascore_player_id"]) <= 0:
+                problem = f"sofascore_player_id {cell['sofascore_player_id']!r} no es un entero positivo"
+            elif cell["confidence"] not in PLAYER_ID_CONFIDENCES:
+                problem = f"confidence {cell['confidence']!r} no es {' ni '.join(PLAYER_ID_CONFIDENCES)}"
+            else:
+                key = (cell["liga"], int(cell["season"]), cell["club_key"], cell["player_key"])
+                if key in first_line:
+                    problem = f"repite la clave (liga, season, club_key, player_key) de la línea {first_line[key]}"
+                else:
+                    first_line[key] = line
+                    rows.append({"liga": key[0], "season": key[1], "club_key": key[2], "player_key": key[3], "player_id": int(cell["sofascore_player_id"]), "confidence": cell["confidence"]})
+            if problem:
+                errors.append(f"{path.name}: línea {line}: {problem}")
+    if len(errors) > MAX_ID_ERRORS:
+        errors = [*errors[:MAX_ID_ERRORS], f"{path.name}: y {len(errors) - MAX_ID_ERRORS} más con problemas parecidos"]
+    frame = pd.DataFrame(rows, columns=list(COLUMN_TYPES["player_ids"]))
+    return _typed(frame.sort_values(PLAYER_ID_KEY, kind="stable").reset_index(drop=True), "player_ids"), errors
+
+
+def build_player_ids(ids: pd.DataFrame, lineups: pd.DataFrame, matches: pd.DataFrame) -> tuple[pd.DataFrame, dict[tuple[str, int], int]]:
+    """La tabla `player_ids` y cuántas filas se dejaron fuera por (liga, temporada): las que no tienen alineación en el paquete.
+
+    «Alineación» es una fila de `lineups` para (liga, temporada, club, jugador), con `matches` para saber la liga y la temporada de cada partido; jugara o no (el id se infirió de la lista de la
+    ficha y la API solo enseña la foto de quien tiene partidos). Una fila sin ella no tiene a qué colgarse (otra temporada, otro club, un jugador que la ficha no trae): el validador la rechazaría."""
+    owner = lineups[["match_id", "club_key", "player_key"]].merge(matches[["match_id", "liga", "season"]], on="match_id")
+    present = set(zip(owner["liga"], owner["season"].astype(int), owner["club_key"], owner["player_key"]))
+    aligned = pd.Series([(liga, int(season), club, key) in present for liga, season, club, key in zip(ids["liga"], ids["season"], ids["club_key"], ids["player_key"])], index=ids.index, dtype=bool)
+    left_out = ids[~aligned]
+    counts: dict[tuple[str, int], int] = {}
+    for liga, season in zip(left_out["liga"], left_out["season"]):
+        counts[(liga, int(season))] = counts.get((liga, int(season)), 0) + 1
+    return _typed(ids[aligned].reset_index(drop=True), "player_ids"), counts
+
+
 # --- fases, grupos y posiciones -----------------------------------------
 
 def phase_name(phase: str) -> tuple[str, bool]:
@@ -651,6 +716,7 @@ SUPPORT_FILES = (
     "competiciones_estructura.csv", "competiciones_partidos.csv", "competiciones_ajustes_tabla.csv", "competiciones_huecos.csv", "dechalaca_alias_clubes.csv", "competiciones_escudos.csv",
     "movimientos_clubes.csv", "club_identidad.csv", "movimientos_excepciones.csv", "clubes_registro.csv",   # el cruce de movimientos con las series (known_gaps) depende de ellos
     NOTES_FILE,   # partidos_motivos.csv: el motivo y la fuente de cada walkover (matches.result_note)
+    PLAYER_IDS_FILE,   # el id de cada jugador para su foto (player_ids)
 )
 SOURCE = {"name": "DeChalaca", "url": "https://dechalaca.com"}
 KEEP_RELEASES_IN_LOG = 20
@@ -688,7 +754,7 @@ def _digest(path: Path) -> str:
 
 
 def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[str, Iterable[int]] | None = None) -> Assembly:
-    """Lee los `curated` y los CSV de apoyo y arma las 13 tablas de datos (falta `release_log`, que escribe la publicación)."""
+    """Lee los `curated` y los CSV de apoyo y arma las 14 tablas de datos (falta `release_log`, que escribe la publicación)."""
     from . import competitions_sofascore
     from .competitions_schema import DEFAULT_SEASONS, LIGA_NAMES
     from .competitions_structure import contrast as structure_contrast, load_adjustments, load_gap_rules, load_match_actions, load_match_exceptions, load_structure
@@ -761,6 +827,10 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
             "data_as_of": mine["date"].dropna().max() if mine["date"].notna().any() else None,
         })
     coaches = built.tables["coaches"]
+    player_ids, id_errors = load_player_ids(support_dir / PLAYER_IDS_FILE)   # sin el CSV, la tabla sale vacía y el release es válido
+    problems.extend(id_errors)
+    player_ids, left_out = build_player_ids(player_ids, children["lineups"], matches)
+    warnings.extend(f"{where(liga, season)}: ids de jugador sin alineación en el paquete, dejados fuera: {count} ({PLAYER_IDS_FILE})" for (liga, season), count in sorted(left_out.items()))
     tables = {
         "competitions": _typed(pd.DataFrame(competition_rows), "competitions"),
         "phases": parts.phases,
@@ -775,6 +845,7 @@ def assemble_competitions(data_root: Path, support_dir: Path, *, seasons: dict[s
         "coach_matches": children["coach_matches"],
         "standings": parts.standings.sort_values(["liga", "season", "phase", "group_key", "pos"], kind="stable").reset_index(drop=True),
         "known_gaps": gaps,
+        "player_ids": player_ids,
     }
     from gronestats.analysis.club_movements import movement_crosscheck_gaps   # ascensos de movimientos_clubes.csv contra el ganador de cada final: huecos que avisan, nunca bloquean
     crosscheck = movement_crosscheck_gaps(tables, support_dir)

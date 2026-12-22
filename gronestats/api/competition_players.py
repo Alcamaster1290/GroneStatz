@@ -1,8 +1,11 @@
 """Pestañas «Clubes» y «Jugadores» de Liga 2 y Liga 3 (``GET /v1/competiciones/{liga}/{temporada}/clubes``, ``/jugadores`` y ``/jugadores/{club}/{player_key}``).
 
 Vistas puras ``(release, ...)`` que levantan ``queries.NotFound`` (404) o ``queries.Invalid`` (422), como las de ``competitions``. Las cifras de jugadores salen del MISMO marco que
-Estadísticas de Torneo (``player_tables.competition_frames``, con su memoria por release); aquí solo se añaden el dorsal, la nota media y los puntos con el jugador en cancha, que ese marco no
+Estadísticas de Torneo (``player_tables.competition_frames``, con su memoria por release); aquí solo se añaden el dorsal, la foto, la nota media y los puntos con el jugador en cancha, que ese marco no
 trae. El balance y los grupos de cada club siguen las reglas de ``competitions.club_view``.
+
+La foto sale de ``release.photo_of`` (tabla ``player_ids`` del paquete 1.7.0, solo ids de confianza ``alta`` con archivo en disco): un diccionario armado al abrir el release, así que la lista
+no hace una consulta por fila. Siempre va el campo ``photo``: cadena ``/assets/players/<id>.<ext>`` o ``null``.
 """
 
 from __future__ import annotations
@@ -144,7 +147,7 @@ def _build_season(release: Any, liga: str, season: int) -> dict[str, Any]:
         pair = (item.player_key, item.club_key)
         avg, n = rating.get(pair, (None, 0))
         rows.append({
-            "key": item.player_key, "name": item.name, "club": item.club, "shirt": shirts.get(pair),
+            "key": item.player_key, "name": item.name, "club": item.club, "shirt": shirts.get(pair), "photo": release.photo_of(liga, season, item.club_key, item.player_key),
             "matches": int(item.matches), "starts": int(item.starts), "minutes": _int(item.minutes), "goals": int(item.goals), "own_goals": int(item.own_goals),
             "yellow": int(item.yellow), "red": int(item.red), "rating_avg": avg, "rating_n": n,
             "_fold": _folded(item.name or item.player_key), "_club": item.club_key, "_goal_matches": int(item.goal_matches), "_points": points.get(pair),
@@ -322,7 +325,7 @@ def player_view(release: Any, liga: str, season: int, club: str, player_key: str
     unlisted = _unlisted_note(summary, matches)
     return {
         "liga": liga, "season": season, "nota_escala": SCALE,
-        "player": {"key": player_key, "name": row["name"]}, "club": row["club"], "shirt": row["shirt"], "summary": summary,
+        "player": {"key": player_key, "name": row["name"]}, "club": row["club"], "shirt": row["shirt"], "photo": row["photo"], "summary": summary,
         "matches": matches, "seasons": seasons,
         "same_name": [{k: v for k, v in item.items() if k != "_fold"} for item in same_name[:SAME_NAME_MAX]],
         "notes": _notes(RATING_NOTE, POINTS_NOTE, *([unlisted] if unlisted else []), *([SAME_NAME_NOTE] if same_name else [])),

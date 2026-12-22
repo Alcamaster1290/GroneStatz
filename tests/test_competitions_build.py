@@ -1,11 +1,13 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 
 import pandas as pd
 import pytest
 
 from gronestats.web_bundle import competitions_build as cb
+from gronestats.web_bundle import competitions_validate as cv
 from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, PALETTE
 from tests.fixtures.competitions_inputs import L2_MATCHES, L3_MATCHES, PENALTY_SEASON, SEASON, make_competition_inputs
 
@@ -706,3 +708,189 @@ def test_la_regla_por_grupo_manda_y_sin_reglas_no_cambia_nada() -> None:
     only_g2 = [_rule(club="C", category="retiro", group_key="grupo-2")]
     out = cb.add_walkovers(games, groups, only_g2)
     assert len(out[out["group_key"] == "grupo-2"]) == 2 and set(out[out["group_key"] == "grupo-2"]["away_key"]) == {"c"}   # en el grupo 2 solo A-C y B-C son de C; A-B sigue faltando
+
+
+# --- ids de jugador (fotos) -----------------------------------------------
+
+IDS_HEADER = "liga,season,club_key,player_key,player,sofascore_player_id,evidence,incidents,confidence"
+
+
+def _ids_csv(path: Path, *rows: str, bom: bool = True) -> Path:
+    """El CSV de ids como lo deja `scripts/ids_jugadores_competiciones.py`: utf-8 con BOM y fines de línea de Windows."""
+    text = "\r\n".join([IDS_HEADER, *rows]) + "\r\n"
+    path.write_bytes(text.encode("utf-8-sig" if bom else "utf-8"))
+    return path
+
+
+def _only_ids(frame: pd.DataFrame) -> list[tuple]:
+    return [(r.liga, int(r.season), r.club_key, r.player_key, int(r.player_id), r.confidence) for r in frame.itertuples()]
+
+
+def _dtypes(frame: pd.DataFrame) -> dict[str, str]:
+    return {name: str(kind) for name, kind in frame.dtypes.items()}
+
+
+def test_sin_el_csv_de_ids_la_tabla_sale_vacia_con_sus_tipos_y_sin_errores(tmp_path: Path) -> None:
+    frame, errors = cb.load_player_ids(tmp_path / "no-existe.csv")
+    assert errors == [] and len(frame) == 0 and list(frame.columns) == list(COLUMN_TYPES["player_ids"])
+    assert _dtypes(frame) == COLUMN_TYPES["player_ids"]
+
+
+def test_el_csv_de_ids_se_lee_con_bom_y_fines_de_linea_de_windows(tmp_path: Path) -> None:
+    path = _ids_csv(tmp_path / cb.PLAYER_IDS_FILE, "liga-2,2026,alfa-fc,alfa1 jugador,Jugador Alfa1,974117,gol|tarjeta,4,alta", "liga-2,2026,beta-fc,beta2 jugador,Jugador Beta2,2633845,cambio|nombre,4,media")
+    frame, errors = cb.load_player_ids(path)
+    assert errors == []
+    assert _only_ids(frame) == [("liga-2", 2026, "alfa-fc", "alfa1 jugador", 974117, "alta"), ("liga-2", 2026, "beta-fc", "beta2 jugador", 2633845, "media")]
+    assert _dtypes(frame) == COLUMN_TYPES["player_ids"]
+    sin_bom, _ = cb.load_player_ids(_ids_csv(tmp_path / "sin_bom.csv", "liga-2,2026,alfa-fc,alfa1 jugador,x,5,gol,1,alta", bom=False))
+    assert _only_ids(sin_bom) == [("liga-2", 2026, "alfa-fc", "alfa1 jugador", 5, "alta")]   # también sin BOM
+
+
+@pytest.mark.parametrize("row, fragment", [
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,abc,gol,1,alta", "sofascore_player_id"),
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,0,gol,1,alta", "sofascore_player_id"),
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,-7,gol,1,alta", "sofascore_player_id"),
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,12.5,gol,1,alta", "sofascore_player_id"),
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,²,gol,1,alta", "sofascore_player_id"),   # «²».isdigit() es True pero int() lo rechaza: no debe reventar la carga
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,٣,gol,1,alta", "sofascore_player_id"),   # dígito arábigo: solo valen los ASCII
+    ("liga-2,²,alfa-fc,alfa1 jugador,x,5,gol,1,alta", "season"),
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,,gol,1,alta", "sofascore_player_id"),
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,5,gol,1,baja", "confidence"),
+    ("liga-2,2026,alfa-fc,alfa1 jugador,x,5,gol,1,", "confidence"),
+    ("liga-9,2026,alfa-fc,alfa1 jugador,x,5,gol,1,alta", "liga"),
+    ("liga-2,dos mil,alfa-fc,alfa1 jugador,x,5,gol,1,alta", "season"),
+    ("liga-2,2026,,alfa1 jugador,x,5,gol,1,alta", "club_key"),
+    ("liga-2,2026,alfa-fc,,x,5,gol,1,alta", "player_key"),
+])
+def test_una_fila_de_ids_invalida_se_deja_fuera_y_se_informa_con_su_linea(tmp_path: Path, row: str, fragment: str) -> None:
+    buena = "liga-2,2026,beta-fc,beta2 jugador,x,6,gol,1,alta"
+    frame, errors = cb.load_player_ids(_ids_csv(tmp_path / cb.PLAYER_IDS_FILE, row, buena))
+    assert _only_ids(frame) == [("liga-2", 2026, "beta-fc", "beta2 jugador", 6, "alta")]    # la buena pasa, la mala no
+    assert len(errors) == 1 and fragment in errors[0] and "línea 2" in errors[0] and cb.PLAYER_IDS_FILE in errors[0]
+
+
+def test_una_clave_repetida_en_el_csv_de_ids_conserva_la_primera_y_es_error(tmp_path: Path) -> None:
+    frame, errors = cb.load_player_ids(_ids_csv(
+        tmp_path / "ids.csv", "liga-2,2026,alfa-fc,alfa1 jugador,x,5,gol,1,alta", "liga-2,2026,alfa-fc,alfa1 jugador,x,9,gol,1,media", "liga-2,2025,alfa-fc,alfa1 jugador,x,5,gol,1,alta",
+    ))
+    assert _only_ids(frame) == [("liga-2", 2025, "alfa-fc", "alfa1 jugador", 5, "alta"), ("liga-2", 2026, "alfa-fc", "alfa1 jugador", 5, "alta")]   # el mismo id en dos temporadas es normal
+    assert len(errors) == 1 and "repite" in errors[0] and "línea 3" in errors[0]
+
+
+def test_un_csv_de_ids_sin_las_columnas_del_contrato_es_un_solo_error(tmp_path: Path) -> None:
+    path = tmp_path / "ids.csv"
+    path.write_text("liga,season,club_key,player_key\nliga-2,2026,a,b\n", encoding="utf-8")
+    frame, errors = cb.load_player_ids(path)
+    assert len(frame) == 0 and len(errors) == 1 and "sofascore_player_id" in errors[0] and "confidence" in errors[0]
+
+
+def test_muchas_filas_malas_se_resumen_sin_inundar_el_informe(tmp_path: Path) -> None:
+    malas = [f"liga-2,2026,club-{n},jugador {n},x,abc,gol,1,alta" for n in range(40)]
+    _, errors = cb.load_player_ids(_ids_csv(tmp_path / "ids.csv", *malas))
+    assert 1 < len(errors) <= 8 and "35 más" in errors[-1]
+
+
+def _lineup(match_id: int, club: str, player: str) -> dict:
+    return {"match_id": match_id, "club_key": club, "player_key": player, "played": True, "starter": True}
+
+
+def test_las_filas_sin_alineacion_en_el_paquete_se_dejan_fuera_y_se_cuentan_por_temporada(tmp_path: Path) -> None:
+    ids, _ = cb.load_player_ids(_ids_csv(
+        tmp_path / "ids.csv",
+        "liga-2,2025,alfa-fc,alfa1 jugador,x,1,gol,1,alta",        # alineado
+        "liga-2,2025,alfa-fc,fantasma jugador,x,2,gol,1,alta",      # el club juega, el jugador no figura
+        "liga-2,2025,beta-fc,alfa1 jugador,x,3,gol,1,alta",         # el jugador figura, pero en otro club
+        "liga-2,2024,alfa-fc,alfa1 jugador,x,4,gol,1,media",        # la temporada que juega esa pareja es otra
+        "liga-3,2025,alfa-fc,alfa1 jugador,x,5,gol,1,alta",         # otra liga
+        "liga-3,2025,pegaso-fc,pegaso1 jugador,x,6,cambio,1,media",
+    ))
+    matches = pd.DataFrame({"match_id": [10, 20], "liga": ["liga-2", "liga-3"], "season": [2025, 2025]})
+    lineups = pd.DataFrame([_lineup(10, "alfa-fc", "alfa1 jugador"), _lineup(10, "beta-fc", "beta2 jugador"), _lineup(20, "pegaso-fc", "pegaso1 jugador")])
+
+    table, dropped = cb.build_player_ids(ids, lineups, matches)
+
+    assert _only_ids(table) == [("liga-2", 2025, "alfa-fc", "alfa1 jugador", 1, "alta"), ("liga-3", 2025, "pegaso-fc", "pegaso1 jugador", 6, "media")]
+    assert dropped == {("liga-2", 2025): 2, ("liga-2", 2024): 1, ("liga-3", 2025): 1}
+    assert _dtypes(table) == COLUMN_TYPES["player_ids"]
+
+
+def test_un_suplente_que_no_jugo_tiene_alineacion_y_conserva_su_id(tmp_path: Path) -> None:
+    """«Alineación» es una fila de `lineups` (jugara o no): el id se infirió de la lista de la ficha y la API solo muestra la foto de quien tiene partidos."""
+    ids, _ = cb.load_player_ids(_ids_csv(tmp_path / "ids.csv", "liga-2,2025,alfa-fc,alfa4 jugador,x,8,nombre,1,media"))
+    matches = pd.DataFrame({"match_id": [10], "liga": ["liga-2"], "season": [2025]})
+    banco = pd.DataFrame([{**_lineup(10, "alfa-fc", "alfa4 jugador"), "played": False, "starter": False}])
+    table, dropped = cb.build_player_ids(ids, banco, matches)
+    assert _only_ids(table) == [("liga-2", 2025, "alfa-fc", "alfa4 jugador", 8, "media")] and dropped == {}
+
+
+def test_sin_filas_o_sin_alineaciones_la_tabla_sale_vacia_y_tipada() -> None:
+    vacia, _ = cb.load_player_ids(Path("no-existe.csv"))
+    table, dropped = cb.build_player_ids(vacia, pd.DataFrame(columns=["match_id", "club_key", "player_key"]), pd.DataFrame(columns=["match_id", "liga", "season"]))
+    assert len(table) == 0 and dropped == {} and _dtypes(table) == COLUMN_TYPES["player_ids"]
+
+
+def _write_ids(inputs, *rows: str) -> None:
+    _ids_csv(inputs.support_dir / cb.PLAYER_IDS_FILE, *rows)
+
+
+def _ids_world(tmp_path: Path):
+    inputs = make_competition_inputs(tmp_path)
+    _write_ids(
+        inputs,
+        "liga-2,2025,alfa-fc,alfa1 jugador,Jugador Alfa1,1001,gol|tarjeta,4,alta",
+        "liga-2,2025,beta-fc,beta2 jugador,Jugador Beta2,1002,cambio|nombre,2,media",
+        "liga-2,2025,alfa-fc,fantasma jugador,Fantasma,1003,gol,1,alta",     # no figura en ninguna alineación
+        "liga-2,2026,alfa-fc,alfa1 jugador,Jugador Alfa1,1001,gol,1,alta",   # temporada que este paquete no trae
+        "liga-3,2025,pegaso-fc,jugador pegaso1,Jugador Pegaso1,1005,gol,1,alta",   # `person_key` ordena las palabras: «jugador pegaso1» y no «pegaso1 jugador»
+    )
+    return inputs, {"liga-2": (SEASON,), "liga-3": (SEASON,)}
+
+
+def test_el_ensamblado_trae_los_ids_con_alineacion_y_avisa_de_los_que_deja_fuera(tmp_path: Path) -> None:
+    inputs, seasons = _ids_world(tmp_path)
+    assembly = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons=seasons)
+
+    assert _only_ids(assembly.tables["player_ids"]) == [
+        ("liga-2", 2025, "alfa-fc", "alfa1 jugador", 1001, "alta"), ("liga-2", 2025, "beta-fc", "beta2 jugador", 1002, "media"), ("liga-3", 2025, "pegaso-fc", "jugador pegaso1", 1005, "alta"),
+    ]
+    assert not any("ids de jugador" in p for p in assembly.problems)   # dejar filas fuera es un aviso, no un error
+    assert sorted(w for w in assembly.warnings if "ids de jugador" in w) == [
+        "Liga 2 2025: ids de jugador sin alineación en el paquete, dejados fuera: 1 (competiciones_jugadores_ids.csv)",
+        "Liga 2 2026: ids de jugador sin alineación en el paquete, dejados fuera: 1 (competiciones_jugadores_ids.csv)",
+    ]
+    assert cb.PLAYER_IDS_FILE in assembly.inputs and cb.PLAYER_IDS_FILE in cb.SUPPORT_FILES   # el digest del CSV queda en el manifiesto
+
+
+def test_el_ensamblado_sin_el_csv_de_ids_trae_la_tabla_vacia_y_ningun_aviso_de_ids(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    assembly = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons={"liga-2": (SEASON,), "liga-3": (SEASON,)})
+    table = assembly.tables["player_ids"]
+    assert len(table) == 0 and _dtypes(table) == COLUMN_TYPES["player_ids"]
+    assert not any("ids de jugador" in w for w in assembly.warnings + assembly.problems) and cb.PLAYER_IDS_FILE not in assembly.inputs
+
+
+def test_un_csv_de_ids_con_una_fila_mala_es_un_problema_del_ensamblado(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    _write_ids(inputs, "liga-2,2025,alfa-fc,alfa1 jugador,x,0,gol,1,alta")
+    assembly = cb.assemble_competitions(inputs.data_root, inputs.support_dir, seasons={"liga-2": (SEASON,), "liga-3": (SEASON,)})
+    assert any("sofascore_player_id" in p for p in assembly.problems) and len(assembly.tables["player_ids"]) == 0
+
+
+def test_el_release_con_ids_valida_se_escribe_con_la_tabla_y_cuenta_sus_filas(tmp_path: Path) -> None:
+    inputs, seasons = _ids_world(tmp_path)
+    out = tmp_path / "out"
+    release = cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons=seasons, release_id="r1", draft=True)   # borrador: el hueco sin explicar del fixture no es de este caso
+
+    manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
+    assert manifest["schema_version"] == "1.7.0" and manifest["tables"]["player_ids"] == 3
+    assert sum("ids de jugador" in w for w in manifest["warnings"]) == 2 and cb.PLAYER_IDS_FILE in manifest["inputs"]
+    assert cv.check_competitions(release, strict=False).errors == []
+    assert _only_ids(pd.read_parquet(release / "player_ids.parquet"))[0] == ("liga-2", 2025, "alfa-fc", "alfa1 jugador", 1001, "alta")
+
+
+def test_el_release_sin_ids_es_valido_y_la_tabla_va_vacia(tmp_path: Path) -> None:
+    inputs = make_competition_inputs(tmp_path)
+    out = tmp_path / "out"
+    release = cb.build_competitions_bundle(inputs.data_root, inputs.support_dir, out, seasons={"liga-2": (SEASON,), "liga-3": (SEASON,)}, release_id="r1", draft=True)
+    assert json.loads((release / "manifest.json").read_text(encoding="utf-8"))["tables"]["player_ids"] == 0
+    assert len(pd.read_parquet(release / "player_ids.parquet")) == 0 and cv.check_competitions(release, strict=False).errors == []

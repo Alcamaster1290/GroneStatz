@@ -13,6 +13,7 @@ from gronestats.api.app import create_app
 from gronestats.api.competitions_store import CompetitionStore
 from gronestats.api.store import ReleaseError
 from gronestats.web_bundle.build import build_web_bundle
+from gronestats.web_bundle.competitions_schema import COMPETITIONS_SCHEMA_VERSION
 from gronestats.web_bundle.schema import SCHEMA_VERSION
 from tests.fixtures.competitions_bundle import write_competitions_bundle
 from tests.fixtures.web_inputs import PNG, SEASONS, make_web_inputs
@@ -55,7 +56,7 @@ def bare(world) -> TestClient:
 def test_index_lists_the_leagues_and_seasons_newest_first(client: TestClient) -> None:
     body = client.get("/v1/competiciones").json()
 
-    assert body["schema_version"] == "1.6.0" and body["release_id"] and body["draft"] is False
+    assert body["schema_version"] == COMPETITIONS_SCHEMA_VERSION and body["release_id"] and body["draft"] is False
     assert body["fuente"] == {"nombre": "DeChalaca", "url": "https://dechalaca.com"}
     assert [liga["liga"] for liga in body["ligas"]] == ["liga-2", "liga-3"]
     liga2 = body["ligas"][0]

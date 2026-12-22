@@ -41,6 +41,7 @@ def _write_minimal_competitions_bundle(path: Path) -> Path:
             {**key, "phase": "general", "group_key": "unico", "club_key": "b", "pos": 2, "pj": 1, "pg": 0, "pe": 0, "pp": 1, "gf": 0, "gc": 1, "dg": -1, "pts": 0, "adj_pts": None, "adj_note": None},
         ],
         "known_gaps": [{**key, "phase": "general", "group_key": "unico", "kind": "partido_faltante", "category": "retiro", "home_key": "b", "away_key": "a", "match_id": None, "scope": "pareja", "reason": "x", "source": "y"}],
+        "player_ids": [{**key, "club_key": "a", "player_key": "p a", "player_id": 4001, "confidence": "alta"}],
         "release_log": [{"release_id": "r1", "built_at": "2025-05-02T00:00:00", "matches": 1, "data_as_of": "2025-05-01"}],
     }
     for name, table in rows.items():
@@ -159,6 +160,7 @@ def _lists(bundle: Path, home: list[object], away: list[object]) -> None:
         return pd.DataFrame(rows, columns=list(frame.columns))
 
     _edit(bundle, "lineups", change)
+    _edit(bundle, "player_ids", lambda f: f.assign(player_key="p a 0"))   # el jugador con id sigue alineado: estas pruebas son de `seq`
 
 
 def test_el_lugar_en_la_lista_admite_huecos_y_se_repite_entre_clubes_y_partidos(bundle: Path) -> None:
@@ -188,6 +190,63 @@ def test_los_seq_repetidos_se_cuentan_por_club_y_partido(bundle: Path) -> None:
     _lists(bundle, [0, 0, 0, 1, 1], [0, 1])
     errors = [e for e in cv.check_competitions(bundle).errors if "seq" in e and "repiten" in e]
     assert len(errors) == 1 and errors[0].startswith("lineups: 3 ")                         # dos del 0 y uno del 1 sobran en `a`; `b` no repite nada
+
+
+# --- ids de jugador (esquema 1.7.0): siempre errores, el constructor nunca los produce ---------------------------------------------------------
+
+def test_sin_player_ids_el_release_no_cumple_el_esquema_1_7_0(bundle: Path) -> None:
+    """El constructor siempre la escribe (vacía si no hay CSV): un release 1.7.0 sin la tabla está incompleto. Que la API lea releases 1.6.0 sin ella es otra regla (`check_release`)."""
+    (bundle / "player_ids.parquet").unlink()
+    assert any("player_ids: falta la tabla" in e for e in _errors(bundle))
+
+
+def test_una_tabla_player_ids_vacia_es_valida(bundle: Path) -> None:
+    _edit(bundle, "player_ids", lambda f: f.iloc[0:0])
+    report = cv.check_competitions(bundle)
+    assert report.errors == [] and report.warnings == []
+
+
+def test_player_ids_no_repite_su_clave(bundle: Path) -> None:
+    _edit(bundle, "player_ids", lambda f: pd.concat([f, f.assign(player_id=4002, confidence="media")]))
+    assert any(e.startswith("player_ids:") and "repiten la clave" in e for e in _errors(bundle))
+
+
+@pytest.mark.parametrize("value, text", [(0, "positivo"), (-5, "positivo"), (None, "sin `player_id`")])
+def test_player_id_es_un_entero_positivo_y_no_nulo(bundle: Path, value: object, text: str) -> None:
+    _edit(bundle, "player_ids", lambda f: f.assign(player_id=value))
+    errors = [e for e in _errors(bundle) if e.startswith("player_ids:")]
+    assert len(errors) == 1 and "player_id" in errors[0] and text in errors[0], errors
+
+
+def test_un_player_id_con_decimales_es_error(bundle: Path) -> None:
+    pd.read_parquet(bundle / "player_ids.parquet").assign(player_id=4001.5).to_parquet(bundle / "player_ids.parquet", index=False)   # escrito a mano: el constructor nunca produce decimales
+    assert any(e.startswith("player_ids:") and "player_id" in e and "entero" in e for e in _errors(bundle))
+
+
+@pytest.mark.parametrize("value", ["baja", "Alta", "", None])
+def test_la_confianza_es_alta_o_media(bundle: Path, value: object) -> None:
+    _edit(bundle, "player_ids", lambda f: f.assign(confidence=value))
+    errors = [e for e in _errors(bundle) if e.startswith("player_ids:")]
+    assert len(errors) == 1 and "confidence" in errors[0] and "alta" in errors[0] and "media" in errors[0], errors
+
+
+@pytest.mark.parametrize("column, value", [("club_key", "b"), ("player_key", "p z"), ("season", 2024), ("liga", "liga-3")])
+def test_cada_fila_de_player_ids_tiene_su_alineacion_en_el_paquete(bundle: Path, column: str, value: object) -> None:
+    """La alineación se busca por la clave entera (liga, temporada, club, jugador) uniendo `lineups` con `matches`: cambiar cualquiera de las cuatro la rompe."""
+    _edit(bundle, "player_ids", lambda f: f.assign(**{column: value}))
+    errors = [e for e in _errors(bundle) if e.startswith("player_ids:")]
+    assert len(errors) == 1 and "alineación" in errors[0] and errors[0].startswith("player_ids: 1 "), errors
+
+
+def test_un_suplente_que_no_jugo_cuenta_como_alineado(bundle: Path) -> None:
+    _edit(bundle, "lineups", lambda f: f.assign(played=False, starter=False, minute_in=None, minutes=None))
+    assert not [e for e in _errors(bundle) if e.startswith("player_ids:")]
+
+
+def test_los_errores_de_player_ids_no_se_degradan_en_borrador(bundle: Path) -> None:
+    _edit(bundle, "player_ids", lambda f: f.assign(club_key="b", confidence="baja", player_id=0))
+    draft = cv.check_competitions(bundle, strict=False)
+    assert len([e for e in draft.errors if e.startswith("player_ids:")]) == 3 and not [w for w in draft.warnings if "player_ids" in w]
 
 
 def test_coach_matches_apunta_a_un_tecnico_que_existe(bundle: Path) -> None:

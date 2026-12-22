@@ -3,7 +3,8 @@
 Dos clases de comprobación (``Report.errors`` y ``Report.warnings``):
 
 * Estructurales (siempre errores): manifest y versión mayor, tablas, columnas, claves únicas, unicidad de ``slug`` y ``match_key``, referencias entre
-  tablas, coherencia de ``n_clubs`` y ``n_matches``, ``standings`` y parejas repetidas más veces de las que prevé el formato.
+  tablas, coherencia de ``n_clubs`` y ``n_matches``, ``standings``, parejas repetidas más veces de las que prevé el formato y los ids de jugador (``player_ids``: ``player_id`` entero
+  positivo, ``confidence`` ``alta`` o ``media`` y una alineación en ``lineups`` para cada fila).
 * De contenido (error en modo estricto, aviso en ``--draft``): goles por club contra el marcador, nota entre 0 y 20, minuto de entrada anterior al de salida,
   tanda de penales (``home_pens``, ``away_pens``) de un solo lado, negativa o empatada, huecos ``sin_explicar`` y filas de estructura o ajustes ``sin verificar``.
 
@@ -19,7 +20,7 @@ from pathlib import Path
 import pandas as pd
 import pyarrow.parquet as pq
 
-from .competitions_schema import COMPETITION_TABLES, COMPETITIONS_SCHEMA_VERSION
+from .competitions_schema import COMPETITION_TABLES, COMPETITIONS_SCHEMA_VERSION, PLAYER_ID_CONFIDENCES
 from .match_notes import override_problems
 from .schema import major
 
@@ -132,9 +133,39 @@ def _list_places(lineups: pd.DataFrame, errors: list[str]) -> None:
         errors.append(f"lineups: {repeated} filas repiten su `seq` dentro del mismo club y partido")
 
 
+def _player_ids(t: dict[str, pd.DataFrame], errors: list[str]) -> None:
+    """``player_ids`` (esquema 1.7.0), cada fila con su alineación y un id y una confianza válidos. La clave única la comprueba ``_structure`` con las demás tablas.
+
+    Son errores siempre: el constructor deja fuera las filas sin alineación (``build_player_ids``) y rechaza el resto desde el CSV (``load_player_ids``), así que una fila así en un release
+    es un fallo del constructor o un archivo escrito a mano, no un hueco de datos. «Alineación» es una fila de ``lineups`` de esa liga, temporada, club y jugador, jugara o no."""
+    ids = t["player_ids"]
+    if ids.empty:
+        return
+    player_id = pd.to_numeric(ids["player_id"], errors="coerce")
+    missing = int(player_id.isna().sum())
+    if missing:
+        errors.append(f"player_ids: {missing} filas sin `player_id` (el id del jugador)")
+    known = player_id.dropna()
+    fractional = int((known % 1 != 0).sum())
+    if fractional:
+        errors.append(f"player_ids: {fractional} filas con `player_id` que no es un entero")
+    not_positive = int((known <= 0).sum())
+    if not_positive:
+        errors.append(f"player_ids: {not_positive} filas con `player_id` que no es positivo")
+    unknown = int((~ids["confidence"].isin(PLAYER_ID_CONFIDENCES)).sum())
+    if unknown:
+        errors.append(f"player_ids: {unknown} filas con `confidence` fuera de {{{', '.join(PLAYER_ID_CONFIDENCES)}}}")
+    key = ["liga", "season", "club_key", "player_key"]
+    owner = t["lineups"][["match_id", "club_key", "player_key"]].merge(t["matches"][["match_id", "liga", "season"]], on="match_id")[key].drop_duplicates()
+    stray = len(_outside(ids, owner, key))
+    if stray:
+        errors.append(f"player_ids: {stray} filas sin alineación en lineups (liga, temporada, club y jugador)")
+
+
 def _coherence(t: dict[str, pd.DataFrame], errors: list[str]) -> None:
     groups, group_teams, matches, standings = t["groups"], t["group_teams"], t["matches"], t["standings"]
     _list_places(t["lineups"], errors)
+    _player_ids(t, errors)
     clubs = group_teams.groupby(GROUP).size().rename("clubs")
     played = matches.groupby(GROUP).size().rename("played")
     joined = groups.join(clubs, on=GROUP).join(played, on=GROUP).fillna({"clubs": 0, "played": 0})

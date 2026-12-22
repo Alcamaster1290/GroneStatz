@@ -12,12 +12,12 @@ from gronestats.web_bundle.schema import major
 
 EXPECTED_TABLES = {
     "competitions", "phases", "groups", "group_teams", "teams", "matches", "goals", "lineups", "cards",
-    "coaches", "coach_matches", "standings", "known_gaps", "release_log",
+    "coaches", "coach_matches", "standings", "known_gaps", "player_ids", "release_log",
 }
 DTYPES = {"string", "Int64", "boolean", "float64"}
 
 
-def test_el_bundle_trae_las_catorce_tablas_del_diseno() -> None:
+def test_el_bundle_trae_las_quince_tablas_del_diseno() -> None:
     assert set(cs.COMPETITION_TABLES) == EXPECTED_TABLES
 
 
@@ -34,8 +34,19 @@ def test_cada_columna_tiene_un_tipo_conocido_y_ninguna_se_llama_group() -> None:
         assert "group" not in spec.columns, f"{name}: `group` es palabra reservada de SQL; se llama group_key"
 
 
-def test_la_version_es_1_6_0() -> None:
-    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.6.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1   # 1.6.0: `lineups` gana `seq` (1.5.0: el resultado en mesa; 1.4.0: `result_note`; 1.3.0: `home_pens` y `away_pens`); un cambio menor no rompe a la API
+def test_la_version_es_1_7_0() -> None:
+    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.7.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1   # 1.7.0: tabla `player_ids` (1.6.0: `lineups.seq`; 1.5.0: el resultado en mesa; 1.4.0: `result_note`; 1.3.0: `home_pens` y `away_pens`); un cambio menor no rompe a la API
+
+
+def test_player_ids_trae_el_id_y_la_confianza_de_cada_jugador_con_clave_liga_temporada_club_jugador() -> None:
+    assert cs.COLUMN_TYPES["player_ids"] == {"liga": "string", "season": "Int64", "club_key": "string", "player_key": "string", "player_id": "Int64", "confidence": "string"}
+    assert cs.COMPETITION_TABLES["player_ids"].key == ("liga", "season", "club_key", "player_key")
+    assert cs.PLAYER_ID_CONFIDENCES == ("alta", "media")
+
+
+def test_player_ids_es_la_unica_tabla_que_la_api_puede_no_encontrar_en_un_release() -> None:
+    """Un release 1.6.0 sigue sirviéndose sin ella (todas las fotos en null): por eso es opcional para quien lee, aunque el constructor siempre la escribe."""
+    assert cs.OPTIONAL_COMPETITION_TABLES == frozenset({"player_ids"}) and cs.OPTIONAL_COMPETITION_TABLES <= set(cs.COMPETITION_TABLES)
 
 
 def test_lineups_trae_el_lugar_en_la_lista_como_entero_anulable_al_final_y_fuera_de_la_clave() -> None:

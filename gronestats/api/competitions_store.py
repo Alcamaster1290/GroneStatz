@@ -16,15 +16,36 @@ import duckdb
 import pandas as pd
 
 from gronestats.api.store import ReleaseError, records
-from gronestats.web_bundle.competitions_schema import COMPETITION_TABLES, COMPETITIONS_SCHEMA_VERSION
+from gronestats.web_bundle.competitions_schema import COMPETITION_TABLES, COMPETITIONS_SCHEMA_VERSION, OPTIONAL_COMPETITION_TABLES
 from gronestats.web_bundle.parquet_io import count_duplicated_keys, parquet_columns
 from gronestats.web_bundle.schema import major
 
 log = logging.getLogger("gronestats.competitions")
 
+PHOTO_EXTENSIONS = (".png", ".jpg", ".jpeg", ".webp")
+
+
+def _ascii_digits(text: str) -> bool:
+    """``str.isdigit()`` acepta también «²» o «٣», que ``int()`` no convierte: el nombre de un archivo de foto es el id y solo vale con dígitos ASCII."""
+    return text.isascii() and text.isdigit()
+
+
+def player_photo_files(images_dir: Path | None) -> dict[int, str]:
+    """``{id de jugador: nombre de archivo}`` de ``<images_dir>/players`` (``<id>.png``, ``.jpg``, ``.jpeg`` o ``.webp``), o vacío sin carpeta.
+
+    Si un id tiene varios archivos gana el ÚLTIMO por nombre (``.webp`` sobre ``.png`` sobre ``.jpg``): es lo que Liga 1 elige hoy (``web_bundle.build.build_players`` toma el último de
+    ``iterdir()``, que en Windows sale por orden de nombre), así que el mismo jugador muestra la misma foto en las dos ligas. Aquí el orden es explícito y no depende del sistema. El empaquetado
+    de Vercel (``scripts/build_vercel_api.py``) usa esta misma función para llevar el archivo que la API va a elegir."""
+    directory = Path(images_dir) / "players" if images_dir is not None else None
+    if directory is None or not directory.is_dir():
+        return {}
+    names = sorted((path.name for path in directory.iterdir() if path.is_file() and _ascii_digits(path.stem) and path.suffix.lower() in PHOTO_EXTENSIONS), key=str.lower)
+    return {int(Path(name).stem): name for name in names}   # el último por nombre pisa a los anteriores
+
 
 def check_release(path: Path) -> list[str]:
-    """Errores de estructura del release: manifest, versión mayor, tablas, columnas y claves únicas (el contenido lo comprueba el constructor)."""
+    """Errores de estructura del release: manifest, versión mayor, tablas, columnas y claves únicas (el contenido lo comprueba el constructor). Las tablas opcionales
+    (``OPTIONAL_COMPETITION_TABLES``) pueden faltar: un release 1.6.0 sin ``player_ids`` se sirve igual; si el archivo está, se comprueba como las demás."""
     errors: list[str] = []
     manifest_path = path / "manifest.json"
     if not manifest_path.exists():
@@ -35,7 +56,8 @@ def check_release(path: Path) -> list[str]:
     for name, spec in COMPETITION_TABLES.items():
         file = path / f"{name}.parquet"
         if not file.exists():
-            errors.append(f"{name}: falta la tabla")
+            if name not in OPTIONAL_COMPETITION_TABLES:
+                errors.append(f"{name}: falta la tabla")
             continue
         missing = [column for column in spec.columns if column not in set(parquet_columns(file))]
         if missing:
@@ -56,10 +78,14 @@ class CompetitionRelease:
         if self.manifest.get("draft") and not allow_draft:
             raise ReleaseError(f"el release {self.manifest.get('release_id')} es un borrador (draft) y la API no lo sirve sin GRONESTATS_COMPETITIONS_ALLOW_DRAFT=1")
         self._con = duckdb.connect(":memory:")
+        self.optional = frozenset(name for name in OPTIONAL_COMPETITION_TABLES if (self.path / f"{name}.parquet").exists())   # las opcionales que este release trae (``check_release`` ya las comprobó)
         for name in COMPETITION_TABLES:
+            if name in OPTIONAL_COMPETITION_TABLES and name not in self.optional:
+                continue
             self._con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(self.path / f'{name}.parquet').as_posix()}')")
         self.teams: dict[str, dict[str, Any]] = {row["club_key"]: row for row in records(self.q("SELECT * FROM teams"))}
         self._crests = self._stems(images_dir)
+        self._photos = self._photo_urls(images_dir)
 
     @staticmethod
     def _stems(images_dir: Path | None) -> dict[int, str]:
@@ -67,7 +93,25 @@ class CompetitionRelease:
         directory = Path(images_dir) / "teams" if images_dir is not None else None
         if directory is None or not directory.exists():
             return {}
-        return {int(path.stem): path.name for path in directory.iterdir() if path.is_file() and path.stem.isdigit()}
+        return {int(path.stem): path.name for path in directory.iterdir() if path.is_file() and _ascii_digits(path.stem)}
+
+    def _photo_urls(self, images_dir: Path | None) -> dict[tuple[str, int, str, str], str]:
+        """``{(liga, temporada, club_key, player_key): URL de la foto}`` de las filas de ``player_ids`` con confianza ``alta`` cuyo archivo existe en ``<images_dir>/players``.
+
+        Se arma una vez al abrir el release (una consulta y un recorrido del diccionario de archivos), no por fila: la lista de Liga 3 tiene ~1.100. Sin la tabla (un release 1.6.0), sin carpeta de
+        imágenes o sin archivo para un id, esa fila simplemente no está y ``photo_of`` da ``None``: nunca una URL a un archivo que no existe."""
+        files = player_photo_files(images_dir)
+        if "player_ids" not in self.optional or not files:
+            return {}
+        rows = self.q("SELECT liga, season, club_key, player_key, player_id FROM player_ids WHERE confidence = 'alta' AND player_id IS NOT NULL AND season IS NOT NULL")
+        return {
+            (liga, int(season), club, key): f"/assets/players/{files[int(player_id)]}"
+            for liga, season, club, key, player_id in zip(rows["liga"], rows["season"], rows["club_key"], rows["player_key"], rows["player_id"]) if int(player_id) in files
+        }
+
+    def photo_of(self, liga: str, season: int, club_key: str, player_key: str | None) -> str | None:
+        """La URL de la foto del jugador en esa temporada y club (``/assets/players/<id>.<ext>``, la misma forma que usa Liga 1), o ``None``: sin id, id de confianza ``media``, o sin archivo."""
+        return self._photos.get((liga, int(season), club_key, player_key))
 
     @property
     def release_id(self) -> str:

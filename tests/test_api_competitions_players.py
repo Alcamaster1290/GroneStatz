@@ -7,6 +7,7 @@ misma pareja en otra temporada y el mismo nombre en otro club."""
 from __future__ import annotations
 
 import unicodedata
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -15,10 +16,13 @@ from fastapi.testclient import TestClient
 
 from gronestats.api import competitions
 from gronestats.api.competition_players import clubs_view, player_view, players_view
-from gronestats.api.competitions_store import CompetitionRelease, CompetitionStore
+from gronestats.api.competitions_store import CompetitionRelease, CompetitionStore, check_release, player_photo_files
 from gronestats.api.player_tables import competition_frames
 from gronestats.api.queries import Invalid, NotFound
+from gronestats.web_bundle.build import build_players
+from gronestats.web_bundle.competitions_schema import COLUMN_TYPES
 from tests.fixtures.competitions_bundle import write_competitions_bundle
+from tests.fixtures.web_inputs import SEASONS, make_web_inputs
 
 BASE = "/v1/competiciones/liga-2/2025"
 SOURCES = ("sofascore", "dechalaca", "transfermarkt")
@@ -132,7 +136,7 @@ def test_the_list_row_carries_shirt_rating_and_the_full_club(release) -> None:
     alfa1 = players[("alfa1 jugador", "alfa-fc")]
     gamma1 = players[("gamma1 jugador", "gamma-fc")]
 
-    assert set(alfa1) == {"key", "name", "club", "shirt", "matches", "starts", "minutes", "goals", "own_goals", "yellow", "red", "rating_avg", "rating_n"}
+    assert set(alfa1) == {"key", "name", "club", "shirt", "photo", "matches", "starts", "minutes", "goals", "own_goals", "yellow", "red", "rating_avg", "rating_n"}
     assert set(alfa1["club"]) == {"key", "name", "color", "crest"} and alfa1["club"]["name"] == "Alfa FC"
     assert (alfa1["shirt"], alfa1["matches"], alfa1["minutes"], alfa1["goals"], alfa1["rating_avg"], alfa1["rating_n"]) == (1, 8, 720, 6, 12.0, 8)
     assert (gamma1["goals"], gamma1["own_goals"], gamma1["yellow"], gamma1["starts"], gamma1["minutes"]) == (1, 1, 1, 1, 120)
@@ -506,3 +510,198 @@ def test_a_match_without_a_score_does_not_count_in_the_club_record(tmp_path) -> 
     assert clubs[home]["record"]["pj"] == before[home] - 1 and clubs[away]["record"]["pj"] == before[away] - 1
     for key, club in clubs.items():
         assert club["record"] == competitions.club_view(release, "liga-2", 2025, key)["record"], key
+
+
+# ---------------------------------------------------------------- Fotos (esquema 1.7.0: tabla player_ids)
+
+PLAYERS = "/assets/players/"
+
+
+def _ids_rows(*items: tuple[str, int, str, str, int, str]) -> pd.DataFrame:
+    """(liga, temporada, club, jugador, id, confianza) como la tabla `player_ids`, con sus tipos."""
+    columns = list(COLUMN_TYPES["player_ids"])
+    return pd.DataFrame(list(items), columns=columns).astype(COLUMN_TYPES["player_ids"])
+
+
+def _photo_world(tmp_path: Path, ids: pd.DataFrame | None, files: tuple[str, ...] = ()) -> tuple[CompetitionRelease, Path]:
+    """Un release con la tabla de ids dada (o sin la tabla, como un 1.6.0) y una carpeta de imágenes con esos archivos de jugador."""
+    path = write_competitions_bundle(tmp_path / "competiciones", schema_version="1.7.0" if ids is not None else "1.6.0")
+    images = tmp_path / "images"
+    (images / "players").mkdir(parents=True)
+    for name in files:
+        (images / "players" / name).write_bytes(b"x")
+    for folder in (path, path.parent.parent / "current"):
+        if ids is not None:
+            ids.to_parquet(folder / "player_ids.parquet", index=False)
+        else:
+            (folder / "player_ids.parquet").unlink()
+    return CompetitionRelease(path, images_dir=images), images
+
+
+def _players(release, season: int = 2025, liga: str = "liga-2") -> dict[tuple[str, str], dict]:
+    return {(p["key"], p["club"]["key"]): p for p in players_view(release, liga, season, limite=100)["players"]}
+
+
+def test_a_high_confidence_id_with_its_file_gives_the_photo_url_in_the_list_and_the_card(tmp_path) -> None:
+    ids = _ids_rows(
+        ("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"), ("liga-2", 2025, "beta-fc", "beta1 jugador", 502, "alta"),
+        ("liga-2", 2025, "gamma-fc", "gamma1 jugador", 503, "alta"), ("liga-2", 2025, "alfa-fc", "alfa2 jugador", 504, "alta"),
+    )
+    release, _ = _photo_world(tmp_path, ids, ("501.jpg", "502.png", "503.webp", "504.jpeg"))
+    players = _players(release)
+
+    expected = {("alfa-fc", "alfa1 jugador"): "501.jpg", ("beta-fc", "beta1 jugador"): "502.png", ("gamma-fc", "gamma1 jugador"): "503.webp", ("alfa-fc", "alfa2 jugador"): "504.jpeg"}
+    for (club, key), name in expected.items():
+        assert players[(key, club)]["photo"] == PLAYERS + name
+        assert player_view(release, "liga-2", 2025, club, key)["photo"] == PLAYERS + name
+    assert players[("alfa3 jugador", "alfa-fc")]["photo"] is None   # sin fila de id: sin foto
+
+
+def test_a_medium_confidence_id_never_shows_even_with_its_file(tmp_path) -> None:
+    release, _ = _photo_world(tmp_path, _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "media")), ("501.jpg",))
+    assert _players(release)[("alfa1 jugador", "alfa-fc")]["photo"] is None
+    assert player_view(release, "liga-2", 2025, "alfa-fc", "alfa1 jugador")["photo"] is None
+
+
+def test_a_high_confidence_id_without_its_file_is_null_never_a_url_to_a_missing_file(tmp_path) -> None:
+    release, _ = _photo_world(tmp_path, _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"), ("liga-2", 2025, "beta-fc", "beta1 jugador", 502, "alta")), ("502.png", "9999.png"))
+    players = _players(release)
+    assert players[("alfa1 jugador", "alfa-fc")]["photo"] is None and players[("beta1 jugador", "beta-fc")]["photo"] == PLAYERS + "502.png"
+    assert player_view(release, "liga-2", 2025, "alfa-fc", "alfa1 jugador")["photo"] is None
+
+
+def test_every_photo_the_api_gives_points_to_a_file_that_exists(tmp_path) -> None:
+    ids = _ids_rows(*(("liga-2", 2025, club, f"{club.split('-')[0]}{n} jugador", 600 + 10 * i + n, "alta") for i, club in enumerate(("alfa-fc", "beta-fc", "gamma-fc")) for n in (1, 2, 3)))
+    release, images = _photo_world(tmp_path, ids, ("601.png", "611.jpg", "612.webp", "621.png"))   # solo cuatro de los nueve ids tienen archivo
+    shown = [p["photo"] for p in players_view(release, "liga-2", 2025, limite=100)["players"] if p["photo"]]
+    assert len(shown) == 4 and all((images / "players" / url.removeprefix(PLAYERS)).is_file() for url in shown)
+
+
+def test_the_list_and_the_card_give_the_same_photo_for_every_player(tmp_path) -> None:
+    ids = _ids_rows(*(("liga-2", 2025, club, f"{club.split('-')[0]}{n} jugador", 700 + 10 * i + n, "alta") for i, club in enumerate(("alfa-fc", "beta-fc", "gamma-fc")) for n in (1, 2)))
+    release, _ = _photo_world(tmp_path, ids, tuple(f"{700 + 10 * i + n}.png" for i in range(3) for n in (1, 2)))
+    players = players_view(release, "liga-2", 2025, limite=100)["players"]
+    assert sum(1 for p in players if p["photo"]) == 6
+    for p in players:
+        assert player_view(release, "liga-2", 2025, p["club"]["key"], p["key"])["photo"] == p["photo"], p["key"]
+
+
+def test_the_photo_field_is_always_there_and_null_when_there_is_none(tmp_path) -> None:
+    release, _ = _photo_world(tmp_path, _ids_rows())
+    players = players_view(release, "liga-2", 2025, limite=100)["players"]
+    card = player_view(release, "liga-2", 2025, "alfa-fc", "alfa1 jugador")
+    assert players and all("photo" in p and p["photo"] is None for p in players)
+    assert "photo" in card and card["photo"] is None
+
+
+def test_a_release_without_the_ids_table_still_opens_and_serves_everything_with_null_photos(tmp_path) -> None:
+    """Un release 1.6.0 (como el borrador publicado antes de las fotos) no trae `player_ids.parquet`: se abre igual y todas las fotos van en null."""
+    release, images = _photo_world(tmp_path, None, ("501.png",))
+    assert not (release.path / "player_ids.parquet").exists() and "player_ids" not in release.optional
+    assert check_release(release.path) == []
+    assert all(p["photo"] is None for p in _players(release).values()) and player_view(release, "liga-2", 2025, "alfa-fc", "alfa1 jugador")["photo"] is None
+    store = CompetitionStore(release.path.parent.parent, images_dir=images)
+    assert store.release is not None and store.error is None and store.release.photo_of("liga-2", 2025, "alfa-fc", "alfa1 jugador") is None
+    app = FastAPI()
+    app.include_router(competitions.router(store))
+    client = TestClient(app)
+    assert client.get(f"{BASE}/jugadores").status_code == 200 and client.get(f"{BASE}/jugadores/alfa-fc/alfa1%20jugador").json()["photo"] is None
+
+
+def test_a_release_with_the_table_but_a_broken_one_is_still_rejected(tmp_path) -> None:
+    """Optativa no es «no se mira»: si el archivo está, debe traer sus columnas y su clave única."""
+    release, _ = _photo_world(tmp_path, _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta")))
+    folder = release.path
+    pd.read_parquet(folder / "player_ids.parquet").drop(columns=["confidence"]).to_parquet(folder / "player_ids.parquet", index=False)
+    assert check_release(folder) == ["player_ids: faltan columnas ['confidence']"]
+    row = _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"))
+    pd.concat([row, row]).to_parquet(folder / "player_ids.parquet", index=False)
+    assert check_release(folder) == ["player_ids: hay filas que repiten la clave ['liga', 'season', 'club_key', 'player_key']"]
+
+
+def test_liga_3_has_no_photos_until_it_has_ids_and_then_shows_them_like_liga_2(tmp_path) -> None:
+    only_liga_2 = _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"))
+    release, _ = _photo_world(tmp_path / "a", only_liga_2, ("501.png",))
+    liga_3 = _players(release, liga="liga-3")
+    assert liga_3 and all(p["photo"] is None for p in liga_3.values())
+    with_liga_3 = _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"), ("liga-3", 2025, "pegaso-fc", "jugador pegaso1", 801, "alta"))
+    release, _ = _photo_world(tmp_path / "b", with_liga_3, ("501.png", "801.png"))
+    shown = {k: p["photo"] for k, p in _players(release, liga="liga-3").items() if p["photo"]}
+    assert shown == {("jugador pegaso1", "pegaso-fc"): PLAYERS + "801.png"}
+
+
+def test_the_photo_belongs_to_the_season_club_and_player_of_the_row(tmp_path) -> None:
+    ids = _ids_rows(("liga-2", 2024, "alfa-fc", "alfa1 jugador", 501, "alta"), ("liga-2", 2025, "beta-fc", "alfa1 jugador", 502, "alta"), ("liga-2", 2025, "alfa-fc", "alfa2 jugador", 503, "alta"))
+    release, _ = _photo_world(tmp_path, ids, ("501.png", "502.png", "503.png"))
+    players = _players(release)
+    assert players[("alfa1 jugador", "alfa-fc")]["photo"] is None            # el id es de la temporada 2024
+    assert players[("alfa2 jugador", "alfa-fc")]["photo"] == PLAYERS + "503.png"
+    assert release.photo_of("liga-2", 2024, "alfa-fc", "alfa1 jugador") == PLAYERS + "501.png"   # la vista sí sabe de 2024
+    assert release.photo_of("liga-2", 2025, "beta-fc", "alfa1 jugador") == PLAYERS + "502.png" and release.photo_of("liga-2", 2025, "alfa-fc", "alfa1 jugador") is None
+    assert release.photo_of("liga-3", 2025, "alfa-fc", "alfa2 jugador") is None and release.photo_of("liga-2", 2025, "alfa-fc", None) is None
+
+
+def test_without_an_images_folder_or_without_players_in_it_every_photo_is_null(tmp_path) -> None:
+    ids = _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"))
+    release, _ = _photo_world(tmp_path, ids, ())
+    assert release.photo_of("liga-2", 2025, "alfa-fc", "alfa1 jugador") is None
+    no_folder = CompetitionRelease(release.path)   # sin images_dir (la API de las pruebas viejas)
+    assert no_folder.photo_of("liga-2", 2025, "alfa-fc", "alfa1 jugador") is None and all(p["photo"] is None for p in _players(no_folder).values())
+    missing = CompetitionRelease(release.path, images_dir=tmp_path / "no-existe")
+    assert missing.photo_of("liga-2", 2025, "alfa-fc", "alfa1 jugador") is None
+
+
+def test_with_several_files_for_one_id_the_last_name_wins_like_liga_1(tmp_path) -> None:
+    """Liga 1 (`web_bundle.build.build_players`) se queda con el ÚLTIMO archivo de la carpeta de cada id, que en Windows sale por orden de nombre: `.webp` sobre `.png` sobre `.jpg`. Aquí el orden es explícito
+    (no depende del sistema) para que el mismo jugador muestre la misma foto en las dos ligas."""
+    folder = tmp_path / "images" / "players"
+    folder.mkdir(parents=True)
+    for name in ("1.jpg", "1.png", "1.webp", "2.jpg", "2.png", "3.jpg", "3.jpeg", "4.png", "4.webp", "5.PNG", "5.jpg", "6.gif", "7.txt", "abc.png", "8.1.png", "².png", "٣.png"):   # «²» y «٣» pasan `isdigit()` y `int()` las rechaza: se ignoran
+        (folder / name).write_bytes(b"x")
+    (folder / "9.png").mkdir()   # una carpeta con nombre de archivo no es una foto
+
+    assert player_photo_files(tmp_path / "images") == {1: "1.webp", 2: "2.png", 3: "3.jpg", 4: "4.webp", 5: "5.PNG"}   # 5: el orden no distingue mayúsculas (como NTFS)
+    assert player_photo_files(None) == {} and player_photo_files(tmp_path / "no-existe") == {}
+
+
+def test_the_selection_matches_what_liga_1_picks_in_this_folder(tmp_path) -> None:
+    """Llama a `build_players` de verdad (con el Liga 1 sintético de las pruebas, cuyo jugador 11 ya trae `11.png`) y compara su `photo` con la elegida aquí: si Liga 1 cambia su regla, esto falla."""
+    inputs = make_web_inputs(tmp_path)
+    for name in ("11.jpg", "11.webp"):
+        (inputs.images_dir / name).write_bytes(b"x")
+    names = [path.name for path in inputs.images_dir.iterdir()]
+    if names != sorted(names):
+        pytest.skip("`iterdir()` no sale ordenado en este sistema: la regla de Liga 1 (el último de `iterdir()`) no es estable aquí")
+    players = build_players(inputs.data_dir, SEASONS, inputs.images_dir)
+    liga_1 = {int(row.player_id): row.photo for row in players.itertuples() if row.photo is not None}
+    assert liga_1 == {11: "11.webp"}   # tres archivos para un id: el caso que importa
+    assert player_photo_files(inputs.images_dir.parent) == liga_1
+
+
+def test_photo_of_answers_from_memory_with_no_query_per_call(tmp_path) -> None:
+    """La lista de Liga 3 tiene unas 1.100 filas: la foto de cada una sale de un diccionario armado al abrir el release, no de una consulta por fila."""
+    release, _ = _photo_world(tmp_path, _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta")), ("501.png",))
+    calls = []
+    original = release.q
+    release.q = lambda sql, params=(): calls.append(sql) or original(sql, params)
+    try:
+        for _ in range(1000):
+            assert release.photo_of("liga-2", 2025, "alfa-fc", "alfa1 jugador") == PLAYERS + "501.png"
+            assert release.photo_of("liga-2", 2025, "beta-fc", "nadie") is None
+    finally:
+        del release.q
+    assert calls == []
+
+
+def test_the_routes_carry_the_photo_and_name_no_source(tmp_path) -> None:
+    release, images = _photo_world(tmp_path, _ids_rows(("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta")), ("501.png",))
+    app = FastAPI()
+    app.include_router(competitions.router(CompetitionStore(release.path, images_dir=images)))
+    client = TestClient(app)
+
+    listed = client.get(f"{BASE}/jugadores?q=alfa1").json()["players"]
+    assert [p["photo"] for p in listed] == [PLAYERS + "501.png"]
+    card = client.get(f"{BASE}/jugadores/alfa-fc/alfa1%20jugador")
+    assert card.json()["photo"] == PLAYERS + "501.png" and set(card.json()) >= {"shirt", "photo"}
+    for url in (f"{BASE}/jugadores?limite=100", f"{BASE}/jugadores/alfa-fc/alfa1%20jugador"):
+        assert not any(source in client.get(url).text.lower() for source in SOURCES), url
