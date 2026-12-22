@@ -3,8 +3,8 @@
     "k": 20,
     "home": 70,
     "altitude": 60,
-    "regression": 0.0,
-    "draw_max": 0.32,
+    "regression": 0.1,
+    "draw_max": 0.3,
     "initial": 1450
   },
   "sigma": 120.0,
@@ -12,9 +12,10 @@
   "fit_seasons": [
     2023,
     2024,
-    2025
+    2025,
+    2026
   ],
-  "perdida_ajuste": 0.9393219618533394,
+  "perdida_ajuste": 0.9471931648176226,
   "fuera_de_muestra": {
     "2025": {
       "ajuste": [

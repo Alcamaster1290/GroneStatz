@@ -205,6 +205,19 @@ def fit_params(matches: pd.DataFrame, fit_seasons: Iterable[int], grid: Iterable
     return scored[0][1], scored[0][0], scored
 
 
+def refit_parameters(matches: pd.DataFrame, fit_seasons: list[int], out: Path, *, sigma: float, n_sim: int, grid: Iterable[tuple] | None = None) -> EloParams:
+    """La actualización de fin de año: reajusta SOLO ``out/parametros_elo.json`` (sin las tablas de apoyo ni las probabilidades, que el release ya no lee) con ``fit_seasons``.
+    Conserva ``fuera_de_muestra`` del archivo anterior: son comprobaciones de otra ventana de ajuste (dicen cuál en ``ajuste``) y siguen valiendo como evidencia."""
+    best, in_sample, _ = fit_params(matches, fit_seasons, grid)
+    path = out / "parametros_elo.json"
+    previous = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+    path.write_text(
+        json.dumps({"params": asdict(best), "sigma": sigma, "n_sim": n_sim, "fit_seasons": fit_seasons, "perdida_ajuste": in_sample, "fuera_de_muestra": previous.get("fuera_de_muestra", {})}, indent=2, default=str),
+        encoding="utf-8",
+    )
+    return best
+
+
 def simulate_title_probabilities(matches: pd.DataFrame, params: EloParams, *, n_sim: int = 3000, sigma: float = 120.0, seed: int = 7, only: Iterable[tuple[int, str]] | None = None) -> pd.DataFrame:
     """Probabilidad de campeonar de cada equipo al terminar cada uno de sus partidos (``k`` = partidos jugados).
 
@@ -337,6 +350,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--n-sim", type=int, default=3000)
     parser.add_argument("--sigma", type=float, default=120.0)
     parser.add_argument("--altitude-table", type=Path, default=None)
+    parser.add_argument("--solo-parametros", action="store_true", help="Solo reajusta parametros_elo.json con --fit-seasons (la actualizacion de fin de ano); no escribe tablas ni probabilidades.")
     parser.add_argument("--out", type=Path, required=True)
     return parser
 
@@ -347,6 +361,11 @@ def main(argv: list[str] | None = None) -> int:
     seasons = [int(token) for token in args.seasons.split(",")]
     matches = load_matches(base_dir, seasons, args.altitude_table)
     args.out.mkdir(parents=True, exist_ok=True)
+    if args.solo_parametros:
+        fit_seasons = [int(token) for token in args.fit_seasons.split(",")]
+        best = refit_parameters(matches, fit_seasons, args.out, sigma=args.sigma, n_sim=args.n_sim)
+        print(f"parametros (ajuste {fit_seasons}): {asdict(best)} -> {args.out / 'parametros_elo.json'}")
+        return 0
 
     names = team_names(base_dir, seasons)
     adjustments = load_adjustments(base_dir / ADJUSTMENTS_FILE)

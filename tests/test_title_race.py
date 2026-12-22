@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import itertools
+import json
 
 import numpy as np
 import pandas as pd
@@ -16,6 +17,7 @@ from gronestats.analysis.title_race import (
     load_matches,
     match_importance,
     parse_match_dates,
+    refit_parameters,
     simulate_title_probabilities,
     tournament_of,
 )
@@ -295,3 +297,30 @@ def test_awarded_results_count_for_points_but_not_for_ratings() -> None:
     # ...pero un resultado que no se jugó no mueve el rating de nadie, así que no cambia la fuerza relativa que usa la simulación.
     assert flagged[(flagged["match_id"] == 1)]["rating"].between(1499.9, 1500.1).all()
     assert normal[(normal["match_id"] == 1) & (normal["team_id"] == 1)]["rating"].iloc[0] > 1500
+
+
+def _two_seasons(home_wins: bool) -> pd.DataFrame:
+    rows, match_id = [], 0
+    for season in (2024, 2025):
+        for day, (home, away) in enumerate(((1, 2), (3, 4), (2, 1), (4, 3), (1, 3), (2, 4))):
+            match_id += 1
+            rows.append({"season": season, "tour": "Apertura", "match_id": match_id, "round_number": day + 1, "date": pd.Timestamp(f"{season}-02-01") + pd.Timedelta(days=day),
+                         "home_id": home, "away_id": away, "home_score": 3 if home_wins else 0, "away_score": 0 if home_wins else 3, "awarded": False, "altitude_edge": 0.0})
+    return pd.DataFrame(rows)
+
+
+def test_refit_parameters_rewrites_only_the_parameters_file_and_keeps_the_previous_checks(tmp_path: Path) -> None:
+    previous = {"params": {"k": 99}, "fuera_de_muestra": {"2026": {"ajuste": [2023, 2024, 2025], "perdida_con_altitud": 0.97}}}
+    (tmp_path / "parametros_elo.json").write_text(json.dumps(previous), encoding="utf-8")
+    grid = [(20, 30, 0, 0.0, 0.32), (20, 160, 0, 0.0, 0.32)]
+
+    best = refit_parameters(_two_seasons(home_wins=True), [2024, 2025], tmp_path, sigma=120.0, n_sim=3000, grid=grid)
+    saved = json.loads((tmp_path / "parametros_elo.json").read_text(encoding="utf-8"))
+
+    assert best.home == 160 and saved["params"]["home"] == 160 and saved["params"]["k"] == 20   # gana la ventaja de local que explica que el local siempre gane
+    assert saved["fit_seasons"] == [2024, 2025] and saved["sigma"] == 120.0 and saved["n_sim"] == 3000 and saved["perdida_ajuste"] > 0
+    assert saved["fuera_de_muestra"] == previous["fuera_de_muestra"]   # las comprobaciones de la ventana anterior siguen valiendo como evidencia
+    assert [path.name for path in tmp_path.iterdir()] == ["parametros_elo.json"]   # ni tablas de apoyo ni probabilidades
+
+    best = refit_parameters(_two_seasons(home_wins=False), [2024, 2025], tmp_path, sigma=120.0, n_sim=3000, grid=grid)
+    assert best.home == 30   # con el visitante ganando siempre, la menor ventaja de local
