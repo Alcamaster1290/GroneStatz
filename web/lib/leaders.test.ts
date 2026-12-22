@@ -1,5 +1,5 @@
 import { leadersCompetition, leadersLiga1, LEADERS_SIZE } from "./leaders";
-import type { CompScorers } from "./competitionTypes";
+import type { CompKeepers, CompScorers } from "./competitionTypes";
 import type { LeaderCategory, LeaderRow, PlayerLeaders } from "./types";
 
 // Las cinco filas de goles y de asistencias son las de `/v1/seasons/2026/player-leaders?limit=5` (Liga 1 2026).
@@ -106,5 +106,43 @@ describe("leadersCompetition", () => {
     expect(leadersCompetition(null)).toBeNull();
     expect(leadersCompetition(undefined)).toBeNull();
     expect(leadersCompetition(response([{ rank: 1, player: "Cero", player_key: "cero", club: club("a", "A"), goals: 0 }]))).toBeNull();
+  });
+});
+
+describe("leadersCompetition con los arqueros (porterías a cero en lugar de las asistencias que no se registran)", () => {
+  const club = (key: string, name: string, crest: string | null = null) => ({ key, name, color: "#1d4ed8", crest });
+  const scorers: CompScorers = { liga: "liga-2", season: 2026, rows: [{ rank: 1, player: "Elena Soto", player_key: "elena soto", club: club("zeta-fc", "Zeta FC"), goals: 12 }] };
+  const keepers = (rows: CompKeepers["rows"]): CompKeepers => ({ liga: "liga-2", season: 2026, rows });
+  const keeper = (rank: number, name: string, cleanSheets: number, matches = 20) => ({ rank, player: name, player_key: name.toLowerCase(), club: club("alfa-fc", "Alfa FC", "/assets/teams/2.png"), clean_sheets: cleanSheets, matches });
+
+  it("arma las porterías a cero con el club y la cifra, sin ficha de jugador, en el orden de la API", () => {
+    const result = leadersCompetition(scorers, LEADERS_SIZE, keepers([keeper(1, "Emile Franco", 12), keeper(2, "Marcos Díaz", 11)]))!;
+    expect(result.cleanSheets).toEqual([
+      { rank: 1, name: "Emile Franco", clubName: "Alfa FC", clubCrest: "/assets/teams/2.png", value: 12, href: null },
+      { rank: 2, name: "Marcos Díaz", clubName: "Alfa FC", clubCrest: "/assets/teams/2.png", value: 11, href: null },
+    ]);
+    expect(result.assists).toBeNull(); // las asistencias siguen sin registrarse: lo de los arqueros es otra tabla
+  });
+
+  it("no pasa de cinco, descarta las de 0 y numera de 1 a 5", () => {
+    const rows = Array.from({ length: 7 }, (_, index) => keeper(index + 1, `Arquero ${index + 1}`, 9 - index));
+    expect(leadersCompetition(scorers, LEADERS_SIZE, keepers(rows))!.cleanSheets!.map((item) => item.rank)).toEqual([1, 2, 3, 4, 5]);
+    expect(leadersCompetition(scorers, LEADERS_SIZE, keepers([keeper(1, "A", 3), keeper(2, "B", 0)]))!.cleanSheets).toHaveLength(1);
+  });
+
+  it("sin respuesta de arqueros (API anterior o petición fallida) no hay cleanSheets: la página sigue con su nota de siempre", () => {
+    expect(leadersCompetition(scorers)!.cleanSheets).toBeNull();
+    expect(leadersCompetition(scorers, LEADERS_SIZE, null)!.cleanSheets).toBeNull();
+    expect(leadersCompetition(scorers, LEADERS_SIZE, undefined)!.cleanSheets).toBeNull();
+  });
+
+  it("con respuesta pero sin filas es [] (hay datos: aún no hay porterías a cero, que no es «no disponible»)", () => {
+    expect(leadersCompetition(scorers, LEADERS_SIZE, keepers([]))!.cleanSheets).toEqual([]);
+    expect(leadersCompetition(scorers, LEADERS_SIZE, keepers([keeper(1, "Cero", 0)]))!.cleanSheets).toEqual([]);
+  });
+
+  it("los goleadores no cambian y sin goleadores sigue siendo null aunque haya arqueros", () => {
+    expect(leadersCompetition(scorers, LEADERS_SIZE, keepers([keeper(1, "Emile Franco", 12)]))!.scorers).toEqual(leadersCompetition(scorers)!.scorers);
+    expect(leadersCompetition({ ...scorers, rows: [] }, LEADERS_SIZE, keepers([keeper(1, "Emile Franco", 12)]))).toBeNull();
   });
 });

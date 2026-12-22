@@ -37,6 +37,8 @@ STATS_PATHS = {"/estadisticas", "/estadisticas?linea=medios", "/estadisticas?lin
 STATS_ABSENT: dict[str, list[str]] = {  # lo que una página de estadísticas NO debe traer (aviso de línea sin señal, «% de mejora» que la API no publica)
     "/liga-2/2026/estadisticas": ['href="/liga-2/2027/estadisticas"'],  # 2027 (por empezar) solo es pestaña de la tabla: ni Partidos ni Estadísticas la ofrecen
     "/liga-3/2026/estadisticas": ['href="/liga-3/2027/estadisticas"'],
+    "/liga-2/2026": ["Las asistencias no se registran en esta liga."],  # con la API al día, esa nota cede su lugar a los arqueros: si sale, la API corre con un código anterior (sin /porterias-a-cero)
+    "/liga-3/2026": ["Las asistencias no se registran en esta liga."],
 }
 
 
@@ -217,8 +219,8 @@ def main() -> int:
         (f"/liga/{season}/Clausura", ['href="/liga/2027/Acumulada"']),
         # el bloque del campeón (trofeo, podio) con los 5 goleadores y 5 asistentes; en Liga 2 y 3 no se registran asistencias
         (f"/liga/{season}/Acumulada", ["Podio de la Liga 1", "Goleadores", "Asistentes", "Máximos goleadores de la Liga 1"]),
-        ("/liga-2/2026", ["Podio de la Liga 2", "Goleadores", "Las asistencias no se registran en esta liga."]),
-        ("/liga-3/2026", ["Podio de la Liga 3", "Goleadores", "Las asistencias no se registran en esta liga."]),
+        ("/liga-2/2026", ["Podio de la Liga 2", "Goleadores", "Arqueros: porterías a cero", "Emile Franco"]),  # sin asistencias, los arqueros con más porterías a cero (el primer titular de la ficha)
+        ("/liga-3/2026", ["Podio de la Liga 3", "Goleadores", "Arqueros: porterías a cero", "Fabrisio Mesías"]),
         ("/liga-2/2026", ['href="/liga-2/2027"']),
         (f"/partidos/{first_match['match_id']}", ["Partidos entre ambos", "Comparar a los dos clubes", "Fecha "]),
         ("/comparador", ["Comparador · Clubes", "Posesión"]),  # redirige a la comparación de clubes, con los dos primeros de la tabla

@@ -252,10 +252,10 @@ function LeaderName({ row }: { row: LeaderRow }) {
  * Una de las dos tablas de la tercera columna: título visible, `<table>` de cinco filas (puesto, escudo, jugador y club, cifra) o, si no hay filas, una nota en el mismo marco y con el mismo alto.
  * El escudo es decorativo (`aria-hidden` en toda su columna) y el club se lee junto al jugador, separado por una coma que solo oyen los lectores de pantalla.
  */
-function LeaderBlock({ uid, title, caption, unit, rows, note }: { uid: string; title: string; caption: string; unit: string; rows: LeaderRow[]; note: string }) {
+function LeaderBlock({ uid, title, caption, unit, rows, note, hint }: { uid: string; title: string; caption: string; unit: string; rows: LeaderRow[]; note: string; hint?: string }) {
   return (
     <section aria-labelledby={`${uid}-h`} className="min-w-0 rounded-md border border-line">
-      <h3 id={`${uid}-h`} className="border-b border-line px-2.5 py-0.5 text-xs uppercase leading-4 tracking-wide text-muted">
+      <h3 id={`${uid}-h`} title={hint} className="border-b border-line px-2.5 py-0.5 text-xs uppercase leading-4 tracking-wide text-muted">
         {title}
       </h3>
       {rows.length === 0 ? (
@@ -313,7 +313,8 @@ function LeaderBlock({ uid, title, caption, unit, rows, note }: { uid: string; t
   );
 }
 
-/** La tercera columna: goleadores arriba y asistentes abajo. `assists: null` (Liga 2 y 3) deja en su lugar la nota de que esa liga no registra asistencias. */
+/** La tercera columna: goleadores arriba y asistentes abajo. `assists: null` (Liga 2 y 3) no tiene asistentes: en su lugar van los arqueros con más porterías a cero (`cleanSheets`) o, si el API no los trae,
+ * la nota de que esa liga no registra asistencias. */
 function LeadersColumn({ uid, league, season, leaders }: { uid: string; league: string; season: number; leaders: PodiumLeaders }) {
   return (
     <div className="grid min-w-0 grid-cols-1 gap-2 md:col-span-2 md:grid-cols-2 xl:col-span-1 xl:grid-cols-1 xl:self-center">
@@ -325,14 +326,26 @@ function LeadersColumn({ uid, league, season, leaders }: { uid: string; league: 
         rows={leaders.scorers}
         note="Sin goles registrados en esta temporada."
       />
-      <LeaderBlock
-        uid={`${uid}-asistencias`}
-        title="Asistentes"
-        caption={`Máximos asistentes de la ${league} ${season}: puesto, jugador y club, y asistencias`}
-        unit="Asistencias"
-        rows={leaders.assists ?? []}
-        note={leaders.assists === null ? "Las asistencias no se registran en esta liga." : "Sin asistencias registradas en esta temporada."}
-      />
+      {leaders.assists === null && leaders.cleanSheets ? (
+        <LeaderBlock
+          uid={`${uid}-porterias`}
+          title="Arqueros: porterías a cero"
+          caption={`Arqueros con más porterías a cero de la ${league} ${season}: puesto, arquero y club, y porterías a cero. El arquero es el primer titular de la ficha y la portería cuenta si jugó todo el partido y su club no recibió gol`}
+          unit="Porterías a cero"
+          rows={leaders.cleanSheets}
+          note="Sin porterías a cero registradas en esta temporada."
+          hint="El arquero es el primer titular de la ficha (la fuente no registra posiciones). Suma una portería a cero si jugó todo el partido y su club no recibió gol."
+        />
+      ) : (
+        <LeaderBlock
+          uid={`${uid}-asistencias`}
+          title="Asistentes"
+          caption={`Máximos asistentes de la ${league} ${season}: puesto, jugador y club, y asistencias`}
+          unit="Asistencias"
+          rows={leaders.assists ?? []}
+          note={leaders.assists === null ? "Las asistencias no se registran en esta liga." : "Sin asistencias registradas en esta temporada."}
+        />
+      )}
     </div>
   );
 }

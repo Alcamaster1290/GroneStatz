@@ -152,6 +152,23 @@ export interface CompScorers {
   rows: CompScorerRow[];
 }
 
+/** `/v1/competiciones/{liga}/{temporada}/porterias-a-cero`: los arqueros con más porterías a cero de la temporada, ya ordenados; `rank` es la posición 1..n. Liga 2 y 3 no registran la posición: el arquero
+ * es el primer titular de la ficha, y una portería a cero cuenta si jugó todo el partido y su club no recibió gol. `matches` son los partidos en que fue ese arquero. */
+export interface CompKeeperRow {
+  rank: number;
+  player: string;
+  player_key: string;
+  club: CompClub;
+  clean_sheets: number;
+  matches: number;
+}
+
+export interface CompKeepers {
+  liga: Liga;
+  season: number;
+  rows: CompKeeperRow[];
+}
+
 /** `/v1/competiciones/{liga}/{temporada}/estadisticas`: un club por fila con sus partidos jugados (sin walkovers ni partidos sin marcador), ordenados por porterías a cero. */
 export interface CompClubStats {
   club: CompClub;
