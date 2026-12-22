@@ -31,7 +31,7 @@ def _has_columns(path: Path) -> bool:
 LIGA1_OK = _has_columns(LIGA1_WEB / "current")
 COMPETITIONS_OK = _has_columns(COMPETITIONS_WEB / "current") and not check_release(COMPETITIONS_WEB / "current")
 needs_liga1 = pytest.mark.skipif(not LIGA1_OK, reason="no hay release de Liga 1 con field_*/official_* en este árbol")
-needs_competitions = pytest.mark.skipif(not COMPETITIONS_OK, reason="no hay release de competiciones 1.5.0 en este árbol")
+needs_competitions = pytest.mark.skipif(not COMPETITIONS_OK, reason="no hay release de competiciones con field_*/official_* y compatible con el esquema actual en este árbol")
 
 CLAUSURA_MATCH = 14935675                                    # Ayacucho FC 1-0 Comerciantes Unidos, adjudicado 0-3
 AYACUCHO, COMERCIANTES = 33894, 213609

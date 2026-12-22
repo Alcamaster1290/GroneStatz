@@ -217,6 +217,76 @@ def test_played_y_minutes_segun_el_diseno(tmp_path: Path) -> None:
     assert str(lineups["shirt"].dtype) == "Int64" and alfa.loc[1, "player"] == "Jugador Alfa1"
 
 
+def test_seq_es_el_lugar_del_jugador_en_la_lista_de_su_club_en_el_orden_de_la_fuente(tmp_path: Path) -> None:
+    def reverse(sources: list[cb.Source]) -> None:   # la fuente no viene ordenada por dorsal: `seq` debe seguir a la fuente y no a otro orden
+        sources[0].lineups = sources[0].lineups.iloc[::-1].reset_index(drop=True)
+
+    built = _tables(tmp_path, reverse)
+    lineups = built.tables["lineups"]
+    match = _match(built, "liga-2", "alfa-fc", "beta-fc")["match_id"]
+    assert str(lineups["seq"].dtype) == "Int64" and lineups["seq"].notna().all()
+    for club in ("alfa-fc", "beta-fc"):
+        mine = lineups[(lineups["match_id"] == match) & (lineups["club_key"] == club)]
+        assert sorted(mine["seq"]) == [0, 1, 2, 3]                                   # cada club cuenta desde 0 en ese partido
+        assert list(mine.set_index("seq").sort_index()["shirt"]) == [4, 3, 2, 1]     # la fuente se invirtió: el dorsal 4 era la primera fila del club
+
+
+def test_seq_cuenta_titulares_y_suplentes_juntos_y_no_se_mezcla_entre_partidos(tmp_path: Path) -> None:
+    built = _tables(tmp_path)
+    lineups = built.tables["lineups"]
+    for (match, club), rows in lineups.groupby(["match_id", "club_key"]):
+        assert sorted(rows["seq"]) == list(range(len(rows))), (match, club)           # 0..n-1 sin repetir, aunque haya titulares y suplentes
+    alfa = lineups[(lineups["match_id"] == _match(built, "liga-2", "alfa-fc", "beta-fc")["match_id"]) & (lineups["club_key"] == "alfa-fc")].set_index("seq")
+    assert list(alfa.sort_index()["starter"]) == [True, True, False, False]
+
+
+def test_seq_une_las_grafias_de_un_mismo_club_en_un_partido(tmp_path: Path) -> None:
+    def respell(sources: list[cb.Source]) -> None:   # la mitad de la lista de «Eta FC» dice «Eta» (alias del mismo club)
+        lineups = sources[0].lineups
+        rows = lineups.index[lineups["equipo"] == "Eta FC"]
+        uid = lineups.loc[rows[0], "match_uid"]
+        mine = [i for i in rows if lineups.loc[i, "match_uid"] == uid]
+        lineups.loc[mine[1::2], "equipo"] = "Eta"
+
+    built = _tables(tmp_path, respell)
+    lineups = built.tables["lineups"]
+    eta = lineups[lineups["club_key"] == "eta-fc"]
+    assert not eta.duplicated(["match_id", "seq"]).any()                              # una sola lista por club y partido: ningún lugar se repite
+    for _, rows in eta.groupby("match_id"):
+        assert sorted(rows["seq"]) == list(range(len(rows)))
+
+
+def test_seq_conserva_el_lugar_original_tras_quitar_una_alineacion_repetida(tmp_path: Path) -> None:
+    def repeat(sources: list[cb.Source]) -> None:
+        matches, lineups = sources[0].matches, sources[0].lineups
+        uid = matches.loc[(matches["local"] == "Alfa FC") & (matches["visitante"] == "Beta FC"), "match_uid"].iloc[0]
+        first = lineups.index[(lineups["match_uid"] == uid) & (lineups["equipo"] == "Alfa FC")][0]
+        copy = lineups.loc[[first]].assign(dorsal=1.0)        # la copia, al final de la lista, lleva el dorsal habitual (1) y la fila original uno raro: se queda la copia
+        lineups.loc[first, "dorsal"] = 99.0
+        sources[0].lineups = pd.concat([lineups, copy], ignore_index=True)
+
+    built = _tables(tmp_path, repeat)
+    lineups = built.tables["lineups"]
+    assert any("alineaciones repetidas" in note for note in built.notes)
+    match = _match(built, "liga-2", "alfa-fc", "beta-fc")["match_id"]
+    mine = lineups[(lineups["match_id"] == match) & (lineups["club_key"] == "alfa-fc")].set_index("player_key")
+    assert len(mine) == 4 and mine["seq"].is_unique
+    assert mine.loc["alfa1 jugador", "seq"] == 4 and sorted(mine["seq"]) == [1, 2, 3, 4]   # el lugar es el de la fila que se conservó (la copia, la quinta de la lista), no se renumera
+
+
+def test_seq_no_cambia_por_filas_de_partidos_que_no_se_enlazan(tmp_path: Path) -> None:
+    clean = _tables(tmp_path / "a").tables["lineups"]
+    assert "seq" in clean.columns and clean["seq"].notna().all()
+
+    def orphans(sources: list[cb.Source]) -> None:   # una ficha sin partido (se descarta en `link`) intercalada al principio de la fuente
+        lineups = sources[0].lineups
+        stray = lineups.iloc[:3].assign(match_uid="ficha-sin-partido")
+        sources[0].lineups = pd.concat([stray, lineups], ignore_index=True)
+
+    noisy = _tables(tmp_path / "b", orphans).tables["lineups"]
+    pd.testing.assert_frame_equal(clean, noisy)
+
+
 def test_un_partido_sin_hoja_no_tiene_alineacion_ni_goles(tmp_path: Path) -> None:
     built = _tables(tmp_path)
     for name in ("lineups", "goals", "cards"):

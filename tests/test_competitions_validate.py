@@ -32,7 +32,7 @@ def _write_minimal_competitions_bundle(path: Path) -> Path:
             "home_score": 1, "away_score": 0, "walkover": False, "has_sheet": True, "date_ok": True, "venue": "E", "referee": "R", "source_id": "a-b", "source_url": "u",
         }],
         "goals": [{"match_id": 1, "seq": 1, "club_key": "a", "scorer_club_key": "a", "player_key": "p a", "player": "P A", "minute": 10, "own_goal": False}],
-        "lineups": [{"match_id": 1, "club_key": "a", "player_key": "p a", "player": "P A", "shirt": 9, "starter": True, "played": True, "minute_in": None, "minute_out": 70, "minutes": 70, "rating": 12.0}],
+        "lineups": [{"match_id": 1, "club_key": "a", "player_key": "p a", "player": "P A", "shirt": 9, "starter": True, "played": True, "minute_in": None, "minute_out": 70, "minutes": 70, "rating": 12.0, "seq": 0}],
         "cards": [{"match_id": 1, "seq": 1, "club_key": "b", "player_key": "p b", "player": "P B", "kind": "amarilla", "minute": 30}],
         "coaches": [{"coach_key": "dt a", "name": "DT A"}],
         "coach_matches": [{"match_id": 1, "club_key": "a", "coach_key": "dt a"}],
@@ -149,6 +149,45 @@ def test_las_tablas_hijas_apuntan_a_un_partido_que_existe(bundle: Path, table: s
 def test_el_club_de_las_tablas_hijas_juega_ese_partido(bundle: Path, table: str) -> None:
     _edit(bundle, table, lambda f: f.assign(club_key="z"))
     assert any(e.startswith(f"{table}:") and "no juega" in e for e in _errors(bundle))
+
+
+def _lists(bundle: Path, home: list[object], away: list[object]) -> None:
+    """Sustituye las alineaciones del partido por una lista de `a` con esos `seq` y otra de `b` con los suyos (un jugador por `seq`; `None` es un `seq` nulo)."""
+    def change(frame: pd.DataFrame) -> pd.DataFrame:
+        base = frame.iloc[0].to_dict()
+        rows = [{**base, "club_key": club, "player_key": f"p {club} {index}", "seq": seq} for club, seqs in (("a", home), ("b", away)) for index, seq in enumerate(seqs)]
+        return pd.DataFrame(rows, columns=list(frame.columns))
+
+    _edit(bundle, "lineups", change)
+
+
+def test_el_lugar_en_la_lista_admite_huecos_y_se_repite_entre_clubes_y_partidos(bundle: Path) -> None:
+    """Un hueco en `seq` es una fila repetida que `dedupe_lineups` quitó; y cada club cuenta desde 0 en su partido."""
+    _lists(bundle, [0, 3, 7, 12], [0, 1, 2])
+    report = cv.check_competitions(bundle)
+    assert report.errors == [] and report.warnings == []
+
+
+@pytest.mark.parametrize("home, text", [([0, 1, 1], "repiten"), ([0, 1, None], "sin `seq`"), ([0, -1, 2], "negativo")])
+def test_un_seq_repetido_nulo_o_negativo_es_error_siempre_tambien_en_borrador(bundle: Path, home: list[object], text: str) -> None:
+    _lists(bundle, home, [0, 1])
+    strict, draft = cv.check_competitions(bundle, strict=True), cv.check_competitions(bundle, strict=False)
+
+    assert any("lineups" in e and "seq" in e and text in e for e in strict.errors), strict.errors
+    assert any("lineups" in e and "seq" in e and text in e for e in draft.errors), "borrador: es un error estructural, no de contenido"
+    assert len([e for e in strict.errors if "seq" in e]) == 1                               # una sola queja por problema
+
+
+def test_un_seq_fraccionario_es_error(bundle: Path) -> None:
+    frame = pd.read_parquet(bundle / "lineups.parquet").assign(seq=0.5)
+    frame.to_parquet(bundle / "lineups.parquet", index=False)                                # un parquet escrito a mano con decimales (el constructor nunca los produce)
+    assert any("seq" in e and "entero" in e for e in cv.check_competitions(bundle).errors)
+
+
+def test_los_seq_repetidos_se_cuentan_por_club_y_partido(bundle: Path) -> None:
+    _lists(bundle, [0, 0, 0, 1, 1], [0, 1])
+    errors = [e for e in cv.check_competitions(bundle).errors if "seq" in e and "repiten" in e]
+    assert len(errors) == 1 and errors[0].startswith("lineups: 3 ")                         # dos del 0 y uno del 1 sobran en `a`; `b` no repite nada
 
 
 def test_coach_matches_apunta_a_un_tecnico_que_existe(bundle: Path) -> None:

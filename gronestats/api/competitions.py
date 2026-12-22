@@ -19,6 +19,7 @@ from fastapi import APIRouter, HTTPException, Query
 
 from gronestats.analysis.club_movements import normalize_calendar_status
 from gronestats.analysis.managers import stints, without_manager
+from gronestats.analysis.xi_estimate import estimate_positions
 from gronestats.api.competitions_store import CompetitionRelease, CompetitionStore
 from gronestats.api.queries import Invalid, NotFound
 from gronestats.web_bundle.competitions_schema import LIGA_NAMES
@@ -48,6 +49,12 @@ def _py(value: Any) -> Any:
 
 def _pens(value: Any) -> int | None:
     """Los penales de un lado como entero, o ``None`` si ese lado no tiene dato."""
+    value = _py(value)
+    return None if value is None else int(value)
+
+
+def _int_or_none(value: Any) -> int | None:
+    """Un entero que admite nulos (el lugar ``seq`` de una alineación) como entero de Python, o ``None`` si no tiene dato."""
     value = _py(value)
     return None if value is None else int(value)
 
@@ -393,13 +400,20 @@ def match_detail(release: CompetitionRelease, liga: str, season: int, slug: str,
 
     def players(club: str) -> list[dict[str, Any]]:
         out = []
-        for p in lineups[lineups["club_key"] == club].itertuples():
+        mine_all = lineups[lineups["club_key"] == club]
+        # El XI estimado: el orden de la ficha sigue la cancha, así que cada titular toma la posición media de su lugar entre los titulares (`xi_estimate`). Solo si el club trae
+        # exactamente 11 titulares con `seq` distintos; con otra cuenta, repetidos o un nulo no se dibuja a nadie de ese club. Los suplentes llevan su `seq` y nunca posición.
+        xi = estimate_positions([_py(seq) for seq in mine_all.loc[mine_all["starter"].astype(bool), "seq"]])
+        for p in mine_all.itertuples():
+            seq = _int_or_none(p.seq)
+            est = xi.get(seq) if xi and bool(p.starter) and seq is not None else None
             scored = goals[(goals["player_key"] == p.player_key) & (goals["scorer_club_key"] == club)]
             mine = cards[(cards["player_key"] == p.player_key) & (cards["club_key"] == club)]
             out.append({
                 "player_key": p.player_key, "player": p.player, "shirt": _py(p.shirt), "starter": bool(p.starter), "played": bool(p.played), "minute_in": _py(p.minute_in),
                 "minute_out": _py(p.minute_out), "minutes": _py(p.minutes), "rating": None if pd.isna(p.rating) else float(p.rating), "goals": int((~scored["own_goal"].astype(bool)).sum()),
                 "own_goals": int(scored["own_goal"].astype(bool).sum()), "yellow": int((mine["kind"] == "amarilla").sum()), "red": int((mine["kind"] == "roja").sum()),
+                "seq": seq, "est_x": None if est is None else est[0], "est_y": None if est is None else est[1],
             })
         return out
 

@@ -21,7 +21,8 @@ from .schema import TableSpec
 # 1.3.0: matches gana ``home_pens`` y ``away_pens`` (penales de la tanda que decidió el partido, local primero; nulos si no hubo tanda; el marcador sigue siendo solo de goles). Solo añade, pero el código nuevo exige esas columnas: un release 1.2.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
 # 1.4.0: matches gana ``result_note`` (el motivo y la fuente de un walkover, de «<motivo> Fuente: <fuente>.», hasta 300 caracteres; nulo si el partido no tiene nota). Solo añade, pero el código nuevo exige la columna: un release 1.3.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
 # 1.5.0: matches gana ``field_home_score``, ``field_away_score`` (el resultado jugado en cancha, anulado por una resolución) y ``official_home_score``, ``official_away_score`` (el resultado oficial), enteros anulables que van siempre juntos y quedan nulos salvo en los partidos cuyo resultado cambió una resolución (columnas ``cancha`` y ``oficial`` de ``partidos_motivos.csv``). ``home_score``/``away_score`` siguen siendo el de cancha: la tabla usa el oficial con ``competiciones_ajustes_tabla.csv``. Solo añade, pero el código nuevo exige las columnas: un release 1.4.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
-COMPETITIONS_SCHEMA_VERSION = "1.5.0"
+# 1.6.0: lineups gana ``seq`` (Int64, nulable): el lugar de la fila dentro de la lista de su club en la ficha, contando titulares y suplentes (0 = la primera fila de ese club en ese partido), tomado de la fuente en su orden original antes de quitar alineaciones repetidas (un hueco en la secuencia es una fila repetida que se quitó). El orden de la ficha sigue la cancha (arquero, defensas, medios, delanteros): ``gronestats.analysis.xi_estimate`` lo usa para ubicar a los titulares sin posición ni formación. Solo añade, pero el código nuevo exige la columna: un release 1.5.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
+COMPETITIONS_SCHEMA_VERSION = "1.6.0"
 
 LIGAS = {"liga-2": "Liga 2 Peru", "liga-3": "Liga 3 Peru"}   # slug público -> carpeta de datos
 LIGA_NAMES = {"liga-2": "Liga 2", "liga-3": "Liga 3"}
@@ -91,7 +92,7 @@ _TABLES: tuple[tuple[str, tuple[str, ...], dict[str, str]], ...] = (
         "lineups", ("match_id", "club_key", "player_key"),
         {
             "match_id": _I, "club_key": _S, "player_key": _S, "player": _S, "shirt": _I, "starter": _B, "played": _B,
-            "minute_in": _I, "minute_out": _I, "minutes": _I, "rating": _F,
+            "minute_in": _I, "minute_out": _I, "minutes": _I, "rating": _F, "seq": _I,
         },
     ),
     ("cards", ("match_id", "seq"), {"match_id": _I, "seq": _I, "club_key": _S, "player_key": _S, "player": _S, "kind": _S, "minute": _I}),

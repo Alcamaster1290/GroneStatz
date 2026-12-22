@@ -34,8 +34,13 @@ def test_cada_columna_tiene_un_tipo_conocido_y_ninguna_se_llama_group() -> None:
         assert "group" not in spec.columns, f"{name}: `group` es palabra reservada de SQL; se llama group_key"
 
 
-def test_la_version_es_1_5_0() -> None:
-    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.5.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1   # 1.5.0: `matches` gana el resultado en mesa (1.4.0: `result_note`; 1.3.0: `home_pens` y `away_pens`); un cambio menor no rompe a la API
+def test_la_version_es_1_6_0() -> None:
+    assert cs.COMPETITIONS_SCHEMA_VERSION == "1.6.0" and major(cs.COMPETITIONS_SCHEMA_VERSION) == 1   # 1.6.0: `lineups` gana `seq` (1.5.0: el resultado en mesa; 1.4.0: `result_note`; 1.3.0: `home_pens` y `away_pens`); un cambio menor no rompe a la API
+
+
+def test_lineups_trae_el_lugar_en_la_lista_como_entero_anulable_al_final_y_fuera_de_la_clave() -> None:
+    assert list(cs.COLUMN_TYPES["lineups"])[-1] == "seq" and cs.COLUMN_TYPES["lineups"]["seq"] == "Int64"
+    assert "seq" in cs.COMPETITION_TABLES["lineups"].columns and "seq" not in cs.COMPETITION_TABLES["lineups"].key
 
 
 def test_matches_trae_la_tanda_de_penales_como_enteros_anulables_junto_al_marcador() -> None:

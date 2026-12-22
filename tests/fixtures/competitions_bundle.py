@@ -129,14 +129,14 @@ def _build(penalties: bool = False) -> dict[str, list[dict]]:
         if not sheet:
             continue
         for club in (home, away):
-            for name, shirt, starter, m_in, m_out, rating in _roster(club):
+            for place, (name, shirt, starter, m_in, m_out, rating) in enumerate(_roster(club)):   # `seq`: el lugar en la lista de su club en la ficha
                 played = starter or m_in is not None
                 minutes = None
                 if played:
                     minutes = int((m_out or 90) - (0 if starter else m_in))
                 t["lineups"].append({
                     "match_id": match_id, "club_key": club_key(club), "player_key": person_key(name), "player": display_name(name), "shirt": shirt, "starter": starter, "played": played,
-                    "minute_in": None if m_in is None else int(m_in), "minute_out": None if m_out is None else int(m_out), "minutes": minutes, "rating": rating,
+                    "minute_in": None if m_in is None else int(m_in), "minute_out": None if m_out is None else int(m_out), "minutes": minutes, "rating": rating, "seq": place,
                 })
         seq = 0
         for club, scored, rival in ((home, hg, away), (away, ag, home)):

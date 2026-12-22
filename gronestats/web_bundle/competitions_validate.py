@@ -113,8 +113,28 @@ def _references(t: dict[str, pd.DataFrame], errors: list[str]) -> None:
         errors.append(f"known_gaps: {len(_outside(gaps, matches, ['match_id']))} filas de un partido que no existe")
 
 
+def _list_places(lineups: pd.DataFrame, errors: list[str]) -> None:
+    """``lineups.seq`` (esquema 1.6.0) es el lugar de cada jugador en la lista de su club en la ficha: no nulo, un entero no negativo y único por (partido, club). Un hueco es válido: es una fila repetida
+    que ``dedupe_lineups`` quitó. De esto depende el XI estimado (``xi_estimate``): con un ``seq`` repetido o nulo se dibujaría mal o no se dibujaría; es un fallo del constructor, nunca un hueco de datos."""
+    seq = pd.to_numeric(lineups["seq"], errors="coerce")
+    missing = int(seq.isna().sum())
+    if missing:
+        errors.append(f"lineups: {missing} filas sin `seq` (el lugar del jugador en la lista de su club en la ficha)")
+    known = seq.dropna()
+    fractional = int((known % 1 != 0).sum())
+    if fractional:
+        errors.append(f"lineups: {fractional} filas con `seq` que no es un entero")
+    negative = int((known < 0).sum())
+    if negative:
+        errors.append(f"lineups: {negative} filas con `seq` negativo")
+    repeated = int(lineups.loc[known.index, ["match_id", "club_key"]].assign(seq=known).duplicated().sum())
+    if repeated:
+        errors.append(f"lineups: {repeated} filas repiten su `seq` dentro del mismo club y partido")
+
+
 def _coherence(t: dict[str, pd.DataFrame], errors: list[str]) -> None:
     groups, group_teams, matches, standings = t["groups"], t["group_teams"], t["matches"], t["standings"]
+    _list_places(t["lineups"], errors)
     clubs = group_teams.groupby(GROUP).size().rename("clubs")
     played = matches.groupby(GROUP).size().rename("played")
     joined = groups.join(clubs, on=GROUP).join(played, on=GROUP).fillna({"clubs": 0, "played": 0})

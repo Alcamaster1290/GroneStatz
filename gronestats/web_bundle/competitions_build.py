@@ -275,9 +275,12 @@ def build_match_tables(sources: Iterable[Source], aliases: dict[str, dict[str, s
                     "match_id": int(match_id), "seq": seq, "club_key": club_key(credited), "scorer_club_key": club_key(canonical_club(scorer, alias)), "player_key": row.player_key,
                     "player": row.jugador_display if not _blank(row.jugador_display) else row.jugador, "minute": row.minute_num, "own_goal": bool(row.es_autogol),
                 })
-        lineups = link(source.lineups)
-        lineups = lineups.assign(club_key=lineups["equipo"].map(lambda name: club_key(canonical_club(name, alias))))
-        lineups, repeated = dedupe_lineups(lineups)
+        # `seq`: el lugar de la fila en la lista de su club (el orden de la ficha sigue la cancha: arquero, defensas, medios, delanteros). Se cuenta sobre la fuente en su orden original,
+        # con los titulares y los suplentes juntos y por club canónico (dos grafías de un club en un partido son una sola lista), antes de `link` (que solo descarta partidos enteros
+        # y conserva el orden) y de `dedupe_lineups` (que quita filas: el hueco que deja es la fila repetida, no se renumera).
+        sheet = source.lineups.assign(club_key=source.lineups["equipo"].map(lambda name: club_key(canonical_club(name, alias))))
+        sheet["seq"] = sheet.groupby(["match_uid", "club_key"], sort=False).cumcount()
+        lineups, repeated = dedupe_lineups(link(sheet))
         if repeated:
             notes.append(f"{where(source.liga, source.season)}: {repeated} alineaciones repetidas (misma persona, club y partido); se deja la del dorsal habitual del jugador")
         for row in lineups.itertuples():
@@ -285,7 +288,7 @@ def build_match_tables(sources: Iterable[Source], aliases: dict[str, dict[str, s
             lineup_rows.append({
                 "match_id": int(row.match_id), "club_key": row.club_key, "player_key": row.player_key,
                 "player": row.jugador_display if not _blank(row.jugador_display) else row.jugador, "shirt": row.dorsal, "starter": bool(row.es_titular), "played": played,
-                "minute_in": row.min_entra, "minute_out": row.min_sale, "minutes": _minutes(bool(row.es_titular), row.min_entra, row.min_sale, played), "rating": row.nota,
+                "minute_in": row.min_entra, "minute_out": row.min_sale, "minutes": _minutes(bool(row.es_titular), row.min_entra, row.min_sale, played), "rating": row.nota, "seq": row.seq,
             })
         cards = link(source.cards)
         cards = cards.assign(minute_num=pd.to_numeric(cards["minuto"], errors="coerce"), order_idx=range(len(cards)))

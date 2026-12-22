@@ -132,7 +132,7 @@ def test_el_release_borrador_lleva_la_columna_el_conteo_en_el_manifiesto_y_el_in
     release = cb.write_release(assembly, tmp_path / "out", release_id="r1", draft=True)
     manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
     matches = pd.read_parquet(release / "matches.parquet")
-    assert manifest["schema_version"] == COMPETITIONS_SCHEMA_VERSION == "1.5.0" and manifest["result_notes"] == {"with_note": 1, "undocumented": 6} and manifest["result_overrides"] == 0
+    assert manifest["schema_version"] == COMPETITIONS_SCHEMA_VERSION == "1.6.0" and manifest["result_notes"] == {"with_note": 1, "undocumented": 6} and manifest["result_overrides"] == 0
     assert str(matches["result_note"].dtype) == "string" and matches["result_note"].notna().sum() == 1 and "result_note" in COLUMN_TYPES["matches"]
     report = "\n".join(cb.gap_report(assembly))
     assert "sin motivo documentado: 6" in report and "w-o-delta-fc-alfa-fc" in report and DATED not in report
