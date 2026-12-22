@@ -46,11 +46,14 @@ EXPECTED = {
     "c-temporada": {"c-partidos", "c-club", "c-partido"},
     "c-partidos": {"c-partido", "c-club", "c-temporada"},
     "c-partido": {"c-club", "c-temporada", "c-partidos"},
-    "c-club": {"c-partido", "c-temporada", "c-partidos"},
+    "c-club": {"c-partido", "c-temporada", "c-partidos", "c-jugador"},
+    "c-clubes": {"c-club", "c-jugador"},
+    "c-jugadores": {"c-jugador", "c-club"},
+    "c-jugador": {"c-club", "c-jugadores", "c-partido"},
 }
 
 # Secciones del encabezado en el contexto de Liga 2 y Liga 3 (menú reducido, D7).
-COMP_SECTIONS = {"c-temporada", "c-partidos", "estado"}
+COMP_SECTIONS = {"c-temporada", "c-partidos", "c-clubes", "c-jugadores", "estado"}
 # Las fuentes de datos no se nombran en la web pública. Cualquier página: ni SofaScore ni Transfermarkt en NINGÚN lugar del HTML (ni siquiera en un enlace). Las de Liga 2 y 3: tampoco DeChalaca,
 # en el texto que ve la persona. Transfermarkt solo se usa como referencia privada y nada suyo se publica ni se nombra.
 SOURCE_ANY_PAGE = re.compile(r"sofascore|transfermarkt", re.I)
@@ -60,6 +63,9 @@ KINDS = (
     (r"^/liga-[23]/\d+/partidos/[^/?]+", "c-partido"),  # la ficha va primero: la lista comparte su prefijo
     (r"^/liga-[23]/\d+/partidos", "c-partidos"),
     (r"^/liga-[23]/\d+/clubes/[^/?]+", "c-club"),
+    (r"^/liga-[23]/\d+/clubes", "c-clubes"),
+    (r"^/liga-[23]/\d+/jugadores/[^/?]+/[^/?]+", "c-jugador"),  # la ficha va primero: la lista comparte su prefijo
+    (r"^/liga-[23]/\d+/jugadores", "c-jugadores"),
     (r"^/liga-[23]/\d+", "c-temporada"),
     (r"^/liga/\d+/[^/?]+", "liga"),
     (r"^/equipos/[^/?]+", "equipo"),
@@ -127,7 +133,9 @@ def main() -> int:
     competitions = api.get("/v1/competiciones")
     has_competitions = competitions.status_code == 200
     if has_competitions:  # semillas de Liga 2 y Liga 3: la última temporada de cada una
-        seeds += [f"/{item['liga']}/{item['temporadas'][0]['season']}" for item in competitions.json()["ligas"] if item["temporadas"]]
+        latest = [(item["liga"], item["temporadas"][0]["season"]) for item in competitions.json()["ligas"] if item["temporadas"]]
+        seeds += [f"/{liga}/{year}" for liga, year in latest]
+        seeds += [f"/{liga}/{year}/{tab}" for liga, year in latest for tab in ("clubes", "jugadores")]   # las pestañas Clubes y Jugadores: se enlazan desde el encabezado, que el rastreo no sigue
     queue = deque(seeds)
     names_dechalaca: list[str] = []
     names_source: list[str] = []
