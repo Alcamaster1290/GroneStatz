@@ -1,4 +1,4 @@
-import { defaultStage, keepFinalStage, LAST_STAGE } from "./stage";
+import { defaultStage, keepFinalStage, LAST_STAGE, stageOptions } from "./stage";
 
 describe("defaultStage", () => {
   it("opens the final stage when no stage is asked for and the season has both tournaments", () => {
@@ -29,5 +29,28 @@ describe("keepFinalStage", () => {
   });
   it("an explicit request for the final stage is always honored, even if it is not armed yet", () => {
     expect(keepFinalStage("Llaves", "pending")).toBe(true);
+  });
+});
+
+describe("stageOptions", () => {
+  const finals = { value: "Llaves", label: "Llaves finales" };
+  it("lists each tournament and, when the season has the final stage, the final stage once", () => {
+    expect(stageOptions(["Apertura", "Clausura"], finals)).toEqual([
+      { value: "Apertura", label: "Apertura" },
+      { value: "Clausura", label: "Clausura" },
+      finals,
+    ]);
+  });
+  it("has no final stage option when the season does not have it", () => {
+    expect(stageOptions(["Clausura"], null)).toEqual([{ value: "Clausura", label: "Clausura" }]);
+    expect(stageOptions([], null)).toEqual([]);
+  });
+  it("never repeats a value or a label and has no separate «last stage» entry: it opened the same thing as the final stage or the last tournament", () => {
+    for (const options of [stageOptions(["Apertura", "Clausura"], finals), stageOptions(["Apertura"], null)]) {
+      expect(new Set(options.map((option) => option.value)).size).toBe(options.length);
+      expect(new Set(options.map((option) => option.label)).size).toBe(options.length);
+      expect(options.map((option) => option.value)).not.toContain(LAST_STAGE);
+      expect(options.map((option) => option.label)).not.toContain("Última etapa");
+    }
   });
 });

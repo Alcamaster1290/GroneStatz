@@ -11,7 +11,7 @@ import { getJson, getJsonSafe } from "@/lib/api";
 import { FINAL_STAGE, FINAL_STAGE_LABEL, finalApiPath, finalHref, parseFinalPicks } from "@/lib/finalStage";
 import { catalogHref } from "@/lib/matches";
 import { first, type RawSearch } from "@/lib/players";
-import { defaultStage, keepFinalStage, LAST_STAGE } from "@/lib/stage";
+import { defaultStage, keepFinalStage, stageOptions } from "@/lib/stage";
 import { SIM_TOURNAMENTS, apiPath, clearScenario, parseSimView, roundLabel, simHref } from "@/lib/simulator";
 import type { FinalStageData, SeasonInfo, SimulatorData } from "@/lib/types";
 
@@ -37,8 +37,7 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
   const finalPicks = finals ? parseFinalPicks(searchParams) : {};
   let finalResult = finals ? await getJsonSafe<FinalStageData>(finalApiPath(view.season, finalPicks)) : null;
   if (finalResult && !finalResult.ok && finalResult.status === 404) {
-    if (requested === FINAL_STAGE) notFound();
-    finals = false; // la última etapa por omisión no existe en esta temporada: se abre el último torneo
+    finals = false; // las llaves no existen en esta temporada (se pidieran o no: el filtro las ofrece también al cambiar de temporada): se abre el último torneo
     finalResult = null;
   } else if (finalResult && finalResult.ok && !keepFinalStage(requested, finalResult.data.status)) {
     finals = false; // con un torneo todavía en juego las llaves no están armadas: por omisión se abre ese torneo, no una página vacía
@@ -75,14 +74,12 @@ export default async function SimuladorPage({ searchParams }: { searchParams: Ra
           </label>
           <label className="text-sm">
             <span className="mb-1 block text-xs uppercase tracking-wide text-muted">Torneo</span>
-            <select name="torneo" defaultValue={requested === undefined || !(["Apertura", "Clausura", FINAL_STAGE] as string[]).includes(requested) ? LAST_STAGE : finals ? FINAL_STAGE : view.tournament} className="field">
-              <option value={LAST_STAGE}>Última etapa</option>
-              {tournaments.map((name) => (
-                <option key={name} value={name}>
-                  {name}
+            <select name="torneo" defaultValue={finals ? FINAL_STAGE : view.tournament} className="field">
+              {stageOptions(tournaments, hasFinalStage ? { value: FINAL_STAGE, label: FINAL_STAGE_LABEL } : null).map((option) => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
-              {tournaments.length === SIM_TOURNAMENTS.length ? <option value={FINAL_STAGE}>{FINAL_STAGE_LABEL}</option> : null}
             </select>
           </label>
           {result && result.ok ? (

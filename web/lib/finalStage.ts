@@ -146,7 +146,7 @@ export function oddsText(leg: Pick<FinalLeg, "odds" | "score" | "source">): stri
 /** La probabilidad de pasar que tenía la llave antes de su primer partido; `null` si no empezó o la API no la trae. */
 export function beforeTieText(tie: Pick<FinalTie, "advance_before_tie">): string | null {
   const items = tie.advance_before_tie ?? [];
-  return items.length > 0 ? `Antes de la llave: ${sharesText(items)}` : null;
+  return items.length > 0 ? sharesText(items) : null;
 }
 
 /** Cómo estaba la llave justo antes de un partido jugado que no es el primero (el primero ya lo dice la llave). */

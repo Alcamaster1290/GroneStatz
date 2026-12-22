@@ -136,7 +136,7 @@ describe("la predicción previa", () => {
   });
   it("una llave conserva su probabilidad de antes de la ida, también si ya está decidida", () => {
     const before = [{ team: A, p: 0.62 }, { team: B, p: 0.38 }];
-    expect(beforeTieText(tie([], { winner: A, advance: [{ team: A, p: 1 }], advance_before_tie: before }))).toBe("Antes de la llave: Alfa 62 % · Beta 38 %");
+    expect(beforeTieText(tie([], { winner: A, advance: [{ team: A, p: 1 }], advance_before_tie: before }))).toBe("Alfa 62 % · Beta 38 %");
     expect(beforeTieText(tie([], { advance_before_tie: [] }))).toBeNull();
     expect(beforeTieText(tie([]))).toBeNull(); // una API anterior no lo trae
   });
