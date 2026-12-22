@@ -51,6 +51,10 @@ EXPECTED = {
 
 # Secciones del encabezado en el contexto de Liga 2 y Liga 3 (menú reducido, D7).
 COMP_SECTIONS = {"c-temporada", "c-partidos", "estado"}
+# Las fuentes de datos no se nombran en la web pública. Cualquier página: ni SofaScore ni Transfermarkt en NINGÚN lugar del HTML (ni siquiera en un enlace). Las de Liga 2 y 3: tampoco DeChalaca,
+# en el texto que ve la persona. Transfermarkt solo se usa como referencia privada y nada suyo se publica ni se nombra.
+SOURCE_ANY_PAGE = re.compile(r"sofascore|transfermarkt", re.I)
+SOURCE_COMPETITIONS = re.compile(r"dechalaca|sofascore|transfermarkt", re.I)
 
 KINDS = (
     (r"^/liga-[23]/\d+/partidos/[^/?]+", "c-partido"),  # la ficha va primero: la lista comparte su prefijo
@@ -150,9 +154,9 @@ def main() -> int:
         if response.status_code != 200:
             broken.append(("semilla o enlace", path, response.status_code))
             continue
-        if re.search(r"sofascore", response.text, re.I):  # la fuente de datos se nombra en el repositorio, no en la página pública
+        if SOURCE_ANY_PAGE.search(response.text):  # la fuente de datos se nombra en el repositorio, no en la página pública
             names_source.append(path)
-        if kind.startswith("c-") and re.search(r"dechalaca|sofascore", visible_text(response.text), re.I):  # la web de competiciones no nombra ninguna fuente
+        if kind.startswith("c-") and SOURCE_COMPETITIONS.search(visible_text(response.text)):  # la web de competiciones no nombra ninguna fuente
             names_dechalaca.append(path)
         head = {kind_of(target) for target in links(header_of(response.text))}
         needed = COMP_SECTIONS if kind.startswith("c-") else SECTIONS
