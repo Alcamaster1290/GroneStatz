@@ -4,10 +4,13 @@ import Breadcrumb from "@/components/Breadcrumb";
 import LinesMethod from "@/components/LinesMethod";
 import LinesRanking from "@/components/LinesRanking";
 import Pills from "@/components/Pills";
+import PlayerTables from "@/components/PlayerTables";
 import { getJson } from "@/lib/api";
 import { comboRows, DEFAULT_MINIMUM, emptyText, LINE_KEYS, LINE_LABEL, LINE_TITLE, linesParams, parseLinesView, type RawSearch, lineNotice, scopeLabel } from "@/lib/lines";
 import type { LinesData } from "@/lib/linesTypes";
 import { STATS_LABEL } from "@/lib/nav";
+import { hasPlayerTables, PLAYER_TABLES_ANCHOR, playerTablesSeason, playerTablesSubtitle } from "@/lib/playerTables";
+import { getPlayerTables } from "@/lib/playerTablesApi";
 import { href } from "@/lib/query";
 import type { SeasonInfo } from "@/lib/types";
 
@@ -24,7 +27,11 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
   const seasons = seasonInfo.map((item) => item.season);
   const view = parseLinesView(searchParams, seasons);
   // `?min=` solo llega de un enlace antiguo de /lineas: se respeta (sube el mínimo) y se dice en el subtítulo
-  const data = await getJson<LinesData>(`/v1/lines?line=${view.line}&season=${view.season}&limit=${LIMIT}${view.min ? `&min_matches=${view.min}` : ""}`);
+  const tablesSeason = playerTablesSeason(view.season, seasons); // en la carrera, las tablas de jugadores son las de la temporada más reciente
+  const [data, playerTables] = await Promise.all([
+    getJson<LinesData>(`/v1/lines?line=${view.line}&season=${view.season}&limit=${LIMIT}${view.min ? `&min_matches=${view.min}` : ""}`),
+    getPlayerTables("liga-1", tablesSeason), // con una API anterior (sin la ruta) o caída, la sección «Jugadores» no aparece y la página sigue igual
+  ]);
 
   const rows = comboRows(data.rows, view.line);
   const scope = scopeLabel(view.season, seasons);
@@ -39,6 +46,13 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
         <p className="mt-1 text-sm text-muted">
           {LINE_TITLE[view.line]} · {scope} · ordenadas por puntaje · mínimo {minimum} partidos juntos como titulares
         </p>
+        {hasPlayerTables(playerTables) ? (
+          <p className="mt-1 text-sm">
+            <a href={`#${PLAYER_TABLES_ANCHOR}`} className="inline-flex min-h-[44px] items-center underline">
+              Ir a las tablas de jugadores
+            </a>
+          </p>
+        ) : null}
       </header>
 
       <div className="mb-6 space-y-3">
@@ -77,6 +91,8 @@ export default async function EstadisticasPage({ searchParams }: { searchParams:
       )}
 
       <LinesMethod note={data.note} weights={data.weights} model={data.model} metric={data.metric} />
+
+      <PlayerTables data={playerTables} subtitle={playerTablesSubtitle(view.season, tablesSeason)} />
     </div>
   );
 }

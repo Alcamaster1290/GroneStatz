@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import Breadcrumb from "@/components/Breadcrumb";
 import Crest from "@/components/Crest";
 import Pills from "@/components/Pills";
+import PlayerTables from "@/components/PlayerTables";
 import ClubLink from "@/components/competitions/ClubLink";
 import { getJson } from "@/lib/api";
 import type { CompetitionsIndex, CompScorers, CompTournamentStats, Liga } from "@/lib/competitionTypes";
@@ -11,6 +12,8 @@ import { getOptional, isLiga, LIGA_LABEL } from "@/lib/competitions";
 import { number } from "@/lib/format";
 import { leadersCompetition } from "@/lib/leaders";
 import { STATS_LABEL } from "@/lib/nav";
+import { hasPlayerTables, PLAYER_TABLES_ANCHOR } from "@/lib/playerTables";
+import { getPlayerTables } from "@/lib/playerTablesApi";
 import { PREVIEW_SEASON, previewFor, previousSeason, seasonTabs } from "@/lib/previewSeason";
 import { clubStatRows, excludedNote, STATS_SCORERS } from "@/lib/tournamentStats";
 
@@ -66,9 +69,10 @@ export default async function CompetitionStatsPage({ params }: Props) {
   }
   if (!withData.includes(season)) notFound();
 
-  const [stats, scorersData] = await Promise.all([
+  const [stats, scorersData, playerTables] = await Promise.all([
     getJson<CompTournamentStats>(`/v1/competiciones/${liga}/${season}/estadisticas`),
     getOptional<CompScorers>(`/v1/competiciones/${liga}/${season}/goleadores?limit=${STATS_SCORERS}`),
+    getPlayerTables(liga, season), // con una API anterior (sin la ruta) o caída, la sección «Jugadores» no aparece y la página sigue igual
   ]);
   const clubs = clubStatRows(stats.clubs);
   const scorers = leadersCompetition(scorersData, STATS_SCORERS)?.scorers ?? [];
@@ -81,6 +85,13 @@ export default async function CompetitionStatsPage({ params }: Props) {
           {STATS_LABEL} · {label} {season}
         </h1>
         <p className="mt-1 text-sm text-muted">{LINES_NOTE}</p>
+        {hasPlayerTables(playerTables) ? (
+          <p className="mt-1 text-sm">
+            <a href={`#${PLAYER_TABLES_ANCHOR}`} className="inline-flex min-h-[44px] items-center underline">
+              Ir a las tablas de jugadores
+            </a>
+          </p>
+        ) : null}
       </header>
       <div className="mb-5">
         <Pills label="Temporada" items={tabs} />
@@ -190,6 +201,8 @@ export default async function CompetitionStatsPage({ params }: Props) {
           </section>
         </div>
       )}
+
+      <PlayerTables data={playerTables} subtitle={`${label} ${season}`} />
     </div>
   );
 }

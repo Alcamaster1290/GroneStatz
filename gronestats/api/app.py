@@ -19,7 +19,7 @@ from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from gronestats.api import competitions, queries
+from gronestats.api import competitions, player_tables, queries
 from gronestats.api.competitions_store import CompetitionStore
 from gronestats.analysis.team_tables import DEFAULT_METRICS, METRIC_NAMES
 from gronestats.api.upcoming import Upcoming
@@ -293,6 +293,11 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     @app.get("/v1/seasons/{season}/player-leaders")
     def player_leaders(season: int, limit: int = Query(default=5, ge=1, le=20)) -> dict[str, Any]:
         return run(queries.player_leaders, season, limit)
+
+    @app.get("/v1/seasons/{season}/player-tables")
+    def player_tables_view(season: int, limit: int = Query(default=player_tables.DEFAULT_LIMIT, ge=1, le=player_tables.MAX_LIMIT)) -> dict[str, Any]:
+        """Estadísticas de Torneo: tablas de jugadores y clubes de la temporada, por secciones (``player_tables.liga1_tables``)."""
+        return run(player_tables.liga1_tables, season, limit)
 
     @app.get("/v1/seasons/{season}/compare/clubs")
     def compare_clubs(

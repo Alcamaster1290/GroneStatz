@@ -698,6 +698,12 @@ def router(store: CompetitionStore, upcoming: Any = None) -> APIRouter:
     def competitions_clean_sheets(liga: Liga, temporada: int, limit: int = Query(default=CLEAN_SHEETS_DEFAULT, ge=1, le=MAX_LIMIT)) -> dict[str, Any]:
         return run(top_clean_sheets, liga.value, temporada, limit)
 
+    @api.get("/{liga}/{temporada}/jugadores-estadisticas")
+    def competitions_player_tables(liga: Liga, temporada: int, limit: int = Query(default=10, ge=1, le=50)) -> dict[str, Any]:
+        from gronestats.api.player_tables import competition_tables   # aquí: ese módulo importa este
+
+        return run(competition_tables, liga.value, temporada, limit)
+
     @api.get("/{liga}/{temporada}/estadisticas")
     def competitions_stats(liga: Liga, temporada: int) -> dict[str, Any]:
         return run(tournament_stats, liga.value, temporada)
