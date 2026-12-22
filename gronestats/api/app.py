@@ -244,6 +244,11 @@ def create_app(bundle_dir: Path | None = None, images_dir: Path | None = None, c
     ) -> dict[str, Any]:
         return run(queries.league_table, season, tournament.value if tournament else None, round, condition.value, values.value, sort.value, order.value, altitude.value)
 
+    @app.get("/v1/pretemporada")
+    def preseason(liga: str = Query(max_length=10), season: int = Query(ge=1900, le=2100)) -> dict[str, Any]:
+        """Simulación de la tabla final del primer torneo de una temporada que aún no empieza; 404 si el release no la trae."""
+        return run(queries.preseason, liga, season)
+
     @app.get("/v1/movimientos")
     def movements(liga: str = Query(max_length=10), season: int = Query(ge=1900, le=2100)) -> dict[str, Any]:
         page = run(queries.movements, liga, season)

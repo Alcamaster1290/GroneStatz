@@ -497,7 +497,7 @@ def build(
     repo: Path = REPO,
 ) -> BuildReport:
     from gronestats.web_bundle.competitions_schema import COMPETITION_TABLES
-    from gronestats.web_bundle.schema import TABLES
+    from gronestats.web_bundle.schema import OPTIONAL_TABLES, TABLES
 
     out = Path(out).resolve()
     _check_output_dir(out, repo)
@@ -531,6 +531,9 @@ def build(
             _copy(folder / f"{table}.parquet", out / base / "releases" / release_id / f"{table}.parquet")
         _copy(folder / "manifest.json", out / base / "releases" / release_id / "manifest.json")
         _copy(folder / "manifest.json", out / base / "current" / "manifest.json")   # el puntero: la API lee de aquí el id y abre releases/<id>
+    for table in OPTIONAL_TABLES:   # las opcionales de Liga 1 (la simulación de pretemporada, la nacionalidad) van solo si el release las trae: ya se validaron por grupos
+        if (liga1_folder / f"{table}.parquet").is_file():
+            _copy(liga1_folder / f"{table}.parquet", out / "data/liga1" / "releases" / liga1_id / f"{table}.parquet")
     _copy(Path(fixtures), out / "data" / "upcoming" / "fixtures.parquet")
     for extra in ("fixtures_espn.parquet", "manual.csv"):   # Upcoming los busca junto a fixtures.parquet
         if (Path(fixtures).parent / extra).is_file():

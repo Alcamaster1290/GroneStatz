@@ -170,6 +170,35 @@ def test_output_has_templates_real_releases_and_only_the_cited_images(assembled,
     assert (report.crests, report.photos) == (1, 1)
 
 
+def test_the_optional_preseason_tables_travel_only_when_the_release_has_them(world: dict[str, Path], tmp_path: Path) -> None:
+    from gronestats.web_bundle.schema import OPTIONAL_GROUPS
+    from tests.test_preseason import _tables
+
+    liga1 = tmp_path / "liga1"
+    shutil.copytree(world["liga1"], liga1)
+    release_id = json.loads((liga1 / "current" / "manifest.json").read_text(encoding="utf-8"))["release_id"]
+    folder = liga1 / "releases" / release_id
+    for name, frame in zip(OPTIONAL_GROUPS["preseason"], _tables()):
+        frame.to_parquet(folder / f"{name}.parquet", index=False)
+    out = tmp_path / ".vercel-api"
+    bva.build(out, **{**_paths(world), "liga1_dir": liga1})
+    copied = {path.name for path in (out / "data" / "liga1" / "releases" / release_id).iterdir()}
+    assert copied == {f"{table}.parquet" for table in (*TABLES, *OPTIONAL_GROUPS["preseason"])} | {"manifest.json"}
+
+
+def test_the_player_nationality_table_travels_when_the_release_has_it(world: dict[str, Path], tmp_path: Path) -> None:
+    from tests.test_nationality import _valid
+
+    liga1 = tmp_path / "liga1"
+    shutil.copytree(world["liga1"], liga1)
+    release_id = json.loads((liga1 / "current" / "manifest.json").read_text(encoding="utf-8"))["release_id"]
+    _valid().to_parquet(liga1 / "releases" / release_id / "player_nationality.parquet", index=False)
+    out = tmp_path / ".vercel-api"
+    bva.build(out, **{**_paths(world), "liga1_dir": liga1})
+    copied = {path.name for path in (out / "data" / "liga1" / "releases" / release_id).iterdir()}
+    assert copied == {f"{table}.parquet" for table in (*TABLES, "player_nationality")} | {"manifest.json"}   # sin las de pretemporada: cada grupo va o no por su cuenta
+
+
 def test_all_images_copies_the_served_folders_whole(world: dict[str, Path], tmp_path: Path) -> None:
     out = tmp_path / "salida"
 

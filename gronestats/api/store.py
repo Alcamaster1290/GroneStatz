@@ -14,7 +14,7 @@ from typing import Any, Callable, Hashable
 import duckdb
 import pandas as pd
 
-from gronestats.web_bundle.schema import TABLES
+from gronestats.web_bundle.schema import OPTIONAL_TABLES, TABLES
 from gronestats.web_bundle.validate import validate_bundle
 
 
@@ -37,6 +37,9 @@ class Release:
         self.images_dir = Path(images_dir) if images_dir is not None else None
         self._con = duckdb.connect(":memory:")
         for name in TABLES:
+            self._con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(self.path / f'{name}.parquet').as_posix()}')")
+        self.optional = frozenset(name for name in OPTIONAL_TABLES if (self.path / f"{name}.parquet").exists())  # las que este release trae (``validate_bundle`` ya las comprobó)
+        for name in self.optional:
             self._con.execute(f"CREATE VIEW {name} AS SELECT * FROM read_parquet('{(self.path / f'{name}.parquet').as_posix()}')")
         self._teams = {int(row["team_id"]): row for row in records(self.q("SELECT * FROM teams"))}
         self._crests = self._stems("teams")

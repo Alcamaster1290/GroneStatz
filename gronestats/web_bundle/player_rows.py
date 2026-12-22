@@ -29,3 +29,16 @@ def load_player_rows(data_dir: Path, season: int) -> pd.DataFrame:
         rows["minutesPlayed"] = curated_minutes.where(curated_minutes.notna(), pd.to_numeric(rows["minutesPlayed"], errors="coerce"))
         rows = rows.drop(columns="curated_minutes")
     return rows
+
+
+def load_country_rows(data_dir: Path, season: int) -> pd.DataFrame | None:
+    """``player_id``, ``season`` y ``country`` (texto crudo) del staging de la temporada para ``analysis.nationality``. ``None`` si falta el archivo o no trae ``id`` y
+    ``country``: esa temporada no aporta nacionalidades y el manifiesto la cuenta como faltante."""
+    path = Path(data_dir) / str(season) / "staging" / "player_stats_raw.parquet"
+    if not path.exists():
+        return None
+    names = pq.read_schema(path).names
+    if "id" not in names or "country" not in names:
+        return None
+    rows = pd.read_parquet(path, columns=["id", "country"]).rename(columns={"id": "player_id"})
+    return rows.assign(season=int(season))[["player_id", "season", "country"]]

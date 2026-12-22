@@ -16,6 +16,8 @@ from dataclasses import dataclass
 from gronestats.analysis.line_score import WEIGHT_COLUMNS as LINE_WEIGHT_COLUMNS
 from gronestats.analysis.lines import COLUMNS as LINE_COLUMNS, SUMMARY_COLUMNS as LINE_SUMMARY_COLUMNS
 from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
+from gronestats.analysis.nationality import COLUMNS as NATIONALITY_COLUMNS
+from gronestats.analysis.preseason import FORECAST_COLUMNS as PRESEASON_COLUMNS, POSITION_COLUMNS as PRESEASON_POSITION_COLUMNS
 
 # 1.1.0: data_coverage clasifica cada hueco con el registro de scrapeo y se añade team_cards.
 # 1.2.0: se añade team_match_stats (estadísticas de equipo por partido para las tablas de liga). Cambios compatibles: solo añaden.
@@ -48,7 +50,13 @@ from gronestats.analysis.match_forecast import COLUMNS as FORECAST_COLUMNS
 # 1.25.0: matches gana ``field_home_score``, ``field_away_score`` (el resultado jugado en cancha, anulado por una resolución) y ``official_home_score``, ``official_away_score`` (el resultado oficial),
 # enteros anulables que van siempre juntos y quedan nulos salvo en los partidos cuyo resultado cambió una resolución (columnas ``cancha`` y ``oficial`` de ``partidos_motivos.csv``). En Liga 1
 # ``home_score``/``away_score`` siguen siendo el oficial. Solo añade, pero el código nuevo exige las columnas: un release 1.24.0 ya no se abre (hay que reconstruir antes de reiniciar la API).
-SCHEMA_VERSION = "1.25.0"
+# 1.26.0: se añaden preseason_forecast (la simulación de la tabla final del primer torneo de una temporada que aún no empieza: una fila por club con puntos esperados y su rango del 10
+# al 90 %, puesto esperado, primero, mitad de arriba y de abajo; ``analysis/preseason.py``) y preseason_positions (la probabilidad de cada club en cada puesto). Son tablas OPCIONALES
+# (``OPTIONAL_TABLES``): van juntas o no van, y un release 1.25.0 sin ellas sigue abriéndose (la API responde 404 en /v1/pretemporada y la web no muestra la sección).
+# 1.27.0: se añade player_nationality (una fila por jugador: sus nacionalidades conocidas en alpha2, la más frecuente, si es extranjero y cuántas temporadas y filas con dato;
+# ``analysis/nationality.py``). Extranjero = sin ninguna nacionalidad peruana entre las conocidas; ``is_foreign`` es una ESTIMACIÓN (un país por fila) y es nulo sin dato. Tabla
+# OPCIONAL de su propio grupo (``OPTIONAL_GROUPS``): va o no va sin depender de la pretemporada, y un release 1.26.0 sin ella sigue abriéndose. Cambios compatibles: solo añaden.
+SCHEMA_VERSION = "1.27.0"
 TOURNAMENTS = ("Apertura", "Clausura")  # los torneos cortos; ``standings`` agrega "Acumulada"
 
 
@@ -224,6 +232,21 @@ TABLES: dict[str, TableSpec] = {
     "known_gaps": TableSpec(("season", "kind", "scope", "reason", "source")),
     "release_log": TableSpec(("release_id", "built_at", "matches", "data_as_of"), ("release_id",)),
 }
+
+# Tablas que un release puede no traer (``validate`` las comprueba solo si están; la API crea la vista solo si existe el archivo). Van por grupos (``OPTIONAL_GROUPS``): las de un
+# mismo grupo van juntas (una sin la otra no cumple el contrato) y cada grupo va o no va por su cuenta.
+OPTIONAL_TABLES: dict[str, TableSpec] = {
+    # Simulación de pretemporada del primer torneo (``analysis/preseason.py``): ``liga`` deja sitio a Liga 2 y 3 sin cambiar el contrato; ``in_dispute`` marca un club incluido cuya plaza está en disputa.
+    "preseason_forecast": TableSpec(tuple(PRESEASON_COLUMNS), ("liga", "season", "tournament", "club_id")),
+    "preseason_positions": TableSpec(tuple(PRESEASON_POSITION_COLUMNS), ("liga", "season", "tournament", "club_id", "position")),
+    # Nacionalidad de cada jugador y si es extranjero (``analysis/nationality.py``); ``is_foreign`` es una estimación y es nulo sin dato.
+    "player_nationality": TableSpec(tuple(NATIONALITY_COLUMNS), ("player_id",)),
+}
+OPTIONAL_GROUPS: dict[str, tuple[str, ...]] = {
+    "preseason": ("preseason_forecast", "preseason_positions"),
+    "nationality": ("player_nationality",),
+}
+assert sorted(name for group in OPTIONAL_GROUPS.values() for name in group) == sorted(OPTIONAL_TABLES), "cada tabla opcional va en exactamente un grupo"
 
 
 def major(version: str) -> int:

@@ -30,6 +30,8 @@ from gronestats.analysis.club_movements import (
 from gronestats.analysis.match_status import is_annulled, is_official_award
 from gronestats.analysis.player_scouting import build_player_season, compute_percentiles, compute_similarity
 from gronestats.analysis.match_forecast import build_title_tables as build_title_tables_for_season
+from gronestats.analysis import preseason
+from gronestats.analysis.nationality import ESTIMATE_NOTE as NATIONALITY_NOTE, nationality_coverage, nationality_errors, nationality_table
 from gronestats.analysis.scenario import elo_settings, sanctions_from_table, scenario_frame, title_odds
 from gronestats.analysis.standings import ADJUSTMENTS_FILE, load_adjustments, season_tables, tournament_table
 from gronestats.analysis.incident_stints import effective_minute, from_incidents, team_incidents
@@ -45,7 +47,7 @@ from gronestats.analysis.team_metrics import ALWAYS_ZERO, BY_KEY, DETAIL_KEY, MI
 from gronestats.analysis.teammates import heat_grids, pair_pieces, pair_table, team_results, xg_difference
 from gronestats.analysis.title_race import parse_match_dates, tournament_of
 from gronestats.web_bundle.match_notes import NOTES_FILE, attach_liga1_notes, load_match_notes
-from gronestats.web_bundle.player_rows import load_player_rows
+from gronestats.web_bundle.player_rows import load_country_rows, load_player_rows
 from gronestats.web_bundle.schema import SCHEMA_VERSION, TABLES, TOURNAMENTS
 from gronestats.web_bundle.validate import validate_bundle
 from gronestats.web_bundle.venue_fixes import apply_corrections, load_corrections
@@ -829,9 +831,66 @@ def build_club_tables(
     return seasons, public_movements(movements), pd.DataFrame(findings.gaps, columns=list(TABLES["known_gaps"].columns))
 
 
+def build_preseason(
+    matches: pd.DataFrame, venues: pd.DataFrame, standings: pd.DataFrame, club_seasons: pd.DataFrame, club_movements: pd.DataFrame, competitions_dir: Path | None, analytics_dir: Path,
+    season: int, final_matches: pd.DataFrame | None = None,
+) -> tuple[dict[str, pd.DataFrame], dict]:
+    """La simulación de pretemporada del Apertura de ``season`` (``analysis.preseason``: Elo del release, solo con lo jugado antes; ascendidos según su paso por la Liga 2 del
+    paquete de competiciones) y lo que va al manifiesto: los parámetros ajustados, los suspendidos y la retroprueba de los Aperturas anteriores (cada uno simulado solo con
+    lo previo) frente a las referencias ingenuas. Una regla rota (``preseason_errors``) detiene el release."""
+    params = preseason.load_elo_params(analytics_dir / "title-race" / "parametros_elo.json")
+    competition = Path(competitions_dir) / "matches.parquet" if competitions_dir is not None else None
+    history = preseason.make_history(matches, venues, club_seasons, pd.read_parquet(competition) if competition is not None and competition.exists() else None, final_matches)
+    result = preseason.build_preseason_forecast(history, params, standings, club_movements, season, names=preseason.club_names(club_seasons))
+    problems = preseason.preseason_errors(result.forecast, result.positions, played=preseason.played_tournaments(matches))
+    if problems:
+        raise ValueError("la simulación de pretemporada no cumple las reglas:\n" + "\n".join(problems))
+    targets = preseason.training_seasons(history, season)[1:]  # cada uno se ajusta con los anteriores: el primero solo sirve de entrenamiento
+    info = {
+        "liga": "liga-1", "season": season, "tournament": preseason.FIRST_TOURNAMENT, "format": preseason.FORMAT, "model_version": preseason.MODEL_VERSION,
+        "n_sim": preseason.DEFAULT_N_SIM, "seed": preseason.SEED, "params": result.params.__dict__, "suspended": result.suspended, "dispute_sensitivity": result.dispute,
+        "elo_params": params.__dict__, "elo_params_note": preseason.ELO_PARAMS_NOTE, "sigma_note": preseason.SIGMA_NOTE,
+        "backtest": preseason.backtest_summary(preseason.backtest(history, params, standings, targets)) if targets else None,
+    }
+    forecast = result.forecast.astype({"team_id": "Int64", "in_dispute": "bool", "name": "string", "season": "int64", "n_clubs": "int64", "n_sim": "int64"})
+    return {"preseason_forecast": forecast, "preseason_positions": result.positions.astype({"season": "int64", "position": "int64"})}, info
+
+
+def build_player_nationality(data_dir: Path, seasons: Iterable[int], player_match: pd.DataFrame) -> tuple[pd.DataFrame | None, dict]:
+    """La tabla opcional ``player_nationality`` (``analysis.nationality``) con el país de cada fila del staging de las temporadas del release, y lo que va al manifiesto:
+    temporadas leídas y faltantes (sin staging o sin la columna del país), la cobertura de los jugadores con minutos de ``player_match`` y la nota de que ``is_foreign`` es una
+    estimación. Sin ningún staging con país, la tabla es ``None`` y el release sale sin ella (no es error). Una regla rota (``nationality_errors``) detiene el release."""
+    frames, read, missing = [], [], []
+    for season in seasons:
+        rows = load_country_rows(data_dir, season)
+        (missing if rows is None else read).append(int(season))
+        if rows is not None:
+            frames.append(rows)
+    table = nationality_table(pd.concat(frames, ignore_index=True)) if frames else None
+    if table is not None:
+        problems = nationality_errors(table)
+        if problems:
+            raise ValueError("player_nationality no cumple las reglas:\n" + "\n".join(problems))
+    info = {"published": table is not None, "seasons_read": read, "seasons_missing": missing, **nationality_coverage(table, player_match), "note": NATIONALITY_NOTE}
+    return table, info
+
+
+def default_preseason_season(matches: pd.DataFrame) -> int | None:
+    """La temporada que se simula por omisión: la siguiente a la última con datos, SOLO si esa última está terminada (todos sus partidos de Liga 1, sin anulados, con marcador).
+    Con una temporada en curso (por ejemplo, el Apertura 2027 a medias) es ``None`` y el release sale sin simulación: simular 2028 a mitad de año no tiene sentido, y un torneo a
+    medias no sirve de base. Para forzar otra, ``--preseason-season``."""
+    if matches.empty:
+        return None
+    last = int(matches["season"].max())
+    mine = matches[(matches["season"] == last) & ~is_annulled(matches["status"])]
+    return last + 1 if (mine["home_score"].notna() & mine["away_score"].notna()).all() else None
+
+
 def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, out_dir: Path, *, seasons: Iterable[int] = DEFAULT_SEASONS, images_dir: Path | None = None, release_id: str | None = None,
-                     competitions_dir: Path | None = None) -> Path:
-    """Escribe ``out_dir/releases/<id>/``, lo valida y lo copia a ``out_dir/current``. Devuelve la carpeta del release."""
+                     competitions_dir: Path | None = None, preseason_season: int | str | None = None) -> Path:
+    """Escribe ``out_dir/releases/<id>/``, lo valida y lo copia a ``out_dir/current``. Devuelve la carpeta del release. Con ``preseason_season`` suma las tablas opcionales de la
+    simulación de pretemporada de esa temporada (``build_preseason``); con ``"auto"``, la de ``default_preseason_season`` (si no hay, avisa y sale sin ellas); sin él, sin ellas. La tabla opcional ``player_nationality`` va siempre que
+    algún staging de ``seasons`` traiga el país de los jugadores (``build_player_nationality``); si ninguno lo trae, avisa y sale sin ella."""
     data_dir, analytics_dir, reference_dir, out_dir = Path(data_dir), Path(analytics_dir), Path(reference_dir), Path(out_dir)
     seasons = tuple(seasons)
     release_id = release_id or datetime.now().strftime("%Y%m%d_%H%M%S")
@@ -894,6 +953,19 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
     tables["club_seasons"], tables["club_movements"] = _typed(club_seasons, "club_seasons"), _typed(club_movements, "club_movements")
     tables["club_registry"] = _typed(public_registry(registry), "club_registry").astype("string")  # texto aunque venga vacía: una columna toda nula se escribe como entero
     tables["known_gaps"] = _typed(_append_rows(tables["known_gaps"], movement_gaps), "known_gaps")
+    preseason_info = None
+    if preseason_season == "auto":
+        preseason_season = default_preseason_season(matches)
+        if preseason_season is None:
+            print("AVISO: la última temporada con datos no está terminada; el release sale sin la simulación de pretemporada (usa --preseason-season para forzarla).", file=sys.stderr)
+    if preseason_season is not None:
+        preseason_tables, preseason_info = build_preseason(matches, tables["venues"], tables["standings"], tables["club_seasons"], tables["club_movements"], competitions_dir, analytics_dir, preseason_season, tables["final_matches"])
+        tables.update(preseason_tables)
+    nationality, nationality_info = build_player_nationality(data_dir, seasons, tables["player_match"])
+    if nationality is None:
+        print(f"AVISO: ninguna temporada trae el país de los jugadores en su staging ({nationality_info['seasons_missing']}); el release sale sin player_nationality.", file=sys.stderr)
+    else:
+        tables["player_nationality"] = nationality
     tables["match_momentum"] = _typed(build_match_momentum(data_dir, seasons, detailed), "match_momentum")
     tables["average_positions"] = _typed(build_average_positions(data_dir, seasons, detailed), "average_positions")
     tables["player_pairs"] = _typed(build_player_pairs(matches, tables["venues"], tables, analytics_dir), "player_pairs")
@@ -930,6 +1002,8 @@ def build_web_bundle(data_dir: Path, analytics_dir: Path, reference_dir: Path, o
         "ledger": ledger_summary(data_dir, seasons),
         "result_notes": {"with_note": int(matches["result_note"].notna().sum()), "undocumented": len(undocumented)},  # resultados administrativos con y sin motivo guardado (partidos_motivos.csv)
         "result_overrides": int(matches["official_home_score"].notna().sum()),  # partidos cuyo resultado cambió una resolución (cancha y oficial), con las cuatro columnas de marcador llenas
+        "preseason": preseason_info,  # la simulación de pretemporada: parámetros, suspendidos, plazas en disputa al revés, notas y retroprueba (``build_preseason``); ``None`` si el release no la trae
+        "nationality": nationality_info,  # player_nationality: si va, temporadas leídas y faltantes, jugadores con minutos con y sin dato, extranjeros y la nota de la estimación (``build_player_nationality``)
         "stints": {  # calidad de los minutos: cuántas filas son exactas, cuántas estimadas, cuántas se marcan para revisar y cuántos jugadores o fichas no cruzaron
             "exactas": int((tables["player_stints"]["source"] == "dechalaca").sum()), "estimadas": int((tables["player_stints"]["source"] == "estimado").sum()),
             "sofascore": int((tables["player_stints"]["source"] == "sofascore").sum()), "partidos_con_incidentes": int(tables["match_incidents"]["match_id"].nunique()),
@@ -958,6 +1032,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--out", type=Path, default=None, help="Por defecto <data-dir>/web.")
     parser.add_argument("--seasons", default=",".join(str(season) for season in DEFAULT_SEASONS))
     parser.add_argument("--competitions-dir", type=Path, default=root / "data" / "competiciones" / "web" / "current", help="Release de competiciones (plantillas de Liga 2 y 3).")
+    parser.add_argument("--preseason-season", type=int, default=None, help="Temporada cuyo Apertura se simula antes de empezar (por omisión, la siguiente a la última con datos si esa está terminada; si no, ninguna).")
+    parser.add_argument("--sin-pretemporada", action="store_true", help="El release sale sin la simulación de pretemporada (tablas opcionales).")
     args = parser.parse_args(argv)
     competitions = Path(args.competitions_dir)
     if not competitions.exists() or not (competitions / "group_teams.parquet").exists():  # build_club_tables lo ignora en silencio: aquí se dice
@@ -965,7 +1041,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"AVISO: --competitions-dir {competitions} {reason}; el release sale sin las plantillas de Liga 2 y 3 (club_seasons solo trae Liga 1).", file=sys.stderr)
     data_dir = args.data_dir or root / "data" / args.league
     out = args.out or data_dir / "web"
-    release = build_web_bundle(data_dir, args.analytics_dir, args.analytics_dir, out, seasons=[int(token) for token in args.seasons.split(",")], images_dir=args.images_dir, competitions_dir=args.competitions_dir)
+    seasons = [int(token) for token in args.seasons.split(",")]
+    preseason_season = None if args.sin_pretemporada else (args.preseason_season or "auto")
+    release = build_web_bundle(data_dir, args.analytics_dir, args.analytics_dir, out, seasons=seasons, images_dir=args.images_dir, competitions_dir=args.competitions_dir, preseason_season=preseason_season)
     manifest = json.loads((release / "manifest.json").read_text(encoding="utf-8"))
     print(f"release {manifest['release_id']} (datos hasta {manifest['data_as_of']}) en {release}")
     for name, rows in manifest["tables"].items():

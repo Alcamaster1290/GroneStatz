@@ -2353,6 +2353,53 @@ def movements(release: Release, liga: str, season: int) -> dict[str, Any]:
     return {"release_id": release.release_id, "liga": liga, "season": season, "count": sum(len(items) for items in groups.values()), "groups": groups}
 
 
+def preseason(release: Release, liga: str, season: int) -> dict[str, Any]:
+    """La simulación de pretemporada del primer torneo de ``liga`` y ``season`` (tablas opcionales ``preseason_forecast`` y ``preseason_positions``; ``analysis/preseason.py``).
+    ``clubs`` va de mejor a peor puesto esperado: escudo, color, de qué liga sale su fuerza (``source``), si su plaza está en disputa, puntos esperados con su rango del 10 al 90 %,
+    puesto esperado, probabilidad de terminar primero, en la mitad de arriba y en la de abajo, y ``positions`` (la de cada puesto, del 1.º al último). ``disputed_out`` son los
+    clubes con la plaza en disputa que no se simulan. ``params``, ``backtest`` (la retroprueba frente a las referencias ingenuas), ``dispute_sensitivity`` (cuánto cambia la tabla si las plazas en disputa se resuelven al
+    revés) y ``sigma_note`` salen del manifiesto. ``NotFound`` si el release
+    no trae la simulación (uno anterior a la 1.26.0, o construido sin ella) o no la tiene para esa liga y temporada: la web entonces no muestra la sección."""
+    if liga not in LIGAS:
+        raise Invalid(f"liga desconocida: {liga}; disponibles: {', '.join(LIGAS)}")
+    if "preseason_forecast" not in release.optional:
+        raise NotFound("este release no trae la simulación de pretemporada")
+    shown = "COALESCE(NULLIF(CAST(f.name AS VARCHAR), ''), n.name, NULLIF(CAST(reg.nombre AS VARCHAR), ''), f.club_id)"
+    frame = release.q(
+        f"SELECT f.*, {shown} AS shown, TRY_CAST(NULLIF(CAST(reg.crest_id AS VARCHAR), '') AS BIGINT) AS registry_crest FROM preseason_forecast f "
+        f"LEFT JOIN ({CLUB_LATEST_SQL}) n ON n.club_id = f.club_id LEFT JOIN club_registry reg ON CAST(reg.club_id AS VARCHAR) = f.club_id "
+        "WHERE f.liga = ? AND f.season = ? ORDER BY f.position_mean, f.club_id",
+        [liga, season],
+    )
+    if frame.empty:
+        raise NotFound(f"no hay simulación de pretemporada de {liga} {season}")
+    places = release.q("SELECT club_id, position, probability FROM preseason_positions WHERE liga = ? AND season = ? ORDER BY club_id, position", [liga, season])
+    by_club = {club: [round(float(value), 4) for value in group["probability"]] for club, group in places.groupby("club_id")}
+    clubs = []
+    for row in records(_whole_numbers(frame, "team_id", "registry_crest")):
+        clubs.append(
+            {
+                "club_id": row["club_id"], "team_id": row["team_id"], "name": row["shown"], "crest": release.crest(row["team_id"] if row["team_id"] is not None else row["registry_crest"]),
+                "color": (release.team(row["team_id"]) or {}).get("color"), "source": row["source"], "in_dispute": bool(row["in_dispute"]),
+                **{key: round(float(row[key]), 2) for key in ("points_mean", "points_low", "points_high", "position_mean")},
+                **{key: round(float(row[key]), 4) for key in ("p_first", "p_top_half", "p_bottom_half")}, "positions": by_club.get(row["club_id"], []),
+            }
+        )
+    first = frame.iloc[0]
+    info = release.manifest.get("preseason") or {}
+    info = info if info.get("liga") == liga and info.get("season") == season else {}  # el manifiesto describe una sola simulación
+    simulated = set(frame["club_id"])
+    out = [club for club in info.get("suspended", []) if club not in simulated]
+    names = release.q(f"SELECT n.club_id, COALESCE(n.name, NULLIF(CAST(reg.nombre AS VARCHAR), ''), n.club_id) AS name FROM ({CLUB_LATEST_SQL}) n LEFT JOIN club_registry reg ON CAST(reg.club_id AS VARCHAR) = n.club_id") if out else pd.DataFrame(columns=["club_id", "name"])
+    known = dict(zip(names["club_id"], names["name"]))
+    return {
+        "release_id": release.release_id, "liga": liga, "season": season, "tournament": str(first["tournament"]), "n_clubs": int(first["n_clubs"]), "n_sim": int(first["n_sim"]),
+        "format": str(first["format"]), "model_version": str(first["model_version"]), "params": info.get("params"), "backtest": info.get("backtest"),
+        "dispute_sensitivity": info.get("dispute_sensitivity"), "sigma_note": info.get("sigma_note"),
+        "disputed_out": [{"club_id": club, "name": known.get(club, club)} for club in out], "clubs": clubs,
+    }
+
+
 def club_trajectory(release: Release, club_id: str) -> dict[str, Any]:
     """Los años de un club en cada liga y los movimientos entre ellos. ``name`` es el nombre más reciente que se le conozca (cada año conserva el suyo, también si es ``null``) o, si no tiene ninguno, el ``club_id``.
     Acepta el ``club_id`` o, si ningún club tiene ese id, un ``club_key`` (la ficha de Liga 2 y 3 conoce la clave, no el id que unifica ``club_identidad.csv``): se usa el menor ``club_id`` con esa clave.
