@@ -8,7 +8,7 @@ Competición, partidos y clubes de **Liga 2 (2023-2026)** y **Liga 3 (2025-2026)
 ## Piezas
 | Capa | Dónde |
 |---|---|
-| Esquema del bundle | `gronestats/web_bundle/competitions_schema.py` (versión 1.0.0, 14 tablas) |
+| Esquema del bundle | `gronestats/web_bundle/competitions_schema.py` (versión 1.7.0, 15 tablas) |
 | Estructura (grupos, series, fases) | `gronestats/web_bundle/competitions_structure.py` |
 | Constructor | `gronestats/web_bundle/competitions_build.py` (CLI) y `competitions_validate.py` |
 | Tramos de técnico | `gronestats/analysis/managers.py` |
