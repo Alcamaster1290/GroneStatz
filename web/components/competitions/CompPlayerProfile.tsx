@@ -43,7 +43,7 @@ export default function CompPlayerProfile({ liga, season, data, latest }: { liga
         ]}
       />
       <header className="mb-5 flex items-center gap-3">
-        <PlayerAvatar name={player.name} shirt={null} club={club} size={48} />
+        <PlayerAvatar name={player.name} shirt={null} club={club} size={48} photo={data.photo} />
         <div className="min-w-0">
           <h1 className="break-words text-2xl font-semibold tracking-tight">{player.name}</h1>
           <p className="flex flex-wrap items-center gap-x-1.5 text-sm text-muted">

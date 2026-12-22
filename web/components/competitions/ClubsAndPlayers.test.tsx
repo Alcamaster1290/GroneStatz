@@ -2,12 +2,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import CompClubsIndex from "./CompClubsIndex";
 import CompPlayerProfile, { eventsText } from "./CompPlayerProfile";
 import CompPlayersIndex from "./CompPlayersIndex";
-import type { ApiResult } from "@/lib/api";
+import { asset, type ApiResult } from "@/lib/api";
 import type { CompClub, CompClubsView, CompPlayerMatch, CompPlayerRow, CompPlayersView, CompPlayerView } from "@/lib/competitionTypes";
 import { PLAYERS_DEFAULT, type PlayersView } from "@/lib/competitionPlayers";
 
 /* Datos de ejemplo tipados según el contrato §2 del plan 2026-12-22. `SCALE` es el valor real de la API (nombra la fuente): la web solo muestra su rango. */
 const SCALE = "nota DeChalaca (0-20)";
+/** Ruta de foto como la manda la API (esquema 1.7.0): la URL pública la arma `asset`. */
+const PHOTO = "/assets/players/123456.jpg";
 
 const ada: CompClub = { key: "ada-jaen", name: "ADA Jaén", color: "#b91c1c", crest: null };
 const cusco: CompClub = { key: "cusco", name: "Cusco", color: null, crest: null };
@@ -128,6 +130,16 @@ describe("Jugadores: lista", () => {
     expect(html).toContain("background:#b91c1c;color:#ffffff");
     expect(html).toMatch(/bg-wash text-ink[^>]*>QJ</);
   });
+  it("la foto de la fila llega al avatar (imagen con la URL pública); sin foto, null o campo ausente, el avatar de siempre", () => {
+    const withPhoto = { ...PLAYERS, players: [{ ...PLAYERS.players[0], photo: PHOTO }, { ...PLAYERS.players[1], photo: null }] };
+    const html = playersHtml(ok(withPhoto));
+    expect(html.match(/<img/g)).toHaveLength(1); // solo la fila con foto; los escudos de estos clubes no tienen archivo
+    expect(html).toContain(`<img src="${asset(PHOTO)}" alt="" width="26" height="26" loading="lazy"`);
+    expect(html).toContain("dorsal 9"); // el dorsal sigue dicho en texto oculto
+    expect(html).toMatch(/bg-wash text-ink[^>]*>QJ</); // la fila sin foto conserva sus iniciales
+    expect(html).toContain('href="/liga-2/2026/jugadores/ada-jaen/catashunga%20junior"');
+    expect(playersHtml(ok(PLAYERS))).not.toContain("<img"); // sin el campo (servidor anterior): como hoy
+  });
   it("nota media con su n; sin nota, un guion", () => {
     const html = playersHtml(ok(PLAYERS));
     expect(html).toContain("6,4 (17)");
@@ -211,6 +223,19 @@ describe("Jugadores: ficha", () => {
     expect(html).toContain('href="/liga-2/2026/clubes/ada-jaen"');
     expect(html).toMatch(/Dorsal <span class="num">9<\/span>/);
   });
+  it("la foto de la ficha llega al avatar del encabezado (48 px, alt vacío); sin foto o con null, las iniciales y nada más cambia", () => {
+    const html = profileHtml({ ...PROFILE, photo: PHOTO });
+    expect(html.match(/<img/g)).toHaveLength(1);
+    expect(html).toContain(`<img src="${asset(PHOTO)}" alt="" width="48" height="48" loading="lazy"`);
+    expect(html).toMatch(/Dorsal <span class="num">9<\/span>/); // el dorsal visible está en el texto del encabezado, no en el avatar
+    expect(html).not.toContain(">CJ</span>"); // con foto no hay iniciales
+    for (const data of [PROFILE, { ...PROFILE, photo: null }]) {
+      const plain = profileHtml(data);
+      expect(plain).not.toContain("<img");
+      expect(plain).toContain("background:#b91c1c;color:#ffffff");
+      expect(plain).toContain(">CJ</span>");
+    }
+  });
   it("resumen en cifras con la nota media y su n; el autogol no suma a los goles", () => {
     const html = profileHtml();
     for (const text of ["Partidos jugados", "Titular", "Minutos", "Goles", "Amarillas", "Rojas", "Nota media"]) expect(html).toContain(text);
@@ -262,6 +287,12 @@ describe("Jugadores: ficha", () => {
 describe("ningún texto nombra a las fuentes", () => {
   it("ni en los clubes, ni en la lista, ni en la ficha", () => {
     const all = [clubsHtml(), playersHtml(ok(PLAYERS)), profileHtml()].join("\n");
+    expect(all).not.toMatch(/sofascore|dechalaca|transfermarkt/i);
+  });
+  it("tampoco con fotos (ni en el alt ni en ningún atributo)", () => {
+    const withPhotos = { ...PLAYERS, players: PLAYERS.players.map((row) => ({ ...row, photo: PHOTO })) };
+    const all = [playersHtml(ok(withPhotos)), profileHtml({ ...PROFILE, photo: PHOTO })].join("\n");
+    expect(all).toContain("<img");
     expect(all).not.toMatch(/sofascore|dechalaca|transfermarkt/i);
   });
   it("las notas de la API se limpian si traen el nombre de una fuente", () => {

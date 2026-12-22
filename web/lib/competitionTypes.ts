@@ -468,6 +468,8 @@ export interface CompPlayerRow {
   club: CompClub;
   /** Dorsal más usado en la temporada; `null` si no hay. */
   shirt: number | null;
+  /** Ruta de la foto (`/assets/players/<id>.<ext>`); `null` si no se conoce con confianza o el archivo no está. Opcional: un servidor anterior al esquema 1.7.0 no la manda. */
+  photo?: string | null;
   matches: number;
   starts: number;
   minutes: number;
@@ -553,6 +555,8 @@ export interface CompPlayerView {
   player: { key: string; name: string };
   club: CompClub;
   shirt: number | null;
+  /** Ruta de la foto (`/assets/players/<id>.<ext>`); `null` si no hay. Opcional por la misma razón que en `CompPlayerRow`. */
+  photo?: string | null;
   summary: CompPlayerSummary;
   matches: CompPlayerMatch[];
   seasons: CompPlayerSeason[];

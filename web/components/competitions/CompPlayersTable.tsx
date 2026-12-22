@@ -56,7 +56,7 @@ export default function CompPlayersTable({ liga, season, rows, view, offset }: {
               <td className="num py-1.5 pl-3 pr-1 text-right text-muted">{offset + index + 1}</td>
               <th scope="row" className="px-1.5 py-1.5 text-left font-normal">
                 <span className="inline-flex min-w-0 items-center gap-2">
-                  <PlayerAvatar name={row.name} shirt={row.shirt} club={row.club} size={26} />
+                  <PlayerAvatar name={row.name} shirt={row.shirt} club={row.club} size={26} photo={row.photo} />
                   <Link href={playerHref(liga, season, row.club.key, row.key)} className="min-w-0 break-words font-medium hover:underline">
                     {row.name}
                   </Link>
