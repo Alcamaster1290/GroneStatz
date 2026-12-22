@@ -338,6 +338,63 @@ def top_scorers(release: CompetitionRelease, liga: str, season: int, limit: int 
     return {"liga": liga, "season": season, "rows": rows}
 
 
+CLEAN_SHEETS_DEFAULT = SCORERS_DEFAULT
+
+
+def top_clean_sheets(release: CompetitionRelease, liga: str, season: int, limit: int = CLEAN_SHEETS_DEFAULT) -> dict[str, Any]:
+    """Los arqueros con más porterías a cero de una temporada de Liga 2 o Liga 3 (todas sus fases): ``{liga, season, rows: [{rank, player, player_key, club, clean_sheets, matches}]}``.
+
+    Estas ligas no registran la posición de nadie, pero el primer titular de la ficha es el arquero (99,9 % en Liga 2 y 100 % en Liga 3 de lo que se puede comprobar con las posiciones de
+    Liga 1): el arquero de un club en un partido es su titular de menor ``seq``. Los defensas no se pueden señalar (sin posición, no hay a quién), así que solo hay arqueros.
+
+    - Solo cuentan los partidos jugados, con marcador y sin walkover (como ``tournament_stats``), en los que el club tiene exactamente 11 titulares con ``seq`` distintos y no nulos: con una lista
+      incompleta o sin orden fiable no se sabe quién es el arquero y el partido no cuenta, ni siquiera como partido.
+    - ``matches`` son los partidos en que fue el arquero titular. Una portería a cero es uno de ellos en que su club no recibió gol (la tanda de penales no suma) y él **jugó todo el partido**
+      (``minute_out`` nulo: ni cambio ni expulsión). Si el club no recibe gol pero el arquero sale antes del final, nadie suma esa portería.
+    - Un jugador es la pareja ``(player_key, club_key)``, como en los goleadores; el nombre es su grafía más frecuente. Quien no tiene ninguna portería a cero no sale.
+    - Orden: más porterías a cero; a igualdad, menos partidos (las logró en menos); luego nombre sin tildes, ``player_key`` y club. Es total, así que el corte en ``limit`` es siempre el mismo y
+      ``rank`` es la posición 1..n de esta lista. Sin hojas de partido (o sin porterías a cero) no hay filas: ``rows == []``.
+    """
+    _require_season(release, liga, season)
+    if not 1 <= limit <= MAX_LIMIT:
+        raise Invalid(f"limit debe estar entre 1 y {MAX_LIMIT}")
+    conceded_by: dict[int, dict[str, int]] = {}   # partido jugado -> goles que recibió cada club
+    for game in release.q("SELECT match_id, home_key, away_key, home_score, away_score, walkover FROM matches WHERE liga = ? AND season = ?", [liga, season]).itertuples():
+        home, away = _num(game.home_score), _num(game.away_score)
+        if not bool(game.walkover) and home is not None and away is not None:
+            conceded_by[int(game.match_id)] = {game.home_key: away, game.away_key: home}
+    starters = release.q(
+        "SELECT l.match_id, l.club_key, l.player_key, l.player, l.seq, l.minute_out FROM lineups l JOIN matches m USING (match_id) "
+        "WHERE m.liga = ? AND m.season = ? AND COALESCE(l.starter, FALSE)",
+        [liga, season],
+    )
+    tally: dict[tuple[str, str], dict[str, int]] = {}
+    spellings: dict[tuple[str, str], Counter[str]] = {}
+    for (match_id, club), side in starters.groupby(["match_id", "club_key"]):
+        conceded = conceded_by.get(int(match_id), {}).get(club)
+        if conceded is None or len(side) != 11 or side["seq"].isna().any() or side["seq"].nunique() != 11:
+            continue
+        keeper = side.loc[side["seq"].idxmin()]
+        if not isinstance(keeper["player_key"], str):
+            continue
+        pair = (keeper["player_key"], club)
+        row = tally.setdefault(pair, {"clean_sheets": 0, "matches": 0})
+        row["matches"] += 1
+        row["clean_sheets"] += int(conceded == 0 and pd.isna(keeper["minute_out"]))
+        spellings.setdefault(pair, Counter())[keeper["player"] if isinstance(keeper["player"], str) and keeper["player"] else keeper["player_key"]] += 1
+    keepers = []
+    for pair, row in tally.items():
+        if row["clean_sheets"] > 0:
+            names = spellings[pair]
+            keepers.append({"player_key": pair[0], "club_key": pair[1], "player": min(names, key=lambda spelling: (-names[spelling], spelling)), **row})
+    keepers.sort(key=lambda p: (-p["clean_sheets"], p["matches"], _folded(p["player"]), p["player_key"], p["club_key"]))
+    rows = [
+        {"rank": rank, "player": p["player"], "player_key": p["player_key"], "club": release.club(p["club_key"]), "clean_sheets": p["clean_sheets"], "matches": p["matches"]}
+        for rank, p in enumerate(keepers[:limit], 1)
+    ]
+    return {"liga": liga, "season": season, "rows": rows}
+
+
 def tournament_stats(release: CompetitionRelease, liga: str, season: int) -> dict[str, Any]:
     """Estadísticas de Torneo por club de una temporada de Liga 2 o Liga 3 (todas sus fases), de la tabla ``matches``:
     ``{liga, season, clubs: [{club, played, gf, ga, clean_sheets, clean_sheet_share, gf_pg, ga_pg}], excluded: {walkovers, sin_marcador}}``.
@@ -636,6 +693,10 @@ def router(store: CompetitionStore, upcoming: Any = None) -> APIRouter:
     @api.get("/{liga}/{temporada}/goleadores")
     def competitions_scorers(liga: Liga, temporada: int, limit: int = Query(default=SCORERS_DEFAULT, ge=1, le=MAX_LIMIT)) -> dict[str, Any]:
         return run(top_scorers, liga.value, temporada, limit)
+
+    @api.get("/{liga}/{temporada}/porterias-a-cero")
+    def competitions_clean_sheets(liga: Liga, temporada: int, limit: int = Query(default=CLEAN_SHEETS_DEFAULT, ge=1, le=MAX_LIMIT)) -> dict[str, Any]:
+        return run(top_clean_sheets, liga.value, temporada, limit)
 
     @api.get("/{liga}/{temporada}/estadisticas")
     def competitions_stats(liga: Liga, temporada: int) -> dict[str, Any]:
