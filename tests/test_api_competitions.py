@@ -732,3 +732,25 @@ def test_featured_sin_nadie_con_minutos_suficientes_o_sin_goles_ni_puntos_no_inv
     assert featured_players([], club_matches=10) == []
     poco = [{"player_key": "a", "player": "A", "matches": 1, "minutes": 20, "goals": 1, "ppm": 3.0, "points_on": 3, "rating_avg": None}]
     assert featured_players(poco, club_matches=10) == []
+
+
+def test_the_club_squad_does_not_count_a_walkover_that_was_not_played(tmp_path: Path) -> None:
+    """Un walkover con alineación pero sin marcador de cancha no se jugó: la plantilla del club no le suma partidos, minutos, goles ni tarjetas (como en Estadísticas de Torneo)."""
+    import pandas as pd
+
+    from gronestats.api import competitions
+    from gronestats.api.competitions_store import CompetitionRelease
+
+    path = write_competitions_bundle(tmp_path / "competiciones")
+    squad = lambda: {row["player_key"]: row for row in competitions.club_view(CompetitionRelease(path), "liga-2", 2025, "alfa-fc")["squad"]}   # noqa: E731
+    before = squad()
+    matches = pd.read_parquet(path / "matches.parquet")
+    matches.loc[matches["match_id"] == 100, "walkover"] = True   # el partido 100 trae lista y un gol de Alfa1, y deja de contar como jugado
+    matches.loc[matches["match_id"] == 100, ["field_home_score", "field_away_score"]] = float("nan")
+    matches.to_parquet(path / "matches.parquet", index=False)
+
+    after = squad()
+
+    assert after["alfa1 jugador"]["matches"] == before["alfa1 jugador"]["matches"] - 1
+    assert after["alfa1 jugador"]["minutes"] < before["alfa1 jugador"]["minutes"]
+    assert after["alfa1 jugador"]["goals"] == before["alfa1 jugador"]["goals"] - 1

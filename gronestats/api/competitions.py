@@ -533,11 +533,17 @@ def _squad(release: CompetitionRelease, liga: str, season: int, club: str) -> li
     played = release.q(
         "SELECT l.*, m.home_key, m.home_score, m.away_score FROM lineups l JOIN matches m USING (match_id) WHERE m.liga = ? AND m.season = ? AND l.club_key = ? AND l.played", args
     )
+    from gronestats.api.player_tables import played_match_ids   # aquí: ese módulo importa este
+
+    games = release.q("SELECT match_id, home_score, away_score, walkover, field_home_score, field_away_score FROM matches WHERE liga = ? AND season = ?", [liga, season])
+    in_play = played_match_ids(games)   # un walkover sin marcador de cancha no se jugó aunque traiga lista: no suma partidos, minutos, goles ni tarjetas (como en Estadísticas de Torneo)
+    played = played[played["match_id"].isin(in_play)]
     home = played["home_key"] == club
     gf, gc = played["home_score"].where(home, played["away_score"]), played["away_score"].where(home, played["home_score"])
     played["points"] = (3 * (gf > gc) + 1 * (gf == gc)).where(gf.notna() & gc.notna())   # puntos del club en ese partido; nulo si no hay resultado
     goals = release.q("SELECT g.* FROM goals g JOIN matches m USING (match_id) WHERE m.liga = ? AND m.season = ? AND g.scorer_club_key = ?", args)
     cards = release.q("SELECT c.* FROM cards c JOIN matches m USING (match_id) WHERE m.liga = ? AND m.season = ? AND c.club_key = ?", args)
+    goals, cards = goals[goals["match_id"].isin(in_play)].reset_index(drop=True), cards[cards["match_id"].isin(in_play)].reset_index(drop=True)
     own = goals["own_goal"].astype(bool)
     squad = []
     for key, rows in played.groupby("player_key", sort=False):
