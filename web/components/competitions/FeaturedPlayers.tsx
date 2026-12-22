@@ -1,8 +1,9 @@
+import Link from "next/link";
 import type { CompFeatured } from "@/lib/competitionTypes";
 import { minutesLabel } from "@/lib/competitions";
 
 /** Los tres mejores del plantel por goles y puntos que sumó el club con ellos en cancha. No usa la nota; la hoja de DeChalaca no trae asistencias. */
-export default function FeaturedPlayers({ featured }: { featured: CompFeatured[] }) {
+export default function FeaturedPlayers({ featured, profileHref }: { featured: CompFeatured[]; profileHref?: (playerKey: string) => string }) {
   if (featured.length === 0) return null;
   return (
     <section aria-label="Jugadores destacados" className="mb-8">
@@ -20,7 +21,15 @@ export default function FeaturedPlayers({ featured }: { featured: CompFeatured[]
                 {player.score.toFixed(2).replace(".", ",")}
               </span>
             </div>
-            <p className="mt-1 break-words text-base font-semibold">{player.player}</p>
+            <p className="mt-1 break-words text-base font-semibold">
+              {profileHref ? (
+                <Link href={profileHref(player.player_key)} className="underline-offset-2 hover:underline">
+                  {player.player}
+                </Link>
+              ) : (
+                player.player
+              )}
+            </p>
             <dl className="mt-2 space-y-1">
               <div className="flex justify-between gap-3">
                 <dt className="text-muted">Goles</dt>

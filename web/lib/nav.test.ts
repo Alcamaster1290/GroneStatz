@@ -99,11 +99,13 @@ describe("2027 por defecto (vista previa)", () => {
     fuente: { nombre: "x", url: "https://example.org" },
     ligas: [{ liga: "liga-2" as const, nombre: "Liga 2", temporadas: seasons.map(info) }],
   });
-  it("en /liga-2/2027 «Tabla» lleva a 2027 y queda activa; «Partidos» sigue en la última temporada con datos", () => {
+  it("en /liga-2/2027 «Tabla» lleva a 2027 y queda activa; Partidos, Clubes, Jugadores y Estadísticas siguen en la última temporada con datos", () => {
     const items = competitionNavItems("/liga-2/2027", index(2026, 2025))!;
     expect(items.map((item) => [item.label, item.href, item.active])).toEqual([
       ["Tabla", "/liga-2/2027", true],
       ["Partidos", "/liga-2/2026/partidos", false],
+      ["Clubes", "/liga-2/2026/clubes", false],
+      ["Jugadores", "/liga-2/2026/jugadores", false],
       ["Estadísticas de Torneo", "/liga-2/2026/estadisticas", false],
       ["Estado de los datos", "/estado", false],
     ]);
@@ -111,7 +113,7 @@ describe("2027 por defecto (vista previa)", () => {
   it("con 2027 en el índice es una temporada como cualquiera", () => {
     const items = competitionNavItems("/liga-2/2027", index(2027, 2026))!;
     expect(items[0]).toMatchObject({ href: "/liga-2/2027", active: true });
-    expect(items[1].href).toBe("/liga-2/2027/partidos");
+    expect(items.slice(1, 5).map((item) => item.href)).toEqual(["/liga-2/2027/partidos", "/liga-2/2027/clubes", "/liga-2/2027/jugadores", "/liga-2/2027/estadisticas"]);
   });
   it("otras temporadas inexistentes siguen cayendo a la última con datos", () => {
     expect(competitionNavItems("/liga-2/2028", index(2026, 2025))![0].href).toBe("/liga-2/2026");
@@ -154,23 +156,41 @@ describe("competitionNavItems", () => {
     expect(competitionNavItems("/liga/2025/Clausura", index)).toBeNull();
     expect(competitionNavItems("/estado", index)).toBeNull();
   });
-  it("menú reducido: Tabla, Partidos, Estadísticas de Torneo y Estado, con la temporada que se mira", () => {
+  it("menú reducido: Tabla, Partidos, Clubes, Jugadores, Estadísticas de Torneo y Estado, con la temporada que se mira", () => {
     const items = competitionNavItems("/liga-2/2025", index)!;
     expect(items.map((i) => [i.label, i.href, i.active])).toEqual([
       ["Tabla", "/liga-2/2025", true],
       ["Partidos", "/liga-2/2025/partidos", false],
+      ["Clubes", "/liga-2/2025/clubes", false],
+      ["Jugadores", "/liga-2/2025/jugadores", false],
       ["Estadísticas de Torneo", "/liga-2/2025/estadisticas", false],
       ["Estado de los datos", "/estado", false],
     ]);
+  });
+  it("Clubes queda activa en su lista y en la página de un club; Jugadores, en la lista y en la ficha (ruta pública y reescrita)", () => {
+    const active = (path: string) => competitionNavItems(path, index)!.filter((i) => i.active).map((i) => i.label);
+    expect(active("/liga-2/2025/clubes")).toEqual(["Clubes"]);
+    expect(active("/liga-2/2025/clubes/ada-jaen")).toEqual(["Clubes"]);
+    expect(active("/competicion/liga-3/2026/clubes/x")).toEqual(["Clubes"]);
+    expect(active("/liga-2/2025/jugadores")).toEqual(["Jugadores"]);
+    expect(active("/liga-2/2025/jugadores/ada-jaen/catashunga%20junior")).toEqual(["Jugadores"]);
+    expect(active("/competicion/liga-2/2025/jugadores/ada-jaen/catashunga%20junior")).toEqual(["Jugadores"]);
+    expect(active("/liga-2/2025/clubesx")).toEqual(["Tabla"]); // una carpeta que no es pestaña no marca ninguna de ellas
+  });
+  it("las pestañas Clubes y Jugadores llevan la temporada que se mira desde cualquier pestaña", () => {
+    const hrefs = (path: string) => competitionNavItems(path, index)!.filter((i) => i.key === "clubes" || i.key === "jugadores").map((i) => i.href);
+    expect(hrefs("/liga-2/2025/partidos")).toEqual(["/liga-2/2025/clubes", "/liga-2/2025/jugadores"]);
+    expect(hrefs("/liga-2/2025/jugadores/ada-jaen/x")).toEqual(["/liga-2/2025/clubes", "/liga-2/2025/jugadores"]);
+    expect(hrefs("/liga-2/1999/clubes")).toEqual(["/liga-2/2026/clubes", "/liga-2/2026/jugadores"]); // temporada inexistente: la última de la liga
   });
   it("las Estadísticas de Torneo marcan solo su pestaña, en la ruta pública y en la reescrita", () => {
     expect(competitionNavItems("/liga-3/2026/estadisticas", index)!.filter((i) => i.active).map((i) => i.label)).toEqual(["Estadísticas de Torneo"]);
     expect(competitionNavItems("/competicion/liga-2/2025/estadisticas", index)!.filter((i) => i.active).map((i) => [i.label, i.href])).toEqual([["Estadísticas de Torneo", "/liga-2/2025/estadisticas"]]);
   });
-  it("la ficha de un partido y la lista marcan Partidos; el club marca Tabla", () => {
+  it("la ficha de un partido y la lista marcan Partidos; el club marca Clubes", () => {
     expect(competitionNavItems("/liga-2/2025/partidos", index)!.find((i) => i.active)!.label).toBe("Partidos");
     expect(competitionNavItems("/competicion/liga-2/2025/partidos/2025-05-10-a-b", index)!.find((i) => i.active)!.label).toBe("Partidos");
-    expect(competitionNavItems("/liga-2/2025/clubes/x", index)!.find((i) => i.active)!.label).toBe("Tabla");
+    expect(competitionNavItems("/liga-2/2025/clubes/x", index)!.find((i) => i.active)!.label).toBe("Clubes");
   });
   it("una temporada que no existe cae a la última de esa liga", () => {
     expect(competitionNavItems("/liga-3/1999", index)![0].href).toBe("/liga-3/2026");

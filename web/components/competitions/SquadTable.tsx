@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { CompSquadRow } from "@/lib/competitionTypes";
 import { minutesLabel } from "@/lib/competitions";
 import { extremes } from "@/lib/squadHighlights";
@@ -24,7 +25,7 @@ const COLUMNS: Column[] = [
  * Plantel: solo quien jugó. Los goles no incluyen autogoles. En cada columna se marca en verde al mejor del plantel y en rojo al peor (en las tarjetas y los autogoles, el mejor es quien menos tiene);
  * si lo comparten más de dos jugadores no se marca, y sin variación tampoco. El color va con texto oculto para quien no lo ve.
  */
-export default function SquadTable({ squad }: { squad: CompSquadRow[] }) {
+export default function SquadTable({ squad, profileHref }: { squad: CompSquadRow[]; profileHref?: (playerKey: string) => string }) {
   const marks = Object.fromEntries(COLUMNS.map((column) => [column.key, extremes(squad.map(column.value), column.better)]));
   return (
     <div className="overflow-x-auto rounded-lg border border-line bg-surface">
@@ -45,7 +46,15 @@ export default function SquadTable({ squad }: { squad: CompSquadRow[] }) {
         <tbody>
           {squad.map((row, index) => (
             <tr key={row.player_key} className="border-b border-line last:border-0">
-              <td className="px-3 py-1.5 font-medium">{row.player}</td>
+              <td className="px-3 py-1.5 font-medium">
+                {profileHref ? (
+                  <Link href={profileHref(row.player_key)} className="underline-offset-2 hover:underline">
+                    {row.player}
+                  </Link>
+                ) : (
+                  row.player
+                )}
+              </td>
               {COLUMNS.map((column) => {
                 const best = marks[column.key].best.includes(index);
                 const worst = marks[column.key].worst.includes(index);

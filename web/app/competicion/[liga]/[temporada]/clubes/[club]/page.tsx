@@ -14,6 +14,7 @@ import { getJson } from "@/lib/api";
 import type { CompClubView, CompSeasonView } from "@/lib/competitionTypes";
 import { clubTitle, competitionHref, getOptional, isLiga, LIGA_LABEL, matchesHref, NO_DATA } from "@/lib/competitions";
 import { signedNumber } from "@/lib/format";
+import { playerHref } from "@/lib/competitionPlayers";
 import { getClubTrajectory, getMovements } from "@/lib/movementsApi";
 
 type Props = { params: { liga: string; temporada: string; club: string } };
@@ -98,11 +99,11 @@ export default async function CompetitionClubPage({ params }: Props) {
         <ClubMatches liga={liga} season={season} matches={view.matches} phaseNames={phaseNames} movements={movements} />
       </section>
 
-      <FeaturedPlayers featured={view.featured ?? []} />
+      <FeaturedPlayers featured={view.featured ?? []} profileHref={(key) => playerHref(liga, season, view.club.key, key)} />
 
       <section aria-label="Plantel" className="mb-8">
         <h2 className="mb-2 text-lg font-semibold">Plantel</h2>
-        {view.squad.length === 0 ? <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{NO_DATA}: ningún partido de este club tiene alineaciones.</p> : <SquadTable squad={view.squad} />}
+        {view.squad.length === 0 ? <p className="rounded-lg border border-dashed border-line p-4 text-sm text-muted">{NO_DATA}: ningún partido de este club tiene alineaciones.</p> : <SquadTable squad={view.squad} profileHref={(key) => playerHref(liga, season, view.club.key, key)} />}
       </section>
 
       <section aria-label="Técnicos" className="mb-4">

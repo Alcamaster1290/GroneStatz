@@ -424,3 +424,138 @@ export interface CompStatus {
   seasons: CompStatusSeason[];
   gaps: CompStatusGap[];
 }
+
+/* Pestañas «Clubes» y «Jugadores» (plan 2026-12-22, §2): un jugador es la pareja (player_key, club_key) dentro de una liga. */
+
+/** Posición del club en un grupo, `GET /clubes`: las mismas reglas que `CompClubGroup` de `club_view`. */
+export interface CompClubsGroup {
+  phase: string;
+  phase_name: string;
+  group: string;
+  name: string;
+  pos: number | null;
+  pj: number | null;
+  pts: number | null;
+  gf: number | null;
+  gc: number | null;
+  dg: number | null;
+}
+
+export interface CompClubsRow {
+  club: CompClub;
+  groups: CompClubsGroup[];
+  record: { pj: number; g: number; e: number; p: number; gf: number; gc: number; pts: number };
+  players_used: number;
+  /** Máximo goleador del club (sin autogoles); `null` si nadie marcó. */
+  top_scorer: { player_key: string; player: string; goals: number } | null;
+  yellow: number;
+  red: number;
+}
+
+/** `GET /v1/competiciones/{liga}/{temporada}/clubes`: un club por fila, por nombre sin tildes. */
+export interface CompClubsView {
+  liga: Liga;
+  season: number;
+  nota_escala: string;
+  clubs: CompClubsRow[];
+}
+
+export type CompPlayersOrder = "minutos" | "partidos" | "titularidades" | "goles" | "amarillas" | "rojas" | "nota" | "nombre";
+
+export interface CompPlayerRow {
+  key: string;
+  name: string;
+  club: CompClub;
+  /** Dorsal más usado en la temporada; `null` si no hay. */
+  shirt: number | null;
+  matches: number;
+  starts: number;
+  minutes: number;
+  goals: number;
+  own_goals: number;
+  yellow: number;
+  red: number;
+  rating_avg: number | null;
+  rating_n: number;
+}
+
+/** `GET /v1/competiciones/{liga}/{temporada}/jugadores`. */
+export interface CompPlayersView {
+  liga: Liga;
+  season: number;
+  nota_escala: string;
+  filters: { q: string; club: string | null; orden: CompPlayersOrder; dir: "asc" | "desc"; min_minutos: number };
+  page: { page: number; limit: number; total: number; pages: number };
+  clubs: { key: string; name: string }[];
+  players: CompPlayerRow[];
+  notes: string[];
+}
+
+export interface CompPlayerSummary {
+  matches: number;
+  starts: number;
+  minutes: number;
+  goals: number;
+  own_goals: number;
+  yellow: number;
+  red: number;
+  rating_avg: number | null;
+  rating_n: number;
+  points_on: number | null;
+  ppm: number | null;
+}
+
+export interface CompPlayerMatch {
+  slug: string;
+  date: string | null;
+  phase: string;
+  group: string | null;
+  condition: "local" | "visita";
+  rival: CompClub | null;
+  gf: number | null;
+  gc: number | null;
+  result: "G" | "E" | "P" | null;
+  walkover: boolean;
+  starter: boolean;
+  minutes: number | null;
+  minute_in: number | null;
+  minute_out: number | null;
+  rating: number | null;
+  goals: { minute: number | null; own_goal: boolean }[];
+  cards: { kind: "amarilla" | "roja"; minute: number | null }[];
+}
+
+export interface CompPlayerSeason {
+  season: number;
+  current: boolean;
+  matches: number;
+  starts: number;
+  minutes: number;
+  goals: number;
+  yellow: number;
+  red: number;
+  rating_avg: number | null;
+  rating_n: number;
+}
+
+export interface CompSameName {
+  club: CompClub;
+  season: number;
+  matches: number;
+  minutes: number;
+}
+
+/** `GET /v1/competiciones/{liga}/{temporada}/jugadores/{club}/{player_key}`. */
+export interface CompPlayerView {
+  liga: Liga;
+  season: number;
+  nota_escala: string;
+  player: { key: string; name: string };
+  club: CompClub;
+  shirt: number | null;
+  summary: CompPlayerSummary;
+  matches: CompPlayerMatch[];
+  seasons: CompPlayerSeason[];
+  same_name: CompSameName[];
+  notes: string[];
+}

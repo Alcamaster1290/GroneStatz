@@ -10,7 +10,7 @@ const TOUCH = "inline-flex min-h-6 items-center [@media(pointer:coarse)]:min-h-1
 const BASE = `${TOUCH} transition-colors duration-150 hover:text-ink motion-reduce:transition-none`;
 const ACTIVE = `${TOUCH} transition-colors duration-150 motion-reduce:transition-none font-semibold text-ink underline decoration-accent decoration-2 underline-offset-8`;
 
-/** Menú principal: marca la sección donde estás y lleva la temporada que miras, no siempre la última. Bajo Liga 2 y Liga 3 es el reducido (Tabla, Partidos, Estadísticas de Torneo, Estado). */
+/** Menú principal: marca la sección donde estás y lleva la temporada que miras, no siempre la última. Bajo Liga 2 y Liga 3 es el reducido (Tabla, Partidos, Clubes, Jugadores, Estadísticas de Torneo, Estado). */
 export default function HeaderNav({ seasons, competitions }: { seasons: NavSeason[]; competitions: CompNavIndex | null }) {
   const pathname = usePathname() ?? "/";
   const search = useSearchParams();

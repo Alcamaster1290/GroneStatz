@@ -194,9 +194,9 @@ export async function getOptional<T>(path: string): Promise<T | null> {
   }
 }
 
-/** Texto de la API listo para mostrar: la web no nombra a las fuentes de los datos (DeChalaca ni SofaScore), así que su nombre (que aparece en algunos motivos y en los avisos
+/** Texto de la API listo para mostrar: la web no nombra a las fuentes de los datos (DeChalaca, SofaScore ni Transfermarkt), así que su nombre (que aparece en algunos motivos y en los avisos
  * del constructor) se sustituye por «la fuente» (DeChalaca, la principal) o «la fuente de respaldo» (SofaScore), para que una comparación entre las dos siga entendiéndose, y un archivo
  * de apoyo que lleva ese nombre (`sofascore_fases.csv`) por «un archivo de apoyo». */
 export function scrub(text: string | null | undefined): string {
-  return (text ?? "").replace(/\b(?:dechalaca|sofascore)\w*\.csv\b/gi, "un archivo de apoyo").replace(/dechalaca(\.com)?/gi, "la fuente").replace(/sofascore(\.com)?/gi, "la fuente de respaldo");
+  return (text ?? "").replace(/\b(?:dechalaca|sofascore)\w*\.csv\b/gi, "un archivo de apoyo").replace(/dechalaca(\.com)?/gi, "la fuente").replace(/sofascore(\.com)?/gi, "la fuente de respaldo").replace(/transfermarkt(\.\w+)?/gi, "la fuente");
 }

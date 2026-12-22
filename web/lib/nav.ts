@@ -113,13 +113,17 @@ export function statsNavItem(pathname: string): { label: string; href: string; a
 }
 
 export interface CompNavItem {
-  key: "tabla" | "partidos" | "estadisticas" | "estado";
+  key: "tabla" | "partidos" | "clubes" | "jugadores" | "estadisticas" | "estado";
   label: string;
   href: string;
   active: boolean;
 }
 
-/** Menú reducido bajo Liga 2 y Liga 3 (D7): Tabla, Partidos, Estadísticas de Torneo y Estado de los datos. `null` fuera de ellas o si la liga no está en el índice. */
+/** Pestañas de Liga 2 y 3 que cuelgan de una carpeta de la temporada (`/liga-2/2026/<carpeta>/…`); la tabla es la temporada misma. */
+const COMP_SECTIONS = ["partidos", "clubes", "jugadores", "estadisticas"] as const;
+
+/** Menú reducido bajo Liga 2 y Liga 3 (D7): Tabla, Partidos, Clubes, Jugadores, Estadísticas de Torneo y Estado de los datos. La página de un club marca Clubes y la ficha de un jugador,
+ * Jugadores. `null` fuera de ellas o si la liga no está en el índice. */
 export function competitionNavItems(pathname: string, competitions: CompNavIndex): CompNavItem[] | null {
   const liga = ligaOf(pathname);
   const info = liga ? competitions.ligas.find((item) => item.liga === liga) : undefined;
@@ -127,13 +131,14 @@ export function competitionNavItems(pathname: string, competitions: CompNavIndex
   const rest = pathname.replace(/^\/competicion/, "").split("/"); // ["", "liga-2", "2025", "partidos", ...]
   const asked = Number(rest[2]);
   const season = info.temporadas.some((item) => item.season === asked) ? asked : info.temporadas[0].season;
-  const inMatches = rest[3] === "partidos";
-  const inStats = rest[3] === "estadisticas";
-  const upcoming = asked === PREVIEW_SEASON && previewFor(liga, asked, info.temporadas.map((item) => item.season)) !== null; // la vista previa de 2027: su tabla es ella misma; los partidos siguen en la última con datos
+  const section = COMP_SECTIONS.find((name) => name === rest[3]) ?? null;
+  const upcoming = asked === PREVIEW_SEASON && previewFor(liga, asked, info.temporadas.map((item) => item.season)) !== null; // la vista previa de 2027: su tabla es ella misma; las demás pestañas siguen en la última con datos
   return [
-    { key: "tabla", label: "Tabla", href: `/${liga}/${upcoming ? asked : season}`, active: !inMatches && !inStats },
-    { key: "partidos", label: "Partidos", href: `/${liga}/${season}/partidos`, active: inMatches },
-    { key: "estadisticas", label: STATS_LABEL, href: `/${liga}/${season}/estadisticas`, active: inStats },
+    { key: "tabla", label: "Tabla", href: `/${liga}/${upcoming ? asked : season}`, active: section === null },
+    { key: "partidos", label: "Partidos", href: `/${liga}/${season}/partidos`, active: section === "partidos" },
+    { key: "clubes", label: "Clubes", href: `/${liga}/${season}/clubes`, active: section === "clubes" },
+    { key: "jugadores", label: "Jugadores", href: `/${liga}/${season}/jugadores`, active: section === "jugadores" },
+    { key: "estadisticas", label: STATS_LABEL, href: `/${liga}/${season}/estadisticas`, active: section === "estadisticas" },
     { key: "estado", label: "Estado de los datos", href: "/estado", active: false },
   ];
 }

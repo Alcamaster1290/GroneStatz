@@ -270,6 +270,9 @@ describe("scrub", () => {
     expect(scrub(null)).toBe("");
     expect(scrub("FC San Marcos se retiró")).toBe("FC San Marcos se retiró");
   });
+  it("tampoco nombra a Transfermarkt (referencia privada: nada suyo se publica ni se nombra)", () => {
+    expect(scrub("valores de Transfermarkt y de transfermarkt.es")).not.toMatch(/transfermarkt/i);
+  });
   it("tampoco nombra a SofaScore ni a sus archivos: los avisos del constructor llegan al aviso de borrador", () => {
     expect(scrub("Liga 2 2026: SofaScore 15942390 Sport Huancayo – Alianza Universidad: el marcador difiere (1-1 en DeChalaca, 0-3 en SofaScore)")).not.toMatch(/sofascore|dechalaca/i);
     expect(scrub("no tiene fase en sofascore_fases.csv")).toBe("no tiene fase en un archivo de apoyo");
