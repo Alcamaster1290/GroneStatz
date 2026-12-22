@@ -1,5 +1,7 @@
 # Copa Libertadores y Copa Sudamericana: el camino de los clubes peruanos y sus jugadores — plan
 
+> **Nota (2026-12-22):** el esquema 1.26.0 lo tomó la simulación de 2027 y el 1.27.0 la nacionalidad por jugador; este plan usa el siguiente libre, **1.28.0**.
+
 > Para quien lo ejecute: usar `superpowers:subagent-driven-development` o `superpowers:executing-plans`. Los pasos llevan casillas (`- [ ]`). **Es un plan para aprobar: todavía no se ha descargado ni construido nada.** **Las peticiones a SofaScore las lanza Alvaro** con su sesión de Chrome visible (`! comando` en la sesión). Claude no ejecuta los scrapers ni `ScraperFC`, implementa con fixtures y audita lo descargado. La regla de móvil sigue vigente: nada de verificación móvil hasta la fase final (desplegado en Vercel y con usuarios activos).
 
 **Objetivo.** Traer los partidos de la **Copa Libertadores** y la **Copa Sudamericana** (fases previas, grupos y eliminatorias) para ver el año completo de los clubes peruanos y de sus jugadores, no solo la liga. Se guarda el listado completo de cada edición. La web muestra sobre todo **el camino de cada club peruano** (de la ronda en que entró hasta la que lo eliminó) y **el rendimiento del jugador en el año**, separado por competición.
@@ -161,7 +163,7 @@ Los 8 libros de Alianza 2025 se **copian** (no se mueven) a esa ruta, sin red. `
 
 ### 4.2 Paquete: tablas nuevas en el de Liga 1 (recomendado, D2)
 
-Razón: los ids de jugador y de equipo son los mismos que los de Liga 1, la ficha del jugador y la del club viven en ese paquete, y unir dentro de un mismo DuckDB es una consulta SQL. Regla dura: **ningún partido de copa entra en `matches`, `final_matches`, `player_match`, `shot_events`, `player_season`, `teams` ni `players`**, para no tocar tablas de posiciones, percentiles, `title_odds`, `team_match`, `PLAYER_MATCHES`, ni las listas de equipos y jugadores. Todo va en tablas `cup_*`. Esquema **1.26.0**: solo añade, pero la API abre todas las tablas del esquema, así que **hay que reconstruir antes de reiniciar la API**.
+Razón: los ids de jugador y de equipo son los mismos que los de Liga 1, la ficha del jugador y la del club viven en ese paquete, y unir dentro de un mismo DuckDB es una consulta SQL. Regla dura: **ningún partido de copa entra en `matches`, `final_matches`, `player_match`, `shot_events`, `player_season`, `teams` ni `players`**, para no tocar tablas de posiciones, percentiles, `title_odds`, `team_match`, `PLAYER_MATCHES`, ni las listas de equipos y jugadores. Todo va en tablas `cup_*`. Esquema **1.28.0**: solo añade, pero la API abre todas las tablas del esquema, así que **hay que reconstruir antes de reiniciar la API**.
 
 | Tabla | Clave | Columnas (propuesta) |
 |---|---|---|
@@ -197,7 +199,7 @@ Prueba que fija esto: los 16, 24 y 16 partidos peruanos de 2022-2024 (§1.4) sal
 ### 4.4 Orden de despliegue
 
 1. Alvaro baja (§3.3).
-2. `py -3.11 -m gronestats.web_bundle.build`: nuevo release 1.26.0.
+2. `py -3.11 -m gronestats.web_bundle.build`: nuevo release 1.28.0.
 3. Validar.
 4. **Reiniciar la API** (carga el release al arrancar).
 5. Web.
@@ -222,7 +224,7 @@ Volver atrás es apuntar `current` a un release 1.25.0 **con el código anterior
 | # | Decisión | Opciones | Recomendación |
 |---|---|---|---|
 | D1 | Qué se descarga | (a) listado completo de las dos copas y detalle solo de los partidos peruanos; (b) todo con detalle; (c) solo partidos peruanos, también el listado | **(a)**: el listado completo cuesta ≈20 llamadas por año y da cuadros y grupos enteros; el detalle completo multiplica el tiempo por 8 (§3.2) para jugadores que no son del foco |
-| D2 | Dónde se publica | (a) tablas `cup_*` en el paquete de Liga 1 (esquema 1.26.0); (b) un paquete aparte `continental` con su propio puntero; (c) dentro del paquete de competiciones | **(a)**: mismos ids y uniones en un solo DuckDB. (b) es más aislado, pero la ficha del jugador tendría que unir dos releases. (c) mezcla claves de DeChalaca con ids de SofaScore |
+| D2 | Dónde se publica | (a) tablas `cup_*` en el paquete de Liga 1 (esquema 1.28.0); (b) un paquete aparte `continental` con su propio puntero; (c) dentro del paquete de competiciones | **(a)**: mismos ids y uniones en un solo DuckDB. (b) es más aislado, pero la ficha del jugador tendría que unir dos releases. (c) mezcla claves de DeChalaca con ids de SofaScore |
 | D3 | ¿Los minutos y goles de copa suman a los de liga? | (a) no: `player_season` sigue siendo liga más fase final y se añade «Año completo» con desglose; (b) sí, todo en `player_season`; (c) copa solo en su propia sección, sin suma | **(a)** |
 | D4 | Años | (a) 2022-2026, como Liga 1; (b) solo 2025-2026; (c) desde 2020 | **(a)**, empezando por 2026 y 2025. Antes de 2022 no hay Liga 1 en el paquete con la que unir |
 | D5 | Mapas de calor en copas | (a) no en la primera entrega; (b) solo en partidos peruanos; (c) todos | **(a)**, y después (b) si la ficha los usa |
@@ -253,7 +255,7 @@ Volver atrás es apuntar `current` a un release 1.25.0 **con el código anterior
 - [ ] **T3. Legado sin red (Claude, pequeño).** Copiar los 8 libros de Alianza 2025 a `Copa Libertadores/2025/raw/details/xlsx/`. Escribir un lector de los libros por grupo de 2022-2024 (hoja = `match_id`) que sirva solo como **control cruzado** de minutos y goles (D6). *Acepta:* los 8 libros pasan `find_required_sheet_gaps` y el lector da los mismos goles que el listado.
 - [ ] **T4. Tandas de descarga (Alvaro).** Listado 2026 y 2025 de las dos copas, después 1 partido peruano de la Sudamericana (`--limit 1`, H9), después el detalle de todos los peruanos 2026 y 2025, y por último 2024-2022 (§3.3). *Acepta:* el resumen de cada corrida con 0 bloqueos; los `vacio` quedan declarados.
 - [ ] **T5. Mapa de fases (Claude, pequeño).** `docs/recursos-dashboard/datos-de-apoyo/continental_fases.csv` con evidencia por fila; aviso de toda combinación sin mapear. *Acepta:* 0 partidos sin fase en 2022-2026.
-- [ ] **T6. Constructor y esquema 1.26.0 (Claude, mediano-grande).** `gronestats/web_bundle/cups_build.py` con las tablas de §4.2 (llaves, grupos y caminos calculados), integrado en `build_web_bundle` y validado con §4.3. *Acepta:* pruebas de fixture para una llave por penales, una llave sin vuelta (hueco declarado), un club que cae de la Libertadores a la Sudamericana y `match_id` disjuntos; con datos reales, el camino de Alianza Lima 2025 (fase 2 ante Nacional, fase 3 ante Boca, grupo con Iquique, Libertad y São Paulo). **`matches`, `player_season` y `player_match` no cambian** (prueba de no regresión sobre el release actual).
+- [ ] **T6. Constructor y esquema 1.28.0 (Claude, mediano-grande).** `gronestats/web_bundle/cups_build.py` con las tablas de §4.2 (llaves, grupos y caminos calculados), integrado en `build_web_bundle` y validado con §4.3. *Acepta:* pruebas de fixture para una llave por penales, una llave sin vuelta (hueco declarado), un club que cae de la Libertadores a la Sudamericana y `match_id` disjuntos; con datos reales, el camino de Alianza Lima 2025 (fase 2 ante Nacional, fase 3 ante Boca, grupo con Iquique, Libertad y São Paulo). **`matches`, `player_season` y `player_match` no cambian** (prueba de no regresión sobre el release actual).
 - [ ] **T7. API (Claude, mediano).** `/v1/cups`, `/v1/cups/{competition}/{season}` (fases, cuadro y peruanos), `/v1/cups/matches/{id}`, `/v1/teams/{id}/cups` (caminos) y `/v1/players/{id}/competitions` (año por competición y «Año completo»). *Acepta:* pruebas de consulta; `PLAYER_MATCHES` intacta.
 - [ ] **T8. Web (Claude, grande).** Rutas `/copa-libertadores/[año]` y `/copa-sudamericana/[año]` (con su partido), la sección de copas del club y las filas por competición del jugador; extender `check_links.py` a `/copa-*`. *Acepta:* `check_links` sin nombres de fuente; medidas del DOM a 1280 px en claro y oscuro. **Móvil pendiente de la fase final.**
 - [ ] **T9. Partidos por jugar (Claude más Alvaro, pequeño).** Copas en `sofascore_upcoming` (`events/next`) para fechas de llaves y la vista previa de 2027.
