@@ -43,7 +43,7 @@ def leer_csv(path: Path) -> list[dict[str, str]]:
     ("12,34 M€", 12_340_000),
     ("7 M€", 7_000_000),
     ("0,5 M€", 500_000),
-    ("275 mil €", 275_000),
+    ("41 mil €", 41_000),
     ("12,5 mil €", 12_500),
     ("  48,10 M€ ", 48_100_000),
     ("900 €", 900),
@@ -178,10 +178,10 @@ def test_main_con_entrada_ausente_sale_con_codigo_2(cat, tmp_path, capsys):
 
 
 def test_main_escribe_la_salida(cat, tmp_path):
-    entrada = escribir_tsv(tmp_path / "comp.tsv", [("Primera categoría", "ZZ06", "x", "Liga 1 Apertura", "2", "30", "275 mil €")])
+    entrada = escribir_tsv(tmp_path / "comp.tsv", [("Primera categoría", "ZZ06", "x", "Liga 1 Apertura", "2", "30", "41 mil €")])
     salida = tmp_path / "out.csv"
     assert cat.main(["--entrada", str(entrada), "--salida", str(salida)]) == 0
-    assert leer_csv(salida)[0]["valor_total_eur"] == "275000"
+    assert leer_csv(salida)[0]["valor_total_eur"] == "41000"
 
 
 def test_falta_una_columna(cat, tmp_path):

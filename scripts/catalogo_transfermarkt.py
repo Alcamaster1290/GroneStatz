@@ -35,7 +35,7 @@ COLUMNAS = (
 )
 URL = "https://www.transfermarkt.es/{slug}/startseite/wettbewerb/{codigo}"   # solo se escribe como texto: el módulo no la abre
 
-# «12,34 M€», «275 mil €», «900 €»: coma decimal y la unidad antes del euro
+# «12,34 M€», «41 mil €», «900 €»: coma decimal y la unidad antes del euro
 VALOR = re.compile(r"^(?P<numero>\d+(?:,\d+)?)\s*(?P<unidad>M|mil)?\s*€$")
 MULTIPLICADOR = {None: 1, "mil": 1_000, "M": 1_000_000}
 
