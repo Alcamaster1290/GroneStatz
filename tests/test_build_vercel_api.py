@@ -20,7 +20,7 @@ import pandas as pd
 import pytest
 
 from gronestats.web_bundle.build import build_web_bundle
-from gronestats.web_bundle.competitions_schema import COMPETITION_TABLES
+from gronestats.web_bundle.competitions_schema import COLUMN_TYPES, COMPETITION_TABLES, OPTIONAL_COMPETITION_TABLES
 from gronestats.web_bundle.schema import TABLES
 from tests.fixtures.competitions_bundle import write_competitions_bundle
 from tests.fixtures.web_inputs import PNG, SEASONS, make_web_inputs
@@ -197,6 +197,98 @@ def test_the_player_nationality_table_travels_when_the_release_has_it(world: dic
     bva.build(out, **{**_paths(world), "liga1_dir": liga1})
     copied = {path.name for path in (out / "data" / "liga1" / "releases" / release_id).iterdir()}
     assert copied == {f"{table}.parquet" for table in (*TABLES, "player_nationality")} | {"manifest.json"}   # sin las de pretemporada: cada grupo va o no por su cuenta
+
+
+def _photo_world(world: dict[str, Path], tmp_path: Path, rows: list[tuple] | None, files: tuple[str, ...]) -> tuple[dict, Path]:
+    """Copia de las competiciones del mundo de juguete con la tabla `player_ids` dada (`None`: sin el archivo, como un release 1.6.0) y de las imágenes con esas fotos de jugador de más."""
+    competitions = tmp_path / "competiciones"
+    shutil.copytree(world["competitions"], competitions)
+    release_id = json.loads((competitions / "current" / "manifest.json").read_text(encoding="utf-8"))["release_id"]
+    folder = competitions / "releases" / release_id
+    if rows is None:
+        (folder / "player_ids.parquet").unlink()
+    else:
+        pd.DataFrame(rows, columns=list(COLUMN_TYPES["player_ids"])).astype(COLUMN_TYPES["player_ids"]).to_parquet(folder / "player_ids.parquet", index=False)
+    images = tmp_path / "images"
+    shutil.copytree(world["images"], images)
+    for name in files:
+        (images / "players" / name).write_bytes(PNG)
+    return {**_paths(world), "competitions_dir": competitions, "images_dir": images}, folder
+
+
+PHOTO_ROWS = [
+    ("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"),      # alta y con archivo: viaja
+    ("liga-2", 2025, "beta-fc", "beta1 jugador", 502, "media"),     # media: la API no la muestra, no hay por qué llevarla
+    ("liga-2", 2025, "gamma-fc", "gamma1 jugador", 503, "alta"),    # alta pero sin archivo: nada que copiar
+    ("liga-2", 2025, "alfa-fc", "alfa2 jugador", 504, "alta"),      # alta con dos archivos: viaja el que elige la API (el último por nombre)
+]
+PHOTO_FILES = ("501.jpg", "502.png", "504.png", "504.webp")
+
+
+def test_the_competition_photos_with_high_confidence_travel_with_their_file_and_the_decoys_stay_out(world: dict[str, Path], tmp_path: Path) -> None:
+    paths, _ = _photo_world(world, tmp_path, PHOTO_ROWS, PHOTO_FILES)
+    out = tmp_path / ".vercel-api"
+
+    report = bva.build(out, **paths)
+
+    assert sorted(path.name for path in (out / "images" / "players").iterdir()) == ["11.png", "501.jpg", "504.webp"]   # 11 de Liga 1; 502 es media, 503 no tiene archivo, 504.png pierde ante 504.webp, 999 es señuelo
+    assert report.photos == 3
+
+
+def test_the_photos_that_travel_are_the_ones_the_deployed_api_gives(world: dict[str, Path], tmp_path: Path) -> None:
+    """Con solo esas fotos en `images/players`, la API sirve la misma que sirve con la carpeta entera: la regla de desempate es una sola."""
+    from gronestats.api.competitions_store import CompetitionRelease
+
+    paths, folder = _photo_world(world, tmp_path, PHOTO_ROWS, PHOTO_FILES)
+    out = tmp_path / ".vercel-api"
+    bva.build(out, **paths)
+    full = CompetitionRelease(folder, images_dir=paths["images_dir"])
+    deployed = CompetitionRelease(next((out / "data" / "competiciones" / "releases").iterdir()), images_dir=out / "images")
+    for club, key in (("alfa-fc", "alfa1 jugador"), ("beta-fc", "beta1 jugador"), ("gamma-fc", "gamma1 jugador"), ("alfa-fc", "alfa2 jugador")):
+        assert deployed.photo_of("liga-2", 2025, club, key) == full.photo_of("liga-2", 2025, club, key), key
+    assert deployed.photo_of("liga-2", 2025, "alfa-fc", "alfa2 jugador") == "/assets/players/504.webp" and deployed.photo_of("liga-2", 2025, "beta-fc", "beta1 jugador") is None
+
+
+def test_all_images_also_carries_the_competition_photos(world: dict[str, Path], tmp_path: Path) -> None:
+    paths, _ = _photo_world(world, tmp_path, PHOTO_ROWS, PHOTO_FILES)
+    out = tmp_path / ".vercel-api"
+
+    bva.build(out, **paths, all_images=True)
+
+    assert sorted(path.name for path in (out / "images" / "players").iterdir()) == ["11.png", "501.jpg", "502.png", "504.png", "504.webp", "999.png"]   # la carpeta entera: nada se pierde
+
+
+def test_a_release_without_the_player_ids_table_still_packs_and_carries_only_the_liga_1_photos(world: dict[str, Path], tmp_path: Path) -> None:
+    paths, folder = _photo_world(world, tmp_path, None, PHOTO_FILES)
+    assert not (folder / "player_ids.parquet").exists()
+    out = tmp_path / ".vercel-api"
+
+    report = bva.build(out, **paths)
+
+    copied = {path.name for path in next((out / "data" / "competiciones" / "releases").iterdir()).iterdir()}
+    assert copied == {f"{table}.parquet" for table in COMPETITION_TABLES if table not in OPTIONAL_COMPETITION_TABLES} | {"manifest.json"}   # no se inventa el archivo que el release no trae
+    assert sorted(path.name for path in (out / "images" / "players").iterdir()) == ["11.png"] and report.photos == 1
+
+
+def test_the_player_ids_table_travels_with_the_release_that_has_it(world: dict[str, Path], tmp_path: Path) -> None:
+    paths, _ = _photo_world(world, tmp_path, PHOTO_ROWS, PHOTO_FILES)
+    out = tmp_path / ".vercel-api"
+    bva.build(out, **paths)
+    copied = next((out / "data" / "competiciones" / "releases").iterdir()) / "player_ids.parquet"
+    assert copied.is_file() and len(pd.read_parquet(copied)) == len(PHOTO_ROWS)
+
+
+def test_plan_images_takes_only_high_confidence_rows_and_survives_a_folder_without_players(world: dict[str, Path], tmp_path: Path) -> None:
+    """Una fila sin confianza `alta` no arrastra su archivo; una carpeta de imágenes sin `players/` tampoco rompe nada."""
+    rows = [("liga-2", 2025, "alfa-fc", "alfa1 jugador", 501, "alta"), ("liga-2", 2025, "beta-fc", "beta1 jugador", 502, "baja")]
+    paths, folder = _photo_world(world, tmp_path, rows, ("501.jpg", "502.png"))
+    liga1 = bva.resolve_release(world["liga1"], None, "Liga 1")[1]
+
+    plan = bva.plan_images(paths["images_dir"], liga1, folder, all_images=False)
+
+    assert [path.name for path in plan["players"]] == ["11.png", "501.jpg"]
+    shutil.rmtree(paths["images_dir"] / "players")
+    assert bva.plan_images(paths["images_dir"], liga1, folder, all_images=False)["players"] == []
 
 
 def test_all_images_copies_the_served_folders_whole(world: dict[str, Path], tmp_path: Path) -> None:

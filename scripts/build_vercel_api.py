@@ -11,7 +11,7 @@ Qué deja en la salida (autocontenida: nada se lee fuera de ella):
     data/liga1/                  ``current/manifest.json`` + ``releases/<id>/`` (solo el release elegido; carpetas reales, sin enlaces)
     data/competiciones/          lo mismo para Liga 2 y Liga 3
     data/upcoming/               fixtures.parquet (+ fixtures_espn.parquet y manual.csv si existen)
-    images/players, images/teams solo las fotos y los escudos que citan los releases elegidos (``--all-images`` copia las carpetas enteras)
+    images/players, images/teams solo las fotos y los escudos que citan los releases elegidos (``--all-images`` copia las carpetas enteras); de competiciones, las fotos de ``player_ids`` con confianza ``alta``
 
 Es idempotente: borra y recrea la salida, salvo ``.vercel/`` (el enlace del proyecto de Vercel, para no volver a enlazar cada jornada). Valida antes de borrar:
 si el release no existe o no cumple el esquema, la salida anterior queda intacta.
@@ -413,9 +413,27 @@ def validate_fixtures(path: Path) -> None:
 # ----------------------------------------------------------------------------------------------------------------------------------------------
 
 
+def competition_photo_names(images_dir: Path, competitions_folder: Path) -> set[str]:
+    """Nombres de las fotos de jugador que la API de competiciones va a servir con este release: las de ``player_ids`` con confianza ``alta`` cuyo archivo existe en ``images_dir/players``.
+
+    Con varios archivos para un id lleva el que elige la API (``player_photo_files``: el último por nombre), no todos. Un release sin ``player_ids.parquet`` (1.6.0) no cita ninguna."""
+    import pandas as pd
+
+    from gronestats.api.competitions_store import player_photo_files
+
+    table = Path(competitions_folder) / "player_ids.parquet"
+    if not table.is_file():
+        return set()
+    ids = pd.read_parquet(table, columns=["player_id", "confidence"])
+    cited = {int(value) for value in ids.loc[ids["confidence"] == "alta", "player_id"].dropna()}
+    files = player_photo_files(images_dir)
+    return {files[player_id] for player_id in cited if player_id in files}
+
+
 def plan_images(images_dir: Path, liga1_folder: Path, competitions_folder: Path, *, all_images: bool) -> dict[str, list[Path]]:
     """Archivos de ``images_dir/players`` y ``images_dir/teams`` que hay que llevar. Por omisión, solo los que citan los releases elegidos:
-    la foto que dice ``players.photo`` y los escudos ``<id>.<ext>`` de los equipos (y de su ``crest_id``) de Liga 1 y de competiciones."""
+    la foto que dice ``players.photo`` de Liga 1, la de cada id con confianza ``alta`` de ``player_ids`` de competiciones (``competition_photo_names``) y los escudos ``<id>.<ext>`` de los equipos
+    (y de su ``crest_id``) de Liga 1 y de competiciones. Con ``all_images`` van las carpetas enteras, fotos de competiciones incluidas."""
     import pandas as pd
 
     images_dir = Path(images_dir)
@@ -426,6 +444,7 @@ def plan_images(images_dir: Path, liga1_folder: Path, competitions_folder: Path,
     wanted_crests: set[int] | None = None
     if not all_images:
         wanted_photos = {str(value) for value in pd.read_parquet(liga1_folder / "players.parquet", columns=["photo"])["photo"].dropna()}
+        wanted_photos |= competition_photo_names(images_dir, competitions_folder)
         wanted_crests = {int(value) for value in pd.read_parquet(liga1_folder / "teams.parquet", columns=["team_id"])["team_id"].dropna()}
         teams = pd.read_parquet(competitions_folder / "teams.parquet", columns=["team_id", "crest_id"])   # el escudo de una filial es el de su club principal (crest_id)
         for column in ("team_id", "crest_id"):
@@ -496,7 +515,7 @@ def build(
     template_dir: Path = TEMPLATE_DIR,
     repo: Path = REPO,
 ) -> BuildReport:
-    from gronestats.web_bundle.competitions_schema import COMPETITION_TABLES
+    from gronestats.web_bundle.competitions_schema import COMPETITION_TABLES, OPTIONAL_COMPETITION_TABLES
     from gronestats.web_bundle.schema import OPTIONAL_TABLES, TABLES
 
     out = Path(out).resolve()
@@ -528,6 +547,8 @@ def build(
             _copy(path, out / path.relative_to(repo))
     for folder, tables, base, release_id in ((liga1_folder, TABLES, "data/liga1", liga1_id), (comp_folder, COMPETITION_TABLES, "data/competiciones", comp_id)):
         for table in tables:   # solo las tablas del esquema: la API no lee nada más del release (por ejemplo stints_pendientes.csv se queda fuera)
+            if table in OPTIONAL_COMPETITION_TABLES and not (folder / f"{table}.parquet").is_file():   # un release 1.6.0 no trae player_ids: se empaqueta sin ella y la API da las fotos en null
+                continue
             _copy(folder / f"{table}.parquet", out / base / "releases" / release_id / f"{table}.parquet")
         _copy(folder / "manifest.json", out / base / "releases" / release_id / "manifest.json")
         _copy(folder / "manifest.json", out / base / "current" / "manifest.json")   # el puntero: la API lee de aquí el id y abre releases/<id>

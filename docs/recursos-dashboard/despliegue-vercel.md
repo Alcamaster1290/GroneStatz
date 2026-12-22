@@ -55,7 +55,7 @@ Códigos de salida: `0` bien; `1` falta algo o no cumple el esquema (el mensaje 
   data/liga1/current/manifest.json          el puntero (archivo real, no enlace)
   data/liga1/releases/<id>/                 el release actual: 38 tablas parquet + manifest.json
   data/competiciones/current/manifest.json
-  data/competiciones/releases/<id>/         Liga 2 y 3: 14 tablas + manifest.json
+  data/competiciones/releases/<id>/         Liga 2 y 3: 15 tablas (la de `player_ids` es opcional) + manifest.json
   data/upcoming/                            fixtures.parquet (+ fixtures_espn.parquet y manual.csv si existen)
   images/players/  images/teams/            solo las fotos y escudos que citan esos releases
 ```
@@ -64,7 +64,7 @@ Cómo se decidió cada cosa, con un ejemplo:
 
 - **Código.** No se copia el paquete `gronestats` entero (trae scrapers, dashboard, datos…). El ensamblador lee el código de `gronestats/api/app.py` y sigue todos los `import`, incluidos los que están *dentro de una función*. Ejemplo: `queries.team_compare_seasons` importa `analysis.season_compare` solo cuando llega una petición; importar `gronestats.api.app` y mirar qué se cargó no lo vería, leer el código sí. El cierre se recalcula en cada ejecución: cuando el 2026-12-15 apareció `web_bundle/parquet_io.py` en el repo, entró solo (de 34 a 35 módulos).
 - **Releases.** Solo el actual, como carpeta real (Vercel no garantiza symlinks ni junctions; el ensamblador comprueba al final que no haya ninguno). En `gronestats/data/Liga 1 Peru/web/releases/` hay 52 releases (644 MB el día que lo medí); a Vercel va uno. Solo se copian las tablas del esquema: `stints_pendientes.csv`, que está en `current/`, la API no lo lee y se queda fuera.
-- **Imágenes.** La API solo sirve `players/` y `teams/`. De 1374 fotos se llevan las 1117 que cita la tabla `players` (22.8 MB en vez de 33.0 MB); de 73 escudos, los 73 que usan los equipos de Liga 1 y de competiciones (incluido `crest_id` de las filiales).
+- **Imágenes.** La API solo sirve `players/` y `teams/`. De 1427 fotos se llevan las 1170 que citan la tabla `players` de Liga 1 (1117) y la tabla `player_ids` de competiciones con confianza `alta` (53 más, de Liga 2; 23.6 MB en vez de 33.9 MB; cifras calculadas con `plan_images` el 2026-12-22, sin rearmar `.vercel-api/`); de 73 escudos, los 73 que usan los equipos de Liga 1 y de competiciones (incluido `crest_id` de las filiales).
 - **Dependencias.** Si el código importa un paquete que `requirements.txt` no trae, el ensamblador se detiene y lo dice. Ya sirvió: `requirements-web.txt` **no lista `scipy`**, pero `gronestats.web_bundle.schema → analysis.lines` lo importa al arrancar; el de despliegue sí lo lista.
 - **Validación antes de borrar.** Release inexistente, tabla o columna que falta, clave repetida, release de competiciones en borrador, `fixtures.parquet` ilegible: error con el motivo y la salida anterior queda intacta. Reutiliza `validate_bundle`, `check_release` y `Upcoming`, no reimplementa nada.
 - **No borra lo que no es suyo.** Si `--out` apunta a una carpeta con cosas que no son una salida anterior (no tiene el archivo `.gronestats-vercel-api`), se niega; tampoco acepta el repo ni carpetas del proyecto.
@@ -77,8 +77,8 @@ Cómo se decidió cada cosa, con un ejemplo:
 | Release de Liga 1 | 16.0 MB |
 | Release de competiciones | 0.8 MB |
 | Partidos programados | < 0.1 MB |
-| Imágenes (73 escudos, 1117 fotos) | 25.1 MB |
-| **Total de `.vercel-api/`** | **42.4 MB** |
+| Imágenes (73 escudos, 1170 fotos) | 26.0 MB |
+| **Total de `.vercel-api/`** | **43.3 MB** (42.4 MB medidos con 1117 fotos, más 0.9 MB de las 53 de Liga 2) |
 
 ## 3. Python y dependencias
 
