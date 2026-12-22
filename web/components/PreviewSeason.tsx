@@ -1,9 +1,11 @@
 import Breadcrumb from "@/components/Breadcrumb";
 import MovementsBlock from "@/components/MovementsBlock";
 import Pills, { type PillItem } from "@/components/Pills";
+import PreseasonBlock from "@/components/PreseasonBlock";
 import QuickLinks from "@/components/QuickLinks";
 import { competitionHref, LIGA_LABEL } from "@/lib/competitions";
 import { getMovements } from "@/lib/movementsApi";
+import { getPreseason } from "@/lib/preseason";
 import { PREVIEW_AS_OF, STATUS_LABEL, previousSeason, type PreviewSeason as PreviewData, type RuleStatus } from "@/lib/previewSeason";
 
 const LABEL = { "liga-1": "Liga 1", ...LIGA_LABEL } as const;
@@ -24,7 +26,8 @@ function StatusChip({ status }: { status: RuleStatus }) {
 export default async function PreviewSeason({ preview, tabs = [] }: { preview: PreviewData; tabs?: PillItem[] }) {
   const { liga, season } = preview;
   const label = LABEL[liga];
-  const movements = await getMovements(liga, season); // sin movimientos o con la API caída, la página sigue igual
+  // sin movimientos, sin simulación (un release que no la trae, o una liga que aún no la tiene) o con la API caída, la página sigue igual
+  const [movements, preseason] = await Promise.all([getMovements(liga, season), getPreseason(liga, season)]);
   const previous = previousSeason();
   const previousHref = liga === "liga-1" ? `/liga/${previous}/Acumulada` : competitionHref(liga, previous);
 
@@ -48,6 +51,8 @@ export default async function PreviewSeason({ preview, tabs = [] }: { preview: P
       ) : null}
 
       <MovementsBlock data={movements} season={season} linkClubs={false} />
+
+      <PreseasonBlock data={preseason} />
 
       <section aria-labelledby="reglas" className="mb-6">
         <h2 id="reglas" className="mb-2 text-base font-semibold">
