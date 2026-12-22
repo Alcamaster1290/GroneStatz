@@ -228,6 +228,10 @@ FantasyL1-2026/frontend/www/
 FantasyL1-2026/frontend/cypress/screenshots/
 FantasyL1-2026/frontend/cypress/videos/
 FantasyL1-2026/frontend/.percy/
+# Imágenes del Fantasy: `frontend/public/images/{players,teams}` es una junction de Windows hacia `gronestats/images/...`, así que lo que aparece ahí es la misma carpeta de GroneStatz
+# vista por otra ruta. Lo nuevo se versiona en `gronestats/images`; los archivos que ya estaban versionados por esta ruta siguen rastreados.
+FantasyL1-2026/frontend/public/images/players/
+FantasyL1-2026/frontend/public/images/teams/
 
 # Published data policy
 gronestats/data/**/raw/
