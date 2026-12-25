@@ -1,0 +1,161 @@
+{
+  "run_id": "20261126_072557",
+  "release_id": "20261126_072557",
+  "league": "Liga 1 Peru",
+  "season": 2025,
+  "mode": "full",
+  "publish_target": "dashboard",
+  "dry_run": false,
+  "from_phase": "build-curated",
+  "to_phase": "publish",
+  "selected_phases": [
+    "build-curated",
+    "build-warehouse",
+    "validate",
+    "publish"
+  ],
+  "started_at": "2026-11-26T07:25:57.234577+00:00",
+  "status": "completed",
+  "paths": {
+    "season_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025",
+    "raw_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\raw",
+    "staging_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\staging",
+    "curated_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\curated",
+    "warehouse_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse",
+    "warehouse_db_path": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse\\gronestats.duckdb",
+    "dashboard_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\dashboard",
+    "dashboard_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\dashboard\\releases\\20261126_072557",
+    "dashboard_current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\dashboard\\current",
+    "fantasy_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\fantasy",
+    "fantasy_release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\fantasy\\releases\\20261126_072557",
+    "fantasy_current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\fantasy\\current"
+  },
+  "phases": [
+    {
+      "phase": "build-curated",
+      "started_at": "2026-11-26T07:25:57.234577+00:00",
+      "ended_at": "2026-11-26T07:26:22.156767+00:00",
+      "status": "completed",
+      "details": {
+        "curated_rows": {
+          "matches": 333,
+          "teams": 21,
+          "players": 597,
+          "player_match": 13193,
+          "player_totals_full_season": 597,
+          "team_stats": 39674,
+          "average_positions": 10219,
+          "heatmap_points": 72629,
+          "shot_events": 8532,
+          "match_momentum": 30082,
+          "player_identity": 597
+        }
+      }
+    },
+    {
+      "phase": "build-warehouse",
+      "started_at": "2026-11-26T07:26:22.163512+00:00",
+      "ended_at": "2026-11-26T07:26:24.168805+00:00",
+      "status": "completed",
+      "details": {
+        "warehouse_path": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\warehouse\\gronestats.duckdb",
+        "canonical_rows": {
+          "matches_canonical": 333,
+          "teams_canonical": 21,
+          "players_canonical": 597,
+          "player_identity_canonical": 597,
+          "player_match_canonical": 13193,
+          "player_totals_season_canonical": 597,
+          "team_stats_canonical": 39674,
+          "average_positions_canonical": 10219,
+          "heatmap_points_canonical": 72629,
+          "shot_events_canonical": 8532,
+          "match_momentum_canonical": 30082
+        }
+      }
+    },
+    {
+      "phase": "validate",
+      "started_at": "2026-11-26T07:26:24.172524+00:00",
+      "ended_at": "2026-11-26T07:26:26.107885+00:00",
+      "status": "completed",
+      "details": {
+        "status": "passed",
+        "validated_at": "2026-11-26T07:26:26.080701+00:00",
+        "blocking_errors": [],
+        "warnings": [
+          "dashboard: Missing warning-only sheet 'momentum' for 6 matches (13596389, 13803195, 13943943, 14199319, 14199322, 14935675) | backfill: missing_from_source=6"
+        ],
+        "targets": {
+          "warehouse": {
+            "status": "passed",
+            "validated_at": "2026-11-26T07:26:24.391602+00:00",
+            "blocking_errors": [],
+            "warnings": [],
+            "stats": {
+              "row_counts": {
+                "matches_canonical": 333,
+                "teams_canonical": 21,
+                "players_canonical": 597,
+                "player_identity_canonical": 597,
+                "player_match_canonical": 13193,
+                "player_totals_season_canonical": 597,
+                "team_stats_canonical": 39674,
+                "average_positions_canonical": 10219,
+                "heatmap_points_canonical": 72629,
+                "shot_events_canonical": 8532,
+                "match_momentum_canonical": 30082
+              }
+            }
+          },
+          "dashboard": {
+            "status": "passed",
+            "validated_at": "2026-11-26T07:26:26.062896+00:00",
+            "blocking_errors": [],
+            "warnings": [
+              "Missing warning-only sheet 'momentum' for 6 matches (13596389, 13803195, 13943943, 14199319, 14199322, 14935675) | backfill: missing_from_source=6"
+            ],
+            "stats": {
+              "expected_finished_matches": 333,
+              "expected_curated_matches": 333,
+              "curated_matches": 333,
+              "curated_players": 597,
+              "curated_player_match_rows": 13193,
+              "timestamp_span_seconds": 0.1408998966217041
+            },
+            "diff": {}
+          }
+        }
+      }
+    },
+    {
+      "phase": "publish",
+      "started_at": "2026-11-26T07:26:26.109907+00:00",
+      "ended_at": "2026-11-26T07:26:27.534953+00:00",
+      "status": "completed",
+      "details": {
+        "targets": {
+          "dashboard": {
+            "release_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\dashboard\\releases\\20261126_072557",
+            "current_dir": "C:\\Users\\Alvaro\\Proyectos\\Proyecto Gronestats\\GroneStatz\\gronestats\\data\\Liga 1 Peru\\2025\\dashboard\\current",
+            "published_tables": [
+              "matches",
+              "teams",
+              "players",
+              "player_match",
+              "player_totals_full_season",
+              "team_stats",
+              "average_positions",
+              "heatmap_points",
+              "shot_events",
+              "match_momentum",
+              "player_identity"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "artifacts": {},
+  "ended_at": "2026-11-26T07:26:27.534953+00:00"
+}

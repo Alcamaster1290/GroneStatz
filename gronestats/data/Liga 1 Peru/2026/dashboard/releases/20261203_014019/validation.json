@@ -1,0 +1,99 @@
+{
+  "status": "passed",
+  "validated_at": "2026-12-03T01:44:18.482308+00:00",
+  "blocking_errors": [],
+  "warnings": [
+    "dashboard: Missing warning-only sheet 'momentum' for 1 matches (15362086) | backfill: missing_from_source=1"
+  ],
+  "targets": {
+    "warehouse": {
+      "status": "passed",
+      "validated_at": "2026-12-03T01:44:13.473884+00:00",
+      "blocking_errors": [],
+      "warnings": [],
+      "stats": {
+        "row_counts": {
+          "matches_canonical": 307,
+          "teams_canonical": 21,
+          "players_canonical": 559,
+          "player_identity_canonical": 559,
+          "player_match_canonical": 12223,
+          "player_totals_season_canonical": 559,
+          "team_stats_canonical": 37522,
+          "average_positions_canonical": 9488,
+          "heatmap_points_canonical": 400226,
+          "shot_events_canonical": 8514,
+          "match_momentum_canonical": 28150
+        }
+      }
+    },
+    "dashboard": {
+      "status": "passed",
+      "validated_at": "2026-12-03T01:44:16.749202+00:00",
+      "blocking_errors": [],
+      "warnings": [
+        "Missing warning-only sheet 'momentum' for 1 matches (15362086) | backfill: missing_from_source=1"
+      ],
+      "stats": {
+        "expected_finished_matches": 307,
+        "expected_curated_matches": 307,
+        "curated_matches": 307,
+        "curated_players": 559,
+        "curated_player_match_rows": 12223,
+        "timestamp_span_seconds": 0.30456972122192383
+      },
+      "diff": {
+        "matches": {
+          "rows_before": 306,
+          "rows_after": 307,
+          "delta_rows": 1,
+          "home_goals_delta": 0,
+          "away_goals_delta": 0
+        },
+        "player_match": {
+          "rows_before": 12183,
+          "rows_after": 12223,
+          "delta_rows": 40,
+          "goals_delta": 0.0,
+          "assists_delta": 0.0,
+          "minutesplayed_delta": 1829.0
+        },
+        "team_stats": {
+          "rows_before": 37414,
+          "rows_after": 37522,
+          "delta_rows": 108
+        },
+        "average_positions": {
+          "rows_before": 9456,
+          "rows_after": 9488,
+          "delta_rows": 32
+        },
+        "heatmap_points": {
+          "rows_before": 398936,
+          "rows_after": 400226,
+          "delta_rows": 1290
+        }
+      }
+    },
+    "fantasy": {
+      "status": "passed",
+      "validated_at": "2026-12-03T01:44:18.478308+00:00",
+      "blocking_errors": [],
+      "warnings": [],
+      "stats": {
+        "row_counts": {
+          "matches": 307,
+          "teams": 21,
+          "players": 559,
+          "players_fantasy": 559,
+          "player_match": 12223,
+          "player_totals": 559,
+          "player_team": 620,
+          "player_transfer": 74,
+          "team_stats": 37522
+        },
+        "timestamp_span_seconds": 0.11332416534423828
+      }
+    }
+  }
+}

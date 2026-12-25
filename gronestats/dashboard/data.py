@@ -426,6 +426,14 @@ def build_team_options(bundle: DatasetBundle) -> pd.DataFrame:
     options["team_id"] = pd.to_numeric(options.get("team_id"), errors="coerce").astype("Int64")
     options["team_name"] = options.get("team_name", pd.Series(index=options.index, dtype="object")).astype("string").str.strip()
     options = options.loc[options["team_id"].notna() & options["team_name"].notna() & (options["team_name"] != "")]
+    played = {
+        int(team_id)
+        for column in ("home_id", "away_id")
+        if column in bundle.matches.columns
+        for team_id in pd.to_numeric(bundle.matches[column], errors="coerce").dropna()
+    }
+    if played:  # la tabla de equipos trae clubes de otras temporadas; sin partidos aquí no hay perfil que abrir
+        options = options.loc[options["team_id"].isin(played)]
     if options.empty:
         return pd.DataFrame(columns=["team_id", "team_name"])
     return options.drop_duplicates(subset=["team_id"], keep="first").sort_values("team_name").reset_index(drop=True)

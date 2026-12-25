@@ -228,6 +228,10 @@ FantasyL1-2026/frontend/www/
 FantasyL1-2026/frontend/cypress/screenshots/
 FantasyL1-2026/frontend/cypress/videos/
 FantasyL1-2026/frontend/.percy/
+# Imágenes del Fantasy: `frontend/public/images/{players,teams}` es una junction de Windows hacia `gronestats/images/...`, así que lo que aparece ahí es la misma carpeta de GroneStatz
+# vista por otra ruta. Lo nuevo se versiona en `gronestats/images`; los archivos que ya estaban versionados por esta ruta siguen rastreados.
+FantasyL1-2026/frontend/public/images/players/
+FantasyL1-2026/frontend/public/images/teams/
 
 # Published data policy
 gronestats/data/**/raw/
@@ -236,3 +240,27 @@ gronestats/data/**/curated/
 gronestats/data/Liga 1 Peru/Partidos_*.xlsx
 gronestats/data/master_data/Partidos_Liga 1 Peru_*_limpio.xlsx
 gronestats/data/Liga 1 Peru/warehouse/*.duckdb
+# Muestra manual de Transfermarkt (contenido con derechos de terceros: referencia privada, nunca se versiona ni se sube)
+gronestats/data/transfermarkt/
+gronestats/data/wikipedia/
+
+# Visual companion sessions from brainstorming (local, regenerable)
+.superpowers/
+
+# Release de servicio para la API y la web (se genera con gronestats.web_bundle.build)
+gronestats/data/Liga 1 Peru/web/
+gronestats/data/competiciones/web/
+
+# web/lib es código de la web (utilidades), no la carpeta lib/ de paquetes de Python
+!web/lib/
+
+# Entornos del Fantasy con claves: ya no se versionan (hay .env.qa.example y .env.test.example con marcadores)
+FantasyL1-2026/.env.qa
+FantasyL1-2026/.env.test
+
+# árboles de trabajo temporales de los agentes
+.claude/worktrees/
+
+# Directorio de despliegue de la API en Vercel (se genera con scripts/build_vercel_api.py) y el enlace local de la CLI de Vercel
+.vercel-api/
+.vercel/

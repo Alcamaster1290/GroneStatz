@@ -1,0 +1,48 @@
+{
+  "status": "passed",
+  "validated_at": "2026-11-26T07:26:26.080701+00:00",
+  "blocking_errors": [],
+  "warnings": [
+    "dashboard: Missing warning-only sheet 'momentum' for 6 matches (13596389, 13803195, 13943943, 14199319, 14199322, 14935675) | backfill: missing_from_source=6"
+  ],
+  "targets": {
+    "warehouse": {
+      "status": "passed",
+      "validated_at": "2026-11-26T07:26:24.391602+00:00",
+      "blocking_errors": [],
+      "warnings": [],
+      "stats": {
+        "row_counts": {
+          "matches_canonical": 333,
+          "teams_canonical": 21,
+          "players_canonical": 597,
+          "player_identity_canonical": 597,
+          "player_match_canonical": 13193,
+          "player_totals_season_canonical": 597,
+          "team_stats_canonical": 39674,
+          "average_positions_canonical": 10219,
+          "heatmap_points_canonical": 72629,
+          "shot_events_canonical": 8532,
+          "match_momentum_canonical": 30082
+        }
+      }
+    },
+    "dashboard": {
+      "status": "passed",
+      "validated_at": "2026-11-26T07:26:26.062896+00:00",
+      "blocking_errors": [],
+      "warnings": [
+        "Missing warning-only sheet 'momentum' for 6 matches (13596389, 13803195, 13943943, 14199319, 14199322, 14935675) | backfill: missing_from_source=6"
+      ],
+      "stats": {
+        "expected_finished_matches": 333,
+        "expected_curated_matches": 333,
+        "curated_matches": 333,
+        "curated_players": 597,
+        "curated_player_match_rows": 13193,
+        "timestamp_span_seconds": 0.1408998966217041
+      },
+      "diff": {}
+    }
+  }
+}

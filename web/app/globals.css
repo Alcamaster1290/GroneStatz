@@ -1,0 +1,391 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tema: neutros con un matiz frío, un solo acento azul apagado (enlaces, foco, sección activa) y un grafito para la acción principal.
+   Verde y rojo significan ganó y perdió y, en las flechas, sube y baja (▲ ascendió o entra, ▼ descendió o sale, ✖ salió del torneo); el orden de una columna no los usa. */
+:root {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --wash: #eff1f5;
+  --line: #e2e6ec;
+  --line-strong: #c5ccd6;
+  --ink: #151b24;
+  --muted: #5b6573;
+  --primary: #1c2530;
+  --primary-hover: #2d3948;
+  --primary-ink: #ffffff;
+  --accent: #2a5f91;
+  --win: #1b7a43;
+  --draw: #6b7585;
+  --loss: #b8372f;
+  --warn: #8a6100; /* amarillo oscuro: «Goles − xG» en cero; 5,5:1 sobre la tarjeta */
+  --pitch: #eef2ec;
+  --pitch-line: #b6c0b0;
+  --pitch-stripe: rgba(20, 80, 30, 0.045);
+  /* Podio y trofeo: el contorno y el rótulo (--medal-*) se leen sobre la tarjeta, el fondo y el lavado (≥ 4,5:1, comprobado en tokens.test.ts); los rellenos son decorativos. */
+  --medal-gold: #8f6400;
+  --medal-gold-fill: #f2c94c;
+  --medal-gold-hi: #fff4c7;
+  --medal-gold-deep: #b8860b;
+  --medal-silver: #5f6b7a;
+  --medal-silver-fill: #d5dbe3;
+  --medal-bronze: #9a5424;
+  --medal-bronze-fill: #e7b48c;
+}
+
+/* Oscuro: lo pone `data-theme` (el script del <head> lo fija al cargar con la elección guardada o, sin ella, el sistema; el botón lo alterna). El bloque `prefers-color-scheme` es el respaldo
+   para cuando no hay JavaScript. Los dos llevan los mismos valores (tokens.test.ts lo comprueba). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #0e1218;
+    --surface: #151b23;
+    --wash: #1b222c;
+    --line: #2a323d;
+    --line-strong: #3a4452;
+    --ink: #e6eaf0;
+    --muted: #9aa5b3;
+    --primary: #e6eaf0;
+    --primary-hover: #f4f6f9;
+    --primary-ink: #10151c;
+    --accent: #78a9d9;
+    --win: #46a468;
+    --draw: #8b95a5;
+    --loss: #e0605a;
+    --warn: #e3b341;
+    --pitch: #131a14;
+    --pitch-line: #3a4a3c;
+    --pitch-stripe: rgba(255, 255, 255, 0.03);
+    --medal-gold: #e3b341;
+    --medal-gold-fill: #c9952a;
+    --medal-gold-hi: #fff1c2;
+    --medal-gold-deep: #7c5b17;
+    --medal-silver: #b9c3cf;
+    --medal-silver-fill: #7d8896;
+    --medal-bronze: #d99260;
+    --medal-bronze-fill: #a4643a;
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0e1218;
+  --surface: #151b23;
+  --wash: #1b222c;
+  --line: #2a323d;
+  --line-strong: #3a4452;
+  --ink: #e6eaf0;
+  --muted: #9aa5b3;
+  --primary: #e6eaf0;
+  --primary-hover: #f4f6f9;
+  --primary-ink: #10151c;
+  --accent: #78a9d9;
+  --win: #46a468;
+  --draw: #8b95a5;
+  --loss: #e0605a;
+  --warn: #e3b341;
+  --pitch: #131a14;
+  --pitch-line: #3a4a3c;
+  --pitch-stripe: rgba(255, 255, 255, 0.03);
+  --medal-gold: #e3b341;
+  --medal-gold-fill: #c9952a;
+  --medal-gold-hi: #fff1c2;
+  --medal-gold-deep: #7c5b17;
+  --medal-silver: #b9c3cf;
+  --medal-silver-fill: #7d8896;
+  --medal-bronze: #d99260;
+  --medal-bronze-fill: #a4643a;
+}
+
+body {
+  background: var(--bg);
+  color: var(--ink);
+}
+
+/* Cifras: Plex Sans y tabulares, para que las columnas se alineen y el cero salga liso (el de Plex Mono lleva un punto por dentro). */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+a:focus-visible,
+button:focus-visible,
+summary:focus-visible,
+select:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Botones y campos: una sola definición para todo el sitio. */
+@layer components {
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.375rem;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    padding: 0.375rem 0.875rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    opacity: 0.5;
+  }
+  /* Un formulario GET que se envía sin recargar (KeepScrollForms) marca `aria-busy` hasta que llega la página: el navegador ya no enseña su indicador de carga, así que lo dice el botón. */
+  form[aria-busy="true"] button[type="submit"] {
+    cursor: progress;
+    opacity: 0.6;
+  }
+  .btn-primary {
+    background: var(--primary);
+    border-color: var(--primary);
+    color: var(--primary-ink);
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--primary-hover);
+    border-color: var(--primary-hover);
+  }
+  .btn-secondary {
+    background: var(--surface);
+    border-color: var(--line-strong);
+    color: var(--ink);
+  }
+  .btn-secondary:hover:not(:disabled) {
+    background: var(--wash);
+  }
+  /* Botón de tema (ThemeToggle): cuadrado de 36 px; en la luna se ve el icono del tema al que lleva (sol en oscuro, luna en claro). */
+  .theme-toggle {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.25rem;
+    height: 2.25rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    color: var(--ink);
+    cursor: pointer;
+    transition: background-color 150ms ease-out, border-color 150ms ease-out;
+  }
+  .theme-toggle:hover {
+    background: var(--wash);
+    border-color: var(--muted);
+  }
+  .theme-icon-sun {
+    display: none;
+  }
+  :root[data-theme="dark"] .theme-icon-sun {
+    display: block;
+  }
+  :root[data-theme="dark"] .theme-icon-moon {
+    display: none;
+  }
+  /* El mejor (verde) y el peor (rojo) de una columna de la tabla de liga: color en el texto y en la tinta, y en negrita, para no depender solo del color. */
+  .cell-best {
+    color: var(--win);
+    font-weight: 600;
+    background-color: color-mix(in srgb, var(--win) 12%, transparent);
+  }
+  .cell-worst {
+    color: var(--loss);
+    font-weight: 600;
+    background-color: color-mix(in srgb, var(--loss) 12%, transparent);
+  }
+  .field {
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    background: var(--surface);
+    padding: 0.375rem 0.625rem;
+    font-size: 0.875rem;
+    line-height: 1.25rem;
+    color: var(--ink);
+  }
+  .field::placeholder {
+    color: var(--muted);
+  }
+  .field:hover {
+    border-color: var(--muted);
+  }
+}
+
+/* Colores para distinguir de dos a cuatro elementos en una comparación (club A y B, jugadores 1 a 4); no dependen de los colores de los clubes. */
+:root {
+  --cmp-1: #2a5f91;
+  --cmp-2: #c9701a;
+  --cmp-3: #1d8576;
+  --cmp-4: #7d52c4;
+  /* tinta de lo que se dibuja encima de cada color (flechas, números): la de mayor contraste en cada tema */
+  --cmp-1-ink: #ffffff;
+  --cmp-2-ink: #111827;
+  --cmp-3-ink: #ffffff;
+  --cmp-4-ink: #ffffff;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    --cmp-1: #78a9d9;
+    --cmp-2: #e8a35c;
+    --cmp-3: #52c4b0;
+    --cmp-4: #b39be6;
+    --cmp-1-ink: #111827;
+    --cmp-2-ink: #111827;
+    --cmp-3-ink: #111827;
+    --cmp-4-ink: #111827;
+  }
+}
+
+:root[data-theme="dark"] {
+  --cmp-1: #78a9d9;
+  --cmp-2: #e8a35c;
+  --cmp-3: #52c4b0;
+  --cmp-4: #b39be6;
+  --cmp-1-ink: #111827;
+  --cmp-2-ink: #111827;
+  --cmp-3-ink: #111827;
+  --cmp-4-ink: #111827;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Barra de navegación pendiente (NavProgress): 2 px fijos arriba, por encima del encabezado, que dicen «está cargando» en las navegaciones que tardan más de ~0,4 s (SHOW_DELAY_MS).
+   Solo se anima `transform` y `opacity` (no mueve nada: es `fixed`). El componente pone `data-phase` y el ancho (`scaleX`) en línea mientras crece; el color es el acento del tema (≥ 3:1 sobre el fondo y la tarjeta, comprobado en tokens.test.ts). */
+.nav-progress {
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 60;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  opacity: 0;
+  transition: opacity 200ms ease-out;
+}
+.nav-progress[data-phase="waiting"] {
+  transition: none;
+}
+.nav-progress[data-phase="showing"] {
+  opacity: 1;
+  transition: none;
+}
+/* Llegó la página: se completa (150 ms) y, ya llena, se desvanece (250 ms). */
+.nav-progress[data-phase="finishing"] {
+  transition: transform 150ms ease-out, opacity 250ms ease-out 150ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* Sin crecimiento: barra quieta a ancho completo con opacidad media mientras espera; al llegar la página desaparece. */
+  .nav-progress[data-phase="showing"] {
+    transform: scaleX(1) !important;
+    opacity: 0.5;
+  }
+  .nav-progress[data-phase="finishing"] {
+    transform: scaleX(1) !important;
+  }
+}
+@media (forced-colors: active) {
+  .nav-progress {
+    background: Highlight;
+    forced-color-adjust: none;
+  }
+}
+
+/* Podio del campeón: solo transform y opacity (sin saltos de maquetación) y nada se repite sin fin: lo último termina a los 8,9 s.
+   El estado sin animar es el final. `backwards` aplica el primer fotograma durante la espera; al terminar vale el estilo base. */
+.podium-step {
+  transform-origin: 50% 100%;
+  animation: podium-rise 520ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.podium-pop {
+  animation: podium-pop 380ms cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.podium-crown {
+  transform-origin: 50% 50%;
+  animation: podium-drop 760ms cubic-bezier(0.22, 1, 0.36, 1) 700ms backwards, podium-pulse 2400ms ease-in-out 1700ms 2;
+}
+.podium-halo {
+  opacity: 0.35;
+  animation: podium-glow 2400ms ease-in-out 1700ms 3;
+}
+.podium-sheen {
+  opacity: 0;
+  animation: podium-sheen 900ms cubic-bezier(0.4, 0, 0.2, 1) 1250ms;
+}
+.podium-spark {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: podium-spark 900ms ease-out;
+}
+.podium-confetti {
+  opacity: 0;
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: podium-fall 1700ms cubic-bezier(0.3, 0.5, 0.6, 1);
+}
+
+@keyframes podium-rise {
+  from { transform: scaleY(0.15); opacity: 0; }
+  to { transform: scaleY(1); opacity: 1; }
+}
+@keyframes podium-pop {
+  from { transform: translateY(8px); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+@keyframes podium-drop {
+  0% { transform: translateY(-36px) scale(0.92); opacity: 0; }
+  55% { transform: translateY(4px) scale(1.02); opacity: 1; }
+  78% { transform: translateY(-1.5px) scale(0.995); opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes podium-pulse {
+  0%, 100% { transform: none; }
+  50% { transform: scale(1.035); }
+}
+@keyframes podium-glow {
+  0%, 100% { opacity: 0.35; }
+  50% { opacity: 0.7; }
+}
+@keyframes podium-sheen {
+  from { opacity: 1; transform: translateX(0); }
+  to { opacity: 1; transform: translateX(260px); }
+}
+@keyframes podium-spark {
+  0% { opacity: 0; transform: scale(0) rotate(0deg); }
+  35% { opacity: 1; transform: scale(1) rotate(30deg); }
+  100% { opacity: 0; transform: scale(0.4) rotate(90deg); }
+}
+@keyframes podium-fall {
+  0% { opacity: 0; transform: translateY(-10px) rotate(0deg); }
+  12% { opacity: 1; }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(var(--fall, 150px)) rotate(var(--spin, 240deg)); }
+}
+
+/* La regla global de arriba acorta la duración pero no la espera: aquí se apaga del todo y queda el estado final (escudo en su sitio, sin brillo, chispas ni confeti). */
+@media (prefers-reduced-motion: reduce) {
+  .podium-step,
+  .podium-pop,
+  .podium-crown,
+  .podium-halo,
+  .podium-sheen,
+  .podium-spark,
+  .podium-confetti {
+    animation: none !important;
+  }
+}
